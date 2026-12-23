@@ -24,6 +24,10 @@ signal dodged(alien: Alien, attacker: Alien)
 signal blocked(alien: Alien, attacker: Alien)
 ## Host only: picked somebody up.
 signal caught(alien: Alien, victim: Alien)
+## Host only, while `frozen` or `steered`: a button went down ("jump", "shove" ...) or jump was let go ("jump_end").
+signal pressed(alien: Alien, action: String)
+## Host only: a friend's own PC measured this (0 to 1), for example where a moving marker was. See NetWorld.send_answer.
+signal answered(alien: Alien, value: float)
 
 enum State { NORMAL, LUNGING, STUNNED, GHOST }
 enum Controller { LOCAL, REMOTE, PUPPET }
@@ -137,6 +141,8 @@ var ride_grip: float = 7.0
 var accel_scale: float = 1.0
 var friction_scale: float = 1.0
 var external_accel: Vector3 = Vector3.ZERO
+## The game moves this alien itself (a rolling ball, somebody fishing) and reads stick() and `pressed`.
+var steered: bool = false
 var respawn_on_fall: bool = true
 var lunge_ready_instantly: bool = false
 ## Holding something over its head (only changes the pose).
@@ -310,7 +316,12 @@ func picture() -> Node3D:
 
 
 func is_on_ground() -> bool:
-	return _puppet_grounded if controller == Controller.PUPPET else is_on_floor()
+	return _puppet_grounded if controller == Controller.PUPPET else steered or is_on_floor()
+
+
+## Where the stick points right now (x = right, y = toward the camera). Zero while frozen.
+func stick() -> Vector2:
+	return _move_input
 
 
 ## Sit on something. `height` is where the seat is; the ride faces the way we go.
@@ -652,9 +663,14 @@ func _physics_process(delta: float) -> void:
 		return
 	if controller == Controller.LOCAL:
 		_read_local_input()
-	if frozen:
-		_move_input = Vector2.ZERO
+	if frozen or steered:
+		if frozen:
+			_move_input = Vector2.ZERO
+		_report_presses()
 		_clear_action_flags()
+	if steered:
+		velocity = Vector3.ZERO
+		return
 	_shove_buffer = ACTION_BUFFER if _want_shove else maxf(_shove_buffer - delta, 0.0)
 	_lunge_buffer = ACTION_BUFFER if _want_lunge else maxf(_lunge_buffer - delta, 0.0)
 	_bump_quiet = maxf(_bump_quiet - delta, 0.0)
@@ -724,6 +740,12 @@ func _move_and_bump() -> void:
 			var back: Vector3 = before.bounce(normal) * WALL_BOUNCE
 			velocity = Vector3(back.x, velocity.y, back.z)
 			Sfx.play("bump", -3.0)
+
+
+func _report_presses() -> void:
+	for pair: Array in [["jump", _want_jump], ["jump_end", _want_jump_end], ["shove", _want_shove], ["lunge", _want_lunge], ["grab", _want_grab]]:
+		if pair[1] as bool:
+			pressed.emit(self, pair[0] as String)
 
 
 func _clear_action_flags() -> void:
@@ -929,7 +951,7 @@ func _process(delta: float) -> void:
 	if _ring != null:
 		_ring.visible = _state != State.GHOST and _ride == null
 		_ring.scale = Vector3.ONE * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.005))
-	var grounded: bool = _puppet_grounded if puppet else is_on_floor()
+	var grounded: bool = is_on_ground()
 	_animate(delta, grounded or _state == State.GHOST)
 	_draw_bubble(delta)
 	_react(delta, grounded)
@@ -1012,7 +1034,7 @@ func rumble(weak: float, strong: float, seconds: float) -> void:
 ## Everything the picture needs, packed into one small number for the network:
 ## state, on the floor, carrying, and counters that tick up on every shove and grab.
 func pack_state() -> int:
-	return _state | (int(is_on_floor()) << 2) | (int(carrying) << 3) | (_shove_count << 4) | (_grab_count << 8) \
+	return _state | (int(is_on_ground()) << 2) | (int(carrying) << 3) | (_shove_count << 4) | (_grab_count << 8) \
 			| (int(_windup_left > 0.0) << 12) | (int(_boost_left > 0.0) << 13) | (int(_block_left > 0.0) << 14) | (int(_holder != null) << 15)
 
 

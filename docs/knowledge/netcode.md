@@ -181,6 +181,9 @@ packet loses no animation; only 2 to 4 peers accepted, joins closed during match
 | **Fixed 2026-12-22:** A join refused mid-match says why | `net.gd` `_on_auth_message` | tested for a wrong password only |
 | A jump pressed just before landing is dropped, worse with delay | `alien.gd` `_process_normal` | reasoned; add a short buffer |
 
+**A friend's screen runs before the first state arrives.** Anything the host sends (a seed, a path, tiles) is still empty then, and
+`_physics_process` and `_process` already run. Check for it first: Memory Maze read an empty list there, a crash in the game we hand out (found by `run_net_test.sh`).
+
 **Tests:** `run_net_test.sh` (basics), `run_net_flow.sh` (all games, real scene changes, release build), `run_net_chaos.sh`
 (leaving, coming back, kills, rubbish, 120 ms with 6% loss; `release` runs it in a release build, `SEED=n` varies it), `run_net_crowd.sh` (eight).
 

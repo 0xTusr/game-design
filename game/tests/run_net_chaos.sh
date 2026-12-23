@@ -28,7 +28,8 @@ duel() { # number, games: a host and one friend who leaves, so the host is alone
 A=slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble
 B=slipper_derby,laser_hop,bedroom_dash,biscuit_tower,snack_stack,card_flip
 C=hot_core,toy_traffic,brick_breach,tumble_room,clone_audit
-(party 1 $A; duel 1 $A) & (party 2 $B; duel 2 $B) & (party 3 $C; duel 3 $C) &
+D=one_putt,big_catch,lights_out,bath_crossing,memory_maze
+(party 1 $A; duel 1 $A) & (party 2 $B; duel 2 $B) & (party 3 $C; duel 3 $C) & (party 4 $D; duel 4 $D) &
 # The host vanishes, politely or not.
 (copy gone1-diehost --role=diehost --how=quit --friends=1 --port=25131 --games=hot_core & copy gone1-lonely --role=lonely --port=25131 --games=hot_core & wait) &
 (copy gone2-diehost --role=diehost --how=kill --friends=1 --port=25132 --games=slick_rink & copy gone2-lonely --role=lonely --port=25132 --games=slick_rink & wait) &
@@ -38,8 +39,8 @@ C=hot_core,toy_traffic,brick_breach,tumble_room,clone_audit
  copy killed-victim --role=victim --how=kill --port=25133 --games=card_flip; copy killed-again --role=friend --port=25133 --games=sock_bop & wait) &
 # A bad connection: 120 ms, very uneven, 6 of 100 packets lost.
 (python "$PROJECT/tests/udp_storm.py" 25234 25134 120 60 6 100 > "$LOGS/storm.txt" 2>&1 & STORM=$!
- copy storm-host --role=host --friends=1 --port=25134 --games=trace_race,snack_stack,battery_thieves,clone_audit & HOST=$!
- copy storm-friend --role=friend --port=25134 --join-port=25234 --games=trace_race,snack_stack,battery_thieves,clone_audit
+ copy storm-host --role=host --friends=1 --port=25134 --games=trace_race,snack_stack,big_catch,bath_crossing & HOST=$!
+ copy storm-friend --role=friend --port=25134 --join-port=25234 --games=trace_race,snack_stack,big_catch,bath_crossing
  wait $HOST; kill $STORM 2>/dev/null) &
 wait
 rm -f "$LOGS/killed-victim.log"  # that one was meant to die

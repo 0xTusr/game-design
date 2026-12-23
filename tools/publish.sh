@@ -7,7 +7,8 @@ set -e
 cd "$(dirname "$0")/.."
 VERSION="$(sed -n 's/^config\/version="\([^"]*\)".*/\1/p' game/project.godot)"
 [ "$(git branch --show-current)" = main ] || { echo "Versions are published from main."; exit 1; }
-[ -z "$(git status --porcelain)" ] || { echo "There are uncommitted changes. Commit first."; exit 1; }
+# site/ is the web page: it is not part of the game and is published on its own.
+[ -z "$(git status --porcelain -- . ':(exclude)site')" ] || { echo "There are uncommitted changes. Commit first."; exit 1; }
 [ -f "docs/releases/$VERSION.md" ] || { echo "Write docs/releases/$VERSION.md first: what is new, for players."; exit 1; }
 [ -z "$(git ls-remote --tags origin "v$VERSION")" ] || { echo "v$VERSION is on GitHub already. Raise config/version."; exit 1; }
 git rev-parse "v$VERSION" > /dev/null 2>&1 || git tag -a "v$VERSION" -m "Version $VERSION"

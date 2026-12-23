@@ -74,6 +74,13 @@ func _run() -> void:
 		await _test_brick_breach()
 		await _test_tumble_room()
 		await _test_clone_audit()
+	if part in [0, 2]:
+		await _test_guide()
+		await _test_one_putt()
+		await _test_big_catch()
+		await _test_lights_out()
+		await _test_bath_crossing()
+		await _test_memory_maze()
 	for third: int in 3:  # the most work, so three parts
 		if part in [0, 4 + third]:
 			await _test_every_crowd([[2, 3, 4], [5, 6], [7, 8]][third] as Array)
@@ -558,7 +565,7 @@ func _test_every_crowd(totals: Array) -> void:
 			var grounded: bool = true
 			for alien: Alien in game.net_world.alien_list():
 				spots.append(alien.global_position)
-				grounded = grounded and alien.is_on_floor()
+				grounded = grounded and alien.is_on_ground()
 			var closest: float = INF
 			for first: int in spots.size():
 				for second: int in first:
@@ -1281,4 +1288,245 @@ func _test_clone_audit() -> void:
 	first.queue_action("shove")
 	await _frames(8)
 	_check(game.points[0] == 3 and clone.down > 0.0 and first.body_color != CloneAudit.GREY, "clones: shoving a clone costs a point and shows who you are")
+	await _close(game)
+
+
+func _open_with(file: String, players: int) -> Minigame:
+	Session.player_count = players
+	var game := (load("res://scenes/minigames/%s.tscn" % file) as PackedScene).instantiate() as Minigame
+	game.auto_leave = false
+	get_tree().root.add_child(game)
+	await _frames(20)
+	return game
+
+
+func _test_guide() -> void:
+	var game: Minigame = await _open_with("trace_race", 2)
+	_check(game.phase == Minigame.Phase.GUIDE and game._guide != null and game.alien_of(0).frozen, "guide: the how-to-play screen comes first")
+	await _frames(20)
+	game.alien_of(0).queue_action("jump")
+	await _frames(60)
+	_check(game.phase == Minigame.Phase.GUIDE and game._ready_seats.has(0), "guide: it waits until everybody is ready")
+	game.alien_of(1).queue_action("jump")
+	await _frames(45)
+	_check(game.phase == Minigame.Phase.INTRO and game._guide == null, "guide: everybody ready, the countdown starts")
+	await _frames(200)
+	_check(game.phase == Minigame.Phase.PLAYING and not game.alien_of(0).frozen, "guide: and then the game")
+	await _close(game)
+	Options.guide = false
+	game = await _open_with("trace_race", 2)
+	_check(game.phase == Minigame.Phase.INTRO, "guide: it can be switched off")
+	await _close(game)
+	Options.guide = true
+	var missing: PackedStringArray = []
+	for path: String in Lobby.GAME_PATHS:
+		if not ResourceLoader.exists(HowTo.FILMS % path.get_file().get_basename()) or GamePicker.picture_of(path) == null:
+			missing.append(path.get_file())
+	_check(missing.is_empty(), "guide: every game has a film and a picture %s" % missing)
+
+
+func _test_one_putt() -> void:
+	var game := await _open_with("one_putt", 2) as OnePutt
+	game.skip_intro()
+	await _frames(3)
+	var one: OnePutt.Ball = game._balls[0]
+	var two: OnePutt.Ball = game._balls[1]
+	game.alien_of(0).set_physics_process(true)
+	game.alien_of(0).queue_action("jump")
+	await _frames(3)
+	_check(one.power >= 0.0 and two.power < 0.0, "putt: the button stops your power meter, not that of others")
+	game.clock = OnePutt.AIM_SECONDS
+	await _frames(2)
+	_check(game.step == OnePutt.Step.ROLL and one.speed.length() > 2.0 and two.speed.length() > 2.0, "putt: everybody putts at the same moment, chosen or not")
+	one.at = game.cup_at(game.clock) + Vector2(-0.9, 0.0)
+	one.speed = Vector2(3.0, 0.0)
+	two.at = Vector2(0.0, 3.0)
+	two.speed = Vector2.ZERO
+	await _frames(20)
+	_check(one.place == 1, "putt: a slow ball drops into the cup")
+	two.at = Vector2(-4.0, 3.2)
+	two.speed = Vector2(0.4, 0.0)
+	game.alien_of(1).queue_action("shove")
+	await _frames(2)
+	_check(two.nudged and two.speed.length() > 2.5, "putt: one nudge while you roll")
+	var before: float = two.speed.length()
+	game.alien_of(1).queue_action("shove")
+	await _frames(2)
+	_check(two.speed.length() < before, "putt: and only one")
+	var a := OnePutt.Ball.new()
+	var b := OnePutt.Ball.new()
+	a.at = Vector2(0.0, 0.0)
+	b.at = Vector2(1.0, 0.0)
+	a.speed = Vector2(5.0, 0.0)
+	game._knock(a, b)
+	_check(b.speed.x > 4.0 and a.speed.x < 1.0, "putt: balls knock each other away")
+	two.speed = Vector2.ZERO
+	await _frames(60)
+	_check(game.step == OnePutt.Step.LOOK and (game.points[0] as int) == 7 and (game.points[1] as int) == 3, "putt: 7 for the first one in, 3 for the nearest")
+	await _frames(int(OnePutt.LOOK_SECONDS * 60.0) + 10)
+	_check(game.hole == 1 and game.step == OnePutt.Step.AIM, "putt: on to the next hole")
+	for hole: int in OnePutt.HOLES:
+		game.hole = hole
+		game._build_hole()
+		var reached: bool = false
+		for number: int in 400:
+			if game._imagine(one.home, Vector2((game._cup - one.home).angle() + randf_range(-1.0, 1.0), randf())) == 0.0:
+				reached = true
+				break
+		_check(reached, "putt: hole %d can be done in one" % (hole + 1))
+	await _close(game)
+
+
+func _test_big_catch() -> void:
+	var game := await _open_with("big_catch", 3) as BigCatch
+	game.skip_intro()
+	await _frames(3)
+	var rod: BigCatch.Rod = game._rods[0]
+	for index: int in game._fish.size() - 1:  # all but the whale
+		game._fish[index].away = 900.0
+	var fish: BigCatch.Swimmer = game._fish[0]
+	fish.away = 0.0
+	fish.kind = BigCatch.Fish.MINNOW
+	rod.ring = fish.at
+	game.alien_of(0).queue_action("jump")
+	await _frames(40)
+	_check(rod.fish == 0, "catch: a cast on a shadow hooks it")
+	var zone: Vector2 = game.zone_of(0)
+	game._judge(0, zone.y + 0.02)
+	_check(rod.fish == -1, "catch: a miss at the start and it slips away")
+	rod.wait = 0.0
+	rod.fish = 0
+	game._new_bar(rod)
+	game._judge(0, rod.middle)
+	_check(rod.hits == 1 and game._rods[1].shaken > 0.0, "catch: a perfect hit shakes the lines next to you")
+	rod.wait = 0.0
+	game.alien_of(0).answered.emit(game.alien_of(0), rod.middle)
+	_check((game.points[0] as int) == 1 and rod.fish == -1, "catch: enough hits land the fish")
+	rod.wait = 0.0
+	fish.away = 0.0
+	fish.kind = BigCatch.Fish.BOOT
+	rod.fish = 0
+	game._new_bar(rod)
+	game._judge(0, rod.middle)
+	_check((game.points[0] as int) == 1 and rod.fish == -1, "catch: a boot is worth nothing")
+	game.time_left = BigCatch.WHALE_FROM - 0.1
+	await _frames(3)
+	var whale: BigCatch.Swimmer = game._fish[-1]
+	_check(whale.away <= 0.0, "catch: the whale comes at the end")
+	for pull: int in BigCatch.WHALE_HITS + 2:
+		var seat: int = 1 if pull < 8 else 2
+		game._rods[seat].fish = game._fish.size() - 1
+		game._rods[seat].wait = 0.0
+		game._judge(seat, game._rods[seat].middle)
+	_check((game.points[1] as int) == 8 + BigCatch.WHALE_BONUS and (game.points[2] as int) == 4, "catch: a point for every pull, the bonus for who pulled most")
+	await _close(game)
+
+
+func _test_lights_out() -> void:
+	var game := await _open_with("lights_out", 2) as LightsOut
+	game.skip_intro()
+	await _frames(3)
+	var thief: Alien = game.alien_of(0)
+	var other: Alien = game.alien_of(1)
+	game._step_left = 100.0
+	thief.global_position = game.jar() + Vector3(-1.5, 0.1, 0.0)
+	await _frames(5)
+	_check((game.points[0] as int) == LightsOut.TAKE and game._cookies[0] as bool, "lights: a cookie from the jar")
+	thief.global_position = Vector3(game.half().x * 0.6, 0.1, 2.0)
+	thief.velocity = Vector3.ZERO
+	other.global_position = Vector3(-1.0, 0.1, 1.0)
+	await _frames(20)
+	game.step = LightsOut.Step.LOOK
+	game._step_age = 1.0
+	await _frames(25)
+	var had: int = game.lives[0]
+	_check(had == 3, "lights: standing still in the light is safe")
+	thief.velocity = Vector3(5.0, 0.0, 0.0)
+	await _frames(3)
+	_check((game.lives[0] as int) == had - 1 and thief.global_position.x < game.half().x * 0.4 and not (game._cookies[0] as bool), "lights: moving in the light puts you back a line, without the cookie")
+	var lamp: Vector3 = game.lamp_place()
+	var ball: Array = game._hides[1]
+	var behind: Vector3 = (ball[0] as Vector3) + ((ball[0] as Vector3) - Vector3(lamp.x, 0.0, lamp.z)).normalized() * 1.5
+	_check(game.is_hidden(behind) and not game.is_hidden(Vector3(-1.0, 0.0, 1.0)), "lights: a big toy hides you")
+	game.step = LightsOut.Step.SLEEP
+	game._cookies[0] = true
+	thief.global_position = Vector3(-game.half().x + 0.8, 0.1, 0.0)
+	await _frames(4)
+	_check((game.points[0] as int) == LightsOut.TAKE + LightsOut.BRING, "lights: bringing it home counts")
+	game.lives[1] = 1
+	game.step = LightsOut.Step.LOOK
+	game._step_age = 1.0
+	other.velocity = Vector3(5.0, 0.0, 0.0)
+	await _frames(3)
+	_check(other.is_ghost(), "lights: caught too often means out")
+	await _close(game)
+
+
+func _test_bath_crossing() -> void:
+	var game := await _open_with("bath_crossing", 2) as BathCrossing
+	game.skip_intro()
+	await _frames(3)
+	var bather: Alien = game.alien_of(0)
+	bather.global_position = Vector3(0.0, BathCrossing.MAT_TOP + 0.2, -game.shore() - 1.0)
+	await _frames(15)
+	_check((game.points[0] as int) == 2 and game.shining == 1, "bath: the far mat counts double, then the other one shines")
+	bather.global_position = Vector3(0.0, -0.6, 0.0)
+	await _frames(3)
+	_check((game._splashes[0] as int) == 1 and bather.global_position.z < -game.shore() and (game.points[0] as int) == 2, "bath: fall in and you start this crossing again")
+	game.clock = 0.0
+	await _frames(1)
+	var ring: BathCrossing.Toy = null
+	var sponge: BathCrossing.Toy = null
+	var bubble: BathCrossing.Toy = null
+	for toy: BathCrossing.Toy in game._toys:
+		if absf(toy.body.position.x) < 4.0:
+			match toy.kind:
+				BathCrossing.Kind.RING: ring = toy
+				BathCrossing.Kind.SPONGE: sponge = toy
+				BathCrossing.Kind.BUBBLE: bubble = toy
+	bather.global_position = ring.body.position + Vector3(0.0, 0.5, 0.0)
+	await _frames(70)
+	_check(bather.is_on_floor() and absf(bather.global_position.x - ring.body.position.x) < 0.5, "bath: a rubber ring carries you along")
+	bather.global_position = sponge.body.position + Vector3(0.0, 0.5, 0.0)
+	await _frames(40)
+	_check(sponge.sunk > 0.15, "bath: a sponge sinks under you")
+	bather.global_position = bubble.body.position + Vector3(0.0, 0.5, 0.0)
+	await _frames(14)
+	_check(bubble.popped > 0.0 and bather.velocity.y > 2.0, "bath: a bubble throws you up and pops")
+	var calm: Vector3 = game.place_of(ring, BathCrossing.PLUG_FIRST - 0.1)
+	var spun: Vector3 = game.place_of(ring, BathCrossing.PLUG_FIRST + BathCrossing.PLUG_TIME / 2.0)
+	_check(game._whirl(BathCrossing.PLUG_FIRST + BathCrossing.PLUG_TIME / 2.0) > 0.95 and absf(calm.z - game.lane_z(ring.lane)) < 0.01 and spun.is_finite(), "bath: the plug swings everything round the drain")
+	await _close(game)
+
+
+func _test_memory_maze() -> void:
+	var game := await _open_with("memory_maze", 2) as MemoryMaze
+	game.skip_intro()
+	await _frames(3)
+	var walker: Alien = game.alien_of(0)
+	walker.global_position.x = -game.half_x() - 0.6
+	walker.velocity.x = 6.0
+	await _frames(20)
+	_check(game.step == MemoryMaze.Step.SHOW and walker.global_position.x < -game.half_x(), "maze: nobody walks while the path is shown")
+	game._step_age = MemoryMaze.SHOW_SECONDS
+	await _frames(3)
+	var path: Array = game._paths[0]
+	var good: bool = true
+	for index: int in range(1, path.size()):
+		var gap: Vector2i = ((path[index] as Vector2i) - (path[index - 1] as Vector2i)).abs()
+		good = good and gap.x + gap.y == 1
+	_check(good and (path[0] as Vector2i).x == 0 and (path[-1] as Vector2i).x == MemoryMaze.COLUMNS - 1, "maze: the path runs from shelf to shelf without a gap")
+	walker.global_position = game.middle_of(path[2] as Vector2i) + Vector3(0.0, 0.1, 0.0)
+	walker.velocity = Vector3.ZERO
+	await _frames(40)
+	_check(walker.global_position.y > -0.1 and game._lit[game._index_of(path[2] as Vector2i)] > 0.0, "maze: a right tile holds and glows")
+	walker.global_position = game.middle_of(game._wrong_tile(path, 2)) + Vector3(0.0, 0.1, 0.0)
+	await _frames(75)
+	_check((game._falls[0] as int) == 1 and walker.global_position.x < -game.half_x(), "maze: a wrong one drops you back to the start")
+	walker.global_position = Vector3(game.half_x() + 1.0, 0.1, 0.0)
+	await _frames(5)
+	_check((game.points[0] as int) == 5 and game._call > 0.0, "maze: the first one across gets 5, the others a last call")
+	game._call = 0.0
+	await _frames(int(MemoryMaze.REST_SECONDS * 60.0) + 8)
+	_check(game.round_now == 1 and walker.global_position.x < -game.half_x() and game.step == MemoryMaze.Step.SHOW, "maze: next round, everybody back at the start")
 	await _close(game)

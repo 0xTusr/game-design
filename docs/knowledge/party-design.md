@@ -136,6 +136,8 @@ CPU against CPU, two of each, seats swapped halfway. Wins, better level first.
   shorter jumps, a higher place in the view) made them better. Measure, do not assume.
 - In a carrying game a shove that takes too much makes the best player lose: in Snack Stack hard CPUs came last until a hit
   took less and the victim was safe for longer.
+- One Putt: count how many random putts go in (`_imagine`), per hole and per start spot. Under 1 in 100 is no fun; 2 to 17 felt right.
+- Knock-outs with few lives end a game for eight much sooner than for two: always measure with eight (Lights Out: 24 s with two lives, the full time with three).
 - Under about 20 games the order is mostly luck in games with knock-outs.
 - How hard they feel to a person is not known yet.
 

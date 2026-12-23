@@ -9,7 +9,8 @@ extends Node3D
 signal start_requested(scene_path: String)
 
 const GAME_NAMES: PackedStringArray = ["SLICK RINK BRAWL", "BATTERY THIEVES", "TRACE RACE", "SOCK BOP", "LAVA CARPET", "SHELF SCRAMBLE", "SLIPPER DERBY",
-	"LASER HOP", "BEDROOM DASH", "BISCUIT TOWER", "SNACK STACK", "CARD FLIP", "HOT CORE", "TOY TRAFFIC", "BRICK BREACH", "TUMBLE ROOM", "CLONE AUDIT"]
+	"LASER HOP", "BEDROOM DASH", "BISCUIT TOWER", "SNACK STACK", "CARD FLIP", "HOT CORE", "TOY TRAFFIC", "BRICK BREACH", "TUMBLE ROOM", "CLONE AUDIT",
+	"ONE PUTT", "BIG CATCH", "LIGHTS OUT", "BATHTIME CROSSING", "MEMORY MAZE"]
 const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/slick_rink.tscn",
 	"res://scenes/minigames/battery_thieves.tscn",
@@ -28,12 +29,18 @@ const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/brick_breach.tscn",
 	"res://scenes/minigames/tumble_room.tscn",
 	"res://scenes/minigames/clone_audit.tscn",
+	"res://scenes/minigames/one_putt.tscn",
+	"res://scenes/minigames/big_catch.tscn",
+	"res://scenes/minigames/lights_out.tscn",
+	"res://scenes/minigames/bath_crossing.tscn",
+	"res://scenes/minigames/memory_maze.tscn",
 ]
 const GAME_COLORS: Array[Color] = [
 	Color(0.45, 0.78, 0.98), Color(1.0, 0.55, 0.35), Color(0.4, 0.85, 0.5), Color(0.78, 0.6, 0.98),
 	Color(1.0, 0.42, 0.36), Color(0.93, 0.68, 0.45), Color(0.4, 0.82, 0.8),
 	Color("ff8fb0"), Color("9fd36a"), Color("e0ac6e"), Color("f7c65a"), Color("86a8f0"),
 	Color("ff9a4a"), Color("9aa6c8"), Color("e48ad0"), Color("7fd0b0"), Color("c4c8d8"),
+	Color("8ecb86"), Color("5cc0e0"), Color("8a86d8"), Color("7fe0e8"), Color("d890f0"),
 	Color(0.93, 0.68, 0.2),
 ]
 ## The pads: 0 to 2 are games, then these three.

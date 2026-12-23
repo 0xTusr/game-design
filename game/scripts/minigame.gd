@@ -9,10 +9,16 @@ extends Node3D
 
 signal finished(final_results: Array)
 
-enum Phase { INTRO, PLAYING, FINISHED }
+## GUIDE is the how-to-play screen; it comes first, but has the last number.
+enum Phase { INTRO, PLAYING, FINISHED, GUIDE }
 
 const LOBBY_PATH: String = "res://scenes/lobby/lobby.tscn"
 const INTRO_SECONDS: float = 4.0
+## After the how-to-play screen everybody knows the game already.
+const INTRO_AFTER_GUIDE: float = 3.0
+## Online the game starts after this long, also when somebody never presses Ready.
+const GUIDE_SECONDS: float = 45.0
+const NO_LIMIT: float = 100000.0
 const RESULTS_SECONDS: float = 7.0
 const STATE_INTERVAL: float = 1.0 / 30.0
 const STATE_WHOLE_EVERY: int = 15
@@ -27,9 +33,15 @@ var phase: Phase = Phase.INTRO
 var time_left: float = INTRO_SECONDS
 ## Rows of [seat, score, rank, points], best first. Filled when the game finishes.
 var results: Array = []
+## The seat whose meters and arrows to draw as if it were ours: only for recording the how-to-play films.
+static var star: int = -1
 ## Tests switch this off so the scene is not swapped out from under them.
 var auto_leave: bool = true
 
+var _guide: HowTo
+var _ready_seats: Dictionary = {}  # seat -> true: pressed Ready on the how-to-play screen
+var _guide_age: float = 0.0
+var _guide_done: float = 0.0
 var _playing: Array[int] = []
 var _state_clock: float = 0.0
 var _state_count: int = 0
@@ -119,6 +131,11 @@ func _all_controls() -> Array:
 	if allows_block():
 		list.append(["block", "Block"])
 	return list
+
+
+## What the big number at the top says while playing.
+func clock_text() -> String:
+	return str(maxi(ceili(time_left), 0))
 
 
 ## Whether you get a ring under your own feet all game long (a hiding game says no).
@@ -251,6 +268,11 @@ func my_alien() -> Alien:
 	return alien_of(Net.local_seat())
 
 
+## Played by a person at this screen (not a computer player).
+func is_me(alien: Alien) -> bool:
+	return alien.player_index == star or alien.is_mine() and not Session.is_bot(alien.player_index)
+
+
 func alien_of(seat: int) -> Alien:
 	return net_world.alien_for_seat(seat)
 
@@ -308,6 +330,11 @@ func _ready() -> void:
 	_build_hud()
 	_build_confetti()
 	_set_all_frozen(true)
+	if is_authority() and wants_guide():
+		phase = Phase.GUIDE
+		time_left = NO_LIMIT if Net.mode == Net.Mode.LOCAL else GUIDE_SECONDS
+		for alien: Alien in net_world.alien_list():
+			alien.pressed.connect(_on_guide_press)
 	on_aliens_ready()
 	for alien: Alien in net_world.alien_list():
 		alien.was_shoved.connect(func(_who: Alien) -> void: add_shake(0.35))
@@ -359,6 +386,12 @@ func _mark_yours() -> void:
 func _tick_authority(delta: float) -> void:
 	time_left -= delta
 	match phase:
+		Phase.GUIDE:
+			_guide_age += delta
+			_guide_done = _guide_done + delta if _everybody_ready() else 0.0
+			if time_left <= 0.0 or _guide_done > 0.5:
+				phase = Phase.INTRO
+				time_left = INTRO_AFTER_GUIDE
 		Phase.INTRO:
 			if time_left <= 0.0:
 				_begin_playing()
@@ -370,6 +403,24 @@ func _tick_authority(delta: float) -> void:
 			if time_left <= 0.0 and auto_leave and not _leaving:
 				_leaving = true
 				Net.change_scene_everywhere(_next_scene())
+
+
+## Nobody needs the explanation when only computers play, or when the speed is being measured.
+func wants_guide() -> bool:
+	return Options.guide and not Session.demo and not OS.get_cmdline_user_args().has("--bench")
+
+
+func _on_guide_press(alien: Alien, action: String) -> void:
+	# The jump that was still going on in the lobby does not count.
+	if phase == Phase.GUIDE and action == "jump" and _guide_age > 0.4:
+		_ready_seats[alien.player_index] = true
+
+
+func _everybody_ready() -> bool:
+	for seat: int in seats():
+		if not Session.is_bot(seat) and not _ready_seats.has(seat):
+			return false
+	return true
 
 
 func _begin_playing() -> void:
@@ -452,6 +503,8 @@ func _set_all_frozen(value: bool) -> void:
 ## Host: only what changed goes out (three times, in case one gets lost), and everything twice a second.
 func _send_state() -> void:
 	var state: Dictionary = collect_state()
+	if phase == Phase.GUIDE:
+		state["ready"] = _ready_seats
 	var whole: bool = _state_count % STATE_WHOLE_EVERY == 0
 	_state_count += 1
 	var part: Dictionary = {}
@@ -480,6 +533,7 @@ func _on_state(new_phase: int, new_time_left: float, whole: bool, part: Dictiona
 	var state: Dictionary = {}
 	for key: Variant in _state_bytes:
 		state[key] = bytes_to_var(_state_bytes[key] as PackedByteArray)
+	_ready_seats = state.get("ready", _ready_seats) as Dictionary
 	apply_state(state)
 
 
@@ -550,17 +604,30 @@ func _make_label(parent: Control, font_size: int, preset: Control.LayoutPreset, 
 
 func _update_hud() -> void:
 	_say_countdown()
-	_controls.visible = phase != Phase.FINISHED
+	var waiting: bool = not is_authority() and not _state_known  # a friend who has heard nothing yet
+	_controls.visible = phase in [Phase.INTRO, Phase.PLAYING] and not waiting
 	_controls.show_everything = phase == Phase.INTRO
 	_controls.show_moves(_all_controls())
+	_title_label.visible = phase != Phase.GUIDE
+	if phase == Phase.GUIDE and _guide == null:
+		_guide = HowTo.new()
+		_guide.setup(self, _all_controls())
+		add_child(_guide)
+	elif phase != Phase.GUIDE and _guide != null:
+		_guide.queue_free()
+		_guide = null
 	match phase:
+		Phase.GUIDE:
+			_banner_label.text = ""
+			_rules_label.visible = false
+			_guide.update(_ready_seats, time_left)
 		Phase.INTRO:
 			_timer_label.text = ""
-			_banner_label.text = str(maxi(ceili(time_left), 1))
+			_banner_label.text = "" if waiting else str(maxi(ceili(time_left), 1))
 			_rules_label.visible = true
 			_results_label.visible = false
 		Phase.PLAYING:
-			_timer_label.text = str(maxi(ceili(time_left), 0))
+			_timer_label.text = clock_text()
 			_banner_label.text = "GO!" if time_left > duration() - 1.0 else shout()
 			_rules_label.visible = false
 		Phase.FINISHED:
@@ -606,6 +673,8 @@ func _results_text() -> String:
 
 ## Tests use this to jump straight past the intro countdown.
 func skip_intro() -> void:
+	if phase == Phase.GUIDE:
+		phase = Phase.INTRO
 	if phase == Phase.INTRO:
 		time_left = 0.0
 

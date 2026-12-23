@@ -46,7 +46,7 @@ static var _camera_attributes: CameraAttributesPractical
 
 
 ## Light, sky colour, air and bloom for one scene.
-## Moods: "ring", "lava", "shelf", "race" and "day" (bedroom), "bench" (warm lamp), "fort" (dark, glowing), "ice" (moonlight).
+## Moods: "ring", "lava", "shelf", "race" and "day" (bedroom), "bench" (warm lamp), "fort" (dark, glowing), "ice" (moonlight), "night" (dim blue).
 static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	# ambient colour, ambient energy, sun colour, sun energy, sun degrees, window colour, window energy, haze
 	var recipe: Array = {
@@ -57,6 +57,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 		"ring": [Color("cdbfe6"), 0.50, Color("ffe9d0"), 0.55, Vector3(-58.0, 30.0, 0.0), Color("ffd9a0"), 7.0, Color("7f70a4")],
 		"lava": [Color("eeb09c"), 0.50, Color("ffdcc0"), 0.55, Vector3(-60.0, 30.0, 0.0), Color("ffb47a"), 3.5, Color("7a4654")],
 		"shelf": [Color("dccfd8"), 0.55, Color("fff0dc"), 0.75, Vector3(-40.0, 26.0, 0.0), Color("ffe0b0"), 2.5, Color("8c7f8e")],
+		"night": [Color("8f94e0"), 0.46, Color("c4ccff"), 0.34, Vector3(-60.0, 30.0, 0.0), Color("b4c0ff"), 2.0, Color("34356a")],
 		"race": [Color("cfd6f0"), 0.52, Color("fff2dc"), 0.60, Vector3(-58.0, 30.0, 0.0), Color("ffe6bc"), 6.0, Color("93aebf")],
 	}[mood]
 	haze_color = recipe[7] as Color

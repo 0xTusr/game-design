@@ -8,8 +8,8 @@ extends CanvasLayer
 signal play_asked(paths: PackedStringArray)
 signal closed(who_changed: bool)
 
-const COLUMNS: int = 7
-const TILE := Vector2(156.0, 112.0)
+const COLUMNS: int = 8
+const TILE := Vector2(143.0, 106.0)
 const GOLD := Color("ffe08a")
 const PICTURES: String = "res://assets/game_pics/%s.jpg"
 

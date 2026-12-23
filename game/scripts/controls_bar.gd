@@ -80,14 +80,20 @@ func _add_row(keys: Dictionary[String, Key], who: String) -> void:
 		if keys.is_empty():
 			row.add_child(PadGlyph.new(action))
 		else:
-			var cap := PanelContainer.new()
-			cap.add_theme_stylebox_override("panel", _box(Color("fff6e6"), 8, 9.0, 1.0))
-			cap.add_child(_text(_key_name(action, keys), Color("2b2050")))
-			row.add_child(cap)
+			row.add_child(key_cap(action, keys))
 		row.add_child(_text((move[1] as String) + "  ", Color.WHITE))
 
 
-func _key_name(action: String, keys: Dictionary[String, Key]) -> String:
+## One key of the keyboard, drawn as a key.
+static func key_cap(action: String, keys: Dictionary[String, Key]) -> PanelContainer:
+	var cap := PanelContainer.new()
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cap.add_theme_stylebox_override("panel", _box(Color("fff6e6"), 8, 9.0, 1.0))
+	cap.add_child(_text(_key_name(action, keys), Color("2b2050")))
+	return cap
+
+
+static func _key_name(action: String, keys: Dictionary[String, Key]) -> String:
 	if action == MOVE:
 		return "WASD" if keys == PlayerInput.KEYS_P0 else "Arrows"
 	if action == "pause":
@@ -96,7 +102,7 @@ func _key_name(action: String, keys: Dictionary[String, Key]) -> String:
 	return {"Comma": ",", "Period": ".", "Slash": "/"}.get(key, key)
 
 
-func _text(text: String, color: Color) -> Label:
+static func _text(text: String, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 18)
@@ -104,7 +110,7 @@ func _text(text: String, color: Color) -> Label:
 	return label
 
 
-func _box(color: Color, corner: int, side: float, top: float) -> StyleBoxFlat:
+static func _box(color: Color, corner: int, side: float, top: float) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(corner)

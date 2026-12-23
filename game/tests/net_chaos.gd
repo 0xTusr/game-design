@@ -68,12 +68,14 @@ func _physics_process(delta: float) -> void:
 	elif Net.mode == Net.Mode.CLIENT and Net.is_online_ready() and Net.players.has(multiplayer.get_unique_id()):
 		world.set_test_move(move)
 		world.send_action(action)
+		if _dice.randf() < 0.3:
+			world.send_answer(_dice.randf())
 		if _role == "nasty":
 			_send_rubbish(world)
 
 
 func _send_rubbish(world: NetWorld) -> void:
-	match _dice.randi() % 9:
+	match _dice.randi() % 10:
 		0:
 			Net._rpc_move.rpc_id(1, world.tag, 9000000000000, -9000000000000)
 		1:
@@ -82,6 +84,10 @@ func _send_rubbish(world: NetWorld) -> void:
 			Net.rpc_id(1, "_rpc_action", world.tag, "x".repeat(4000))
 		3:
 			Net._rpc_action.rpc_id(1, world.tag, 12345)
+			Net._rpc_action.rpc_id(1, world.tag, -5)
+		9:
+			for press: int in 60:
+				world.send_answer(0.6)
 		4:
 			for press: int in 60:
 				world.send_action("shove")

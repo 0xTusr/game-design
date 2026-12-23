@@ -94,6 +94,11 @@ func _host() -> void:
 		var game := get_tree().current_scene as Minigame
 		if game == null:
 			return
+		if file == _games[0]:  # the real way in: everybody presses Ready
+			_check(game.phase == Minigame.Phase.GUIDE, "the how-to-play screen is there")
+			await get_tree().create_timer(0.8).timeout
+			game.alien_of(Net.local_seat()).queue_action("jump")
+			_check(await _wait_until(func() -> bool: return game.phase == Minigame.Phase.PLAYING, 12.0), "everybody ready, %s goes live" % file)
 		game.skip_intro()
 		await get_tree().create_timer(1.5).timeout
 		game._to_lobby()
@@ -103,7 +108,7 @@ func _host() -> void:
 
 ## Everybody stands on the first pad until the countdown is over, as people do.
 func _walk_onto_pad(lobby: Lobby, game: int) -> void:
-	lobby.show_offer(PackedInt32Array([game, (game + 1) % 17, (game + 2) % 17, 17]))
+	lobby.show_offer(PackedInt32Array([game, (game + 1) % Lobby.GAME_PATHS.size(), (game + 2) % Lobby.GAME_PATHS.size(), Lobby.GAME_PATHS.size()]))
 	lobby._countdown_left = -1.0
 	for alien: Alien in lobby.get_aliens():
 		alien.global_position = Lobby.PAD_SPOTS[0] + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
@@ -118,5 +123,9 @@ func _friend() -> void:
 	_check(await _wait_until(_in_lobby), "in the lobby")
 	for file: String in _games:
 		_check(await _wait_until(_in_game.bind(file)), "%s starts here too" % file)
+		if file == _games[0]:
+			_check(await _wait_until(func() -> bool: return (get_tree().current_scene as Minigame)._guide != null, 5.0), "the how-to-play screen is here too")
+			await get_tree().create_timer(1.0).timeout
+			(get_tree().current_scene as Minigame).net_world.send_action("jump")
 		_check(await _wait_until(_in_lobby), "%s: back in the lobby" % file)
 	await _wait_until(func() -> bool: return Net.mode == Net.Mode.LOCAL, 6.0)

@@ -10,7 +10,7 @@ Design steps (1 to 7) are cheap to change; everything after Step 8 costs code.
 | 2 | Core economy and board rules | `design/02-economy-and-board-rules.md` | Draft saved, not locked |
 | 3 | Turn flow and match structure | `design/03-turn-and-match-flow.md` | Not started |
 | 4 | Items and sabotage | `design/04-items-and-sabotage.md` | Not started |
-| 5 | Minigames (format, categories, first 3) | `design/05-minigames.md` | **17 built** (2026-12-22), each for 2 to 8 players. Rules are proposals until playtested |
+| 5 | Minigames (format, categories, first 3) | `design/05-minigames.md` | **22 built** (2026-12-23), each for 2 to 8 players. Rules are proposals until playtested |
 | 6 | Board worlds, then the first board tile by tile | `design/06-board-maps.md` | Seven worlds proposed (2026-12-22), not locked. Tile by tile waits for Step 2 |
 | 7 | Characters, art and audio direction | `design/07-art-and-audio.md` | In progress: four animated aliens and four themed maps are in the game (2026-12-22). Open: mood, hats or costumes, sound |
 | 8 | Technical design (netcode, engine version, project layout) | `design/08-technical-design.md` | Locked (2026-12-20). Up to 8 players since 0.3.0 |
