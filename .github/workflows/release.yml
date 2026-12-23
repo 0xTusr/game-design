@@ -1,0 +1,69 @@
+# A version tag (v0.3.0) arrives -> run the smoke test, build the Windows game, put the zip on a release.
+# Start it with `sh tools/publish.sh`, never by hand-made tags: the tag must match config/version.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+env:
+  GODOT_VERSION: 4.7.2
+jobs:
+  windows-zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must match the version in the game
+        run: |
+          VERSION="$(sed -n 's/^config\/version="\([^"]*\)".*/\1/p' game/project.godot)"
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME, but the game says $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-windows
+      - name: Get Godot and its Windows template (official release, checksums checked)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot "$RUNNER_TEMP/dl" && cd "$RUNNER_TEMP/dl"
+          FROM="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION-stable"
+          EDITOR_ZIP="Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
+          TEMPLATES="Godot_v$GODOT_VERSION-stable_export_templates.tpz"
+          curl -fsSL --retry 3 -O "$FROM/$EDITOR_ZIP" -O "$FROM/$TEMPLATES"
+          cat > sums <<EOF
+          9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  $EDITOR_ZIP
+          ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  $TEMPLATES
+          EOF
+          sha512sum -c sums
+          unzip -q "$EDITOR_ZIP" && mv "Godot_v$GODOT_VERSION-stable_linux.x86_64" ~/godot/godot && chmod +x ~/godot/godot
+          unzip -qj "$TEMPLATES" templates/windows_release_x86_64.exe -d ~/godot
+      - name: Import the project
+        run: ~/godot/godot --headless --path game --import > import.log 2>&1 || { tail -40 import.log; exit 1; }
+      - name: Smoke test (six parts)
+        timeout-minutes: 10
+        run: GODOT="$HOME/godot/godot" sh game/tests/run_smoke.sh
+      - name: Build and zip
+        run: |
+          # The preset points at the founder's drive D; here the template is somewhere else.
+          sed -i "s#^custom_template/release=.*#custom_template/release=\"$HOME/godot/windows_release_x86_64.exe\"#; s#^custom_template/debug=.*#custom_template/debug=\"\"#" game/export_presets.cfg
+          OUT="$RUNNER_TEMP/out/ProjectParty"
+          mkdir -p "$OUT"
+          cp tools/build/READ-ME-FIRST.txt "$OUT/"
+          ~/godot/godot --headless --path game --script "$PWD/tools/build/licences.gd" -- "$OUT/LICENCES.txt"
+          ~/godot/godot --headless --path game --export-release Windows "$OUT/ProjectParty.exe" > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          if grep -E "SCRIPT ERROR|Parse Error|export.*failed" build.log; then exit 1; fi
+          [ "$(stat -c %s "$OUT/ProjectParty.exe")" -gt 120000000 ] || { echo "The game file is too small"; exit 1; }
+          [ -s "$OUT/LICENCES.txt" ]
+          cd "$RUNNER_TEMP/out" && zip -qr "$GITHUB_WORKSPACE/ProjectParty-$VERSION.zip" ProjectParty
+          ls -la "$OUT" "$GITHUB_WORKSPACE/ProjectParty-$VERSION.zip"
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="docs/releases/$VERSION.md"
+          [ -f "$NOTES" ] || { echo "Version $VERSION" > notes.md; NOTES=notes.md; }
+          gh release create "$GITHUB_REF_NAME" "ProjectParty-$VERSION.zip" --verify-tag --title "Project Party $VERSION" --notes-file "$NOTES"
