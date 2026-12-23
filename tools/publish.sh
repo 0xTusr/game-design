@@ -15,3 +15,4 @@ git rev-parse "v$VERSION" > /dev/null 2>&1 || git tag -a "v$VERSION" -m "Version
 [ "$(git rev-parse "v$VERSION^{commit}")" = "$(git rev-parse HEAD)" ] || { echo "The tag v$VERSION sits on an older commit. Look at that first."; exit 1; }
 git push origin main "v$VERSION"
 echo "Sent. Follow the build: $(git remote get-url origin | sed 's/\.git$//')/actions"
+echo "NOT FINISHED YET: when the release is on GitHub, put the same version on the website: sh tools/web.sh deploy"
