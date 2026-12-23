@@ -215,7 +215,7 @@ Everybody putts **at the same moment**, and there is only one putt per hole. You
 
 ### Big Catch (a friend's "fishing or timing bar" idea)
 
-A bar with a moving marker and a lit zone: press the action button when they meet.
+A bar with a moving marker and a lit zone: press the action button when they meet (noted twice by the founder, so this bar is the heart of the game).
 
 - **Place:** everybody sits on the edge of the bathtub or a pillow boat with a magnet rod, all fishing in the same water, so you can see what the others are after.
 - **How it plays:** press to cast; a shadow swims up; the bar appears over your own head. Hit the lit zone three times in a row to land the catch. Each hit makes the zone smaller and the marker faster, a miss lets the line slip one step back.
@@ -229,7 +229,7 @@ A bar with a moving marker and a lit zone: press the action button when they mee
 The toys are alive, but only while the child is asleep. The theme is ours (a sleepy child and a night light), no doll, no soldiers, no guards.
 
 - **Place:** a long bedroom at night. Start in the toy box, finish at the cookie jar on the far side.
-- **How it plays:** while the child snores you may run. The snoring stutters, then the child sits up and the lamp sweeps the room. Whoever still moves in the light is caught and is dragged back to the last pillow line (proposal: not out for good, because sitting and watching is on our "we hate this" list).
+- **How it plays:** while the child snores you may run. The snoring stutters, then the child sits up and the lamp sweeps the room. Whoever still moves in the light is caught. The founder's note says: then you are **out**. Proposal: the first time you are dragged back to the last pillow line, the second time you are out and become a ghost who can blow at the others, because sitting and watching is on our "we hate this" list.
 - **What counts as moving:** any speed above a small limit, so stopping takes skill: carpet stops you at once, the polished floor makes you slide on, and a jump at the wrong moment is a disaster.
 - **Trouble you make:** a shove just before the light moves somebody else. That is the whole joke of the game.
 - **Hide:** behind big toys you may keep moving in the light, but the way round them is longer, and there is room for one.

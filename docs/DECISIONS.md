@@ -52,3 +52,4 @@ Locked decisions only. Newest at the bottom.
 | 2026-12-22 | 5 | Never build a minigame that is close to one we have. Check the list first | Founder |
 | 2026-12-22 | all | Every new version is published on GitHub, with the zip as a release. Private repository to begin with | Founder asked for GitHub; **private is Claude's choice**, easy to change later, hard to undo the other way round |
 | 2026-12-22 | 5 | A how-to-play screen before every minigame: a clip, the goal, the controls, everybody presses Ready | Founder: people should know what to expect |
+| 2026-12-22 | all | The GitHub repository is public, and GitHub itself tests every version and builds its zip | Founder: "Can you make the repo public please" |
