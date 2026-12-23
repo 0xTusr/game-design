@@ -45,9 +45,10 @@ Above that, rooms stop until the next day (the page and solo play keep working).
 
 1. `.\web login`: a Cloudflare page opens in the browser. Sign in and allow it.
 2. `.\web deploy`: builds, uploads, then tests the real website. If Cloudflare asks for a `workers.dev` name, pick one.
-3. Optional, a nicer address: Cloudflare dashboard, Workers & Pages, `party-invaders`, Settings, Domains & Routes, Add, Custom domain,
-   for example a `party.` address in front of a domain you already have there. The existing site is not touched. Later deploys then need
-   `WEBSITE=https://party...` in front, so the test looks at that address.
+3. Optional, your own address: write it in `web/domain.txt` (one line, like `party.example.com`; the domain has to be in the same
+   Cloudflare account, the file is not put on GitHub) and deploy again. The site already on that domain is not touched.
+
+Done on 2026-12-23, with an own address.
 
 ## Later, if wanted
 

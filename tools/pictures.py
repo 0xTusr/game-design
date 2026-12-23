@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 
 folder = Path(__file__).parent.parent / "web" / "pictures"
-for name, pattern, across in [("sheet-games", "game-*.jpg", 4), ("sheet-online", "online-*.jpg", 3)]:
+for name, pattern, across in [("sheet-games", "game-*.jpg", 4), ("sheet-online", "online-*.jpg", 3), ("sheet-live", "live-*.jpg", 3)]:
     files = sorted(folder.glob(pattern))
     if not files:
         continue

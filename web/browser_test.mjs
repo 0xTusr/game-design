@@ -1,7 +1,7 @@
 // Plays the browser version in a real Chrome without a window, with real clicks and keys. About two and a half minutes.
 //   node web/browser_test.mjs [http://localhost:8787] [online|games|page]    (start it with: sh tools/web.sh serve)
 // Pictures of everything end up in web/pictures/: look at them before a release.
-// Against the real website (https://...) only the page and the start of the game are checked: options work on this PC only.
+// Against the real website (https://...): the page, the start of the game, and a host with a friend in one room. The rest works on this PC only.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,6 +53,7 @@ class Tab {
 	static async open(url, phone = false) {
 		const tab = new Tab();
 		tab.troubles = [];
+		tab.orders = []; // what the room server told this page
 		tab.context = (await send("Target.createBrowserContext")).browserContextId; // its own cookies and storage, like another PC
 		tab.target = (await send("Target.createTarget", { url: "about:blank", browserContextId: tab.context })).targetId;
 		tab.session = (await send("Target.attachToTarget", { targetId: tab.target, flatten: true })).sessionId;
@@ -60,6 +61,8 @@ class Tab {
 		for (const part of ["Page", "Runtime", "Log", "Network"]) await tab.do(`${part}.enable`);
 		await tab.do("Emulation.setDeviceMetricsOverride", { width: phone ? 375 : 1280, height: phone ? 812 : 720, deviceScaleFactor: 1, mobile: phone });
 		if (phone) await tab.do("Emulation.setTouchEmulationEnabled", { enabled: true });
+		// A controller in somebody's hands at this PC would play along and press buttons in the test.
+		await tab.do("Page.addScriptToEvaluateOnNewDocument", { source: `navigator.getGamepads = () => []; addEventListener("gamepadconnected", (e) => e.stopImmediatePropagation(), true);` });
 		await tab.do("Page.navigate", { url });
 		return tab;
 	}
@@ -67,6 +70,7 @@ class Tab {
 	heard({ method, params }) {
 		if (method === "Runtime.exceptionThrown") this.troubles.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
 		if (method === "Runtime.consoleAPICalled" && ["error", "assert"].includes(params.type)) this.troubles.push(params.args.map((a) => a.value ?? a.description).join(" "));
+		if (method === "Network.webSocketFrameReceived" && params.response.opcode === 1) try { this.orders.push(JSON.parse(params.response.payloadData)); } catch {}
 		if (method === "Log.entryAdded" && params.entry.level === "error") this.troubles.push(`${params.entry.text} ${params.entry.url || ""}`);
 	}
 	async run(code) {
@@ -146,7 +150,23 @@ async function live() { // the real website: does the game start there at all?
 	for (let i = 0; i < 90 && !started; i++) { await sleep(500); started = await tab.run(`document.getElementById("wait")?.hidden === true`); }
 	check(started, "the game loads and starts");
 	await sleep(3000);
-	await tab.picture("live-menu");
+	await tab.picture("live-1-menu");
+	// No report from the game here, so we click where the buttons are and listen to what the room server says.
+	const click = async (x, y) => { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.do("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(80); } };
+	const heard = async (who, t) => { for (let i = 0; i < 80; i++) { const o = who.orders.find((o) => o.t === t); if (o) return o; await sleep(500); } return null; };
+	await click(330, 464); // Play online with friends
+	await sleep(1500);
+	await click(330, 329); // Host
+	const room = await heard(tab, "open");
+	if (check(room, `a real room opens (${room?.code})`)) {
+		const friend = await Tab.open(`${SITE}/play/?room=${room.code}`);
+		check(await heard(friend, "in") && await heard(tab, "join"), "a friend with the link comes in");
+		await sleep(12000); // longer than the host waits for the password check
+		check(!tab.orders.some((o) => o.t === "gone") && !friend.orders.some((o) => o.t === "no" || o.t === "over") && await friend.run("window.partyOnline === true"), "and stays");
+		await tab.picture("live-2-host"); await friend.picture("live-3-friend");
+		friend.fine("live friend");
+		await friend.close();
+	}
 	tab.fine("live game");
 	await tab.close();
 }

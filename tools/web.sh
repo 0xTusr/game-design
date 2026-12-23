@@ -39,6 +39,11 @@ check() {
 
 live() { # rooms, page and the start of the game, on the real thing
 	[ -n "$1" ] || { echo "Which address? sh tools/web.sh live https://..."; exit 1; }
+	for TRY in $(seq 1 60); do  # a new address needs a moment before it works
+		[ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$1/")" = 200 ] && break
+		[ "$TRY" = 1 ] && echo "Waiting until $1 answers..."
+		sleep 3
+	done
 	node "$ROOT/web/test.mjs" "$(echo "$1" | sed 's/^http/ws/; s#/$##')"
 	node "$ROOT/web/browser_test.mjs" "$1"
 }
@@ -50,7 +55,10 @@ deploy() {
 	build
 	cd "$ROOT/web"
 	rm -f deploy.log
-	WRANGLER_OUTPUT_FILE_PATH="$ROOT/web/deploy.log" $RUN deploy  # on screen, because the first time it may ask something
+	# Your own address, like party.example.com, stands in web/domain.txt (not on GitHub). Without it: only workers.dev.
+	NAME="$(tr -d ' \r\n' < domain.txt 2>/dev/null || true)"
+	[ -z "$NAME" ] || { DOMAIN="--domain $NAME"; WEBSITE="https://$NAME"; }
+	WRANGLER_OUTPUT_FILE_PATH="$ROOT/web/deploy.log" $RUN deploy $DOMAIN  # on screen, because the first time it may ask something
 	URL="${WEBSITE:-$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)}"
 	sleep 5
 	live "$URL"
