@@ -44,6 +44,7 @@ func _run() -> void:
 		_test_ranking()
 		_test_colors()
 		_test_guard()
+		_test_web_pace()
 		await _test_invite()
 		_test_cpu_level()
 		await _test_lobby()
@@ -110,6 +111,35 @@ func _test_guard() -> void:
 	Guard.judge(85, 50)
 	_check(Guard._stopping, "guard: a hot card stops the game")
 	Look.quality = 1
+
+
+## The browser version finds the finest picture a PC can hold (WebPace).
+func _test_web_pace() -> void:
+	WebPace.reset()
+	_check(WebPace.guess("ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU Direct3D11)") == 4 and WebPace.guess("Apple M2") == 4, "web pace: a strong card starts with the finest picture")
+	_check(WebPace.guess("ANGLE (Intel, Intel(R) UHD Graphics Direct3D11)") == 2 and WebPace.guess("ANGLE (Google, SwiftShader)") == 0, "web pace: a weak one starts lower, none at the bottom")
+	var level: int = 4
+	level = WebPace.weigh(level, 59.0, 0.3)
+	_check(level == 4, "web pace: one bad stretch changes nothing")
+	level = WebPace.weigh(level, 59.0, 0.3)
+	_check(level == 3, "web pace: two in a row go one level down")
+	for stretch: int in 30:
+		level = WebPace.weigh(level, 60.0, 0.0)
+	_check(level == 3, "web pace: it never goes back to what did not hold")
+	WebPace.reset()
+	level = 2
+	for stretch: int in 8:
+		level = WebPace.weigh(level, 60.0, 0.0)
+	_check(level == 3, "web pace: a quiet while goes one level up")
+	WebPace.reset()
+	level = 4
+	for stretch: int in 4:
+		level = WebPace.weigh(level, 30.0, 1.0)
+	_check(level == 4 and not WebPace.is_bad(30.0, 0.0), "web pace: a slow screen is not a slow PC")
+	Options.picture = Options.Picture.SHARP
+	_check(WebPace.weigh(4, 20.0, 1.0) == 4 and WebPace.weigh(4, 20.0, 1.0) == 4, "web pace: the player's own choice stays")
+	Options.picture = Options.Picture.AUTO
+	WebPace.reset()
 
 
 func _test_colors() -> void:
@@ -1520,7 +1550,10 @@ func _test_memory_maze() -> void:
 	walker.velocity = Vector3.ZERO
 	await _frames(40)
 	_check(walker.global_position.y > -0.1 and game._lit[game._index_of(path[2] as Vector2i)] > 0.0, "maze: a right tile holds and glows")
-	walker.global_position = game.middle_of(game._wrong_tile(path, 2)) + Vector3(0.0, 0.1, 0.0)
+	var from: int = 2  # in some mazes every tile next to this one is a right one
+	while game._wrong_tile(path, from) == path[from]:
+		from += 1
+	walker.global_position = game.middle_of(game._wrong_tile(path, from)) + Vector3(0.0, 0.1, 0.0)
 	await _frames(75)
 	_check((game._falls[0] as int) == 1 and walker.global_position.x < -game.half_x(), "maze: a wrong one drops you back to the start")
 	walker.global_position = Vector3(game.half_x() + 1.0, 0.1, 0.0)

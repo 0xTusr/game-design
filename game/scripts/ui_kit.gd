@@ -55,6 +55,12 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 		[func() -> String: return "How to play: " + ("Show" if Options.guide else "Skip"),
 			func() -> void: Options.guide = not Options.guide],
 	]
+	if OS.has_feature("web"):
+		choices.append([func() -> String: return "Picture: " + Options.PICTURE_NAMES[Options.picture],
+			func() -> void:
+				Options.picture = ((Options.picture + 1) % 3) as Options.Picture
+				WebPace.follow_setting()
+				Look.apply_quality(grid.get_viewport())])
 	for choice: Array in choices:
 		var name_of: Callable = choice[0]
 		var step: Callable = choice[1]

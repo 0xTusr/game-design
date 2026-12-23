@@ -2,6 +2,7 @@
 # The website: download page, browser game and room server together.
 #   sh tools/web.sh build     makes web/dist
 #   sh tools/web.sh serve     runs it on this PC: http://localhost:8787
+#   sh tools/web.sh shaders   after a change to a look or a map: writes down what the graphics card has to build (serve must run)
 #   sh tools/web.sh deploy    builds, puts it online and tests the real website (once before: sh tools/web.sh login)
 #   sh tools/web.sh live https://...   only tests the real website
 set -e
@@ -22,8 +23,7 @@ build() {
 	for FILE in index.html index.js index.wasm index.pck; do
 		[ -s "$OUT/play/$FILE" ] || { echo "FAILED: no $FILE, see web/build.log"; exit 1; }
 	done
-	gzip -9 -n -c "$OUT/play/index.wasm" > "$OUT/play/engine.bin"  # unpacked again in game/web/shell.html
-	rm "$OUT/play/index.wasm" "$OUT/play/index.png" 2>/dev/null || true
+	node "$ROOT/web/pack.mjs" "$OUT/play"  # names that never change content, packed small
 	# Swap in the finished files. Never empties dist: a running `serve` loses its way then.
 	(cd "$ROOT/web/dist" && find . -type f) | while read -r FILE; do [ -e "$OUT/$FILE" ] || rm "$ROOT/web/dist/$FILE"; done
 	cp -r "$OUT/." "$ROOT/web/dist/"
@@ -68,8 +68,9 @@ deploy() {
 case "$1" in
 	build) build ;;
 	serve) cd "$ROOT/web" && exec $RUN dev --port "${PORT:-8787}" --ip 127.0.0.1 ;;
+	shaders) node "$ROOT/web/shaders.mjs" "http://localhost:${PORT:-8787}" "$2" && build ;;
 	login) $RUN login ;;
 	deploy) deploy ;;
 	live) live "$2" ;;
-	*) sed -n '2,6p' "$0"; exit 1 ;;
+	*) sed -n '2,7p' "$0"; exit 1 ;;
 esac

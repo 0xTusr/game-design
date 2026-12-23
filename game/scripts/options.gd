@@ -29,6 +29,12 @@ static var cpus: int = 3
 ## The minigames switched OFF for the party mix, by file name. So a new game is on by itself.
 static var skipped: PackedStringArray = []
 
+## Only in the browser: how fine the picture is. AUTO finds out by itself (WebPace) and remembers it in web_level.
+enum Picture { AUTO, SHARP, FAST }
+const PICTURE_NAMES: PackedStringArray = ["Automatic", "Sharpest", "Fastest"]
+static var picture: Picture = Picture.AUTO
+static var web_level: int = -1
+
 ## Tests switch this off, so they never touch the settings of whoever plays on this PC.
 static var use_file: bool = true
 
@@ -51,6 +57,8 @@ static func load_once() -> void:
 		cpu_level = clampi(file.get_value("play", "cpu_level", cpu_level) as int, 0, 2)
 		set_players(file.get_value("play", "people", people) as int, file.get_value("play", "cpus", cpus) as int)
 		skipped = file.get_value("play", "skipped", skipped)
+		picture = clampi(file.get_value("web", "picture", picture) as int, 0, 2) as Picture
+		web_level = clampi(file.get_value("web", "level", web_level) as int, -1, Look.WEB_LEVELS.size() - 1)
 		host_password = file.get_value("online", "host_password", host_password)
 		friend_address = file.get_value("online", "friend_address", friend_address)
 		open_door = file.get_value("online", "open_door", open_door)
@@ -89,6 +97,9 @@ static func save() -> void:
 	file.set_value("play", "people", people)
 	file.set_value("play", "cpus", cpus)
 	file.set_value("play", "skipped", skipped)
+	if OS.has_feature("web"):
+		file.set_value("web", "picture", picture)
+		file.set_value("web", "level", web_level)
 	file.set_value("online", "host_password", host_password)
 	file.set_value("online", "friend_address", friend_address)
 	file.set_value("online", "open_door", open_door)

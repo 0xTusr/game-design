@@ -49,3 +49,4 @@ Not downloaded: KayKit Block Bits (not on the author's GitHub; the itch.io page 
 | Cloudflare Pages | NOT CHOSEN | Cannot hold a Durable Object by itself; Cloudflare advises Workers for new projects |
 | Godot web export templates 4.7.2 (no threads) | **INSTALLED** at `D:\tools\godot-4.7.2\templates` | Without threads the page needs no special headers |
 | `web/browser_test.mjs` | OURS, working | Drives the installed Chrome directly, nothing extra to install |
+| `web/measure.mjs`, `web/soak.mjs`, `web/firefox.mjs`, `web/shaders.mjs` | OURS, working | Speed, every game to its end, Firefox, and the shader list. See `knowledge/web-performance.md` |

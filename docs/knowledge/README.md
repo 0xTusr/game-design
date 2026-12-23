@@ -14,6 +14,7 @@ What we have learned about building this game, as small linked notes. Written by
 | Touching online play: snapshots, prediction, latency | [Netcode for 2 to 8 friends, host authoritative](netcode.md) | netcode, enet, rpc, interpolation, prediction | 2026-12-23 |
 | Designing or balancing a minigame, or planning a playtest | [Party minigame design, lessons and checklist](party-design.md) | party, minigames, onboarding, pacing, comeback, elimination, playtesting | 2026-12-22 |
 | Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-22 |
+| Touching the browser version: loading, caching, stutter, resolution, frame rate | [Fast and sharp in the browser](web-performance.md) | web, webgl, shaders, caching, loading, performance, cloudflare | 2026-12-23 |
 | Designing or animating a character | [Research: characters, animation and the cartoon look](../research/characters-animation-rendering.md) | characters, animation, style | 2026-12-22 |
 | Choosing fonts, sounds or free asset packs | [Research: first quality pass and free asset packs](../research/quality-and-assets.md) | assets, licences, rendering | 2026-12-22 |
 
@@ -27,6 +28,7 @@ graph LR
   netcode
   party-design
   toy-sculpting
+  web-performance
   characters-research
   quality-research
   characters-research --- game-feel
@@ -46,8 +48,12 @@ graph LR
   godot-engineering --- map-building
   godot-engineering --- netcode
   godot-engineering --- party-design
+  godot-engineering --- web-performance
   godot-rendering --- map-building
   godot-rendering --- netcode
   godot-rendering --- quality-research
+  godot-rendering --- web-performance
   map-building --- toy-sculpting
+  map-building --- web-performance
+  netcode --- web-performance
 ```

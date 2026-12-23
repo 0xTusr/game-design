@@ -1,123 +1,18 @@
 // Plays the browser version in a real Chrome without a window, with real clicks and keys. About two and a half minutes.
-//   node web/browser_test.mjs [http://localhost:8787] [online|games|page]    (start it with: sh tools/web.sh serve)
+//   node web/browser_test.mjs [http://localhost:8787] [online|games|page|lazy]    (start it with: sh tools/web.sh serve)
 // Pictures of everything end up in web/pictures/: look at them before a release.
 // Against the real website (https://...): the page, the start of the game, and a host with a friend in one room. The rest works on this PC only.
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync, readdirSync, rmSync } from "node:fs";
+import { PICTURES, Tab, check, finish, score, sleep } from "./chrome.mjs";
 
 const SITE = (process.argv[2] || "http://localhost:8787").replace(/\/$/, "");
 const ONLY = process.argv[3] || "";
 const HERE = /\/\/(localhost|127\.0\.0\.1)/.test(SITE);
-const CHROME = process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe",
-	"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome"].find(existsSync);
-const PICTURES = fileURLToPath(new URL("./pictures/", import.meta.url));
 // The list of the game itself, so a new minigame is tested without changing anything here.
 const LOBBY = readFileSync(new URL("../game/scripts/lobby.gd", import.meta.url), "utf8");
 const NAMES = [...LOBBY.split("GAME_PATHS")[1].split("]")[0].matchAll(/minigames\/(\w+)\.tscn/g)].map((m) => m[1]);
 const GAMES = NAMES.length;
 const [PLAYING, GUIDE] = [1, 3]; // Minigame.Phase
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let failures = 0, passed = 0;
-const check = (ok, what) => { console.log(ok ? "PASS " : "FAIL ", what); ok ? passed++ : failures++; return ok; };
-mkdirSync(PICTURES, { recursive: true });
-
-const home = mkdtempSync(join(tmpdir(), "party-chrome-"));
-const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${home}`, "--no-first-run", "--mute-audio",
-	"--window-size=1280,720", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-	"--disable-backgrounding-occluded-windows", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-const stop = setTimeout(() => { console.log("FAIL  it took longer than six minutes"); finish(1); }, 360000);
-function finish(code) { clearTimeout(stop); chrome.kill(); setTimeout(() => { try { rmSync(home, { recursive: true, force: true }); } catch {} process.exit(code); }, 800); }
-
-const address = await new Promise((done) => {
-	let said = "";
-	chrome.stderr.on("data", (part) => { said += part; const hit = said.match(/ws:\/\/\S+/); if (hit) done(hit[0]); });
-});
-const wire = new WebSocket(address);
-await new Promise((r) => (wire.onopen = r));
-const waiting = new Map(), tabs = new Map();
-let last = 0;
-wire.onmessage = ({ data }) => {
-	const m = JSON.parse(data);
-	if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } else tabs.get(m.sessionId)?.heard(m);
-};
-const send = (method, params = {}, sessionId) => new Promise((done, bad) => {
-	waiting.set(++last, (m) => (m.error ? bad(new Error(`${method}: ${m.error.message}`)) : done(m.result)));
-	wire.send(JSON.stringify({ id: last, method, params, sessionId }));
-});
-
-const KEYS = { w: ["KeyW", 87], a: ["KeyA", 65], s: ["KeyS", 83], d: ["KeyD", 68], " ": ["Space", 32], Tab: ["Tab", 9] };
-class Tab {
-	static async open(url, phone = false) {
-		const tab = new Tab();
-		tab.troubles = [];
-		tab.orders = []; // what the room server told this page
-		tab.context = (await send("Target.createBrowserContext")).browserContextId; // its own cookies and storage, like another PC
-		tab.target = (await send("Target.createTarget", { url: "about:blank", browserContextId: tab.context })).targetId;
-		tab.session = (await send("Target.attachToTarget", { targetId: tab.target, flatten: true })).sessionId;
-		tabs.set(tab.session, tab);
-		for (const part of ["Page", "Runtime", "Log", "Network"]) await tab.do(`${part}.enable`);
-		await tab.do("Emulation.setDeviceMetricsOverride", { width: phone ? 375 : 1280, height: phone ? 812 : 720, deviceScaleFactor: 1, mobile: phone });
-		if (phone) await tab.do("Emulation.setTouchEmulationEnabled", { enabled: true });
-		// A controller in somebody's hands at this PC would play along and press buttons in the test.
-		await tab.do("Page.addScriptToEvaluateOnNewDocument", { source: `navigator.getGamepads = () => []; addEventListener("gamepadconnected", (e) => e.stopImmediatePropagation(), true);` });
-		await tab.do("Page.navigate", { url });
-		return tab;
-	}
-	do(method, params) { return send(method, params, this.session); }
-	heard({ method, params }) {
-		if (method === "Runtime.exceptionThrown") this.troubles.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
-		if (method === "Runtime.consoleAPICalled" && ["error", "assert"].includes(params.type)) this.troubles.push(params.args.map((a) => a.value ?? a.description).join(" "));
-		if (method === "Network.webSocketFrameReceived" && params.response.opcode === 1) try { this.orders.push(JSON.parse(params.response.payloadData)); } catch {}
-		if (method === "Log.entryAdded" && params.entry.level === "error") this.troubles.push(`${params.entry.text} ${params.entry.url || ""}`);
-	}
-	async run(code) {
-		const answer = await this.do("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true });
-		if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception?.description || answer.exceptionDetails.text);
-		return answer.result.value;
-	}
-	async state() { return (await this.run("window.party")) || { scene: "", texts: [], aliens: {} }; }
-	async until(test, seconds = 15) {
-		for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(100)) { const s = await this.state(); if (test(s)) return s; }
-		return null;
-	}
-	says(state, text) { return state.texts.find(([t]) => t && t.includes(text)); }
-	see(text, seconds) { return this.until((s) => this.says(s, text), seconds); }
-	async click(text) {
-		const state = await this.until((s) => s.texts.some(([t, , , button]) => button && t.includes(text)));
-		if (!state) throw new Error(`no button "${text}" in ${JSON.stringify((await this.state()).texts.map((t) => t[0]))}`);
-		const [, x, y] = state.texts.find(([t, , , button]) => button && t.includes(text));
-		const at = { x: (x * 1280) / state.window[0], y: (y * 720) / state.window[1], button: "left", clickCount: 1 };
-		await this.do("Input.dispatchMouseEvent", { ...at, type: "mouseMoved", button: "none" });
-		await sleep(60);
-		await this.do("Input.dispatchMouseEvent", { ...at, type: "mousePressed" });
-		await sleep(80);
-		await this.do("Input.dispatchMouseEvent", { ...at, type: "mouseReleased" });
-	}
-	key(key, down) { const [code, number] = KEYS[key]; return this.do("Input.dispatchKeyEvent", { type: down ? "rawKeyDown" : "keyUp", key, code, windowsVirtualKeyCode: number }); }
-	async press(key, ms = 90) { await this.key(key, true); await sleep(ms); await this.key(key, false); }
-	// Walks our own alien to a place on the floor, like a person: looks where it is, holds the keys that lead there.
-	async walk(x, z, near = 0.7, seconds = 12) {
-		const held = new Set();
-		const hold = async (key, on) => { if (on !== held.has(key)) { on ? held.add(key) : held.delete(key); await this.key(key, on); } };
-		let there = false;
-		for (const end = Date.now() + seconds * 1000; Date.now() < end && !there; await sleep(30)) {
-			const s = await this.state(), me = s.aliens?.[s.seat];
-			if (!me) continue;
-			const [dx, dz] = [x - me[0], z - me[1]];
-			there = Math.hypot(dx, dz) < near;
-			await hold("d", !there && dx > 0.3); await hold("a", !there && dx < -0.3);
-			await hold("s", !there && dz > 0.3); await hold("w", !there && dz < -0.3);
-		}
-		for (const key of [...held]) await hold(key, false);
-		return there;
-	}
-	async picture(name) { writeFileSync(join(PICTURES, `${name}.jpg`), Buffer.from((await this.do("Page.captureScreenshot", { format: "jpeg", quality: 80 })).data, "base64")); }
-	async close() { tabs.delete(this.session); await send("Target.disposeBrowserContext", { browserContextId: this.context }); }
-	fine(who) { check(this.troubles.length === 0, `${who}: no errors in the browser${this.troubles.length ? `: ${[...new Set(this.troubles)].slice(0, 4).join(" | ")}` : ""}`); }
-}
 
 async function page() {
 	const desk = await Tab.open(`${SITE}/`), phone = await Tab.open(`${SITE}/`, true);
@@ -144,11 +39,18 @@ async function page() {
 	}
 }
 
+/** Chrome says "Page Unresponsive" when a click gets no answer for 15 seconds (a phone: 5). So nothing may keep the page busy that long in one go. */
+async function answers(tab) {
+	const longest = await tab.run(`new Promise((done) => { new PerformanceObserver((list) => done(Math.max(...list.getEntries().map((e) => e.duration)))).observe({ type: "longtask", buffered: true }); setTimeout(() => done(0), 500); })`);
+	check(longest < 5000, `the page goes on answering while it loads (longest silence ${(longest / 1000).toFixed(1)} s)`);
+}
+
 async function live() { // the real website: does the game start there at all?
 	const tab = await Tab.open(`${SITE}/play/`);
 	let started = false;
 	for (let i = 0; i < 90 && !started; i++) { await sleep(500); started = await tab.run(`document.getElementById("wait")?.hidden === true`); }
 	check(started, "the game loads and starts");
+	await answers(tab);
 	await sleep(3000);
 	await tab.picture("live-1-menu");
 	// No report from the game here, so we click where the buttons are and listen to what the room server says.
@@ -174,6 +76,7 @@ async function live() { // the real website: does the game start there at all?
 async function online() {
 	const host = await Tab.open(`${SITE}/play/?args=--report`);
 	check(await host.see("Play online", 40), "the menu opens");
+	await answers(host);
 	await host.picture("online-1-menu");
 	await host.click("Play online");
 	await host.click("Host");
@@ -209,6 +112,7 @@ async function online() {
 	check(await host.until((s) => s.players === 1, 20), "a friend who closes the tab is gone for the host");
 	friend = await Tab.open(link);
 	check(await friend.until((s) => s.scene === "lobby" && s.players === 2, 40), "the friend comes back with the same link");
+	await ready(host, "host");
 	host.fine("host");
 	await host.close();
 	const alone = await friend.until((s) => s.scene === "menu", 25);
@@ -223,16 +127,24 @@ async function online() {
 	await lost.close();
 }
 
+/** The page builds what the graphics card needs before the game asks (game/web/boot.js). Something new in the look? Then its list is old. */
+async function ready(tab, who) {
+	const shop = await tab.run("({ ...partyShop.count, names: partyShop.missed })");
+	check(shop.known > 0 && shop.missed <= 3, `${who}: the page had the graphics ready (${shop.used} ready, ${shop.late} just in time, ${shop.missed} unknown)${shop.missed > 3 ? `. Run: sh tools/web.sh shaders. ${[...new Set(shop.names)].slice(0, 5).join(" | ")}` : ""}`);
+}
+
 // All games with eight aliens, the heaviest the game gets. One at a time: side by side they slow each other down.
-async function games() {
-	const tab = await Tab.open(`${SITE}/play/?args=--local,--bots=7,--demo,--mix,--report,--hurry`);
+// lazy: nothing is built beforehand, so every shader takes the way of the unexpected one. The pictures must look the same.
+async function games(lazy = false) {
+	const tab = await Tab.open(`${SITE}/play/?args=--local,--bots=7,--demo,--mix,--report,--hurry`, false, { before: lazy ? "window.partyLazy = true" : "" });
+	for (const old of readdirSync(PICTURES)) if (old.startsWith("game-")) rmSync(`${PICTURES}/${old}`);
 	const seen = [], slow = [];
 	let before = await tab.until((s) => s.phase >= 0, 40);
 	while (before && !seen.includes(before.scene)) {
 		const now = await tab.until((s) => s.phase === PLAYING, 20);
 		if (!now) { check(false, `${before.scene} starts`); break; }
 		seen.push(now.scene);
-		await sleep(2000);
+		await sleep(lazy ? 5000 : 2000);
 		const then = await tab.state();
 		const rate = (then.frames - now.frames) / (then.seconds - now.seconds);
 		if (rate < 45) slow.push(`${now.scene} ${rate.toFixed(0)}`);
@@ -243,15 +155,19 @@ async function games() {
 		before = await tab.until((s) => s.phase >= 0 && s.scene !== now.scene, 20);
 	}
 	check(seen.join() === NAMES.join(), `all ${GAMES} games start and run (${seen.length})`);
+	if (lazy) check(await tab.run("partyShop.count.late > 60 && partyShop.missed.length === 0"), "every shader was built at the last moment");
+	if (lazy) { tab.fine("all games, nothing beforehand"); return tab.close(); }
 	check(slow.length === 0, `every game runs at 45 frames a second or more with eight aliens${slow.length ? `; too slow: ${slow.join(", ")}` : ""}`);
+	await ready(tab, "all games");
 	tab.fine("all games");
 	await tab.close();
 }
 
 try {
-	const parts = { page, online, games, live };
+	const parts = { page, online, games, live, lazy: () => games(true) };
 	const wanted = ONLY ? [ONLY] : HERE ? ["page", "online", "games"] : ["page", "live"];
 	for (const part of wanted) await parts[part]();
 } catch (error) { check(false, `the test itself: ${error.message}`); }
+const { failures, passed } = score();
 console.log(failures ? `BROWSER: ${failures} FAILED` : `BROWSER: ALL PASSED (${passed} checks). Look at web/pictures/ too.`);
 finish(failures ? 1 : 0);

@@ -44,13 +44,13 @@ GAMES=trace_race,snack_stack,big_catch,bath_crossing
 if [ -n "$ROOMS" ]; then
 	# The room server speaks TCP: nothing gets lost, but things wait in line (120 ms, uneven, a hiccup of 0.4 s now and then).
 	(python "$PROJECT/tests/tcp_slow.py" 25234 "${ROOMS##*:}" 60 40 1 90 > "$LOGS/storm.txt" 2>&1 & STORM=$!
-	 copy storm-host --role=host --how=linger --friends=1 --port=25134 --games=$GAMES & HOST=$!
+	 copy storm-host --role=host --friends=1 --port=25134 --games=$GAMES & HOST=$!
 	 VIA="--room-server=ws://127.0.0.1:25234 --rooms=$(cygpath -m "$LOGS")"
 	 copy storm-friend --role=friend --port=25134 --games=$GAMES
 	 wait $HOST; kill $STORM 2>/dev/null) &
 else
 	(python "$PROJECT/tests/udp_storm.py" 25234 25134 120 60 6 100 > "$LOGS/storm.txt" 2>&1 & STORM=$!
- copy storm-host --role=host --how=linger --friends=1 --port=25134 --games=$GAMES & HOST=$!
+ copy storm-host --role=host --friends=1 --port=25134 --games=$GAMES & HOST=$!
  copy storm-friend --role=friend --port=25134 --join-port=25234 --games=$GAMES
  wait $HOST; kill $STORM 2>/dev/null) &
 fi

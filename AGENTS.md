@@ -36,7 +36,7 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
 - Re-import after adding scripts or scenes: `godot --headless --path game --import`
 - Solo vs computer: menu button "Play alone vs CPU (1 v 1)", or `play.bat` with `-- --local --bots=1` (up to 7 CPUs). CPU brains live in `bot_think()` of the lobby and each minigame (helper: `scripts/bot.gd`).
 - Online play: `play.bat` opens the menu. Command-line shortcuts after `--`: `--local`, `--host`, `--join=ADDRESS`, `--players=N`.
-- Frame rate: autoload `Perf` caps at 120 or 60 and logs drops to `logs/performance.csv`; F3 shows it. Speed test of a scene: `godot --path game res://scenes/minigames/trace_race.tscn -- --local --bots=3 --bench`
+- Frame rate: autoload `Perf` caps at 120 or 60 (in the browser the page keeps the beat, at most 84) and logs drops to `logs/performance.csv`; F3 shows it. Speed test of a scene: `godot --path game res://scenes/minigames/trace_race.tscn -- --local --bots=3 --bench`
 - **Never run the founder's PC hard.** Autoload `Guard` lowers the frame rate or stops the game when the graphics card gets warm; do not weaken it, and never remove the 120 cap. Run windowed tests and movie renders one at a time.
 - New minigame: a script in `scripts/minigames/`, a scene in `scenes/minigames/`, one line each in `GAME_NAMES`, `GAME_PATHS`, `GAME_COLORS` (`scripts/lobby.gd`), and a test. Games with lives build on `scripts/survival.gd`. The game picker (`scripts/game_picker.gd`) shows it by itself; record its film for the how-to-play screen and its 480 x 270 picture with `sh tools/films/make.sh <file name> pics` (one window, 10 s a game; the smoke test fails without them). **Before designing one, compare it with the table in `docs/design/05-minigames.md`: never build something close to a game we have.**
 - **Every map builds itself for 2 to 8 players**: `by_crowd(two, three, four, eight)` (5 to 7 land in between), `ring_of_spots`, `far_apart`. The crowd test plays all of them.
@@ -45,10 +45,13 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
 - All minigames in a row: `-- --mix`. Game picker right away: `-- --page=games`. Settings live in `scripts/options.gd`, sounds in the `Sfx` autoload, effects in `scripts/fx.gd`.
 - Fullscreen check (fills the screen for 15 s, run it alone): `godot --path game res://tests/fullscreen_check.tscn -- --local --bots=3 --demo`
 - Build for friends: `sh tools/build.sh` (raise `config/version` first). Drive C is nearly full: tools, downloads and builds go to drive D.
-- **Releasing: follow `docs/RELEASING.md`, every time.** `sh tools/check.sh` tests Windows and browser together (about ten minutes, must end `ALL PASSED`).
+- **Releasing: follow `docs/RELEASING.md`, every time.** `sh tools/check.sh` tests Windows and browser together (about fifteen minutes, must end `ALL PASSED`).
 - **Browser version** (`docs/design/09-web-version.md`): `sh tools/web.sh build`, then `serve` (http://localhost:8787, game at `/play/`), `deploy` puts it online.
-  Website: `web/site/`, room server: `web/worker.js`, page round the game: `game/web/shell.html`. Real-Chrome test: `node web/browser_test.mjs` (pictures in `web/pictures/`).
+  Website: `web/site/`, room server: `web/worker.js`, page round the game: `game/web/shell.html` and `boot.js`. Real-Chrome test: `node web/browser_test.mjs` (pictures in `web/pictures/`).
   Anything only for the browser hangs on `Look.simple`, `OS.has_feature("web")` or a `.web` setting: the Windows look never changes.
+- **Changed anything you can see (look, map, shader, effect)? Run `sh tools/web.sh shaders`** (twelve minutes, `serve` must run) and commit
+  `web/shaders.json.br`, or the browser version stutters. Speed: `node web/measure.mjs`, Firefox: `node web/firefox.mjs`, whole evening:
+  `node web/soak.mjs` (half an hour). Why it is built this way: `docs/knowledge/web-performance.md`.
 - New minigame or map: also look at it in the browser, and add it to `web/site/index.html`.
 - **Every new version goes to GitHub and to the website** (founder, 2026-12-22 and 2026-12-23). A version is only finished when `sh tools/web.sh deploy` ended with `Online: https://...`; pushing to GitHub does not update the website. For GitHub: raise `config/version`, write `docs/releases/<version>.md`, test, build, commit, then `sh tools/publish.sh`. GitHub tests it again and puts the zip on a release (`.github/workflows/release.yml`). The repository `0xTusr/game-design` is **public** (founder, 2026-12-22): never commit anything private (names, emails, addresses, keys). GitHub refuses changes to `.github/workflows/` from this PC; the founder pastes those in on the website.
 - CPU levels: `bot.by_level(easy, normal, hard)`. Measure them with `--demo --once --levels=0,2,0,2` (a level per seat, one game, then quit), 20 games or more, seats swapped halfway.

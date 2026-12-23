@@ -21,6 +21,9 @@ body { font: 500 1.05rem/1.5 Fredoka, system-ui, sans-serif; color: #2a1b4a; tou
 #bar i.on { background: var(--c); box-shadow: inset 0 5px 0 #ffffff40; }
 #wait a { color: inherit; font-weight: 600; }
 #wait.problem #bar { display: none; }
+#wait.away { opacity: 0; transition: opacity .3s; pointer-events: none; }
+#soon { position: fixed; left: 50%; bottom: 9vh; translate: -50%; margin: 0; padding: .5em 1.2em; border-radius: 1em; background: #2a1b4ae6; color: #ffe08a; font-size: clamp(1.1rem, 2.6vh, 1.9rem); font-weight: 600; pointer-events: none; }
+#soon::after { content: "..."; }
 [hidden] { display: none !important; }
 </style>
 $GODOT_HEAD_INCLUDE
@@ -34,100 +37,13 @@ $GODOT_HEAD_INCLUDE
 	<p id="small" hidden>This game needs a keyboard or a controller, so a computer works best.</p>
 	<p><a href="../">Back to the start page</a></p>
 </div>
+<p id="soon" role="status" hidden>Setting up the toys</p>
 <noscript>This game needs JavaScript.</noscript>
-<script>
-// A browser (almost) stops calling a page that is not on screen, also behind another window. When you host a room and look at your chat for a
-// moment, the game would stop for everybody. So while playing online (the game sets partyOnline), a small
-// timer keeps it going at a calm pace. Playing alone it simply pauses.
-(() => {
-	const real = window.requestAnimationFrame.bind(window);
-	const waiting = new Map();
-	let next = 1;
-	let drawn = 0; // when the browser itself last asked for a picture
-	const call = (id, now) => {
-		const task = waiting.get(id);
-		if (waiting.delete(id)) task(now);
-	};
-	window.partyOnline = false;
-	window.requestAnimationFrame = (task) => {
-		const id = next++;
-		waiting.set(id, task);
-		real((now) => {
-			drawn = performance.now();
-			call(id, now);
-		});
-		return id;
-	};
-	window.cancelAnimationFrame = (id) => waiting.delete(id);
-	const clock = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" })));
-	clock.onmessage = () => {
-		if (window.partyOnline && performance.now() - drawn > 100) for (const id of [...waiting.keys()]) call(id, performance.now());
-	};
-})();
-</script>
 <script src="$GODOT_URL"></script>
 <script>
-const CONFIG = $GODOT_CONFIG;
-const canvas = document.getElementById("canvas");
-const wait = document.getElementById("wait");
-const note = document.getElementById("note");
-const bar = document.getElementById("bar");
-const COLORS = ["#8d6cc8", "#e79f63", "#ffcc45", "#8fbc92", "#92acd9", "#e26d5f"];
-for (let i = 0; i < 12; i++) bar.append(Object.assign(document.createElement("i"), { style: `--c:${COLORS[i % 6]}` }));
-
-function problem(text) {
-	wait.hidden = false;
-	wait.classList.add("problem");
-	note.textContent = text;
-}
-
-// Cloudflare takes files up to 25 MB and the engine is bigger, so it is stored packed. We unpack it on the way in.
-const realFetch = window.fetch.bind(window);
-window.fetch = async (what, how) => {
-	const url = new URL(typeof what === "string" ? what : what.url, location.href);
-	if (!url.pathname.endsWith("/index.wasm")) return realFetch(what, how);
-	const packed = await realFetch(url.href.replace("index.wasm", "engine.bin"), how);
-	if (!packed.ok) return packed;
-	return new Response(packed.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } });
-};
-
-// Testing on your own PC: /play/?args=--local,--bots=3
-if (["localhost", "127.0.0.1"].includes(location.hostname)) {
-	const args = new URLSearchParams(location.search).get("args");
-	if (args) CONFIG.args = ["--", ...args.split(",")];
-}
-
-if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) document.getElementById("small").hidden = false;
-
-// Keys belong to the game, also after a click next to it.
-addEventListener("pointerdown", () => canvas.focus());
-addEventListener("contextmenu", (event) => event.preventDefault());
-// Fullscreen: Esc opens the game's menu, holding Esc leaves fullscreen (Chrome and Edge; elsewhere Tab opens the menu).
-document.addEventListener("fullscreenchange", () => {
-	if (document.fullscreenElement) navigator.keyboard?.lock?.(["Escape"]).catch(() => {});
-	else navigator.keyboard?.unlock?.();
-});
-canvas.addEventListener("webglcontextlost", () => problem("The graphics card dropped the game. Reload the page to go on."));
-
-const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
-if (missing.length || !window.DecompressionStream) {
-	problem("This browser is too old for the game. A new Chrome, Edge, Firefox or Safari works. " + missing.join(", "));
-} else {
-	new Engine(CONFIG).startGame({
-		onProgress(now, total) {
-			const part = total > 0 ? Math.min(now / total, 1) : 0;
-			[...bar.children].forEach((block, i) => block.classList.toggle("on", i < Math.round(part * 12)));
-			bar.setAttribute("aria-valuenow", Math.round(part * 100));
-			if (part >= 1) note.textContent = "Setting up the bedroom";
-		},
-	}).then(() => {
-		wait.hidden = true;
-		canvas.focus();
-	}, (error) => {
-		console.error(error);
-		problem("The game did not start. Reload the page to try again. (" + (error?.message || error) + ")");
-	});
-}
+const CONFIG = $GODOT_CONFIG, THREADS = $GODOT_THREADS_ENABLED;
+const FILES = /*FILES*/{}; // web/pack.mjs fills this in
 </script>
+<script src="boot.js"></script>
 </body>
 </html>

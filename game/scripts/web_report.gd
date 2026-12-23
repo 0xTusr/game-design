@@ -8,6 +8,8 @@ const EVERY: float = 0.1
 var _clock: float = 0.0
 var _frames: int = 0
 var _spent: float = 0.0
+var _shown_in: Node
+var _next_show: float = 0.0
 
 
 static func wanted() -> bool:
@@ -16,6 +18,8 @@ static func wanted() -> bool:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.get_cmdline_user_args().has("--fast"):  # a whole evening in a quarter of the time
+		Engine.time_scale = 4.0
 
 
 func _process(delta: float) -> void:
@@ -28,7 +32,37 @@ func _process(delta: float) -> void:
 	var game := get_tree().current_scene as Minigame
 	if game != null and game.phase == Minigame.Phase.INTRO and OS.get_cmdline_user_args().has("--hurry"):
 		game.skip_intro()
+	if (OS.get_cmdline_user_args().has("--everything")
+			and (game == null or game.phase == Minigame.Phase.PLAYING) and _spent > _next_show):
+		_next_show = _spent + 1.0
+		_show_everything(get_tree().current_scene)
 	JavaScriptBridge.eval("window.party = %s" % JSON.stringify(_state()), true)
+
+
+## What you only see when somebody falls or blocks, so that web/shaders.mjs has it on its list for every game.
+func _show_everything(scene: Node) -> void:
+	if scene == null or Net.world == null or not is_instance_valid(Net.world) or Net.world.aliens.is_empty():
+		return
+	var alien: Alien = Net.world.aliens.values()[0]
+	if not is_instance_valid(alien) or not alien.is_inside_tree():
+		return
+	var at: Vector3 = alien.global_position + Vector3(0.0, 1.5, 0.0)
+	Fx.burst(scene, at, Color.WHITE)
+	Fx.dust(scene, at)
+	Fx.ring(scene, at, Color.WHITE)
+	Fx.popup(scene, at, "+1", Color.WHITE)
+	if _shown_in == scene:
+		return
+	_shown_in = scene
+	for shader: String in ["ghost_skin", "block_bubble"]:
+		for seat: int in Net.world.aliens:
+			var skin := ShaderMaterial.new()
+			skin.shader = load("res://shaders/%s.gdshader" % shader)
+			var ball := MeshInstance3D.new()
+			ball.mesh = SphereMesh.new()
+			ball.material_override = skin
+			ball.position = Vector3(0.0, 1.5, 0.0)
+			(Net.world.aliens[seat] as Alien).add_child(ball)
 
 
 func _state() -> Dictionary:

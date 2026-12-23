@@ -28,6 +28,7 @@ export function randomCode() {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/play/packed/")) return packed(request, env);
     if (!url.pathname.startsWith("/room/")) return env.ASSETS.fetch(request);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("This address is for the game.", { status: 426 });
@@ -45,6 +46,18 @@ export default {
     return visit(env, request, wanted, false);
   },
 };
+
+/** The big files of the game are stored as brotli (web/pack.mjs). Say so, and the browser unpacks them itself, and may keep them for good:
+ *  a file with other content gets another name. "no-transform": nobody on the way may unpack or repack them. */
+async function packed(request, env) {
+  const file = await env.ASSETS.fetch(request);
+  if (file.status !== 200) return file;
+  const headers = new Headers(file.headers);
+  headers.set("Content-Type", request.url.endsWith(".wasm") ? "application/wasm" : "application/octet-stream");
+  headers.set("Content-Encoding", "br");
+  headers.set("Cache-Control", "public, max-age=31536000, immutable, no-transform");
+  return new Response(file.body, { headers, encodeBody: "manual" });
+}
 
 /** Browsers always say which site they are on. Programs (the Windows game) say nothing. */
 export function originAllowed(request, url, env) {

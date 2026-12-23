@@ -1,5 +1,5 @@
 #!/bin/sh
-# Everything that has to work before a release, for Windows and for the browser. About eight minutes, no windows.
+# Everything that has to work before a release, for Windows and for the browser. About fifteen minutes, no windows.
 #   sh tools/check.sh            all of it
 #   sh tools/check.sh game       only the game and friends PC to PC (Windows)
 #   sh tools/check.sh web        only the browser version: rooms, website, a real Chrome
@@ -42,6 +42,8 @@ if [ "$WHAT" != game ]; then
 	run web-evening "FLOW_OUT=$WEB_OUT ROOMS=$ROOMS_AT sh '$T/run_net_flow.sh'"
 	run web-trouble "ROOMS=$ROOMS_AT sh '$T/run_net_chaos.sh'"
 	run web-trouble-release "FLOW_OUT=$WEB_OUT ROOMS=$ROOMS_AT sh '$T/run_net_chaos.sh' release"
+	run web-late "node '$ROOT/web/browser_test.mjs' $SITE lazy"
+	[ ! -f "${FIREFOX:-C:/Program Files/Mozilla Firefox/firefox.exe}" ] || run web-firefox "node '$ROOT/web/firefox.mjs' $SITE"
 	run web-browser "node '$ROOT/web/browser_test.mjs' $SITE"
 	[ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null
 fi

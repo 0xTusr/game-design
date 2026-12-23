@@ -69,22 +69,60 @@ func update(ready_seats: Dictionary, time_left: float) -> void:
 func _film(scene_path: String) -> Control:
 	var file: String = FILMS % scene_path.get_file().get_basename()
 	if ResourceLoader.exists(file) and DisplayServer.get_name() != "headless":
-		var film := VideoStreamPlayer.new()
-		film.stream = load(file) as VideoStream
-		film.expand = true
-		film.loop = true
-		film.autoplay = true
-		film.volume_db = -80.0
-		film.custom_minimum_size = FILM
-		film.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return film
+		return _player(load(file) as VideoStream)
 	var picture := TextureRect.new()
 	picture.texture = GamePicker.picture_of(scene_path)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	picture.custom_minimum_size = FILM
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if OS.has_feature("web"):
+		_fetch_film(picture, scene_path.get_file().get_basename())
 	return picture
+
+
+func _player(stream: VideoStream) -> VideoStreamPlayer:
+	var film := VideoStreamPlayer.new()
+	film.stream = stream
+	film.expand = true
+	film.loop = true
+	film.autoplay = true
+	film.volume_db = -80.0
+	film.custom_minimum_size = FILM
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return film
+
+
+## In the browser the films are files of their own, so the game starts without them. The page usually has this one
+## already (game/web/boot.js); until it is here the picture stands in for it, and stays when it never comes.
+func _fetch_film(picture: TextureRect, game_name: String) -> void:
+	var file: String = "/tmp/%s.ogv" % game_name  # in memory only, gone with the tab
+	if not is_inside_tree():
+		await tree_entered
+	if not FileAccess.file_exists(file):
+		var address: String = str(JavaScriptBridge.eval("window.partyFilm ? partyFilm('%s') : ''" % game_name, true))
+		if address.is_empty():
+			return
+		var request := HTTPRequest.new()
+		add_child(request)
+		if request.request(address) != OK:
+			return
+		var answer: Array = await request.request_completed
+		request.queue_free()
+		if (answer[0] as int) != HTTPRequest.RESULT_SUCCESS or (answer[1] as int) != 200:
+			return
+		var out := FileAccess.open(file, FileAccess.WRITE)
+		if out == null:
+			return
+		out.store_buffer(answer[3] as PackedByteArray)
+		out.close()
+	if not is_instance_valid(picture):
+		return
+	var stream := VideoStreamTheora.new()
+	stream.file = file
+	var film: VideoStreamPlayer = _player(stream)
+	picture.add_child(film)
+	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## One line per button: the key, the controller button, what it does.

@@ -11,7 +11,7 @@ const CAMERA_FOV: float = 36.0
 const SIMPLE_WINDOW: float = 0.09
 const SIMPLE_SUN: float = 0.8
 ## Without shade in the corners and haze everything comes out brighter, and pale floors turn plain white.
-const SIMPLE_EXPOSURE: float = 0.84
+const SIMPLE_EXPOSURE: float = 0.78
 
 
 static var _rounded_cache: Dictionary[String, ArrayMesh] = {}
@@ -43,9 +43,20 @@ static func glow_material(color: Color, energy: float = 1.6) -> StandardMaterial
 const MOST_LINES: float = 1200.0
 ## 0 = low (weak PCs), 1 = high. Perf lowers it if a machine cannot hold 60 FPS.
 static var quality: int = 1
+## The browser has more steps, because nobody knows the PC behind it. WebPace goes down and up between them.
+## Each: how much of the full number of lines, smooth edges, shade in the corners.
+const WEB_LEVELS: Array[Array] = [
+	[0.5, Viewport.MSAA_2X, false], [0.65, Viewport.MSAA_2X, false], [0.8, Viewport.MSAA_2X, false],
+	[1.0, Viewport.MSAA_2X, false], [1.0, Viewport.MSAA_4X, true],
+]
+## No enlarging below this: a picture stretched by a crooked amount is what looks "low resolution".
+const WEB_LINES: float = 1600.0
+static var web_level: int = 4
 ## The colour far-away toys fade toward; set by the mood of the scene.
 static var haze_color: Color = Color("9fb0d0")
 static var _environment: Environment
+## Browser only: the colour of the window and how strong its panes are painted on the floor (alpha).
+static var _panes: Color = Color.TRANSPARENT
 ## In a browser: no fog, no soft corner shadows, no window pattern, and every lamp after the first with a
 ## shadow is added on top much too bright. So there the window light is a plain, weaker lamp.
 static var simple: bool = RenderingServer.get_current_rendering_method() == "gl_compatibility"
@@ -68,6 +79,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 		"race": [Color("cfd6f0"), 0.52, Color("fff2dc"), 0.60, Vector3(-58.0, 30.0, 0.0), Color("ffe6bc"), 6.0, Color("93aebf")],
 	}[mood]
 	haze_color = recipe[7] as Color
+	_panes = Color(recipe[5] as Color, clampf((recipe[6] as float) / 7.5, 0.4, 1.0)) if simple else Color.TRANSPARENT
 	var env := Environment.new()
 	_environment = env
 	env.background_mode = Environment.BG_COLOR
@@ -88,6 +100,13 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	env.tonemap_white = 1.6
 	if simple:
 		env.tonemap_exposure = SIMPLE_EXPOSURE
+		env.fog_enabled = true  # plain haze instead of air that catches the light
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_light_color = haze_color.lightened(0.3)
+		env.fog_light_energy = 0.8
+		env.fog_density = 0.3
+		env.fog_depth_begin = 16.0
+		env.fog_depth_end = 60.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.45
 	env.glow_hdr_threshold = 1.05
@@ -214,7 +233,16 @@ static func motes(amount: int, extents: Vector3, size: float, color: Color) -> G
 
 ## Switches the costly extras on or off, for the scene that is running and the next ones.
 static func apply_quality(viewport: Viewport) -> void:
-	var high: bool = quality > 0 and not simple
+	if simple:
+		var level: Array = WEB_LEVELS[web_level]
+		if _environment != null:
+			_environment.ssao_enabled = level[2] as bool
+		if viewport != null:
+			viewport.msaa_3d = level[1] as Viewport.MSAA
+			viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			viewport.scaling_3d_scale = (level[0] as float) * minf(1.0, WEB_LINES / maxf(viewport.get_window().size.y, 1.0))
+		return
+	var high: bool = quality > 0
 	if _environment != null:
 		_environment.ssao_enabled = high
 		_environment.volumetric_fog_enabled = high
@@ -224,7 +252,7 @@ static func apply_quality(viewport: Viewport) -> void:
 	if viewport != null:
 		viewport.msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_2X
 		viewport.scaling_3d_scale = (1.0 if quality > 0 else 0.75) * minf(1.0, MOST_LINES / maxf(viewport.get_window().size.y, 1.0))
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if simple else Viewport.SCALING_3D_MODE_FSR
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 
 
 static func _add_soft_light(parent: Node3D, degrees: Vector3, color: Color, energy: float) -> void:
@@ -304,6 +332,7 @@ static func floor_material(light: Color, dark: Color, cell: float, style: int) -
 	material.set_shader_parameter("groove_color", dark.darkened(0.35))
 	material.set_shader_parameter("cell", cell)
 	material.set_shader_parameter("style", style)
+	material.set_shader_parameter("window_light", _panes)
 	return material
 
 

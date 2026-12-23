@@ -9,6 +9,8 @@ uniform float cell = 1.75;
 uniform int style = 0;
 uniform float bright_centre = 0.10; // lifts the middle of the arena, dims its edge
 uniform float arena = 7.0;
+// Only in the browser, where a lamp cannot throw a pattern: the panes of the window (Look._add_window), painted on the floor. a = how strong.
+uniform vec4 window_light : source_color = vec4(0.0);
 
 varying vec3 world;
 
@@ -30,6 +32,16 @@ vec3 tilt(vec3 normal, vec3 vertex, float h) { // bump from height, no tangents 
 	vec3 r2 = cross(normal, px);
 	float det = dot(px, r1);
 	return normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+}
+
+// The same frame and bars as Look._window_cookie, seen from the place of the window lamp.
+float window_panes(vec3 at) {
+	const vec3 lamp = vec3(15.0, 15.0, -9.0);
+	vec3 ahead = normalize(vec3(-0.5, 0.0, 0.6) - lamp);
+	vec3 side = normalize(cross(ahead, vec3(0.0, 1.0, 0.0)));
+	vec3 ray = at - lamp;
+	vec2 p = abs(vec2(dot(ray, side), dot(ray, cross(side, ahead))) / (dot(ray, ahead) * 0.5095)); // tan 27 degrees
+	return smoothstep(0.66, 0.54, p.x) * smoothstep(0.76, 0.64, p.y) * smoothstep(0.015, 0.065, p.x) * smoothstep(0.015, 0.065, p.y);
 }
 
 void fragment() {
@@ -92,6 +104,9 @@ void fragment() {
 	if (style != 1) {
 		float out_there = length(w) / arena;
 		color *= 1.0 + bright_centre * (0.6 - out_there);
+	}
+	if (window_light.a > 0.0) {
+		color *= 1.0 + window_light.a * (0.36 * window_light.rgb * window_panes(world) - 0.27); // darker beside the panes
 	}
 	ALBEDO = color;
 	NORMAL = tilt(NORMAL, VERTEX, h);

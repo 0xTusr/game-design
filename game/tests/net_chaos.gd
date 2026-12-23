@@ -144,8 +144,8 @@ func _host() -> void:
 					"whoever crashed is gone, and is let in again")
 			await get_tree().create_timer(1.0).timeout
 		_check(await _wait_until(_all_here), "%s: everybody is back in the lobby (%d of %d)" % [file, Net.players.size(), _friends + 1])
-	if _how == "linger":  # a friend far away sees the lobby a little later than we do
-		await get_tree().create_timer(2.0).timeout
+	# Everybody else sees the lobby a little later than we do. Whoever just came back must still hear that they are in.
+	await get_tree().create_timer(2.0).timeout
 
 
 func _all_here() -> bool:

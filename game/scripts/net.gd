@@ -392,7 +392,24 @@ func change_scene(path: String) -> void:
 	_change_now.call_deferred(path)
 
 
+## Counts the trips to other scenes, so a newer one wins from one that is still waiting.
+var _journey: int = 0
+const LONGEST_WAIT_MS: int = 6000
+
+
 func _change_now(path: String) -> void:
+	_journey += 1
+	if OS.has_feature("web"):
+		# On a first visit the graphics card may still be busy with what the next scene needs. The scene we are in
+		# moves on meanwhile and the page says so, instead of everything standing still (game/web/boot.js).
+		var journey: int = _journey
+		var ask: String = "window.partyNext ? partyNext('%s') : 0" % path.get_file().get_basename()
+		var until: int = Time.get_ticks_msec() + LONGEST_WAIT_MS
+		while int(JavaScriptBridge.eval(ask, true)) > 0 and Time.get_ticks_msec() < until:
+			await get_tree().create_timer(0.05).timeout
+			if journey != _journey:
+				return  # somebody wants to go elsewhere by now
+		JavaScriptBridge.eval("window.partyThere && partyThere()", true)
 	get_tree().change_scene_to_file(path)
 
 

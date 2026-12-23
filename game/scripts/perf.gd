@@ -53,8 +53,8 @@ func _ready() -> void:
 		_run_benchmark()
 		return
 	_follow_screen()
-	if OS.has_feature("web"):  # the browser shows the frames and says nothing about the PC, so stay at 60
-		limit(SAFE_FPS)
+	if OS.has_feature("web"):  # the page keeps the beat (game/web/boot.js), WebPace the level of the picture
+		WebPace.begin()
 		get_tree().root.size_changed.connect(func() -> void:
 			Look.apply_quality(get_tree().root)
 			Options.follow_window())  # Esc in the browser ends fullscreen without asking us
@@ -104,6 +104,13 @@ func _run_benchmark() -> void:
 
 ## The cap follows whichever monitor the window is on.
 func _follow_screen() -> void:
+	if OS.has_feature("web"):
+		# The page keeps the beat, at most 84 (game/web/boot.js). A second cap close to it waits by asking for the time thousands of
+		# times and then misses the screen's beat, so here only the 120 that nothing ever goes above.
+		if _refresh == 0.0:
+			_refresh = 60.0
+			set_target(HIGH_FPS)
+		return
 	var refresh: float = DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
 	if is_equal_approx(refresh, _refresh):
 		return
@@ -173,7 +180,7 @@ func _process(_delta: float) -> void:
 		_scene_time = 0.0
 		_reset_window()
 	_scene_time += ms / 1000.0
-	var budget: float = 1000.0 / float(target_fps)
+	var budget: float = 1000.0 / (WebPace.rate if OS.has_feature("web") else float(target_fps))
 	var late: bool = ms > budget * LATE_FACTOR
 	if late and _in_front and ms > 1000.0 / 30.0 and _hitch_rows < MAX_HITCH_ROWS:
 		_hitch_rows += 1
@@ -185,7 +192,7 @@ func _process(_delta: float) -> void:
 	_late += int(late)
 	_worst = maxf(_worst, ms)
 	_elapsed += ms / 1000.0
-	if _elapsed >= WINDOW_SECONDS:
+	if _elapsed >= (WebPace.WINDOW_SECONDS if OS.has_feature("web") else WINDOW_SECONDS):
 		_close_window()
 
 
@@ -196,6 +203,13 @@ func _close_window() -> void:
 		_label.text = "%.0f FPS  (cap %d)   worst frame %.1f ms   late %.1f%%" % [fps, target_fps, _worst, share * 100.0]
 		if Guard.temperature >= 0:
 			_label.text += "   graphics card %d C" % Guard.temperature
+	if OS.has_feature("web"):
+		if WebPace.judge(fps, share):
+			Look.apply_quality(get_viewport())
+		if _label != null:
+			_label.text += "   " + WebPace.describe(get_viewport())
+		_reset_window()
+		return
 	if _late > 0:
 		_write("drop", "%.0f fps average, %d of %d frames late" % [fps, _late, _frames], _worst)
 	_bad_windows = _bad_windows + 1 if share > BAD_WINDOW_SHARE else 0

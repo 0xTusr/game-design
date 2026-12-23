@@ -3,7 +3,7 @@ id: godot-rendering
 title: A high-end toy-room look in Godot 4.7, built from code
 use: Changing light, shaders, fog, glow or graphics settings
 tags: [godot, rendering, lighting, shaders, post-processing, performance]
-related: [map-building, environment-art, godot-engineering]
+related: [map-building, environment-art, godot-engineering, web-performance]
 updated: 2026-12-23
 ---
 ## Use this when
@@ -230,7 +230,10 @@ Low also: rug 8 shells (change the `23.0` too), half the dust, no DOF. Compatibi
 
 ## In the browser (Compatibility renderer, measured 2026-12-23)
 - Everything for it hangs on `Look.simple`. Without ambient shade, haze and the window cookie the same lights come out 10% too
-  bright and pale floors turn plain white: sun 0.8, window 0.09, exposure 0.84 bring it back to the Windows pictures.
+  bright and pale floors turn plain white: sun 0.8, window 0.09, exposure 0.78 bring it back to the Windows pictures.
+- The window light on the floor is painted by `play_floor.gdshader` itself (`window_light`, 0 on Windows), the haze is depth fog.
+- Compared over all 22 games: brightness 163 (Windows 160), contrast 40 (35), colour 84 (85).
+- After every change here: `sh tools/web.sh shaders`. Why, and everything about speed: [[web-performance]].
 - A place without a wall shows the plain background as **white** there. Always put something behind the arena (see `RoomKit.bookcase`).
 - Check a new map with `node web/browser_test.mjs http://localhost:8787 games`, then `python tools/pictures.py`.
 - Measure one game at a time: two pages in one Chrome halve each other's frame rate.

@@ -4,7 +4,8 @@ Version 0.4.0 finished the whole parked list of 2026-12-22: One Putt, Big Catch,
 and the how-to-play screen before every minigame. Nothing from the founder's list is waiting.
 
 Since 2026-12-23 the game also runs in the browser, with online rooms, on the founder's own Cloudflare (`docs/design/09-web-version.md`).
-New versions go out by `docs/RELEASING.md`. Not tried by anybody yet: sound, fullscreen, Firefox, Safari and weak computers in the
+Version 0.5.0 made that browser version fast and sharp (`docs/knowledge/web-performance.md`).
+New versions go out by `docs/RELEASING.md`. Not tried by anybody yet: sound, fullscreen, Safari and weak computers in the
 browser, and a real evening with friends on their own internet.
 
 First a playtest with friends (the browser link is the easiest way), then in this order (each needs the founder's word):
