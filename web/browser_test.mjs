@@ -79,9 +79,9 @@ async function live() { // the real website: does the game start there at all?
 	// No report from the game here, so we click where the buttons are and listen to what the room server says.
 	const click = async (x, y) => { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.do("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(80); } };
 	const heard = async (who, t) => { for (let i = 0; i < 80; i++) { const o = who.orders.find((o) => o.t === t); if (o) return o; await sleep(500); } return null; };
-	await click(330, 464); // Play online with friends
+	await click(302, 491); // Online
 	await sleep(1500);
-	await click(330, 329); // Host
+	await click(551, 364); // Minigames: that opens a room
 	const room = await heard(tab, "open");
 	if (check(room, `a real room opens (${room?.code})`)) {
 		const friend = await Tab.open(`${SITE}/play/?room=${room.code}`);
@@ -98,11 +98,11 @@ async function live() { // the real website: does the game start there at all?
 
 async function online() {
 	const host = await Tab.open(`${SITE}/play/?args=--report`);
-	check(await host.see("Play online", 40), "the menu opens");
+	check(await host.see("Solo", 40), "the menu opens");
 	await answers(host);
 	await host.picture("online-1-menu");
-	await host.click("Play online");
-	await host.click("Host");
+	await host.click("Online");
+	await host.click("Minigames");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code && host.says(s, s.code), 20);
 	if (!check(lobby, `the host gets a room code and sees it (${lobby?.code})`)) return host.close();
 	const link = `${SITE}/play/?room=${lobby.code}&args=--report`;
@@ -157,7 +157,7 @@ async function screen() {
 	const move = async (tab) => { for (let i = 0; i < 6; i++) { await tab.do("Input.dispatchMouseEvent", { type: "mouseMoved", x: 500 + i * 12, y: 300, button: "none" }); await sleep(30); } };
 	const tab = await Tab.open(`${SITE}/play/?args=--report`);
 	check(await soon(tab, "!!document.getElementById('full') && !document.getElementById('full').hidden", true), "while loading it says that a click fills the screen");
-	await tab.see("Play online", 40);
+	await tab.see("Solo", 40);
 	check(!(await tab.run(full)), "not full before the first click (a browser forbids that)");
 	await tab.click("Settings");
 	check(await soon(tab, full, true), "the first click fills the screen");
@@ -169,12 +169,14 @@ async function screen() {
 	await tab.click("Screen: Full");
 	check(await soon(tab, full, false), "the setting switches it off");
 	await tab.do("Page.reload"); await sleep(1000);
-	await tab.see("Play online", 40);
+	await tab.see("Solo", 40);
 	await tab.click("Settings"); await sleep(1500);
 	check(!(await tab.run(full)), "and that is remembered at the next visit");
 	await tab.click("Screen: Window");
 	check(await soon(tab, full, true), "the setting switches it on again");
-	await tab.click("Back"); await tab.click("Play:");
+	await tab.click("Back"); await tab.click("Solo"); await sleep(400);
+	await tab.picture("solo");
+	await tab.click("Board game");
 	await tab.until((s) => s.phase === GUIDE, 25);
 	await tab.press(" ");
 	await tab.until((s) => s.phase === PLAYING, 20);
@@ -182,6 +184,8 @@ async function screen() {
 	check(await soon(tab, `${pointer} !== "none"`, true), "in a game the pointer comes back when the mouse moves");
 	check(await soon(tab, pointer, "none"), "and goes again when the mouse lies still");
 	await tab.picture("screen-game");
+	await tab.press("Tab"); await tab.click("Leave to main menu");
+	check(await tab.until((s) => s.scene === "menu", 20) && await tab.see("Board game", 5), "leaving a game alone leads back to the page it started from");
 	tab.fine("full screen");
 	await tab.close();
 }
@@ -190,6 +194,29 @@ async function screen() {
 async function ready(tab, who) {
 	const shop = await tab.run("({ ...partyShop.count, names: partyShop.missed })");
 	check(shop.known > 0 && shop.missed <= 3, `${who}: the page had the graphics ready (${shop.used} ready, ${shop.late} just in time, ${shop.missed} unknown)${shop.missed > 3 ? `. Run: sh tools/web.sh shaders. ${[...new Set(shop.names)].slice(0, 5).join(" | ")}` : ""}`);
+}
+
+/** A board game of two rounds with eight aliens, the minigames in between skipped. */
+async function board() {
+	const tab = await Tab.open(`${SITE}/play/?args=--board,--bots=7,--demo,--report,--rounds=2`);
+	for (let round = 1; round <= 2; round++) {
+		const there = await tab.until((s) => s.scene === "big_little_house" && s.phase === PLAYING, 40);
+		if (!check(there, `round ${round}: the board is there`)) return tab.close();
+		await sleep(14000);
+		const then = await tab.state(), rate = (then.frames - there.frames) / (then.seconds - there.seconds);
+		check(rate >= 45, `the board runs at ${rate.toFixed(0)} frames a second with eight aliens`);
+		await tab.picture(`board-${round}`);
+		const game = await tab.until((s) => s.scene !== "big_little_house" && s.phase === PLAYING, 40);
+		if (!check(game, `round ${round}: then a minigame (${game?.scene})`)) return tab.close();
+		await tab.press("Tab"); await tab.click("Skip this minigame");
+	}
+	check(await tab.until((s) => s.scene === "big_little_house" && s.phase === PLAYING, 40), "and back for the closing sale");
+	await sleep(12000);
+	await tab.picture("board-launch");
+	check(await tab.until((s) => s.phase === 2, 20), "somebody flies home");
+	await ready(tab, "board");
+	tab.fine("board");
+	await tab.close();
 }
 
 // All games with eight aliens, the heaviest the game gets. One at a time: side by side they slow each other down.
@@ -223,8 +250,8 @@ async function games(lazy = false) {
 }
 
 try {
-	const parts = { page, found, online, screen, games, live, lazy: () => games(true) };
-	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "screen", "games"] : ["page", "found", "live"];
+	const parts = { page, found, online, screen, board, games, live, lazy: () => games(true) };
+	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "screen", "board", "games"] : ["page", "found", "live"];
 	for (const part of wanted) await parts[part]();
 } catch (error) { check(false, `the test itself: ${error.message}`); }
 const { failures, passed } = score();

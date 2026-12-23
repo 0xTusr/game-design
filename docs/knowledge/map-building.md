@@ -56,3 +56,11 @@ The why is in [[environment-art]] and [[godot-rendering]]. This is the how, usin
 - Flat text on the floor washes out in fog and glow. Use `ALPHA_CUT_OPAQUE_PREPASS`, a large `font_size`, mipmaps and no outline.
 - Lava at full brightness hides the players. Keep most of it dark crust, with thin bright seams.
 - Same boards everywhere are fine once they are tinted by the mood (`Look.haze_color`).
+
+## A board is a map too (learned 2026-12-23)
+
+- It is a `Minigame` that goes away and comes back: other scenes run in between. Anything it must remember goes through `BoardMatch`; a new number on the board means a line in `save_match()` and `_restore()`, and the smoke test "everything is where it was" will tell.
+- Whoever is `steered` (in the vacuum, on a rocket) has no running clocks: `_safe_left` stands still until you let go.
+- Waiting is the enemy. CPUs that had arrived kept their steps, so everybody watched the clock; now a CPU that is content counts as finished.
+- Look at the film, not only at the numbers: the tests said the cat worked, the film showed that her paw never came down.
+- Eight rows of a score table cover tiles. Check the picture with 8, not with 4.

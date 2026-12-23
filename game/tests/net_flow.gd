@@ -81,6 +81,9 @@ func _host() -> void:
 	_check(RoomLink.host() == OK, "hosting")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(func() -> bool: return _in_lobby() and Net.players.size() == _friends + 1), "everybody is in the lobby")
+	if _by == "board":
+		await _host_board()
+		return
 	for file: String in _games:
 		var lobby := get_tree().current_scene as Lobby
 		var path: String = "res://scenes/minigames/%s.tscn" % file
@@ -106,6 +109,84 @@ func _host() -> void:
 		await get_tree().create_timer(0.5).timeout
 
 
+## The host turns the lobby into the one for the board; everybody on the big pad; a round, a minigame, the next round,
+## a minigame that is skipped, the last sale, the launch and home. The numbers must be the same on both screens.
+func _host_board() -> void:
+	var lobby := get_tree().current_scene as Lobby
+	_check(not Lobby.board_mode, "the lobby begins with the minigames")
+	lobby.swap_mode()
+	_check(Lobby.board_mode, "the host swaps to the board")
+	await get_tree().create_timer(0.5).timeout
+	for alien: Alien in lobby.get_aliens():
+		alien.global_position = Lobby.PAD_SPOTS[Lobby.BOARD_PAD] + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
+		alien.reset_physics_interpolation()
+	Options.rounds = 2
+	var name_of_board: String = Lobby.BOARD_PATHS[0].get_file().get_basename()
+	for turn: int in 2:
+		_check(await _wait_until(_in_game.bind(name_of_board)), "round %d: the board is there" % (turn + 1))
+		var board := get_tree().current_scene as BoardGame
+		if board == null:
+			return
+		board.skip_intro()
+		_check(board.round_number == turn + 1, "round %d: it knows which round it is" % (turn + 1))
+		if turn == 0:
+			board.marbles[1] = 33
+			board.parts[1] = 2
+			board.gadgets[1] = BoardGame.Gadget.MAGNET
+			BoardMatch.duels.append(Vector2i(0, 1))
+		else:
+			_check(board.marbles[1] >= 33 and board.parts[1] == 2, "round 2: the purses came along (%s)" % board.marbles)
+		await get_tree().create_timer(1.0).timeout
+		if turn == 0:
+			board._enter(BoardGame.Stage.RUN)
+			board.steps[1] = 5
+			board.stage_left = 3.0
+			await get_tree().create_timer(2.0).timeout  # the friend uses the magnet
+			_check(board.gadgets[1] == BoardGame.Gadget.NONE, "the friend's gadget button works")
+		board._enter(BoardGame.Stage.NEXT)
+		_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "round %d: off to a minigame" % (turn + 1))
+		var game := get_tree().current_scene as Minigame
+		await _wait_until(func() -> bool: return game.net_world.aliens.size() == _friends + 1)
+		game.skip_intro()
+		await get_tree().create_timer(1.0).timeout
+		if turn == 0:
+			game._finish()
+			_check((game.results[0][3] as int) >= 6, "its results are marbles")
+		else:
+			game._skip()
+	_check(await _wait_until(_in_game.bind(name_of_board)), "back for the closing sale")
+	var last := get_tree().current_scene as BoardGame
+	last.skip_intro()
+	await get_tree().create_timer(0.5).timeout
+	_check(last.stage == BoardGame.Stage.SALE, "it is the closing sale")
+	last.stage_left = 0.0
+	await get_tree().create_timer(0.8).timeout
+	_check(last.stage == BoardGame.Stage.LAUNCH and last.launched >= 0, "the launch")
+	last.stage_left = 0.0
+	_check(await _wait_until(func() -> bool: return _in_lobby() and Net.players.size() == _friends + 1, 30.0), "after the results everybody is back in the lobby")
+	_check(not BoardMatch.running and Lobby.board_mode, "the match is over, the lobby is ready for another one")
+	await get_tree().create_timer(1.0).timeout
+
+
+func _friend_board() -> void:
+	var name_of_board: String = Lobby.BOARD_PATHS[0].get_file().get_basename()
+	for turn: int in 2:
+		_check(await _wait_until(_in_game.bind(name_of_board)), "round %d: the board is here too" % (turn + 1))
+		var board := get_tree().current_scene as BoardGame
+		if turn == 0:
+			_check(await _wait_until(func() -> bool: return board.stage == BoardGame.Stage.RUN and board.gadgets.get(1, 0) == BoardGame.Gadget.MAGNET), "my gadget is on my screen")
+			await get_tree().create_timer(0.4).timeout
+			board.net_world.send_action("grab")
+		else:
+			_check(await _wait_until(func() -> bool: return board.round_number == 2 and board.parts.get(1, 0) == 2, 5.0), "round 2: my parts are still mine")
+		_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "round %d: a minigame here too" % (turn + 1))
+	_check(await _wait_until(_in_game.bind(name_of_board)), "back for the closing sale")
+	var last := get_tree().current_scene as BoardGame
+	_check(await _wait_until(func() -> bool: return last.stage == BoardGame.Stage.LAUNCH and last.launched >= 0), "the launch is here too")
+	_check(await _wait_until(_in_lobby, 30.0), "back in the lobby")
+	_check(not BoardMatch.running, "the match is over here too")
+
+
 ## Everybody stands on the first pad until the countdown is over, as people do.
 func _walk_onto_pad(lobby: Lobby, game: int) -> void:
 	lobby.show_offer(PackedInt32Array([game, (game + 1) % Lobby.GAME_PATHS.size(), (game + 2) % Lobby.GAME_PATHS.size(), Lobby.GAME_PATHS.size()]))
@@ -121,6 +202,9 @@ func _friend() -> void:
 	_check(await _wait_until(func() -> bool: return Net.players.has(multiplayer.get_unique_id())), "let in")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(_in_lobby), "in the lobby")
+	if _by == "board":
+		await _friend_board()
+		_games = []
 	for file: String in _games:
 		_check(await _wait_until(_in_game.bind(file)), "%s starts here too" % file)
 		if file == _games[0]:

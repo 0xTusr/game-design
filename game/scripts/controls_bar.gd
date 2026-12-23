@@ -53,6 +53,8 @@ func _rebuild() -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
+	if _moves.is_empty():
+		return
 	var two_on_keyboard: bool = Net.mode == Net.Mode.LOCAL and Session.human_count() > 1
 	if show_everything or not _pad:
 		_add_row(PlayerInput.KEYS_P0, "P1" if two_on_keyboard else "")

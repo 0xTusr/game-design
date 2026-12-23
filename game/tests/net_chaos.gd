@@ -9,6 +9,8 @@ extends "res://tests/net_flow.gd"
 ##   lonely    the host vanishes in the middle of a game: is this friend back in the menu, with a reason?
 ##   diehost   the host for that: --how=quit leaves politely, --how=kill just stops
 
+const BOARD: String = "big_little_house"
+
 var _how: String = "quit"
 var _join_port: int = 0
 var _seed: int = 1
@@ -28,6 +30,7 @@ func _ready() -> void:
 			_seed = int(arg.substr(7))
 	super()
 	_dice.seed = _seed + hash(_role)
+	Options.rounds = 2
 	seed(_dice.seed)
 
 
@@ -119,8 +122,12 @@ func _host() -> void:
 		if lobby == null:
 			_check(false, "%s: still in a lobby" % file)
 			return
-		lobby._start("res://scenes/minigames/%s.tscn" % file, false)
+		lobby._start(_path_of(file), false)
 		_check(await _wait_until(_game_is.bind(file)), "%s starts" % file)
+		if file == BOARD:
+			await _hurry_through_board()
+			_check(await _wait_until(_all_here, 40.0), "the board: everybody is back in the lobby (%d of %d)" % [Net.players.size(), _friends + 1])
+			continue
 		var game := get_tree().current_scene as Minigame
 		if game == null:
 			return
@@ -148,6 +155,48 @@ func _host() -> void:
 	await get_tree().create_timer(2.0).timeout
 
 
+func _path_of(file: String) -> String:
+	return Lobby.BOARD_PATHS[0] if file == BOARD else "res://scenes/minigames/%s.tscn" % file
+
+
+## A whole board match, two rounds and their minigames, every stage as short as it can be while people come and go.
+func _hurry_through_board() -> void:
+	var stages: Dictionary = {}
+	var played: Dictionary = {}
+	var until: int = Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < until and not _in_lobby():
+		var game := get_tree().current_scene as Minigame
+		if game != null and game.is_node_ready():
+			if game.phase == Minigame.Phase.GUIDE or game.phase == Minigame.Phase.INTRO:
+				await get_tree().create_timer(0.4).timeout
+				if is_instance_valid(game) and game.phase != Minigame.Phase.PLAYING:
+					game.skip_intro()
+			elif game is BoardGame and game.phase == Minigame.Phase.PLAYING:
+				var board := game as BoardGame
+				stages[board.stage] = true
+				if board.stage == BoardGame.Stage.RUN:
+					board.cat_awake = true
+					for seat: int in board.seats():
+						board.steps[seat] = maxi(board.steps[seat], 1)
+						board.marbles[seat] = maxi(board.marbles[seat], 10)
+						if board.gadgets[seat] == BoardGame.Gadget.NONE:
+							board.gadgets[seat] = _dice.randi_range(1, 5)
+					board.stage_left = minf(board.stage_left, BoardGame.CAT_TIMES[1])
+				else:
+					board.stage_left = minf(board.stage_left, 3.5 if board.stage == BoardGame.Stage.LAUNCH else 0.8)
+			elif not game is BoardGame and game.phase == Minigame.Phase.PLAYING:
+				played[game.scene_file_path] = true
+				await get_tree().create_timer(1.2).timeout
+				if is_instance_valid(game) and game.phase == Minigame.Phase.PLAYING:
+					game.time_left = 0.0
+			elif game.phase == Minigame.Phase.FINISHED:
+				game.time_left = minf(game.time_left, 1.0)
+		await get_tree().process_frame
+	_check(_in_lobby() and not BoardMatch.running, "the board: it comes to an end")
+	if _friends > 1:  # with enough people left it is played to its end
+		_check(stages.has(BoardGame.Stage.LAUNCH) and played.size() == 2, "the board: two minigames and a launch (%s, %s)" % [stages.keys(), played.size()])
+
+
 func _all_here() -> bool:
 	return get_tree().current_scene is Lobby and Net.players.size() == _friends + 1 \
 			and (get_tree().current_scene as Lobby).get_aliens().size() == _friends + 1
@@ -162,7 +211,7 @@ func _die_as_host() -> void:
 	RoomLink.host()
 	get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
 	_check(await _wait_until(_all_here), "everybody is in the lobby")
-	(get_tree().current_scene as Lobby)._start("res://scenes/minigames/%s.tscn" % _games[0], false)
+	(get_tree().current_scene as Lobby)._start(_path_of(_games[0]), false)
 	await _wait_until(_game_is.bind(_games[0]))
 	(get_tree().current_scene as Minigame).skip_intro()
 	await get_tree().create_timer(1.5).timeout
@@ -216,9 +265,9 @@ func _friend() -> void:
 			Net._back_to_menu("I left")
 			await get_tree().process_frame
 			await get_tree().process_frame
-			_check(await _get_in(), "%s: left (%s) and came back" % [file, ["before GO", "while playing", "at the results"][moment]])
+			_check(await _get_in(70.0 if file == BOARD else PATIENCE), "%s: left (%s) and came back" % [file, ["before GO", "while playing", "at the results"][moment]])
 		# On a bad connection "to the lobby" and "to the next game" can arrive together: then there is no lobby to see.
-		elif not await _wait_until(func() -> bool: return _in_lobby() or index + 1 < _games.size() and _game_is(_games[index + 1])):
+		elif not await _wait_until(func() -> bool: return _in_lobby() or index + 1 < _games.size() and _game_is(_games[index + 1]), 80.0 if file == BOARD else PATIENCE):
 			_check(false, "%s: back in the lobby" % file)
 			return
 	_check(true, "all %d games survived" % _games.size())

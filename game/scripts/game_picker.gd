@@ -2,33 +2,26 @@ class_name GamePicker
 extends CanvasLayer
 ## The screen where you choose games: a picture of every minigame. Pressing one switches it on or off
 ## for the party mix; a second button plays only that one, right now. The choice is remembered on this PC.
-## The menu and the lobby both open it.
+## The solo page of the menu and the online lobby both open it.
 
 ## Play these, one after another. One path = just that game.
 signal play_asked(paths: PackedStringArray)
-signal closed(who_changed: bool)
+signal closed
 
 const COLUMNS: int = 8
 const TILE := Vector2(143.0, 106.0)
 const GOLD := Color("ffe08a")
 const PICTURES: String = "res://assets/game_pics/%s.jpg"
 
-## Online only the host chooses the games, and who plays is whoever joined.
-var show_players: bool = true
-
 var _tiles: Array[Button] = []
 var _play: Button
 var _small := ShaderMaterial.new()
-var _was_people: int = 0
-var _was_cpus: int = 0
 
 
 func _ready() -> void:
 	layer = 40
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_small.shader = preload("res://shaders/small_picture.gdshader")
-	_was_people = Options.people
-	_was_cpus = Options.cpus
 	var shade := ColorRect.new()
 	shade.color = Color(0.08, 0.05, 0.18, 0.72)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -42,13 +35,11 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
 	var title := Label.new()
-	title.text = "Choose games"
+	title.text = "Minigames"
 	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	if show_players:
-		column.add_child(players_row())
 	var grid := GridContainer.new()
 	grid.columns = COLUMNS
 	grid.add_theme_constant_override("h_separation", 8)
@@ -183,39 +174,6 @@ func _refresh() -> void:
 
 
 func close() -> void:
-	closed.emit(Options.people != _was_people or Options.cpus != _was_cpus)
+	closed.emit()
 	queue_free()
 
-
-## How many play: people at this PC, computer players and how good those are. Every press steps one up.
-static func players_row() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var people: Button = UiKit.button("", Callable(), Color("4a3d86"))
-	var cpus: Button = UiKit.button("", Callable(), Color("4a3d86"))
-	var level: Button = UiKit.button("", Callable(), Color("4a3d86"))
-	var refresh: Callable = func() -> void:
-		people.text = "At this PC: %d" % Options.people
-		people.tooltip_text = "Two share the keyboard (WASD and arrows). Everybody else needs a controller."
-		cpus.text = "CPUs: %d" % Options.cpus
-		level.text = "CPU level: %s" % Options.CPU_NAMES[Options.cpu_level]
-	var steps: Array = [
-		[people, func() -> void: Options.set_players(Options.people % PlayerInput.MAX_PLAYERS + 1, Options.cpus)],
-		[cpus, func() -> void:
-			var most: int = PlayerInput.MAX_PLAYERS - Options.people
-			Options.set_players(Options.people, Options.cpus + 1 if Options.cpus < most else 0)],
-		[level, func() -> void: Options.cpu_level = (Options.cpu_level + 1) % 3],
-	]
-	for step: Array in steps:
-		var made: Button = step[0]
-		var change: Callable = step[1]
-		made.pressed.connect(func() -> void:
-			change.call()
-			Options.save()
-			refresh.call())
-		made.custom_minimum_size = Vector2(0.0, 40.0)
-		made.add_theme_font_size_override("font_size", 17)
-		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(made)
-	refresh.call()
-	return row

@@ -23,9 +23,15 @@ static var open_door: bool = true
 
 ## How good the computer players are: 0 easy, 1 normal, 2 hard.
 static var cpu_level: int = 1
-## Who plays on this PC: people here plus computer players. Together 2 to 8.
+## Who plays alone: you and this many computer players. `people` is only ever more than 1 in tests and with `--players=N`.
 static var people: int = 1
 static var cpus: int = 3
+## Your own alien: which one (AlienRig.KINDS) and its colour (Session.PALETTE). -1 = never chosen.
+static var alien: int = -1
+static var color: int = -1
+## How long a board game is.
+const ROUNDS: Array[int] = [4, 6, 8]
+static var rounds: int = 6
 ## The minigames switched OFF for the party mix, by file name. So a new game is on by itself.
 static var skipped: PackedStringArray = []
 
@@ -55,7 +61,12 @@ static func load_once() -> void:
 		fullscreen = file.get_value("play", "fullscreen", fullscreen)
 		guide = file.get_value("play", "guide", guide)
 		cpu_level = clampi(file.get_value("play", "cpu_level", cpu_level) as int, 0, 2)
-		set_players(file.get_value("play", "people", people) as int, file.get_value("play", "cpus", cpus) as int)
+		set_players(1, file.get_value("play", "cpus", cpus) as int)
+		alien = clampi(file.get_value("play", "alien", alien) as int, -1, AlienRig.KINDS.size() - 1)
+		color = clampi(file.get_value("play", "color", color) as int, -1, Session.PALETTE.size() - 1)
+		rounds = file.get_value("play", "rounds", rounds) as int
+		if not ROUNDS.has(rounds):
+			rounds = 6
 		skipped = file.get_value("play", "skipped", skipped)
 		picture = clampi(file.get_value("web", "picture", picture) as int, 0, 2) as Picture
 		web_level = clampi(file.get_value("web", "level", web_level) as int, -1, Look.WEB_LEVELS.size() - 1)
@@ -94,8 +105,10 @@ static func save() -> void:
 	file.set_value("play", "fullscreen", fullscreen)
 	file.set_value("play", "guide", guide)
 	file.set_value("play", "cpu_level", cpu_level)
-	file.set_value("play", "people", people)
 	file.set_value("play", "cpus", cpus)
+	file.set_value("play", "alien", alien)
+	file.set_value("play", "color", color)
+	file.set_value("play", "rounds", rounds)
 	file.set_value("play", "skipped", skipped)
 	if OS.has_feature("web"):
 		file.set_value("web", "picture", picture)

@@ -59,6 +59,7 @@ header .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .blocks i { flex: 1 0 70px; border-radius: 8px; background: var(--c); box-shadow: inset 0 4px 0 rgb(255 255 255 / .25); }
 
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.4rem 4rem; }
+.two p + p { margin-top: .8rem; }
 .two h3 { font-size: 1.5rem; margin-bottom: .7rem; }
 .answers { gap: 2rem 4rem; }
 .answers h3 { font-size: 1.22rem; margin-bottom: .4rem; }
@@ -72,6 +73,7 @@ header .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .friends li { margin-bottom: .45rem; }
 .friends .note { color: #cfc6ec; }
 
+.board { display: block; width: 100%; height: auto; border-radius: 16px; }
 .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2rem 1.6rem; list-style: none; margin: 0; padding: 0; }
 .games img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; margin-bottom: .7rem; }
 .games p { font-size: 1.02rem; line-height: 1.42; color: var(--soft); }

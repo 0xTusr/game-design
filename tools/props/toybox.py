@@ -483,9 +483,104 @@ def button():
     return t
 
 
+FUR, STRIPE, BELLY = "f2a65e", "d8803c", "fdebd3"
+
+
+def _cat_head(t, at, open_eyes, turn=None):
+    """Head of the house cat, face toward +Z."""
+    x, y, z = at
+    p = lambda a, b, c: (x + a, y + b, z + c)
+    t.put(ellipsoid(at, (.98, .80, .78)), FUR, .10)
+    for s in (1, -1):
+        t.put(curve([p(s * .55, .45, -.05), p(s * .72, .86, -.08), p(s * .78, 1.12, -.08)], [.34, .20, .06]), FUR, .10)
+        t.coat(curve([p(s * .56, .55, .26), p(s * .72, .86, .10), p(s * .77, 1.02, .02)], [.16, .12, .05]), "f3b3a8", .05)
+        t.put(ellipsoid(p(s * .26, -.26, .66), (.32, .25, .22)), BELLY, .06)
+        if open_eyes:
+            t.put(ellipsoid(p(s * .40, .14, .64), (.22, .25, .12)), "ffe27a", .02)
+            t.coat(ellipsoid(p(s * .39, .14, .78), (.075, .19, .10)), DARK, .015)
+        else:
+            t.coat(curve([p(s * .58, .06, .66), p(s * .42, -.06, .74), p(s * .26, .04, .76)], [.035, .045, .035]), DARK, .015)
+        for k in (-.08, .06):  # whiskers would be too thin: two dots each side
+            t.coat(ellipsoid(p(s * .34, -.24 + k, .88), (.03, .03, .05)), "c98f5e", .01)
+    t.put(ellipsoid(p(0, -.08, .82), (.11, .08, .08)), "e8788c", .02)
+    for a in (-.26, 0, .26):
+        t.coat(curve([p(a, .52, .52), p(a * .9, .80, .22)], [.06, .08]), STRIPE, .03)
+
+
+def cat_sleep():
+    """The house cat curled up, 4.6 m long, head toward +Z. She is the landmark of the first board."""
+    t = Toy("cat_sleep", (-2.5, -.05, -1.75), (2.5, 2.35, 1.95), .04)
+    t.put(ellipsoid((.15, .72, -.15), (2.05, 1.12, 1.35)), FUR)
+    t.put(ellipsoid((1.25, .70, -.05), (1.0, .98, 1.15)), FUR, .2)
+    for a in (-.35, .25, .85, 1.45):
+        t.coat(curve([(a, 1.15, -1.25), (a + .05, 1.95, -.35), (a + .02, 1.55, .75)], [.08, .13, .06]), STRIPE, .04)
+    t.put(curve([(2.0, .42, -.4), (2.1, .36, .75), (1.2, .33, 1.42), (.1, .32, 1.5)], [.34, .33, .31, .27]), FUR, .06)
+    t.coat(ellipsoid((.02, .32, 1.55), (.42, .4, .4)), BELLY, .05)
+    for a in (1.95, 1.05):
+        t.coat(box((a, .4, 1.1), (.09, .5, .9), .05, rot(yaw=30)), STRIPE, .04)
+    _cat_head(t, (-1.35, .86, .72), False)
+    t.put(limb((-.6, .24, 1.15), (-1.45, .22, 1.58), .24, .26), FUR, .06)
+    t.coat(ellipsoid((-1.6, .2, 1.65), (.34, .32, .3)), BELLY, .05)
+    return t
+
+
+def cat_awake():
+    """The same cat sitting up and looking for whoever has the most parts, face toward +Z."""
+    t = Toy("cat_awake", (-1.75, -.05, -1.9), (2.15, 4.25, 1.75), .042)
+    t.put(ellipsoid((0, .95, -.35), (1.38, 1.02, 1.30)), FUR)
+    t.put(limb((0, 1.0, -.1), (0, 2.1, .25), 1.02, .72), FUR, .2)
+    t.coat(ellipsoid((0, 1.45, .95), (.55, .85, .5)), BELLY, .08)
+    for s in (1, -1):
+        t.put(limb((s * .52, 1.35, .55), (s * .55, .24, .95), .34, .27), FUR, .08)
+        t.put(ellipsoid((s * .56, .2, 1.12), (.32, .22, .36)), BELLY, .05)
+        t.put(ellipsoid((s * 1.12, .34, .55), (.38, .34, .62)), FUR, .1)
+    for y in (.7, 1.2, 1.7):
+        t.coat(curve([(-1.4, y, -.5), (0, y + .28, -1.75), (1.4, y, -.5)], [.07, .11, .07]), STRIPE, .04)
+    t.put(curve([(.7, .4, -1.2), (1.6, .5, -1.1), (1.75, 1.4, -.9), (1.55, 2.35, -.8), (1.75, 2.9, -.75)], [.30, .28, .27, .25, .2]), FUR, .08)
+    t.coat(ellipsoid((1.75, 2.95, -.75), (.4, .38, .4)), BELLY, .05)
+    _cat_head(t, (0, 2.92, .42), True)
+    return t
+
+
+def cat_paw():
+    """Her front leg, standing on its toes: 1.5 m wide and 11 m up, so its end is never on the screen. Comes down on whoever she smells."""
+    t = Toy("cat_paw", (-.95, -.05, -1.0), (.95, 11.8, 1.15), .046)
+    t.put(limb((0, .8, -.1), (0, 11.0, -.45), .56, .66), FUR)
+    t.put(ellipsoid((0, .46, .05), (.78, .48, .82)), BELLY, .10)
+    for x, z in ((-.48, .62), (0, .80), (.48, .62)):
+        t.put(ellipsoid((x, .30, z), (.27, .28, .30)), BELLY, .04)
+    for y in (1.8, 2.7, 3.6, 4.5, 5.4, 6.3, 7.2, 8.1):
+        t.coat(ring((0, y, -.1 - .03 * y), .6, .13), STRIPE, .04)
+    return t
+
+
+def vacuum():
+    """Robot vacuum cleaner, 1.5 m across: the bus through the house. Faces +Z."""
+    t = Toy("vacuum", (-.85, -.03, -.85), (.85, .62, .85), .018)
+    t.put(can((0, .20, 0), .76, .17, .08), WHITE)
+    t.put(can((0, .13, 0), .80, .07, .05), TEAL)
+    t.put(can((0, .39, 0), .30, .05, .04), TEAL)
+    t.coat(can((0, .44, 0), .17, .05, .02), YELLOW, .01)
+    for s in (1, -1):
+        t.put(ellipsoid((s * .24, .40, .52), (.11, .13, .10)), WHITE, .02)
+        t.coat(ellipsoid((s * .24, .42, .62), (.055, .07, .06)), DARK, .01)
+    return t
+
+
+def banana():
+    """A peel lying open on the floor, 0.9 m."""
+    t = Toy("banana", (-.62, -.02, -.62), (.62, .62, .62), .014)
+    for a in (20, 110, 200, 290):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        t.put(curve([(0, .34, 0), (c * .24, .22, s * .24), (c * .5, .05, s * .5)], [.10, .10, .05]), YELLOW, .05)
+    t.put(limb((0, .32, 0), (.06, .52, 0), .11, .06), YELLOW, .05)
+    t.coat(ellipsoid((.07, .56, 0), (.09, .07, .09)), "8a6a3a", .02)
+    return t
+
+
 ALL = ["bed", "bunny", "robot", "rocket", "toy_box", "mushroom_lamp", "train", "books", "rings", "ball", "slipper", "duck", "snow_globe",
        "pillow", "flashlight", "star_light", "block_star", "block_moon", "block_dot", "block_plus", "crayon", "pencil", "screwdriver",
-       "tape", "gear", "die", "button"]
+       "tape", "gear", "die", "button", "cat_sleep", "cat_awake", "cat_paw", "vacuum", "banana"]
 
 
 def build(name):

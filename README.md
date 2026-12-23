@@ -12,8 +12,18 @@
 <p align="center"><img src="docs/pictures/play.webp" width="640" alt="Aliens on ice, painting a floor, racing on slippers, jumping over lava, crossing a bath and catching food"></p>
 
 - Online with friends: one of you hosts and sends a link, the others click it. No account, nothing to install.
-- Alone or with fewer people on one computer: the computer plays the other aliens.
+- Alone against 1 to 7 computer players.
+- Two ways to play: a board game with a minigame after every round, or just the minigames.
 - Keyboard, PlayStation and Xbox controllers.
+
+## The board game
+
+<img src="web/site/img/big_little_house.webp" width="480" align="right" alt="Four aliens on the board, a cat's paw comes down on one of them">
+
+Everybody rolls, then everybody runs over the board at the same time. Shove a rival onto a red tile, plant your flags, buy rocket parts.
+Every second round the cat wakes up and goes for whoever is winning. After every round comes a minigame. Most rocket parts flies home.
+
+<br clear="right">
 
 ## The 22 minigames
 
@@ -70,7 +80,7 @@ The bar at the bottom of the screen always shows what works in a minigame.
 
 ## Where we are
 
-All 22 minigames, online rooms and the browser version work. The board game around them is designed in outline and not built yet.
+All 22 minigames, the first board, online rooms and the browser version work.
 Party Invaders is a working title; many files still say ProjectParty.
 
 ## For developers
@@ -83,5 +93,5 @@ Made with Godot 4.7 in typed GDScript. The aliens, toys and sound effects are ma
 - [docs/knowledge/](docs/knowledge/README.md): what we learned while building it
 - [docs/TOOLS.md](docs/TOOLS.md): engine and tooling verdicts
 
-Play from the source: double-click `play.bat` (or `play.bat 4` for four people at one PC).
+Play from the source: double-click `play.bat`.
 How friends elsewhere join the Windows version: [docs/play-with-friends.md](docs/play-with-friends.md).

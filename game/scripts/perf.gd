@@ -40,6 +40,7 @@ var _refresh: float = 0.0
 var _gave_up: bool = false
 var _benchmark: bool = false
 var _in_front: bool = true
+var _letters: FontFile  # kept, so the fallback is not forgotten
 
 
 func _ready() -> void:
@@ -54,6 +55,9 @@ func _ready() -> void:
 		return
 	_follow_screen()
 	if OS.has_feature("web"):  # the page keeps the beat (game/web/boot.js), WebPace the level of the picture
+		# Symbols like the dots for your lives: Windows takes them from another font, here we bring our own.
+		_letters = load("res://assets/fonts/Fredoka.ttf")
+		_letters.fallbacks = [load("res://assets/fonts/symbols.ttf") as Font]
 		WebPace.begin()
 		get_tree().root.size_changed.connect(func() -> void:
 			Look.apply_quality(get_tree().root))

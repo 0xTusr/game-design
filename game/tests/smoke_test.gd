@@ -58,6 +58,8 @@ func _run() -> void:
 		await _test_controller()
 		await _test_pause()
 		await _test_menu_with_pad()
+	if part in [0, 3]:
+		await _test_board()
 	if part in [0, 2]:
 		await _test_moves()
 		await _test_sock_bop()
@@ -188,7 +190,7 @@ func _test_lobby() -> void:
 	lobby.start_requested.connect(func(path: String) -> void: _start_path = path)
 	get_tree().root.add_child(lobby)
 	await _frames(30)
-	_check(lobby.offer.size() == 4 and lobby.offer[3] == Lobby.GAME_PATHS.size(), "lobby: three games on the pads and all of them in the mix")
+	_check(lobby.offer.size() == 5 and lobby.offer[4] == 0 and lobby.offer[3] == Lobby.GAME_PATHS.size(), "lobby: three games on the pads and all of them in the mix")
 	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
 	var aliens: Array[Alien] = lobby.get_aliens()
 	_check(aliens.size() == 2, "lobby: one alien per local player")
@@ -600,7 +602,7 @@ func _test_mix() -> void:
 	_check(PackedStringArray(played) == Lobby.GAME_PATHS, "mix: every minigame is played once, in order")
 	Session.points = [3, 7, 0, 0, 0, 0, 0, 0]
 	_check(game._mix_text() == "Player 2 wins the party mix!", "mix: the last results name the overall winner")
-	_check(game._next_scene() == Minigame.LOBBY_PATH and not Session.mix_running, "mix: it ends in the lobby")
+	_check(game._next_scene() == Minigame.home() and not Session.mix_running, "mix: after the last one you go home")
 	game.queue_free()
 	await _frames(2)
 
@@ -645,6 +647,7 @@ func _test_invite() -> void:
 	var question := PackedByteArray([1, 2, 3])
 	_check(Net._fingerprint(question, "Sock 123") == Net._fingerprint(question, "sock123") and Net._fingerprint(question, "sock124") != Net._fingerprint(question, "sock123"), "invite: capitals and spaces do not matter, letters do")
 	Net.password = ""
+	_test_letters()
 	await _test_join_help()
 	await _test_front_door()
 
@@ -707,6 +710,25 @@ func _test_front_door() -> void:
 	await _frames(2)
 
 
+## A browser cannot borrow letters from another font: everything we write has to be in ours or in symbols.ttf.
+func _test_letters() -> void:
+	var letters := load("res://assets/fonts/Fredoka.ttf") as FontFile
+	var symbols := load("res://assets/fonts/symbols.ttf") as FontFile
+	var known: String = letters.get_supported_chars() + symbols.get_supported_chars()
+	var missing: Dictionary = {}
+	for folder: String in ["res://scripts/", "res://scripts/board/", "res://scripts/minigames/"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if not file.ends_with(".gd"):
+				continue
+			for line: String in FileAccess.get_file_as_string(folder + file).split("\n"):
+				if line.strip_edges().begins_with("#"):
+					continue
+				for index: int in line.length():
+					if line.unicode_at(index) > 126 and not known.contains(line[index]):
+						missing[line[index]] = file
+	_check(missing.is_empty(), "letters: everything we write can be shown in a browser %s" % missing)
+
+
 ## A friend who cannot reach the host must read why, instead of "Connecting" for ever.
 func _test_join_help() -> void:
 	_check(Net.no_answer_text("192.168.1.5").contains("Wi-Fi") and Net.no_answer_text("8.8.4.4").contains("newest invite"), "join: a home address and an outside address get their own advice")
@@ -729,8 +751,8 @@ func _test_join_help() -> void:
 	await _frames(3)
 	menu._show_page(menu._online_page)
 	await _frames(3)
-	var card: Control = menu._status.get_parent().get_parent() as Control
-	_check(menu._status.text.contains("newest invite") and card is PanelContainer and card.size.y <= 700.0, "join: the help fits on a screen of 720 (%d)" % card.size.y)
+	var ends: float = menu._status.get_global_rect().end.y - menu._holder.get_global_rect().position.y
+	_check(menu._status.text.contains("newest invite") and not menu._logo.visible and ends <= 700.0, "join: the help fits on a screen of 720 (%d)" % ends)
 	Net.last_message = ""
 	menu.queue_free()
 	await _frames(2)
@@ -1030,13 +1052,14 @@ func _test_menu_with_pad() -> void:
 		await _tap_pad(device, JOY_BUTTON_DPAD_DOWN)
 		_check(first != null and get_viewport().gui_get_focus_owner() != first, "menu: the d-pad of controller %d moves to the next button" % (device + 1))
 		for button: Node in menu.find_children("*", "Button", true, false):
-			if (button as Button).text.begins_with("Play online"):
+			if not button.find_children("*", "Label", true, false).filter(func(label: Node) -> bool: return (label as Label).text == "Online").is_empty():
 				(button as Button).grab_focus()
 		await _tap_pad(device, JOY_BUTTON_A)
 		_check(not menu.find_children("*", "LineEdit", true, false).is_empty(), "menu: X on controller %d selects" % (device + 1))
 		await _tap_pad(device, JOY_BUTTON_B)
 		_check(menu.find_children("*", "LineEdit", true, false).is_empty(), "menu: Circle on controller %d goes back" % (device + 1))
 	await _test_picker(menu)
+	await _test_menu_pages(menu as Menu)
 	menu.queue_free()
 	await _frames(2)
 	var pause := PauseMenu.new()
@@ -1051,6 +1074,31 @@ func _test_menu_with_pad() -> void:
 	get_tree().paused = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	await _frames(2)
+
+
+## Solo and Online, and each of them: board game or minigames. Every page fits on the screen.
+func _test_menu_pages(menu: Menu) -> void:
+	var cpus: int = Options.cpus
+	menu._show_page(menu._solo_page)
+	await _frames(3)
+	var cards: int = 0
+	for label: Node in menu._holder.find_children("*", "Label", true, false):
+		if (label as Label).text in ["Board game", "Minigames"]:
+			cards += 1
+	_check(cards == 2, "menu: solo asks board game or minigames")
+	for button: Node in menu._holder.find_children("*", "Button", true, false):
+		if button is Stepper and (button as Stepper).text.contains("CPU"):
+			Options.cpus = 7
+			(button as Stepper)._go.call(1)
+			_check(Options.cpus == 1, "menu: after 7 CPUs comes 1")
+			(button as Stepper)._go.call(-1)
+			_check(Options.cpus == 7 and Options.people == 1, "menu: and before 1 comes 7, against one person")
+	for page: Callable in [menu._home_page, menu._solo_page, menu._online_page, menu._address_page, menu._settings_page] as Array[Callable]:
+		menu._show_page(page)
+		await _frames(3)
+		var tall: float = menu._holder.get_global_rect().end.y - menu._logo.get_global_rect().position.y
+		_check(tall <= 700.0 and menu.get_viewport().gui_get_focus_owner() != null, "menu: %s fits on a screen of 720 (%d) and has a button to start from" % [page.get_method(), tall])
+	Options.cpus = cpus
 
 
 ## The screen with all games, with a controller only.
@@ -1588,3 +1636,221 @@ func _test_memory_maze() -> void:
 	await _frames(int(MemoryMaze.REST_SECONDS * 60.0) + 8)
 	_check(game.round_now == 1 and walker.global_position.x < -game.half_x() and game.step == MemoryMaze.Step.SHOW, "maze: next round, everybody back at the start")
 	await _close(game)
+
+
+func _open_board(players: int, fresh: bool = true) -> BoardGame:
+	if fresh:
+		BoardMatch.stop()
+	Session.player_count = players
+	Session.reset_points()
+	var game := (load("res://scenes/board/big_little_house.tscn") as PackedScene).instantiate() as BoardGame
+	game.auto_leave = false
+	game.with_minigames = false
+	get_tree().root.add_child(game)
+	await _frames(5)
+	game.skip_intro()
+	await _frames(5)
+	return game
+
+
+## The board: walking costs steps, a shove does not, tiles, rent, parts, and the end.
+func _test_board() -> void:
+	for players: int in range(2, 9):
+		var asked := BoardGame.new()
+		asked.crowd = players
+		var loop := BoardPath.new(asked.board_size().x, asked.board_size().y)
+		asked.free()
+		var fine: bool = loop.size() == [20, 20, 20, 26, 26, 32, 32][players - 2]
+		for tile: int in loop.size():
+			fine = fine and is_equal_approx(loop.middle(tile).distance_to(loop.middle(tile + 1)), BoardPath.PITCH) and loop.colors[tile] != loop.colors[loop.on_loop(tile + 1)]
+		_check(fine, "board: %d players walk a closed loop of %d tiles, never two the same in a row" % [players, loop.size()])
+	var game: BoardGame = await _open_board(2)
+	var one: Alien = game.alien_of(0)
+	var two: Alien = game.alien_of(1)
+	_check(game.stage == BoardGame.Stage.ROLL and one.frozen and game.stands.size() == 1, "board: it begins with the dice")
+	one.queue_action("jump")
+	await _frames(20)
+	_check(game.dice[0].x > 0 and game.dice[0].y == 0, "board: jumping into a die stops that one")
+	await _frames(40)
+	one.queue_action("jump")
+	await _frames(20)
+	_check(game.steps[0] == game.dice[0].x + game.dice[0].y and game.steps[0] >= 2, "board: both dice together are your steps")
+	game._enter(BoardGame.Stage.RUN)
+	game.steps[0] = 2
+	game.steps[1] = 0
+	game.stands[0] = 9
+	Input.action_press("p0_right")
+	await _frames(90)
+	Input.action_release("p0_right")
+	_check(game.steps[0] == 0 and game.tile_of[0] == 2 and one.global_position.x < game.path.middle(2).x + 1.0, "board: two steps are two tiles, and there it ends")
+	var from: int = game.tile_of[1]
+	_put(two, game.path.middle(from) + Vector3.UP * 0.05, Vector3.RIGHT)
+	two.receive_shove(Vector3(5.0, 0.0, 0.0))
+	await _frames(45)
+	_check(game.tile_of[1] == game.path.on_loop(from + 1) and game.steps[1] == 0, "board: a shove moves you one tile and costs no steps")
+	game.marbles[0] = 25
+	game.stands[0] = game.tile_of[0]
+	await _frames(3)
+	_check(game.parts[0] == 1 and game.marbles[0] == 5, "board: over the stand with 20 marbles and you have a part")
+	await _frames(30)
+	_check(game.parts[0] == 1, "board: one part a round")
+	# Tile 3 is red, tile 5 green.
+	game._put(0, 3)
+	game._put(1, 5)
+	game.marbles[0] = 7
+	game.marbles[1] = 0
+	game.flags[3] = 1
+	game.stage_left = 0.0
+	await _frames(int((BoardGame.SECONDS[BoardGame.Stage.STOP] - 1.3) * 60.0))
+	_check(game.marbles[1] == BoardGame.GREEN + 2, "board: green pays 6, and who ends on your flag pays you what they have left (%d)" % game.marbles[1])
+	_check(game.marbles[0] == 0 and game.loose.size() == 5, "board: red spills five marbles that lie on the floor")
+	_check(game.flags[3] == 0 and game.flags[5] == 1, "board: the tile you end on is yours")
+	await _close(game)
+	for players: int in [2, 5, 8]:
+		game = await _open_board(players)
+		game.round_number = game.rounds
+		for seat: int in game.seats():
+			game.marbles[seat] = 20 if seat == 1 else 3
+		game._enter(BoardGame.Stage.SALE)
+		await _frames(int(BoardGame.SECONDS[BoardGame.Stage.SALE] * 60.0) + 10)
+		_check(game.stage == BoardGame.Stage.LAUNCH and game.launched == 1, "board: %d players, then everybody stands by their rocket" % players)
+		await _frames(int(BoardGame.SECONDS[BoardGame.Stage.LAUNCH] * 60.0) + 10)
+		_check(game.phase == Minigame.Phase.FINISHED and game.results.size() == players and (game.results[0][0] as int) == 1 and game.alien_of(1).global_position.y > 2.5,
+				"board: %d players, the closing sale decides who flies home" % players)
+		await _close(game)
+
+	await _test_board_tricks()
+	await _test_board_memory()
+	BoardMatch.stop()
+
+
+## Gadgets, the cat, the robot vacuum and the four surprises.
+func _test_board_tricks() -> void:
+	var game: BoardGame = await _open_board(3)
+	game._enter(BoardGame.Stage.RUN)
+	for seat: int in 3:
+		game.steps[seat] = 6
+		game.marbles[seat] = 15
+		game.stands[0] = 15
+	game._put(0, 4)
+	game._put(1, 6)
+	game._put(2, 12)
+	await _frames(3)
+	game.gadgets[0] = BoardGame.Gadget.MAGNET
+	game.alien_of(0).queue_action("grab")
+	await _frames(3)
+	_check(game.marbles[0] == 21 and game.marbles[1] == 9 and game.gadgets[0] == BoardGame.Gadget.NONE, "board: the magnet pulls 6 marbles from whoever is closest, and is gone")
+	game.gadgets[1] = BoardGame.Gadget.CLOUD
+	game.use_gadget(1)
+	_check(game.marbles[0] == 15 and game.loose.size() >= 6, "board: the rain cloud empties the pockets of the leader")
+	game.gadgets[2] = BoardGame.Gadget.SWAP
+	game.gadgets[1] = BoardGame.Gadget.UMBRELLA
+	game.use_gadget(2)
+	_check(game.tile_of[2] == 12 and game.gadgets[1] == BoardGame.Gadget.NONE and game.gadgets[2] == BoardGame.Gadget.NONE, "board: an umbrella stops one bad thing")
+	game.gadgets[2] = BoardGame.Gadget.SWAP
+	game.use_gadget(2)
+	_check(game.tile_of[2] == 6 and game.tile_of[1] == 12, "board: swap changes places")
+	game.loose.clear()
+	game.gadgets[2] = BoardGame.Gadget.BANANA
+	game.use_gadget(2)
+	game._put(2, 16)
+	game._put(0, 5)
+	await _frames(2)
+	_check(game.bananas.has(6), "board: the peel lies where you stood")
+	_push(game, 0, game.path.toward(5, 1))
+	await _frames(60)
+	_stop_pushing()
+	_check(not game.bananas.has(6) and game.tile_of[0] >= 8 and game.steps[0] == 5, "board: whoever steps on it slides two tiles and pays no steps for it (tile %d)" % game.tile_of[0])
+	# The robot vacuum.
+	var dock: int = game.path.docks[0]
+	game._put(0, dock)
+	game.marbles[0] = 12
+	game.steps[0] = 4
+	game.stage_left = 15.0
+	_push(game, 0, -game.path.outward(dock))
+	await _frames(150)
+	_stop_pushing()
+	_check(game.tile_of[0] == game.path.docks[1] and game.marbles[0] == 12 - BoardGame.FARE and game.steps[0] == 3 and not game.alien_of(0).steered, "board: the robot vacuum takes you through the house for 5 marbles and a step")
+	# The cat looks for whoever is winning; a jump saves you.
+	for jumps: bool in [false, true]:
+		game._enter(BoardGame.Stage.RUN)
+		game._put(0, 4)
+		game._put(1, 14)
+		game._put(2, 16)
+		game.parts[0] = 3
+		game.marbles[0] = 12
+		game.gadgets = {0: 0, 1: 0, 2: 0}
+		game.loose.clear()
+		game.bananas.clear()
+		game.cat_awake = true
+		game._cat_swipes = 0
+		game._cat_rest = 0.0
+		game.stage_left = BoardGame.CAT_TIMES[0]
+		await _frames(3)
+		_check(game.cat_left > 0.0, "board: the cat aims")
+		await _frames(int(BoardGame.CAT_WARNS * 60.0) - 14)
+		if jumps:
+			game.alien_of(0).queue_action("jump")
+		await _frames(40)
+		if jumps:
+			_check(game.marbles[0] == 12 and game.tile_of[0] == 4, "board: jump, and the paw hits nothing")
+		else:
+			_check(game.marbles[0] == 12 - BoardGame.CAT_SPILL and game.tile_of[0] != 4, "board: her paw costs 8 marbles and moves you a tile (tile %d)" % game.tile_of[0])
+	# What a yellow tile brings.
+	game.twist = BoardGame.Twist.HALF_PRICE
+	_check(game.price() == BoardGame.PART_PRICE / 2, "board: half price")
+	game.twist = BoardGame.Twist.DOUBLE
+	game._enter(BoardGame.Stage.ROLL)
+	game.stage_left = 0.0
+	await _frames(3)
+	_check(game.steps.values().all(func(left: int) -> bool: return left >= 4 and left % 2 == 0), "board: double steps")
+	await _close(game)
+
+
+## A minigame is another scene: the board remembers everything, pays by place and settles the duels.
+func _test_board_memory() -> void:
+	var game: BoardGame = await _open_board(3)
+	game.with_minigames = true
+	game._put(0, 7)
+	game.marbles = {0: 11, 1: 30, 2: 0}
+	game.parts = {0: 1, 1: 2, 2: 0}
+	game.flags[7] = 0
+	game.bananas[3] = 1
+	game.gadgets[2] = BoardGame.Gadget.CLOUD
+	game.twist_next = BoardGame.Twist.RAIN
+	BoardMatch.duels.append(Vector2i(0, 1))
+	game.save_match()
+	await _close(game)
+	_check(BoardMatch.running and not BoardMatch.double_pay, "board: the match goes on without its board")
+	var first := BoardMatch.pick_game()
+	var seen: Dictionary = {first: true}
+	for count: int in Options.chosen_games().size() - 1:
+		seen[BoardMatch.pick_game()] = true
+	_check(seen.size() == Options.chosen_games().size(), "board: no minigame twice before all had their turn")
+	var rink := SLICK_SCENE.instantiate() as Minigame
+	rink.auto_leave = false
+	get_tree().root.add_child(rink)
+	await _frames(5)
+	_check(rink._next_scene() == BoardMatch.board, "board: after a minigame you go back to the board")
+	rink.queue_free()
+	await _frames(2)
+	var rows: Array = [[0, 9.0, 1, 3], [2, 5.0, 2, 2], [1, 1.0, 3, 1]]
+	BoardMatch.settle(rows)
+	_check(rows[0][3] == 10 and rows[1][3] == 8 and rows[2][3] == 6, "board: the first gets 10 marbles, the last 6")
+	game = await _open_board(3, false)
+	_check(game.round_number == 2 and game.tile_of[0] == 7 and game.parts == {0: 1, 1: 2, 2: 0} and game.flags[7] == 0 and game.bananas == {3: 1}
+			and game.twist == BoardGame.Twist.RAIN, "board: everything is where it was, one round later")
+	_check(game.marbles == {0: 11 + 10 + 8, 1: 30 + 6 - 8, 2: 8}, "board: pay and duel are in the purses (%s)" % game.marbles)
+	_check(Vector2(game.alien_of(0).global_position.x, game.alien_of(0).global_position.z).distance_to(Vector2(game.path.middle(7).x, game.path.middle(7).z)) < 0.5, "board: and so are you")
+	await _close(game)
+
+
+func _push(game: BoardGame, seat: int, way: Vector3) -> void:
+	for pair: Array in [["right", way.x], ["left", -way.x], ["down", way.z], ["up", -way.z]]:
+		if (pair[1] as float) > 0.5:
+			Input.action_press("p%d_%s" % [seat, pair[0]])
+
+
+func _stop_pushing() -> void:
+	for side: String in ["right", "left", "down", "up"]:
+		Input.action_release("p0_" + side)

@@ -32,9 +32,9 @@ with physics minigames (working title: Party Invaders; files, folders and the Gi
 
 Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.exe`.
 
-- Play: double-click `play.bat` (or `play.bat 4` for four people at this PC). In PowerShell, a quoted path needs `&` in front of it.
+- Play: double-click `play.bat`. In PowerShell, a quoted path needs `&` in front of it.
 - Re-import after adding scripts or scenes: `godot --headless --path game --import`
-- Solo vs computer: menu button "Play alone vs CPU (1 v 1)", or `play.bat` with `-- --local --bots=1` (up to 7 CPUs). CPU brains live in `bot_think()` of the lobby and each minigame (helper: `scripts/bot.gd`).
+- The menu has Solo (1 to 7 CPUs) and Online (2 to 8 friends), each with Board game or Minigames. Several people at one PC only from the command line. `-- --local --bots=1` opens the old lobby alone, for tests. CPU brains live in `bot_think()` of the lobby and each minigame (helper: `scripts/bot.gd`).
 - Online play: `play.bat` opens the menu. Command-line shortcuts after `--`: `--local`, `--host`, `--join=ADDRESS`, `--players=N`.
 - Frame rate: autoload `Perf` caps at 120 or 60 (in the browser the page keeps the beat, at most 84) and logs drops to `logs/performance.csv`; F3 shows it. Speed test of a scene: `godot --path game res://scenes/minigames/trace_race.tscn -- --local --bots=3 --bench`
 - **Never run the founder's PC hard.** Autoload `Guard` lowers the frame rate or stops the game when the graphics card gets warm; do not weaken it, and never remove the 120 cap. Run windowed tests and movie renders one at a time.
@@ -54,6 +54,9 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
   `node web/soak.mjs` (half an hour). Why it is built this way: `docs/knowledge/web-performance.md`.
 - New minigame or map: also look at it in the browser, and add it to `web/site/index.html`.
 - **Every new version goes to GitHub and to the website** (founder, 2026-12-22 and 2026-12-23). A version is only finished when `sh tools/web.sh deploy` ended with `Online: https://...`; pushing to GitHub does not update the website. For GitHub: raise `config/version`, write `docs/releases/<version>.md`, test, build, commit, then `sh tools/publish.sh`. GitHub tests it again and puts the zip on a release (`.github/workflows/release.yml`). The repository `0xTusr/game-design` is **public** (founder, 2026-12-22): never commit anything private (names, emails, addresses, keys). GitHub refuses changes to `.github/workflows/` from this PC; the founder pastes those in on the website.
+- The board: `-- --board`; code in `game/scripts/board/`. Between two rounds everybody is in a minigame, so the match lives in `BoardMatch` (static, host only) and the board saves and restores itself there.
+  A whole match of CPUs without a window: `godot --headless --path game --fixed-fps 60 res://scenes/board/big_little_house.tscn -- --bots=3 --demo --once`, add `--no-minigames` (45 s) or `--rounds=2`.
+  Pictures: `res://tests/board_pictures.tscn`, of the menu and lobbies: `res://tests/menu_pictures.tscn`.
 - CPU levels: `bot.by_level(easy, normal, hard)`. Measure them with `--demo --once --levels=0,2,0,2` (a level per seat, one game, then quit), 20 games or more, seats swapped halfway.
 - Watch CPUs play each other: add `--demo`. Lobby password on the command line: `--password=WORD`. Friends far away: `docs/play-with-friends.md`.
 - Smoke test (six parts, four at a time, about 25 s, must print `ALL PASSED` six times): `sh game/tests/run_smoke.sh`. One part: add `-- --part=1` to 6 to `godot --headless --path game --fixed-fps 60 res://tests/smoke_test.tscn` (a scene, not `--script`, so the `Net` autoload exists)

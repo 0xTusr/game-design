@@ -103,6 +103,10 @@ func _collect(node: Node, into: Array) -> void:
 	var control := node as Control
 	if control != null and control.is_visible_in_tree() and (control is Button or control is Label):
 		var middle: Vector2 = control.get_global_transform_with_canvas() * (control.size * 0.5)
-		into.append([control.get("text"), roundi(middle.x), roundi(middle.y), control is Button])
+		var says: String = control.get("text")
+		if says.is_empty() and control is Button:  # the big ones have their words inside
+			var words: Array[Node] = control.find_children("*", "Label", true, false)
+			says = (words[0] as Label).text if not words.is_empty() else ""
+		into.append([says, roundi(middle.x), roundi(middle.y), control is Button])
 	for child: Node in node.get_children():
 		_collect(child, into)

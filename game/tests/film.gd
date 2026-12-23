@@ -8,6 +8,7 @@ const LENGTH: float = 7.0
 const FROM: Dictionary[String, float] = {
 	"one_putt": 2.5, "memory_maze": 1.5, "lights_out": 1.0, "biscuit_tower": 6.0, "slick_rink": 7.0, "lava_carpet": 6.0,
 	"shelf_scramble": 6.0, "bedroom_dash": 4.0, "card_flip": 6.0, "trace_race": 6.0, "snack_stack": 6.0, "slipper_derby": 2.0,
+	"big_little_house": 6.2,
 }
 
 
@@ -27,10 +28,19 @@ func _run() -> void:
 	Session.player_count = 4
 	Minigame.star = 0
 	for file: String in games:
-		var game := (load("res://scenes/minigames/%s.tscn" % file) as PackedScene).instantiate() as Minigame
+		var place: String = "res://scenes/minigames/%s.tscn" % file
+		if not ResourceLoader.exists(place):
+			place = "res://scenes/board/%s.tscn" % file
+		var game := (load(place) as PackedScene).instantiate() as Minigame
 		game.auto_leave = false
+		if game is BoardGame:  # with the cat awake
+			BoardMatch.stop()
+			seed(5)
+			(game as BoardGame).twist = BoardGame.Twist.CAT
 		get_tree().root.add_child(game)
 		await get_tree().create_timer(0.3).timeout
+		if game is BoardGame:
+			(game as BoardGame)._show._layer.offset.x = 9000.0  # no score table in so small a picture
 		game.skip_intro()
 		await get_tree().create_timer(FROM.get(file, 3.0) as float).timeout
 		for layer: Node in game.find_children("*", "CanvasLayer", true, false):

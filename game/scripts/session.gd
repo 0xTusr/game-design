@@ -86,6 +86,17 @@ static func seat_name(seat: int, short: bool = false) -> String:
 	return ("P%d" if short else "Player %d") % (seat + 1)
 
 
+## Seat 0 looks the way its player chose in the menu; the others get what is left.
+static func wear_own_look() -> void:
+	if Options.alien >= 0:
+		character_indices[0] = Options.alien
+	if Options.color >= 0 and color_indices[0] != Options.color:
+		var other: int = color_indices.find(Options.color)
+		if other > 0:
+			color_indices[other] = color_indices[0]
+		color_indices[0] = Options.color
+
+
 static func color_of(player: int) -> Color:
 	return PALETTE[color_indices[player]]
 

@@ -1,9 +1,10 @@
 class_name Lobby
 extends Node3D
 ## The lobby: a walled toy-room where aliens run around and shove each other.
-## Five big pads, each with room for eight: three minigames, a gold one that plays all chosen games in a
-## row (a party mix), one that deals three other games and one that opens the list of all games.
-## When EVERYONE stands on the same game or mix pad for a few seconds, it starts.
+## Where friends meet online. The host opened it for minigames or for a board game, and can change that with one pad.
+## Minigames: three games to stand on, a gold pad that plays all chosen games in a row (a party mix), one that
+## deals three others and one that opens the list. Board game: one large pad.
+## When EVERYONE stands on the same game, mix or board pad for a few seconds, it starts.
 ## Online, the host decides when the countdown ends; clients just see the host's text.
 
 signal start_requested(scene_path: String)
@@ -43,16 +44,22 @@ const GAME_COLORS: Array[Color] = [
 	Color("8ecb86"), Color("5cc0e0"), Color("8a86d8"), Color("7fe0e8"), Color("d890f0"),
 	Color(0.93, 0.68, 0.2),
 ]
-## The pads: 0 to 2 are games, then these three.
+## The boards. Not in GAME_PATHS: a board game is chosen by itself, and plays minigames in between.
+const BOARD_PATHS: PackedStringArray = ["res://scenes/board/big_little_house.tscn"]
+const BOARD_NAMES: PackedStringArray = ["BIG LITTLE HOUSE"]
+## The pads: 0 to 2 are games, then these.
 const GAME_PADS: int = 3
 const MIX_PAD: int = 3
 const SHUFFLE_PAD: int = 4
 const CHOOSE_PAD: int = 5
+const BOARD_PAD: int = 6
+const SWAP_PAD: int = 7
 const PAD_SPOTS: Array[Vector3] = [
 	Vector3(-4.55, 0.0, -4.5), Vector3(0.0, 0.0, -4.5), Vector3(4.55, 0.0, -4.5),
 	Vector3(0.0, 0.0, -0.1), Vector3(-4.75, 0.0, -0.4), Vector3(4.75, 0.0, -0.4),
+	Vector3(0.0, 0.0, -1.7), Vector3(5.7, 0.0, 2.35),
 ]
-const PAD_RADIUS: Array[float] = [2.0, 2.0, 2.0, 2.0, 1.35, 1.35]
+const PAD_RADIUS: Array[float] = [2.0, 2.0, 2.0, 2.0, 1.35, 1.35, 3.1, 1.05]
 ## Standing on the shuffle or choose pad this long is enough, and one player will do.
 const ONE_PLAYER_SECONDS: float = 0.8
 const SPAWNS: Array[Vector3] = [
@@ -66,7 +73,9 @@ const ROOM_HALF: float = 7.0
 @export var auto_change_scene: bool = true
 
 var net_world: NetWorld
-## Which games the three pads offer (indices into GAME_PATHS), then how many games the mix has.
+## Is this lobby for a board game? The host decides, and keeps it for the next lobby.
+static var board_mode: bool = false
+## Which games the three pads offer (indices into GAME_PATHS), how many games the mix has, and 1 for a board game.
 var offer: PackedInt32Array = []
 
 ## The last ones shown, so a shuffle or the way back from a game brings others.
@@ -82,6 +91,7 @@ var _pads: Array[Area3D] = []
 var _countdown_left: float = -1.0
 var _countdown_pad: int = -1
 var _starting: bool = false
+var _changed_look: bool = false
 var _status: Label
 var _invite_note: Label
 var _invite_address: Label
@@ -92,6 +102,7 @@ func _ready() -> void:
 	Session.load_cmdline()
 	PlayerInput.register_all()
 	Net.joinable = Net.mode == Net.Mode.HOST
+	BoardMatch.stop()
 	Look.add_lighting(self)
 	Look.add_camera(self)
 	_build_room()
@@ -133,8 +144,10 @@ func _process(_delta: float) -> void:
 				aliens[index].rig.kick(5.0)
 		return
 	if Input.is_action_just_pressed(PlayerInput.action_name(0, "grab")):
+		_changed_look = true
 		Net.request_cycle_color()
 	if Input.is_action_just_pressed(PlayerInput.action_name(0, "throw")):
+		_changed_look = true
 		Net.request_cycle_character()
 
 
@@ -145,12 +158,12 @@ func _physics_process(delta: float) -> void:
 	var total: int = get_aliens().size()
 	var best_pad: int = -1
 	var best_count: int = 0
-	for index: int in MIX_PAD + 1:
+	for index: int in _start_pads():
 		var count: int = _count_on_pad(index)
 		if count > best_count:
 			best_count = count
 			best_pad = index
-	if total > 0 and best_count == total:
+	if total > (1 if board_mode else 0) and best_count == total:
 		if _countdown_pad != best_pad:
 			_countdown_pad = best_pad
 			_countdown_left = COUNTDOWN_SECONDS
@@ -164,7 +177,17 @@ func _physics_process(delta: float) -> void:
 		_set_status(_waiting_text(best_count, total))
 
 
+## The pads that start something when everybody stands on them.
+func _start_pads() -> Array[int]:
+	if board_mode:
+		return [BOARD_PAD]
+	return [0, 1, 2, MIX_PAD]
+
+
 func _waiting_text(on_pad: int, total: int) -> String:
+	if board_mode:
+		return "Waiting for a friend: a board game needs 2 to 8 players" if total < 2 \
+				else "Everybody stand on the board to start  (%d / %d)" % [on_pad, total]
 	var text: String = "Everybody stand on the SAME pad to pick a game  (%d / %d)\n" % [on_pad, total]
 	text += _points_text()
 	return text
@@ -193,6 +216,7 @@ func deal_games() -> void:
 	var dealt := PackedInt32Array(fresh.slice(0, GAME_PADS))
 	_seen_offer = dealt.duplicate()
 	dealt.append(on.size())
+	dealt.append(int(board_mode))
 	show_offer(dealt)
 	net_world.offer = dealt
 
@@ -202,6 +226,8 @@ func show_offer(now: PackedInt32Array) -> void:
 	if now.size() <= GAME_PADS or now == offer:
 		return
 	offer = now
+	board_mode = now.size() > GAME_PADS + 1 and now[GAME_PADS + 1] == 1
+	_show_pads()
 	for pad: int in MIX_PAD + 1:
 		_pad_names[pad].text = _pad_name(pad) if pad != MIX_PAD else "PARTY MIX\n%d games" % offer[MIX_PAD]
 		if pad == MIX_PAD:
@@ -211,10 +237,29 @@ func show_offer(now: PackedInt32Array) -> void:
 		var picture: Texture2D = GamePicker.picture_of(GAME_PATHS[offer[pad]])
 		_pad_pictures[pad].visible = picture != null
 		(_pad_pictures[pad].material_override as StandardMaterial3D).albedo_texture = picture
-		Fx.ring(self, PAD_SPOTS[pad], GAME_COLORS[offer[pad]], PAD_RADIUS[pad] * 1.2, 0.4)
+		if not board_mode:
+			Fx.ring(self, PAD_SPOTS[pad], GAME_COLORS[offer[pad]], PAD_RADIUS[pad] * 1.2, 0.4)
 
 
-## Shuffle and choose need one player, not everybody.
+## Only the pads that belong to what we are here for.
+func _show_pads() -> void:
+	for pad: int in _pads.size():
+		_pads[pad].visible = pad == SWAP_PAD or (pad == BOARD_PAD) == board_mode
+	_pad_names[SWAP_PAD].text = _pad_name(SWAP_PAD)
+
+
+## Host: a board game instead of minigames, or the other way round.
+func swap_mode() -> void:
+	if _starting or Net.mode == Net.Mode.CLIENT:
+		return
+	board_mode = not board_mode
+	_countdown_left = -1.0
+	deal_games()
+	Fx.ring(self, PAD_SPOTS[BOARD_PAD if board_mode else MIX_PAD], Color("ffd35a"), 3.6, 0.5)
+	Sfx.play("whoosh", -2.0)
+
+
+## Shuffle, choose and swap need one player, not everybody.
 func _check_solo_pads(delta: float) -> void:
 	var pad: int = -1
 	for alien: Alien in get_aliens():
@@ -222,9 +267,11 @@ func _check_solo_pads(delta: float) -> void:
 			continue
 		if _is_on_pad(alien, SHUFFLE_PAD):
 			pad = SHUFFLE_PAD
-		# Online the list belongs to the host.
-		if _is_on_pad(alien, CHOOSE_PAD) and (Net.mode == Net.Mode.LOCAL or alien.player_index == Net.local_seat()):
-			pad = CHOOSE_PAD
+		# Online the list and what we play belong to the host.
+		if Net.mode == Net.Mode.LOCAL or alien.player_index == Net.local_seat():
+			for own: int in [CHOOSE_PAD, SWAP_PAD]:
+				if _is_on_pad(alien, own):
+					pad = own
 	if pad < 0:
 		_solo_clock = 0.0
 		_solo_done = false
@@ -236,12 +283,14 @@ func _check_solo_pads(delta: float) -> void:
 	if pad == SHUFFLE_PAD:
 		deal_games()
 		Sfx.play("whoosh", -2.0)
+	elif pad == SWAP_PAD:
+		swap_mode()
 	else:
 		open_picker()
 
 
 func _is_on_pad(alien: Alien, pad: int) -> bool:
-	return Vector2(alien.global_position.x - PAD_SPOTS[pad].x, alien.global_position.z - PAD_SPOTS[pad].z).length() < PAD_RADIUS[pad]
+	return _pads[pad].visible and Vector2(alien.global_position.x - PAD_SPOTS[pad].x, alien.global_position.z - PAD_SPOTS[pad].z).length() < PAD_RADIUS[pad]
 
 
 ## The list of all games. The host's (or this PC's) players stand still meanwhile.
@@ -249,29 +298,30 @@ func open_picker() -> void:
 	if _picker != null or _starting or Net.mode == Net.Mode.CLIENT:
 		return
 	_picker = GamePicker.new()
-	_picker.show_players = Net.mode == Net.Mode.LOCAL
 	_picker.closed.connect(_on_picker_closed)
 	_picker.play_asked.connect(func(paths: PackedStringArray) -> void:
 		var picker: GamePicker = _picker
 		_picker = null
 		picker.queue_free()
-		if Net.mode == Net.Mode.LOCAL:
-			Session.set_players(Options.people, Options.cpus)
 		_start(paths[0] if paths.size() == 1 else Session.start_mix(paths), paths.size() > 1))
 	_freeze_mine(true)
 	add_child(_picker)
 
 
-func _on_picker_closed(who_changed: bool) -> void:
+func _on_picker_closed() -> void:
 	_picker = null
 	_freeze_mine(false)
-	if who_changed and Net.mode == Net.Mode.LOCAL:
-		Session.set_players(Options.people, Options.cpus)
-		Session.reset_points()
-		get_tree().reload_current_scene.call_deferred()
-		return
 	_seen_offer = []
 	deal_games()
+
+
+## What you changed here (throw and grab buttons) is what you look like from now on.
+func _exit_tree() -> void:
+	if Net.mode != Net.Mode.LOCAL and _changed_look and Net.players.has(multiplayer.get_unique_id()):
+		var mine: Array = Net.players[multiplayer.get_unique_id()]
+		Options.color = mine[1]
+		Options.alien = mine[2]
+		Options.save()
 
 
 func _freeze_mine(still: bool) -> void:
@@ -293,7 +343,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	var best: int = -1
 	var best_distance: float = INF
-	for index: int in MIX_PAD + 1:
+	for index: int in _start_pads():
 		var offset: Vector3 = human.global_position - _pads[index].global_position
 		offset.y = 0.0
 		if offset.length() < best_distance:
@@ -321,18 +371,21 @@ func _count_on_pad(index: int) -> int:
 
 
 func _begin_match(pad: int) -> void:
-	if pad == MIX_PAD:
+	if pad == BOARD_PAD:
+		Session.reset_points()
+		_start(BOARD_PATHS[0], true)
+	elif pad == MIX_PAD:
 		_start(Session.start_mix(Options.chosen_games()), true)
 	else:
 		_start(GAME_PATHS[offer[pad]], false)
 
 
-func _start(path: String, is_mix: bool) -> void:
+func _start(path: String, fresh_points: bool) -> void:
 	_starting = true
-	if is_mix:
-		Net.share_points()
-	else:
+	if not fresh_points or BOARD_PATHS.has(path):
 		Session.stop_mix()
+	if fresh_points:
+		Net.share_points()
 	start_requested.emit(path)
 	if auto_change_scene:
 		Net.change_scene_everywhere(path)
@@ -341,7 +394,7 @@ func _start(path: String, is_mix: bool) -> void:
 func _pad_name(index: int) -> String:
 	if index < GAME_PADS:
 		return GAME_NAMES[offer[index]] if offer.size() > index else ""
-	return ["PARTY MIX", "SHUFFLE", "CHOOSE\nGAMES"][index - GAME_PADS]
+	return ["PARTY MIX", "SHUFFLE", "CHOOSE\nGAMES", BOARD_NAMES[0], "MINI\nGAMES" if board_mode else "BOARD\nGAME"][index - GAME_PADS]
 
 
 func _build_room() -> void:
@@ -364,7 +417,7 @@ func _build_pad(index: int) -> void:
 	shape.shape = cylinder
 	shape.position = Vector3(0.0, 0.5, 0.0)
 	area.add_child(shape)
-	var color: Color = [Color("efb040"), Color("8f7be0"), Color("58b98a")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE
+	var color: Color = [Color("efb040"), Color("8f7be0"), Color("58b98a"), Color("a884ec"), Color("f08a6a")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE
 	var paint: StandardMaterial3D = Look.glow_material(color, 0.06)
 	_pad_paints.append(paint)
 	for layer: Array in [[radius, 0.06, Look.toy_material(Color("fff6e6"), 0.8)], [radius - 0.12, 0.075, paint]]:
@@ -378,9 +431,9 @@ func _build_pad(index: int) -> void:
 		visual.material_override = layer[2] as Material
 		visual.position.y = disc.height / 2.0
 		area.add_child(visual)
-	if index < GAME_PADS:
+	if index < GAME_PADS or index == BOARD_PAD:
 		var plane := PlaneMesh.new()
-		plane.size = Vector2(2.7, 1.52)
+		plane.size = Vector2(2.7, 1.52) if index < GAME_PADS else Vector2(4.4, 2.48)
 		var picture := MeshInstance3D.new()
 		picture.mesh = plane
 		var print_of := StandardMaterial3D.new()
@@ -388,11 +441,13 @@ func _build_pad(index: int) -> void:
 		print_of.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		picture.material_override = print_of
 		picture.position = Vector3(0.0, 0.085, -0.35)
+		if index == BOARD_PAD:
+			print_of.albedo_texture = GamePicker.picture_of(BOARD_PATHS[0])
 		area.add_child(picture)
 		_pad_pictures.append(picture)
 	var label := Label3D.new()
 	label.text = _pad_name(index)
-	label.pixel_size = 0.0030 if index < GAME_PADS else 0.0037
+	label.pixel_size = 0.0030 if index < GAME_PADS or index == SWAP_PAD else 0.0037
 	label.font_size = 128
 	label.outline_size = 0
 	label.line_spacing = -20.0
@@ -401,7 +456,7 @@ func _build_pad(index: int) -> void:
 	label.font = load("res://assets/fonts/fredoka_bold.tres")
 	label.modulate = Color(0.15, 0.1, 0.3)
 	label.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	label.position = Vector3(0.0, 0.09, 0.85 if index < GAME_PADS else 0.0)
+	label.position = Vector3(0.0, 0.09, 0.85 if index < GAME_PADS else 1.45 if index == BOARD_PAD else 0.0)
 	area.add_child(label)
 	_pad_names.append(label)
 	add_child(area)
@@ -423,9 +478,8 @@ func _build_hud() -> void:
 	var pause := PauseMenu.new()
 	pause.settings_changed.connect(bar.refresh)
 	if Net.mode != Net.Mode.CLIENT:
-		pause.choices = [["Choose games", open_picker]]
-	if Net.mode == Net.Mode.HOST:
 		pause.more_choices = _host_choices
+	if Net.mode == Net.Mode.HOST:
 		_build_invite(layer)
 	add_child(pause)
 	add_child(layer)
@@ -433,7 +487,12 @@ func _build_hud() -> void:
 
 ## What only the host can do: hand out the invite and put someone out.
 func _host_choices() -> Array:
-	var rows: Array = [["Copy the invite", _copy_invite]]
+	var rows: Array = [["Play minigames instead" if board_mode else "Play a board game instead", swap_mode]]
+	if not board_mode:
+		rows.append(["Choose games", open_picker])
+	if Net.mode != Net.Mode.HOST:
+		return rows
+	rows.append(["Copy the invite", _copy_invite])
 	for alien: Alien in get_aliens():
 		var seat: int = alien.player_index
 		if seat != Net.local_seat():

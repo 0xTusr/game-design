@@ -86,3 +86,8 @@ smaller textures (they are not what takes the time). CrazyGames asks for [at mos
 ## Not known
 Safari and Macs, real weak laptops. Simulated here with eight aliens: 2.5 times slower than this PC holds 57 to 60 pictures a second, 4 times slower only 20 to 50.
 There the code is what takes long, not the picture, so a lower level does not help; fewer draw calls would (Biscuit Tower has 960).
+
+## Letters
+
+- A browser build has no other fonts to borrow from. The dots and hearts for your lives (●, ♥) and the arrows of One Putt were invisible in the browser up to 0.5.2, while Windows showed them.
+  Ours are in `game/assets/fonts/symbols.ttf` (made by `tools/fonts/symbols.py`, used only in the browser). The smoke test fails when a script writes something neither font has.

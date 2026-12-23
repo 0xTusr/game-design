@@ -1,36 +1,54 @@
 # Step 6: Board maps (the worlds)
 
-Status: **PROPOSAL 2026-12-22, not locked, nothing built yet.** Seven worlds from the friend's list.
-The board itself (turns, dice, tiles, money) is still a draft in `02-economy-and-board-rules.md`; it has to be
-locked before a map can be played.
+Status: **first board built 2026-12-23** with its trick, a shortcut, minigames and online (steps 1 to 3 of the order below). Its real look comes next. The other worlds are ideas from the friend's list (2026-12-22).
+The rules of play are the same everywhere: `02-economy-and-board-rules.md` and `03-turn-and-match-flow.md`.
 
-## Rules every world follows
+## Same on every board, different on every board
+
+| The same everywhere (built once) | Different per board |
+| --- | --- |
+| Dice, the scramble, marbles, parts, flags, five tile colours, gadgets, minigames | The place and its look, the shape of the path, **one trick**, two shortcuts, what the red tile looks like, one landmark |
+
+So a new board is a new map file and one trick, not a new game. Learn one board and you can play them all.
+
+Rules every board follows:
 
 - You are always tiny aliens, so even a kitchen is a landscape.
-- **One signature trick per world.** It changes the board on a timer everybody can see, never at random behind your back.
-- One loop you always walk, two shortcuts that cost something, one landmark you can see from everywhere.
-- The same five tile colours in every world. Only the picture on them changes.
-- Never two of the same tile in a row, and a safe tile after every dangerous one.
-- No player is ever stuck for a turn. Traps move you or cost money; they do not skip you.
+- **One trick per board.** It is announced a round ahead, never at random behind your back.
+- One loop you can walk both ways, two shortcuts that cost marbles, one landmark you see from everywhere.
+- Never two of the same tile in a row. No player is ever stuck for a turn.
 
 ## Size follows the number of players
 
-Fewer players meet less often, so the board shrinks to keep rivals within a dice roll or two.
+| Players | Tiles | Shortcuts | Rocket stands |
+| --- | --- | --- | --- |
+| 2 to 4 | 20 | 1 | 1 |
+| 5 to 6 | 26 | 1 | 2 |
+| 7 to 8 | 32 | 1 | 2 |
 
-| Players | Tiles on the loop | Shortcuts open | Goals on the board | Rounds | Turns in all |
-| --- | --- | --- | --- | --- | --- |
-| 2 | 22 | 1 | 1 | 12 | 24 |
-| 3 | 28 | 2 | 1 | 10 | 30 |
-| 4 | 34 | 2 | 1 (2 in the last 3 rounds) | 8 | 32 |
+(Four players had 26 tiles first. In the built test they hardly met and ended with 32 unspent marbles; with 20 tiles 17.)
 
-How: each loop is built from sections. A section that is not needed is closed off by something from that world
-(a closed door, low tide, a raised drawbridge), so it looks meant.
+The board is made of sections. One that is not needed is closed by something from that world (in the house: a shut door).
+
+## Board 1: Big Little House
+
+![Plan of the first board](../pictures/board-house.png)
+
+(Drawn by `python tools/board/map.py`, with all rooms open, one of the two rocket stands shown.)
+
+- **Place:** a house without a roof, like an open doll's house. Bedroom, hallway and kitchen are always there, the bathroom opens from 5 players, the living room from 7.
+- **Trick: the cat.** She sleeps in the middle of the house. Every second round she sits up and hunts whoever is winning, twice in one run: a ring follows them,
+  stands still for 0.7 seconds, then her paw comes down. Everybody inside spills 8 marbles and is pushed a tile along. So the leader runs into the others on purpose.
+  Jump, dive or block in time and she misses.
+- **Shortcut:** two robot vacuums, left and right. Walk into one and it takes you across the house for 5 marbles and one step. (The laundry chute is left out: with 32 tiles one shortcut is enough.)
+- **Red tile:** a toy brick to step on.
+- **Landmark:** the cat.
 
 ## The worlds
 
 | World | Place | Signature trick | Danger tile | Shortcut | Landmark |
 | --- | --- | --- | --- | --- | --- |
-| **1. Big Little House** (first) | Bedroom, stairs, kitchen, bathroom | **The cat.** She sleeps on part of the loop. A yawn meter fills every round; when it is full she wakes, walks one section on and sweeps everyone there back 3 tiles | Toy left on the floor: slip back 2 | Laundry chute, robot vacuum | The cat's tail, up from behind everything |
+| **1. Big Little House** (first, see above) | Bedroom, hallway, kitchen, bathroom, living room | **The cat.** She sleeps on part of the loop. Every second round she wakes and hunts whoever has the most rocket parts | Toy brick | Laundry chute, robot vacuum | The cat's tail, up from behind everything |
 | **2. Overtime Station** (sci-fi) | A space office where the robots never go home | **Gravity shift.** Every 3 rounds floor and ceiling swap: the other half of the board opens | Coffee spill: slide on to the next bend | Air vent, cargo lift | A huge clock stuck at 4:59 |
 | **3. Moss Keep** (fantasy) | Mushroom village round a castle that is really a sleeping giant | **The giant breathes.** Three tiles rise and sink each round; high tiles pay double, low ones flood with moss | Grumpy signpost: points you the wrong way | Drawbridge, beanstalk | The giant's nose |
 | **4. Bathtime Bay** (aquatic) | A bathtub ocean with duck ferries | **The tide.** The plug is pulled, then the tap runs: low tide opens the sea-bed path, high tide floats you across | Soap: slide 1 to 3 tiles | Duck ferry, drain pipe | The tap, tall as a tower |
@@ -47,12 +65,8 @@ its light, wall and toys later on (the arena shapes and rules stay the same).
 
 ## Order to build
 
-1. Big Little House, one floor only, 22 tiles, for two players against CPUs. Fun yet? Only then go on.
-2. The full house for 3 and 4.
-3. Bathtime Bay (its trick is the easiest to see).
-4. The rest, one at a time, in the order you two like best.
-
-## Questions for the two of you
-
-- Does the cat sound like the right star for the first map?
-- Which world second?
+1. **Done.** The scramble alone, against CPUs. The founder played it and said yes.
+2. **Done 2026-12-23.** The cat, gadgets, a shortcut, minigames in between, the ending.
+3. **Done 2026-12-23.** Online, 2 to 8 players, Windows and browser.
+4. The real look of the house.
+5. Second board: Bathtime Bay (its trick is the easiest to see). Then one at a time, in the order the founder likes best.

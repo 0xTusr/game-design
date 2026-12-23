@@ -41,6 +41,7 @@ var _joining: String = ""  # the address we are trying to reach
 var room: RoomPeer
 ## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
 var players: Dictionary = {}
+var _look_told: bool = false  # client: the host knows what we want to look like
 ## The NetWorld of the scene we are in (it puts itself here). Everything for it goes through us, see below.
 var world: NetWorld
 
@@ -349,6 +350,7 @@ func leave() -> void:
 	mode = Mode.LOCAL
 	_tell_page()
 	joinable = false
+	_look_told = false
 	players.clear()
 	_questions.clear()
 	_heard.clear()
@@ -552,7 +554,28 @@ func _on_server_disconnected() -> void:
 func _rpc_sync_players(roster: Dictionary, points: Array) -> void:
 	players = roster
 	Session.points.assign(points)
+	if not _look_told and players.has(multiplayer.get_unique_id()):
+		_look_told = true
+		if Options.alien >= 0 or Options.color >= 0:
+			_rpc_own_look.rpc_id(1, Options.alien, Options.color)
 	players_changed.emit()
+
+
+## A friend who just came in says what they look like; the colour only when nobody has it yet.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_own_look(alien: int, color: int) -> void:
+	var id: int = multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not joinable or not players.has(id):
+		return
+	var entry: Array = players[id]
+	if alien >= 0 and alien < AlienRig.KINDS.size():
+		entry[2] = alien
+	var free: bool = color >= 0 and color < Session.PALETTE.size()
+	for other: int in players:
+		free = free and (other == id or (players[other] as Array)[1] != color)
+	if free:
+		entry[1] = color
+	_broadcast_players()
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -569,7 +592,7 @@ func _rpc_cycle_character() -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_load_scene(path: String) -> void:
-	if path == Minigame.LOBBY_PATH or Lobby.GAME_PATHS.has(path):
+	if path == Minigame.LOBBY_PATH or Lobby.GAME_PATHS.has(path) or Lobby.BOARD_PATHS.has(path):
 		change_scene(path)
 
 

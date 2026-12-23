@@ -13,6 +13,7 @@ signal finished(final_results: Array)
 enum Phase { INTRO, PLAYING, FINISHED, GUIDE }
 
 const LOBBY_PATH: String = "res://scenes/lobby/lobby.tscn"
+const MENU_PATH: String = "res://scenes/menu.tscn"
 const INTRO_SECONDS: float = 4.0
 ## After the how-to-play screen everybody knows the game already.
 const INTRO_AFTER_GUIDE: float = 3.0
@@ -146,6 +147,16 @@ func marks_you() -> bool:
 ## A word in big letters in the middle of the screen while playing ("" = nothing). Every machine.
 func shout() -> String:
 	return ""
+
+
+## Is this a board and not a minigame?
+func is_board() -> bool:
+	return false
+
+
+## The big text while everybody waits for the start: 3, 2, 1.
+func intro_text() -> String:
+	return str(maxi(ceili(time_left), 1))
 
 
 ## Build the arena (floor, walls, props). Runs on every machine.
@@ -434,19 +445,39 @@ func _skip() -> void:
 	if _leaving:  # already on the way out: never skip the next game of a mix too
 		return
 	_leaving = true
+	if BoardMatch.running and phase != Phase.FINISHED:
+		BoardMatch.settle_skipped()
 	Net.change_scene_everywhere(_next_scene())
 
 
 func _to_lobby() -> void:
 	Session.stop_mix()
+	BoardMatch.stop()
+	_leaving = false  # already on the way to the next game? The lobby wins
 	_skip()
 
 
+## Where you go when there is nothing more to play: online the lobby, alone the menu.
+static func home() -> String:
+	var testing_lobby: bool = OS.get_cmdline_user_args().has("--local")
+	return LOBBY_PATH if Net.mode != Net.Mode.LOCAL or testing_lobby else MENU_PATH
+
+
 func _next_scene() -> String:
+	if BoardMatch.running:
+		return BoardMatch.board
 	if not Session.mix.is_empty():
 		return Session.mix.pop_front()
 	Session.stop_mix()
-	return LOBBY_PATH
+	return home()
+
+
+## What the host can do from the pause menu.
+func pause_choices() -> Array:
+	var list: Array = [["Skip this minigame", _skip]]
+	if home() == LOBBY_PATH:  # alone, "Leave to main menu" does the same
+		list.append(["Back to the lobby", _to_lobby])
+	return list
 
 
 func _finish() -> void:
@@ -455,10 +486,13 @@ func _finish() -> void:
 	for seat: int in final.keys():
 		if alien_of(seat) == null:  # left before the end
 			final.erase(seat)
-	_apply_results(rank(final))
+	var rows: Array = rank(final)
+	if BoardMatch.running and not is_board():
+		BoardMatch.settle(rows)
+	_apply_results(rows)
 	if Session.demo:
 		print("DEMO %s lasted %.0f s, [seat, score, place, points]: %s" % [title(), lasted, results])
-		if OS.get_cmdline_user_args().has("--once"):  # measuring: one game and out
+		if OS.get_cmdline_user_args().has("--once") and (is_board() or not BoardMatch.running):  # measuring: one game and out
 			get_tree().quit()
 	_after_text = _mix_text()
 	if Net.mode == Net.Mode.HOST:
@@ -467,6 +501,8 @@ func _finish() -> void:
 
 ## Party mix: what comes next, or who won it all.
 func _mix_text() -> String:
+	if BoardMatch.running:
+		return "" if is_board() else BoardMatch.after_text()
 	if not Session.mix_running:
 		return ""
 	if not Session.mix.is_empty():
@@ -483,7 +519,8 @@ func _apply_results(final_results: Array) -> void:
 	phase = Phase.FINISHED
 	time_left = RESULTS_SECONDS
 	_set_all_frozen(true)
-	Session.add_points(results)
+	if not BoardMatch.running or is_board():
+		Session.add_points(results)
 	for row: Array in results:
 		var alien: Alien = alien_of(row[0] as int)
 		if alien != null:
@@ -565,7 +602,7 @@ func _build_hud() -> void:
 	root.add_child(_controls)
 	var pause := PauseMenu.new()
 	if is_authority():
-		pause.choices = [["Skip this minigame", _skip], ["Back to the lobby", _to_lobby]]
+		pause.choices = pause_choices()
 	pause.settings_changed.connect(_controls.refresh)
 	add_child(pause)
 
@@ -623,12 +660,12 @@ func _update_hud() -> void:
 			_guide.update(_ready_seats, time_left)
 		Phase.INTRO:
 			_timer_label.text = ""
-			_banner_label.text = "" if waiting else str(maxi(ceili(time_left), 1))
+			_banner_label.text = "" if waiting else intro_text()
 			_rules_label.visible = true
 			_results_label.visible = false
 		Phase.PLAYING:
 			_timer_label.text = clock_text()
-			_banner_label.text = "GO!" if time_left > duration() - 1.0 else shout()
+			_banner_label.text = "GO!" if time_left > duration() - 1.0 and not is_board() else shout()
 			_rules_label.visible = false
 		Phase.FINISHED:
 			_timer_label.text = _after_text
@@ -641,6 +678,8 @@ func _update_hud() -> void:
 ## A beep for each number, a chord for GO!, and a warning in the last five seconds.
 func _say_countdown() -> void:
 	var now: String = ""
+	if is_board():
+		return  # the board makes its own sounds
 	if phase == Phase.INTRO and time_left <= 3.0:
 		now = "count %d" % ceili(time_left)
 	elif phase == Phase.PLAYING:
@@ -664,9 +703,9 @@ func _results_text() -> String:
 		var seat: int = row[0]
 		var rank_number: int = row[2]
 		var gained: int = row[3]
-		text += "[cell padding=24,2,24,2][center][b]%s  [color=#%s]●[/color] %s[/b]\n+%d   total %d[/center][/cell]" % [
+		text += "[cell padding=24,2,24,2][center][b]%s  [color=#%s]●[/color] %s[/b]\n%s[/center][/cell]" % [
 				ORDINALS[clampi(rank_number - 1, 0, ORDINALS.size() - 1)], seat_color(seat).lightened(0.15).to_html(false),
-				Session.seat_name(seat), gained, Session.points[seat]]
+				Session.seat_name(seat), "+%d marbles" % gained if BoardMatch.running else "+%d   total %d" % [gained, Session.points[seat]]]
 	text += "[/table]"
 	return text
 

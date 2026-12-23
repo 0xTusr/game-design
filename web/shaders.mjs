@@ -55,9 +55,9 @@ async function everything() {
 	// The menu and its pages, on the best and on a low level of the picture.
 	for (const level of [4, 1]) {
 		const tab = await open(`--report,--level=${level}`);
-		await tab.see("Play online", 90);
+		await tab.see("Solo", 90);
 		await sleep(2500);
-		for (const button of ["Settings", "Back", "Choose games"]) { await tab.click(button); await sleep(700); }
+		for (const button of ["Settings", "Back", "Online", "Back", "Solo", "Minigames"]) { await tab.click(button); await sleep(700); }
 		await take(tab, "menu");
 	}
 	// Lobby, then all games with eight aliens, each to its real end but four times as fast: some shaders only show up late, for example
@@ -76,6 +76,11 @@ async function everything() {
 		await tab.until((s) => s.scene !== last, 150);
 		await take(tab);
 	}
+	// The board to its end: cat, gadgets, all rockets.
+	const board = await open("--board,--bots=7,--demo,--no-minigames,--rounds=4,--report,--everything,--fast,--level=4");
+	await board.until((s) => s.scene === "big_little_house" && s.phase === 1, 90);
+	await board.until((s) => s.phase === 2, 150); await sleep(2500);
+	await take(board);
 	// One game to its end, with the explanation before it and the results after it.
 	const whole = await open("--local,--bots=3,--report,--everything");
 	await whole.until((s) => s.scene === "lobby", 90);

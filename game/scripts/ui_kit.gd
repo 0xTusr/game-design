@@ -8,19 +8,82 @@ static func button(text: String, handler: Callable, color: Color = Color("6a55b8
 	made.text = text
 	made.custom_minimum_size = Vector2(0.0, 46.0)
 	made.add_theme_font_size_override("font_size", 20)
-	made.add_theme_stylebox_override("normal", _face(color))
-	made.add_theme_stylebox_override("hover", _face(color.lightened(0.14)))
-	made.add_theme_stylebox_override("pressed", _face(color.darkened(0.2)))
-	made.add_theme_stylebox_override("disabled", _face(color.darkened(0.5)))
-	var focus: StyleBoxFlat = _face(Color.TRANSPARENT)
-	focus.draw_center = false
-	focus.set_border_width_all(3)
-	focus.border_color = Color("ffe08a")
-	made.add_theme_stylebox_override("focus", focus)
+	dress(made, color)
 	made.pressed.connect(func() -> void:
 		Sfx.play("select", -6.0)
 		if handler.is_valid():
 			handler.call())
+	return made
+
+
+static func dress(made: Button, color: Color, corner: int = 14) -> void:
+	for face: Array in [["normal", color], ["hover", color.lightened(0.14)], ["pressed", color.darkened(0.2)], ["disabled", color.darkened(0.5)]]:
+		var box: StyleBoxFlat = _face(face[1] as Color)
+		box.set_corner_radius_all(corner)
+		made.add_theme_stylebox_override(face[0] as String, box)
+	var focus: StyleBoxFlat = _face(Color.TRANSPARENT)
+	focus.set_corner_radius_all(corner)
+	focus.draw_center = false
+	focus.set_border_width_all(3)
+	focus.border_color = Color("ffe08a")
+	made.add_theme_stylebox_override("focus", focus)
+
+
+## A big choice: a name with a line under it that says what you get.
+static func choice(text: String, line: String, handler: Callable, color: Color) -> Button:
+	var made: Button = button("", handler, color)
+	dress(made, color, 24)
+	made.custom_minimum_size = Vector2(0.0, 88.0)
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -4)
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(label(text, 34, Color.WHITE))
+	words.add_child(label(line, 17, Color(1.0, 1.0, 1.0, 0.85)))
+	made.add_child(words)
+	return made
+
+
+## The same with a picture on top.
+static func card(text: String, line: String, picture: Texture2D, handler: Callable, color: Color) -> Button:
+	const WIDE: float = 296.0
+	const HIGH: float = 166.0
+	var made: Button = button("", handler, color)
+	dress(made, color, 22)
+	made.custom_minimum_size = Vector2(WIDE + 16.0, HIGH + 86.0)
+	var frame := Panel.new()
+	var round_box := StyleBoxFlat.new()
+	round_box.set_corner_radius_all(16)
+	frame.add_theme_stylebox_override("panel", round_box)
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	frame.position = Vector2(8.0, 8.0)
+	frame.size = Vector2(WIDE, HIGH)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_child(frame)
+	var image := TextureRect.new()
+	image.texture = picture
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.add_child(image)
+	for row: Array in [[text, 26, HIGH + 10.0, Color.WHITE], [line, 15, HIGH + 47.0, Color(1.0, 1.0, 1.0, 0.85)]]:
+		var words: Label = label(row[0] as String, row[1] as int, row[3] as Color)
+		words.position = Vector2(8.0, row[2] as float)
+		words.size.x = WIDE
+		made.add_child(words)
+	return made
+
+
+static func label(text: String, size: int, color: Color) -> Label:
+	var made := Label.new()
+	made.text = text
+	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_theme_font_size_override("font_size", size)
+	made.add_theme_color_override("font_color", color)
 	return made
 
 
@@ -54,6 +117,8 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 			func() -> void: Options.cpu_level = (Options.cpu_level + 1) % 3],
 		[func() -> String: return "How to play: " + ("Show" if Options.guide else "Skip"),
 			func() -> void: Options.guide = not Options.guide],
+		[func() -> String: return "Board game: %d rounds" % Options.rounds,
+			func() -> void: Options.rounds = Options.ROUNDS[(Options.ROUNDS.find(Options.rounds) + 1) % Options.ROUNDS.size()]],
 	]
 	if OS.has_feature("web"):
 		choices.append([func() -> String: return "Picture: " + Options.PICTURE_NAMES[Options.picture],
