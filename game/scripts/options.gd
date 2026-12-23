@@ -16,6 +16,8 @@ static var fullscreen: bool = false
 ## Last used online: the lobby password you host with, and the friend you joined.
 static var host_password: String = ""
 static var friend_address: String = ""
+## Ask our router to let friends in from anywhere while our lobby is open.
+static var open_door: bool = true
 
 ## How good the computer players are: 0 easy, 1 normal, 2 hard.
 static var cpu_level: int = 1
@@ -47,6 +49,7 @@ static func load_once() -> void:
 		skipped = file.get_value("play", "skipped", skipped)
 		host_password = file.get_value("online", "host_password", host_password)
 		friend_address = file.get_value("online", "friend_address", friend_address)
+		open_door = file.get_value("online", "open_door", open_door)
 	apply()
 
 
@@ -75,6 +78,7 @@ static func save() -> void:
 	file.set_value("play", "skipped", skipped)
 	file.set_value("online", "host_password", host_password)
 	file.set_value("online", "friend_address", friend_address)
+	file.set_value("online", "open_door", open_door)
 	file.save(FILE)
 	apply()
 

@@ -7,10 +7,14 @@ START
    Only go on if you got it straight from your friend: More info, then Run anyway.
 
 PLAY ONLINE
+Play online with friends, paste the invite your friend sent you into the address box, Join. That is all.
+Everybody needs the same version (bottom right of the menu).
+Hosting yourself: press Host, allow it if Windows asks, wait for the address, press C and send the invite.
+
+ONLY IF THE HOST'S ADDRESS STARTS WITH 100 (Tailscale):
 1. Open the Tailscale link your friend sent you, sign in with your own account and accept it.
 2. Install Tailscale (https://tailscale.com/download), sign in with the SAME account, leave it on.
-3. In the game: Play online with friends, paste the invite into the address box, Join.
-Everybody needs the same version (bottom right of the menu).
+3. Then join as above.
 
 PLAY ALONE OR ON ONE PC
 Main menu: set how many people and CPUs play (up to 8 together), then Play, Choose games or Lobby.

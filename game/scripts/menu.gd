@@ -140,18 +140,25 @@ func _go(path: String) -> void:
 
 func _online_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Host a lobby"))
-	page.add_child(_note("You are the host. Friends need the address and password that show in your lobby."))
 	if Options.host_password.is_empty():
 		Options.host_password = Net.random_password()
 	_password = _field("Lobby password (empty = none)", Options.host_password)
 	var dice: Button = UiKit.button("New", func() -> void: _password.text = Net.random_password(), Color("4a3d86"))
 	page.add_child(_row([_password, dice]))
+	var anywhere := CheckButton.new()
+	anywhere.text = "Friends can join from anywhere"
+	anywhere.button_pressed = Options.open_door
+	anywhere.toggled.connect(func(on: bool) -> void:
+		Options.open_door = on
+		Options.save())
+	page.add_child(anywhere)
+	page.add_child(_note("Your router lets the game in while your lobby is open. Friends need this game and your invite."))
 	var host: Button = UiKit.button("Host", _on_host_pressed, Color("3f9e6b"))
 	page.add_child(host)
 	page.add_child(HSeparator.new())
 	page.add_child(_heading("Join a friend"))
 	page.add_child(_note("Copied an invite? Paste it into the address box."))
-	_address = _field("Host's address (100.64.1.2)", Options.friend_address)
+	_address = _field("Host's address (203.0.113.7)", Options.friend_address)
 	_address.text_changed.connect(_on_address_typed)
 	_address.text_submitted.connect(func(_text: String) -> void: _on_join_pressed())
 	_join_password = _field("Password", "")
@@ -273,7 +280,8 @@ func _on_local_pressed() -> void:
 func _on_host_pressed() -> void:
 	Session.reset_points()
 	Session.bot_count = 0
-	if is_instance_valid(_password):  # typed on the online page, so remember it
+	var by_hand: bool = is_instance_valid(_password)
+	if by_hand:  # typed on the online page, so remember it
 		Net.password = _password.text
 		Options.host_password = Net.password
 		Options.save()
@@ -281,6 +289,8 @@ func _on_host_pressed() -> void:
 	if error != OK:
 		_status.text = "Could not host (error %d). Is another copy already hosting?" % error
 		return
+	if by_hand and Options.open_door and not Net.clean_password(Net.password).is_empty():
+		Net.door.open(Net.port)  # never without a password, and never from a test or the command line
 	get_tree().change_scene_to_file(LOBBY_PATH)
 
 

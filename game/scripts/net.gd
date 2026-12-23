@@ -24,12 +24,15 @@ var port: int = DEFAULT_PORT
 var joinable: bool = false
 ## Message for the menu to show after something went wrong.
 var last_message: String = ""
+## Lets friends in from outside while we host (only when the Host button asks for it).
+var door: FrontDoor = FrontDoor.new()
 var _joining: String = ""  # the address we are trying to reach
 ## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
 var players: Dictionary = {}
 
 
 func _ready() -> void:
+	add_child(door)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connection_failed.connect(_on_connection_failed)
@@ -167,9 +170,9 @@ func invite_text() -> String:
 	return text + ("" if password.is_empty() else "  Password: %s" % password)
 
 
-## Friends far away use the Tailscale one; the others only work on the same network (Wi-Fi).
+## Works for friends who live somewhere else; the others only work on the same network (Wi-Fi).
 static func is_far_address(address: String) -> bool:
-	return address.begins_with("100.")
+	return is_tailscale_address(address) or FrontDoor.is_public(address)
 
 
 ## A Tailscale address: 100.64.0.0 to 100.127.255.255.
@@ -229,6 +232,7 @@ func join_game(address: String) -> Error:
 
 
 func leave() -> void:
+	door.close()
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	if peer != null:
 		peer.close()
@@ -279,7 +283,7 @@ func change_scene_everywhere(path: String) -> void:
 	get_tree().change_scene_to_file(path)
 
 
-## Addresses a friend can type to join: Tailscale first, then home-network ones.
+## Addresses a friend can type to join: the one that works for everybody first, then Tailscale, then home-network ones.
 func share_addresses() -> PackedStringArray:
 	var tailscale := PackedStringArray()
 	var lan := PackedStringArray()
@@ -291,8 +295,12 @@ func share_addresses() -> PackedStringArray:
 			tailscale.append(address)
 		elif parts[0] == "192" and parts[1] == "168" or parts[0] == "10":
 			lan.append(address)
-	tailscale.append_array(lan)
-	return tailscale
+	var all := PackedStringArray()
+	if door.state == FrontDoor.State.OPEN:
+		all.append(door.address)
+	all.append_array(tailscale)
+	all.append_array(lan)
+	return all
 
 
 func _free_seat() -> int:

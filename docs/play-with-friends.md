@@ -1,5 +1,20 @@
 # Playing with friends who live somewhere else
 
+**Since 0.3.2 friends need only the game and your invite.** When you press Host, the game asks your router (UPnP) to pass
+UDP port 24565 on to your PC while the lobby is open, and takes that back when you leave. Checked on the founder's router on
+2026-12-22: it answers, and it has an outside address of its own.
+
+1. **You:** Play online with friends, "Friends can join from anywhere" on, Host. If Windows asks about the firewall, allow it.
+   After a few seconds the card shows an address that does not start with 100, 192.168 or 10. Press **C**, send it.
+2. **Friend:** the same version of the game, pastes the invite, Join.
+
+It never opens without a password. The invite holds your home internet address: friends only. If the game crashes, the router
+forgets the opening after at most 8 hours (a few routers keep it until they restart).
+
+If the card says that your router refused, use Tailscale, as below.
+
+# The other way: Tailscale
+
 The host's PC runs the game. Friends connect to it through **Tailscale**, a free private network, so nobody has
 to open ports on a router. Installed on the founder's PC on 2026-12-22 and signed in.
 
@@ -45,5 +60,6 @@ version (bottom right of the menu), also you: play from the same .exe you sent, 
 
 ## Still missing
 
+- The direct way is tested with a pretend router, not yet with a real friend from outside.
 - Not yet tried with a real friend. Tested on one PC: joining through its own Tailscale address, a right and a wrong
   password, all seventeen minigames on both sides, and removing a player.

@@ -77,6 +77,8 @@ var _countdown_pad: int = -1
 var _starting: bool = false
 var _status: Label
 var _invite_note: Label
+var _invite_address: Label
+var _invite_reach: Label
 
 
 func _ready() -> void:
@@ -433,6 +435,8 @@ func _host_choices() -> Array:
 
 
 func _copy_invite() -> void:
+	if Net.door.state == FrontDoor.State.OPENING:
+		return  # the address is not known yet
 	DisplayServer.clipboard_set(Net.invite_text())
 	_invite_note.text = "Copied! Paste it to your friend."
 	Sfx.play("score", -6.0)
@@ -451,14 +455,35 @@ func _build_invite(layer: CanvasLayer) -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	var addresses: PackedStringArray = Net.share_addresses()
-	var far: bool = not addresses.is_empty() and Net.is_far_address(addresses[0])
 	_invite_line(column, "INVITE YOUR FRIENDS", 20, Color("ffe08a"))
-	_invite_line(column, "Address   %s" % (addresses[0] if not addresses.is_empty() else "no network found"), 26, Color.WHITE)
+	_invite_address = _invite_line(column, "", 26, Color.WHITE)
 	_invite_line(column, "Password   %s" % (Net.password if not Net.password.is_empty() else "(none)"), 26, Color.WHITE)
-	_invite_line(column, "Works anywhere, for friends you invited\nin Tailscale." if far else "Works for friends on the same Wi-Fi.\nFriends elsewhere: both start Tailscale first.", 15, Color(1.0, 1.0, 1.0, 0.75))
-	_invite_note = _invite_line(column, "Press C to copy the invite", 15, Color("ffe08a"))
+	_invite_reach = _invite_line(column, "", 15, Color(1.0, 1.0, 1.0, 0.75))
+	_invite_note = _invite_line(column, "", 15, Color("ffe08a"))
 	layer.add_child(panel)
+	Net.door.changed.connect(_refresh_invite)
+	_refresh_invite()
+
+
+## The router answers a few seconds after the lobby opened, so the card can change.
+func _refresh_invite() -> void:
+	var addresses: PackedStringArray = Net.share_addresses()
+	var best: String = addresses[0] if not addresses.is_empty() else ""
+	_invite_note.text = "Press C to copy the invite"
+	if Net.door.state == FrontDoor.State.OPENING:
+		_invite_address.text = "Address   one moment..."
+		_invite_reach.text = "Asking your router to let friends in."
+		_invite_note.text = ""
+		return
+	_invite_address.text = "Address   %s" % (best if not best.is_empty() else "no network found")
+	if Net.door.state == FrontDoor.State.OPEN:
+		_invite_reach.text = "Works from anywhere. Friends only need\nthe game. Share it with friends only."
+	elif Net.is_far_address(best):
+		_invite_reach.text = "Works for friends you invited in Tailscale."
+	else:
+		_invite_reach.text = "Works for friends on the same Wi-Fi.\nFriends elsewhere: both start Tailscale first."
+	if Net.door.state == FrontDoor.State.FAILED:
+		_invite_reach.text = Net.door.reason + "\n" + _invite_reach.text
 
 
 func _invite_line(parent: Control, text: String, size: int, color: Color) -> Label:

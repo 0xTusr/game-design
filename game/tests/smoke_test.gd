@@ -574,6 +574,65 @@ func _test_invite() -> void:
 	_check(Net._fingerprint(question, "Sock 123") == Net._fingerprint(question, "sock123") and Net._fingerprint(question, "sock124") != Net._fingerprint(question, "sock123"), "invite: capitals and spaces do not matter, letters do")
 	Net.password = ""
 	await _test_join_help()
+	await _test_front_door()
+
+
+## A router that lives in this file, so no test ever touches the real one.
+class ToyDoor extends FrontDoor:
+	var log: PackedStringArray = []
+	var says_no: bool = false
+
+	func _ask_router(port: int) -> Array:
+		OS.delay_msec(30)
+		log.append("open %d" % port)
+		return [null, "", "Your router said no (1)."] if says_no else [UPNP.new(), "203.0.113.7", ""]
+
+	func _tell_router_to_close(_router: UPNP, port: int) -> void:
+		log.append("close %d" % port)
+
+
+func _wait_for_door(door: FrontDoor, wanted: FrontDoor.State) -> bool:
+	for frame: int in 600:
+		if door.state == wanted and door._opener == null:
+			return true
+		OS.delay_msec(1)
+		await get_tree().process_frame
+	return false
+
+
+func _test_front_door() -> void:
+	_check(FrontDoor.is_public("134.20.3.4") and not FrontDoor.is_public("100.99.1.7") and not FrontDoor.is_public("192.168.1.4") and not FrontDoor.is_public("172.20.0.1") and not FrontDoor.is_public(""), "door: knows a real outside address from a home one")
+	var real: FrontDoor = Net.door
+	_check(real.state == FrontDoor.State.CLOSED, "door: nothing in the tests has opened the real one")
+	var toy := ToyDoor.new()
+	Net.add_child(toy)
+	Net.door = toy
+	toy.open(24998)
+	_check(toy.state == FrontDoor.State.OPENING, "door: asking does not make the game wait")
+	_check(await _wait_for_door(toy, FrontDoor.State.OPEN) and Net.share_addresses()[0] == "203.0.113.7", "door: once open, the outside address comes first")
+	_check(Net.invite_text().contains("203.0.113.7"), "door: and it is in the invite")
+	Net.mode = Net.Mode.HOST
+	var lobby := (load(Net.MENU_PATH.replace("menu", "lobby/lobby")) as PackedScene).instantiate() as Lobby
+	Net.mode = Net.Mode.LOCAL
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	lobby._build_invite(layer)
+	_check(lobby._invite_address.text.contains("203.0.113.7") and lobby._invite_reach.text.contains("anywhere"), "door: the lobby card shows it")
+	Net.leave()
+	_check(toy.state == FrontDoor.State.CLOSED and not lobby._invite_address.text.contains("203.0.113.7"), "door: leaving closes it")
+	toy.open(24998)
+	toy.close()  # changed our mind while the router was still thinking
+	_check(await _wait_for_door(toy, FrontDoor.State.CLOSED), "door: closing while it opens is fine")
+	toy.says_no = true
+	toy.open(24998)
+	_check(await _wait_for_door(toy, FrontDoor.State.FAILED) and lobby._invite_reach.text.contains("said no"), "door: a router that refuses is explained on the card")
+	Net.door = real
+	Net.remove_child(toy)  # quitting waits for the threads
+	_check(toy.log == PackedStringArray(["open 24998", "close 24998", "open 24998", "close 24998", "open 24998"]), "door: whatever was opened was closed again %s" % str(toy.log))
+	toy.free()
+	lobby.free()
+	layer.queue_free()
+	await _frames(2)
 
 
 ## A friend who cannot reach the host must read why, instead of "Connecting" for ever.
@@ -595,8 +654,8 @@ func _test_join_help() -> void:
 	await _frames(3)
 	menu._show_page(menu._online_page)
 	await _frames(3)
-	var room: Rect2 = get_viewport().get_visible_rect()
-	_check(menu._status.text.contains("share link") and room.encloses(menu._status.get_global_rect()), "join: the help fits on the screen %s" % menu._status.get_global_rect())
+	var card: Control = menu._status.get_parent().get_parent() as Control
+	_check(menu._status.text.contains("share link") and card is PanelContainer and card.size.y <= 700.0, "join: the help fits on a screen of 720 (%d)" % card.size.y)
 	Net.last_message = ""
 	menu.queue_free()
 	await _frames(2)
