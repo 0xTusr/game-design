@@ -12,7 +12,7 @@ const MAX_PLAYERS: int = PlayerInput.MAX_PLAYERS
 ## Wrong passwords one address may send before the host stops listening to it.
 const MAX_WRONG: int = 8
 const FINGERPRINT_SIZE: int = 32
-## Every friend's game says once a second that it still runs. Silent for this long = gone (crashed, no internet).
+## Every game, also the host's, says once a second that it still runs. Silent for this long = gone (crashed, no internet).
 ## Not shorter: a slow PC says nothing while it loads a map.
 const SILENCE_SECONDS: float = 15.0
 const MENU_PATH: String = "res://scenes/menu.tscn"
@@ -57,14 +57,19 @@ func _process(delta: float) -> void:
 	if _alive_clock < 1.0 or mode == Mode.LOCAL:
 		return
 	_alive_clock = 0.0
-	if mode == Mode.CLIENT:
-		if is_online_ready() and players.has(multiplayer.get_unique_id()):
-			_rpc_alive.rpc_id(1)
+	if not is_online_ready() or not players.has(multiplayer.get_unique_id()):
 		return
+	_rpc_alive.rpc()
 	for id: int in players.keys():
-		if id != 1 and Time.get_ticks_msec() - (_heard.get(id, 0) as int) > int(SILENCE_SECONDS * 1000.0):
-			(multiplayer as SceneMultiplayer).disconnect_peer(id)
-			_on_peer_disconnected(id)
+		if id == multiplayer.get_unique_id() or mode == Mode.CLIENT and id != 1:
+			continue
+		if Time.get_ticks_msec() - (_heard.get_or_add(id, Time.get_ticks_msec()) as int) <= int(SILENCE_SECONDS * 1000.0):
+			continue
+		if mode == Mode.CLIENT:
+			_back_to_menu("The connection to the host was lost.")
+			return
+		(multiplayer as SceneMultiplayer).disconnect_peer(id)
+		_on_peer_disconnected(id)
 
 
 @rpc("any_peer", "call_remote", "unreliable")

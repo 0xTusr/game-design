@@ -21,6 +21,9 @@ signal ghost_action(alien: Alien)
 ## Host only: a shove landed on someone, or someone dived out of the way of it.
 signal hit_landed(alien: Alien, victim: Alien)
 signal dodged(alien: Alien, attacker: Alien)
+signal blocked(alien: Alien, attacker: Alien)
+## Host only: picked somebody up.
+signal caught(alien: Alien, victim: Alien)
 
 enum State { NORMAL, LUNGING, STUNNED, GHOST }
 enum Controller { LOCAL, REMOTE, PUPPET }
@@ -29,7 +32,10 @@ const MOVE_SPEED: float = 6.0
 const ACCEL: float = 40.0
 const FRICTION: float = 35.0
 const SLIDE_FRICTION: float = 14.0
-const JUMP_SPEED: float = 7.5
+## 1.54 m up: just enough to hop over somebody (they are 1.2 m).
+const JUMP_SPEED: float = 8.6
+## jump_scale for maps that were measured with the first jump (1.17 m).
+const LOW_JUMP: float = 7.5 / 8.6
 const GRAVITY: float = 24.0
 ## Forgiving jumps: still works just after leaving an edge, or if pressed just before landing.
 const JUMP_GRACE: float = 0.10
@@ -40,7 +46,7 @@ const LUNGE_COOLDOWN: float = 0.8
 const LUNGE_HIT_RANGE: float = 1.1
 const LUNGE_IMPULSE: float = 5.0
 const SHOVE_RANGE: float = 1.7
-const SHOVE_HEIGHT: float = 1.3
+const SHOVE_HEIGHT: float = 1.0  # jump higher than this and it goes under your feet
 ## A standing shove, plus a share of how fast you were running at them: speed is strength.
 const SHOVE_IMPULSE: float = 5.0
 const SHOVE_FROM_SPEED: float = 0.45
@@ -59,6 +65,21 @@ const SHOVE_COOLDOWN: float = 0.45
 const SHOVE_CONE_DOT: float = 0.3
 const STUN_TIME: float = 0.6
 const STUN_POP: float = 3.0
+## Block beats shove and dive. Catch beats block. Jump and dive beat catch.
+const BLOCK_TIME: float = 0.5
+const BLOCK_COOLDOWN: float = 1.4
+const BLOCK_RECOIL: float = 5.0
+## Whoever runs into a block cannot shove or dive for this long.
+const BLOCKED_PAUSE: float = 0.7
+const CATCH_RANGE: float = 1.25
+const CATCH_TIME: float = 1.0
+const CATCH_COOLDOWN: float = 2.5
+const CATCH_PACE: float = 0.55
+const CATCH_HEIGHT: float = 1.15
+## Nobody can be caught again this soon.
+const CATCH_SAFE: float = 1.8
+## So many jump presses and you are free.
+const WRIGGLES: int = 3
 const FALL_LIMIT: float = -8.0
 const TURN_SPEED: float = 14.0
 const GHOST_SPEED: float = 5.0
@@ -101,6 +122,8 @@ var shove_scale: float = 1.0
 var windup: float = 0.0
 ## A dive slips through shoves instead of being a headbutt.
 var dive_dodges: bool = false
+var can_block: bool = false
+var can_catch: bool = false
 var jump_scale: float = 1.0
 var ghost_height: float = GHOST_HEIGHT
 ## Speed the floor itself gives you (tilted ice): standing still means sliding along with it.
@@ -147,6 +170,16 @@ var _windup_left: float = 0.0
 var _dodge_left: float = 0.0
 var _boost_left: float = 0.0
 var _boost_wait: float = 0.0
+var _block_left: float = 0.0
+var _block_wait: float = 0.0
+var _catch_left: float = 0.0
+var _catch_wait: float = 0.0
+var _catch_safe: float = 0.0
+var _wriggles: int = 0
+var _victim: Alien  # whom we hold up
+var _holder: Alien  # who holds us up
+var _bubble: MeshInstance3D
+var _bubble_power: float = 0.0
 var _puppet_flags: int = 0
 var _ride: Node3D
 var _ride_lean: Spring = Spring.new()
@@ -168,6 +201,7 @@ var _want_jump: bool = false
 var _want_shove: bool = false
 var _want_lunge: bool = false
 var _want_grab: bool = false
+var _want_block: bool = false
 
 var _puppet_target: Vector3 = Vector3.ZERO
 var _puppet_yaw: float = 0.0
@@ -237,6 +271,19 @@ func is_winding() -> bool:
 
 func is_dodging() -> bool:
 	return dive_dodges and (_state == State.LUNGING or _dodge_left > 0.0)
+
+
+## In the bubble right now (works on a friend's screen too).
+func is_blocking() -> bool:
+	return _block_left > 0.0 or _puppet_flags & 4 == 4
+
+
+func is_held() -> bool:
+	return _holder != null or _puppet_flags & 8 == 8
+
+
+func is_holding() -> bool:
+	return _victim != null
 
 
 func is_boosting() -> bool:
@@ -368,6 +415,8 @@ func queue_action(action: String) -> void:
 			_want_lunge = true
 		"grab":
 			_want_grab = true
+		"block":
+			_want_block = true
 
 
 ## A client applies what the host says about this alien (PUPPET only).
@@ -397,6 +446,9 @@ func apply_snapshot(pos: Vector3, yaw: float, packed: int) -> void:
 
 ## Push every alien in a short cone in front of us, harder the faster we run at them.
 func shove() -> void:
+	if _victim != null:
+		_let_go(true)
+		return
 	if _state != State.NORMAL or _shove_cooldown > 0.0:
 		return
 	_shove_cooldown = SHOVE_COOLDOWN + windup
@@ -415,6 +467,9 @@ func _swing() -> void:
 		if other.is_dodging():
 			other.dodged.emit(other, self)
 			continue
+		if other.is_blocking():
+			other.stop_with_block(self)
+			continue
 		if other.can_be_hit():
 			hit_landed.emit(self, other)
 		# Lands after everyone has moved, so two shoves at once hit both (no first-player advantage).
@@ -432,9 +487,12 @@ func shove_power(way: Vector3) -> float:
 
 
 func lunge() -> void:
+	if _victim != null:
+		return
 	if _state != State.NORMAL or _lunge_cooldown > 0.0:
 		return
 	_state = State.LUNGING
+	_block_left = 0.0
 	_lunge_left = LUNGE_TIME
 	_lunge_hit_done = false
 	_lunge_buffer = 0.0
@@ -443,9 +501,118 @@ func lunge() -> void:
 	velocity.y = 2.0
 
 
+## Somebody hit our bubble: they stagger back, we hardly move.
+func stop_with_block(attacker: Alien) -> void:
+	var way: Vector3 = _flat_offset_to(attacker).normalized()
+	attacker.bounce_off(way * BLOCK_RECOIL)
+	velocity -= way * 1.2
+	_block_wait = 0.0  # a good block is ready again at once
+	blocked.emit(self, attacker)
+
+
+func bounce_off(push: Vector3) -> void:
+	_shove_cooldown = maxf(_shove_cooldown, BLOCKED_PAUSE)
+	_lunge_cooldown = maxf(_lunge_cooldown, BLOCKED_PAUSE)
+	_shove_buffer = 0.0
+	_lunge_buffer = 0.0
+	if _state == State.LUNGING:
+		_state = State.NORMAL
+	velocity = Vector3(push.x, 2.0, push.z)
+	_pause = HIT_PAUSE
+
+
+# ---- Catch: lift somebody over your head for a second, and throw them -------------------------
+
+func _try_catch() -> void:
+	if not can_catch or _catch_wait > 0.0 or _victim != null or not is_on_floor():
+		return
+	_catch_wait = 0.6  # grabbed at air: a short wait
+	for other: Alien in _nearby_aliens(CATCH_RANGE, true):
+		if other.can_be_caught():
+			_victim = other
+			_catch_left = CATCH_TIME
+			other._get_held(self)
+			carrying = true
+			caught.emit(self, other)
+			return
+
+
+func can_be_caught() -> bool:
+	return can_be_hit() and _state != State.LUNGING and _catch_safe <= 0.0 and _holder == null and _victim == null \
+			and not riding and not frozen and absf(velocity.y) < 3.0
+
+
+func _get_held(by: Alien) -> void:
+	_holder = by
+	_wriggles = 0
+	_block_left = 0.0
+	_windup_left = 0.0
+	_state = State.NORMAL
+	add_collision_exception_with(by)
+	by.add_collision_exception_with(self)
+
+
+## Put down whom we hold: `throw` them forward, or they slipped out.
+func _let_go(throw: bool) -> void:
+	if _victim == null:
+		return
+	var other: Alien = _victim
+	_victim = null
+	carrying = false
+	_catch_wait = CATCH_COOLDOWN
+	_shove_buffer = 0.0
+	_shove_cooldown = SHOVE_COOLDOWN
+	if not is_instance_valid(other):
+		return
+	other._get_free(self)
+	if throw:
+		_shove_count = (_shove_count + 1) & 15
+		rig.play_shove()
+		other.receive_shove(_facing * SHOVE_IMPULSE * 1.1 * shove_scale)
+
+
+func _get_free(from: Alien) -> void:
+	_holder = null
+	_catch_safe = CATCH_SAFE
+	remove_collision_exception_with(from)
+	from.remove_collision_exception_with(self)
+	# Land next to them, not on their head.
+	velocity = Vector3(from.velocity.x, 3.0, from.velocity.z) + from.facing() * 2.5
+
+
+## While we are held: hang over their head, and wriggle.
+func _process_held() -> void:
+	if not is_instance_valid(_holder) or _holder._victim != self:
+		_holder = null
+		return
+	velocity = Vector3.ZERO
+	global_position = _holder.global_position + Vector3.UP * CATCH_HEIGHT
+	set_facing(_holder.facing())
+	if _want_jump:
+		_wriggles += 1
+		if _wriggles >= WRIGGLES:
+			_holder._let_go(false)
+
+
+func _process_holding(delta: float) -> void:
+	if not is_instance_valid(_victim) or _victim._holder != self:
+		_victim = null
+		carrying = false
+		return
+	_catch_left -= delta
+	if _want_grab:
+		_let_go(true)
+	elif _catch_left <= 0.0 or frozen:
+		_let_go(false)
+
+
 func receive_shove(impulse: Vector3) -> void:
 	if _state == State.GHOST or _safe_left > 0.0 or is_dodging():
 		return
+	if _holder != null:
+		_holder._let_go(false)
+	_let_go(false)
+	_block_left = 0.0
 	_windup_left = 0.0
 	_boost_left = 0.0
 	_state = State.STUNNED
@@ -465,6 +632,10 @@ func bump(push: Vector3) -> void:
 ## Become a floating ghost: nobody can touch you and you cannot touch anyone,
 ## except through whatever the minigame lets a ghost do (ghost_action).
 func enter_ghost() -> void:
+	if _holder != null:
+		_holder._let_go(false)
+	_let_go(false)
+	_block_left = 0.0
 	_state = State.GHOST
 	_fall_reported = true
 	velocity = Vector3.ZERO
@@ -491,9 +662,21 @@ func _physics_process(delta: float) -> void:
 	_dodge_left = maxf(_dodge_left - delta, 0.0)
 	_boost_left = maxf(_boost_left - delta, 0.0)
 	_boost_wait = maxf(_boost_wait - delta, 0.0)
+	_block_left = maxf(_block_left - delta, 0.0)
+	_block_wait = maxf(_block_wait - delta, 0.0)
+	_catch_wait = maxf(_catch_wait - delta, 0.0)
+	_catch_safe = maxf(_catch_safe - delta, 0.0)
+	if _holder != null:
+		_process_held()
+		if _holder != null:
+			_clear_action_flags()
+			return
 	if _pause > 0.0:
 		_pause -= delta
 		return
+	if _victim != null:
+		_process_holding(delta)
+		_want_grab = false
 	_shove_cooldown = maxf(_shove_cooldown - delta, 0.0)
 	_lunge_cooldown = maxf(_lunge_cooldown - delta, 0.0)
 	_ghost_cooldown = maxf(_ghost_cooldown - delta, 0.0)
@@ -549,6 +732,7 @@ func _clear_action_flags() -> void:
 	_want_shove = false
 	_want_lunge = false
 	_want_grab = false
+	_want_block = false
 
 
 func _read_local_input() -> void:
@@ -560,6 +744,7 @@ func _read_local_input() -> void:
 	_want_shove = _want_shove or Input.is_action_just_pressed(_actions["shove"])
 	_want_lunge = _want_lunge or Input.is_action_just_pressed(_actions["lunge"])
 	_want_grab = _want_grab or Input.is_action_just_pressed(_actions["grab"])
+	_want_block = _want_block or Input.is_action_just_pressed(_actions["block"])
 
 
 func _process_puppet(delta: float) -> void:
@@ -575,7 +760,13 @@ func _process_normal(delta: float) -> void:
 			_swing()
 	var horizontal := Vector2(velocity.x, velocity.z)
 	var flow := Vector2(drift.x, drift.z)
-	var pace: float = MOVE_SPEED * speed_scale * (0.35 if _windup_left > 0.0 else 1.0)
+	var pace: float = MOVE_SPEED * speed_scale * (0.35 if _windup_left > 0.0 or _block_left > 0.0 else 1.0)
+	if _victim != null:
+		pace *= CATCH_PACE
+	if _want_block and can_block and _block_wait <= 0.0 and _victim == null:
+		_block_left = BLOCK_TIME
+		_block_wait = BLOCK_COOLDOWN
+		_windup_left = 0.0
 	if _move_input.length() > 0.0:
 		horizontal = horizontal.move_toward(
 				_move_input * pace + flow, ACCEL * accel_scale * delta)
@@ -590,7 +781,8 @@ func _process_normal(delta: float) -> void:
 		_grab_count = (_grab_count + 1) & 15
 		rig.play_grab()
 		grab_pressed.emit(self)
-	if _shove_buffer > 0.0 and _windup_left <= 0.0:
+		_try_catch()
+	if _shove_buffer > 0.0 and _windup_left <= 0.0 and _block_left <= 0.0:
 		shove()
 	if _lunge_buffer > 0.0:
 		lunge()
@@ -640,6 +832,10 @@ func _process_lunging(delta: float) -> void:
 	velocity.z = _facing.z * LUNGE_SPEED
 	if not _lunge_hit_done and not dive_dodges:
 		for other: Alien in _nearby_aliens(LUNGE_HIT_RANGE, false):
+			if other.is_blocking():
+				other.stop_with_block(self)
+				_lunge_hit_done = true
+				return
 			var way: Vector3 = (_flat_offset_to(other).normalized() + _facing).normalized()
 			other.receive_shove.call_deferred(way * LUNGE_IMPULSE)
 			_pause = HIT_PAUSE
@@ -678,6 +874,7 @@ func _process_ghost(_delta: float) -> void:
 
 
 func _handle_fall() -> void:
+	_let_go(false)
 	if respawn_on_fall:
 		_respawn()
 	elif not _fall_reported:
@@ -734,7 +931,35 @@ func _process(delta: float) -> void:
 		_ring.scale = Vector3.ONE * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.005))
 	var grounded: bool = _puppet_grounded if puppet else is_on_floor()
 	_animate(delta, grounded or _state == State.GHOST)
+	_draw_bubble(delta)
 	_react(delta, grounded)
+
+
+func _draw_bubble(delta: float) -> void:
+	var on: bool = is_blocking()
+	if on and _bubble == null:
+		var ball := SphereMesh.new()
+		ball.radius = 0.92
+		ball.height = 1.84
+		ball.radial_segments = 28
+		ball.rings = 14
+		var skin := ShaderMaterial.new()
+		skin.shader = load("res://shaders/block_bubble.gdshader")
+		skin.set_shader_parameter("main_color", body_color.lightened(0.35))
+		_bubble = MeshInstance3D.new()
+		_bubble.mesh = ball
+		_bubble.material_override = skin
+		_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bubble.position.y = 0.62
+		_visual.add_child(_bubble)
+	if _bubble == null:
+		return
+	if on and not _bubble.visible:
+		Sfx.play("pop", -9.0, 1.5)
+	_bubble_power = move_toward(_bubble_power, 1.0 if on else 0.0, delta * (14.0 if on else 6.0))
+	_bubble.visible = _bubble_power > 0.0
+	_bubble.scale = Vector3.ONE * (0.7 + 0.3 * _bubble_power if on else 1.0 + 0.25 * (1.0 - _bubble_power))
+	(_bubble.material_override as ShaderMaterial).set_shader_parameter("power", _bubble_power)
 
 
 ## Sounds, dust, chunks and rumble. Driven only by what is seen to change, so a friend's
@@ -788,7 +1013,7 @@ func rumble(weak: float, strong: float, seconds: float) -> void:
 ## state, on the floor, carrying, and counters that tick up on every shove and grab.
 func pack_state() -> int:
 	return _state | (int(is_on_floor()) << 2) | (int(carrying) << 3) | (_shove_count << 4) | (_grab_count << 8) \
-			| (int(_windup_left > 0.0) << 12) | (int(_boost_left > 0.0) << 13)
+			| (int(_windup_left > 0.0) << 12) | (int(_boost_left > 0.0) << 13) | (int(_block_left > 0.0) << 14) | (int(_holder != null) << 15)
 
 
 func _animate(delta: float, grounded: bool) -> void:

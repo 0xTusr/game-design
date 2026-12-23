@@ -3,11 +3,11 @@ extends Control
 ## One controller button, drawn in code: PS5 shapes or Xbox letters (Options.ps5_buttons).
 
 const PS5: Dictionary[String, String] = {
-	"jump": "cross", "lunge": "circle", "shove": "square", "grab": "triangle",
-	"throw": "R1", "move": "L stick", "pause": "Options",
+	"jump": "cross", "lunge": "circle", "shove": "square", "grab": "R2",
+	"throw": "R1", "block": "L2", "move": "L stick", "pause": "Options",
 }
 const XBOX: Dictionary[String, String] = {
-	"jump": "A", "lunge": "B", "shove": "X", "grab": "Y", "throw": "RB", "move": "L stick", "pause": "Menu",
+	"jump": "A", "lunge": "B", "shove": "X", "grab": "RT", "throw": "RB", "block": "LT", "move": "L stick", "pause": "Menu",
 }
 const COLORS: Dictionary[String, Color] = {
 	"cross": Color("8fb4ff"), "circle": Color("ff7d7d"), "square": Color("ff9fdc"), "triangle": Color("63e0b8"),

@@ -64,6 +64,10 @@ var _boulder_places: Dictionary[int, Vector3] = {}
 var _next_boulder: int = 0
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "SLICK RINK BRAWL"
 

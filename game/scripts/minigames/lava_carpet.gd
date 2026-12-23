@@ -45,6 +45,10 @@ var _bot_goal: Dictionary = {}
 var _thrown: Dictionary = {}  # seat -> the stone it is flying to after a burn
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "LAVA CARPET"
 

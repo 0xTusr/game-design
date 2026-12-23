@@ -5,16 +5,16 @@ extends RefCounted
 ## Players 2 to 7: controllers 2 to 7. Online, every machine only uses player 0.
 
 const MAX_PLAYERS: int = 8
-const ACTIONS: Array[String] = ["left", "right", "up", "down", "jump", "grab", "shove", "lunge", "throw"]
+const ACTIONS: Array[String] = ["left", "right", "up", "down", "jump", "grab", "shove", "lunge", "throw", "block"]
 const DEADZONE: float = 0.25
 
 const KEYS_P0: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S,
-	"jump": KEY_SPACE, "grab": KEY_E, "shove": KEY_F, "lunge": KEY_SHIFT, "throw": KEY_Q,
+	"jump": KEY_SPACE, "grab": KEY_E, "shove": KEY_F, "lunge": KEY_SHIFT, "throw": KEY_Q, "block": KEY_R,
 }
 const KEYS_P1: Dictionary[String, Key] = {
 	"left": KEY_LEFT, "right": KEY_RIGHT, "up": KEY_UP, "down": KEY_DOWN,
-	"jump": KEY_ENTER, "grab": KEY_COMMA, "shove": KEY_SLASH, "lunge": KEY_PERIOD, "throw": KEY_M,
+	"jump": KEY_ENTER, "grab": KEY_COMMA, "shove": KEY_SLASH, "lunge": KEY_PERIOD, "throw": KEY_M, "block": KEY_N,
 }
 const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "lunge": JOY_BUTTON_B, "shove": JOY_BUTTON_X,
@@ -82,6 +82,7 @@ static func _add_pad(player: int) -> void:
 	var sticks: Dictionary[String, Array] = {
 		"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0],
 		"up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0],
+		"block": [JOY_AXIS_TRIGGER_LEFT, 1.0], "grab": [JOY_AXIS_TRIGGER_RIGHT, 1.0],
 	}
 	for action: String in sticks:
 		var motion := InputEventJoypadMotion.new()

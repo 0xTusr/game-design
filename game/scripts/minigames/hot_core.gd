@@ -29,6 +29,10 @@ var _paint: StandardMaterial3D
 var _tick: float = 0.0
 
 
+func allows_block() -> bool:
+	return false
+
+
 func title() -> String:
 	return "HOT CORE"
 

@@ -44,6 +44,10 @@ var _bot_goal: Dictionary = {}
 var _under: Dictionary = {}  # seat -> the biscuit it stood on last
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "BISCUIT TOWER"
 

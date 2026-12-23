@@ -411,7 +411,7 @@ func _build_hud() -> void:
 	layer.add_child(_status)
 	var bar := ControlsBar.new()
 	layer.add_child(bar)
-	bar.show_moves([["move", "Move"], ["shove", "Shove"], ["lunge", "Dive"], ["jump", "Jump"], ["throw", "Change alien"], ["grab", "Change colour"], ["pause", "Menu"]])
+	bar.show_moves([["move", "Move"], ["shove", "Shove"], ["lunge", "Dive"], ["jump", "Jump"], ["block", "Block"], ["throw", "Change alien"], ["grab", "Change colour"], ["pause", "Menu"]])
 	bar.show_everything = true
 	var pause := PauseMenu.new()
 	pause.settings_changed.connect(bar.refresh)

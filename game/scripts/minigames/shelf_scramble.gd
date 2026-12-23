@@ -10,7 +10,7 @@ enum Kind { BOOK, PILLOW, CRACKER, RULER }
 const GAME_SECONDS: float = 70.0
 const ROW: float = 1.6  # height between rows
 const ROWS: int = 110  # more than anyone can climb in time
-const JUMP_SCALE: float = 1.35  # 2.1 m up: one row with some room to spare
+const JUMP_SCALE: float = 1.35 * Alien.LOW_JUMP  # 2.1 m up: one row with some room to spare
 const SIDE: float = 7.4
 const LANE: float = 0.55  # how far toward or away from the camera you can be
 const DEPTH: float = 2.0

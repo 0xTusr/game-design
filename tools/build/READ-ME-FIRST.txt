@@ -15,7 +15,7 @@ Hosting yourself: press Host, allow it if Windows asks, wait until the card says
 PLAY ALONE OR ON ONE PC
 Main menu: set how many people and CPUs play (up to 8 together), then Play, Choose games or Lobby.
 
-KEYS   WASD move, F shove, Shift dive, Space jump, E grab, Esc menu, F11 fullscreen.
+KEYS   WASD move, F shove, Shift dive, Space jump, E grab or pick up, R block, Esc menu, F11 fullscreen.
        Controllers work too.
 
 Needs Windows 10 or 11 (64-bit) and a graphics card with Vulkan support.

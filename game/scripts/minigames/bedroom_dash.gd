@@ -48,6 +48,10 @@ var _focus: float = 0.0
 var _bot_lane: Dictionary = {}
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "BEDROOM DASH"
 

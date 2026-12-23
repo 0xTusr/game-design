@@ -43,6 +43,10 @@ var _board: Dictionary = {}
 var _bot_plan: Dictionary = {}
 
 
+func allows_block() -> bool:
+	return false
+
+
 func title() -> String:
 	return "CLONE AUDIT"
 

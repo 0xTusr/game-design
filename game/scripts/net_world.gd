@@ -20,7 +20,7 @@ const SNAPSHOT_STRIDE: int = 11
 const PLACE_STEPS: float = 200.0  # half a centimetre, up to 163 m from the middle
 const STATUS_INTERVAL: float = 1.0
 const MOVE_EVERY: int = 3  # ticks between "still holding the same direction"
-const ACTIONS: PackedStringArray = ["jump", "jump_end", "shove", "lunge", "grab"]
+const ACTIONS: PackedStringArray = ["jump", "jump_end", "shove", "lunge", "grab", "block"]
 
 ## Text the lobby wants every client to show. The host fills this in.
 var status_text: String = ""
@@ -166,6 +166,8 @@ func _spawn(entry: Seat) -> void:
 	alien.body_color = Session.PALETTE[entry.color_index]
 	alien.spawn_position = spawn_points[entry.seat]
 	alien.position = spawn_points[entry.seat]
+	alien.can_block = not _scene_root.has_method("allows_block") or _scene_root.call("allows_block")
+	alien.can_catch = _scene_root.has_method("allows_catch") and _scene_root.call("allows_catch")
 	_scene_root.add_child(alien)
 	aliens[entry.seat] = alien
 	if Session.is_bot(entry.seat):
@@ -220,7 +222,7 @@ func _send_input() -> void:
 				PlayerInput.action_name(0, "left"), PlayerInput.action_name(0, "right"),
 				PlayerInput.action_name(0, "up"), PlayerInput.action_name(0, "down"))
 	_send_move(Vector2i((move * 127.0).round()))
-	for action: String in ["jump", "shove", "lunge", "grab"] as Array[String]:
+	for action: String in ["jump", "shove", "lunge", "grab", "block"] as Array[String]:
 		if Input.is_action_just_pressed(PlayerInput.action_name(0, action)):
 			send_action(action)
 	if Input.is_action_just_released(PlayerInput.action_name(0, "jump")):

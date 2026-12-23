@@ -40,6 +40,10 @@ var _seen_on: int = 1
 var _seen_warning: bool = false
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "LASER HOP"
 
@@ -94,6 +98,7 @@ func on_aliens_ready() -> void:
 	for alien: Alien in net_world.alien_list():
 		alien.hit_scale = 0.62  # a shove puts you in the way of the beam, it does not end you
 		alien.stun_scale = 0.8
+		alien.jump_scale = Alien.LOW_JUMP  # the beams are measured for it
 		alien.safe_after_hit = 0.9
 
 

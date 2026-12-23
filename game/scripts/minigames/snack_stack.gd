@@ -50,6 +50,10 @@ var _plate_labels: Dictionary[int, Label3D] = {}
 var _marks_paint: Array[StandardMaterial3D] = []
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "SNACK STACK"
 

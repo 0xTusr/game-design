@@ -46,6 +46,10 @@ var _seen_laps: Dictionary = {}
 var _seen_boost: Dictionary = {}
 
 
+func allows_block() -> bool:
+	return false
+
+
 func title() -> String:
 	return "SLIPPER DERBY"
 

@@ -19,6 +19,7 @@ var _wobble_time: float = 0.0
 var _wobble_seed: float = 0.0
 var _cooldowns: Dictionary[String, float] = {}
 var _stuck_time: float = 0.0
+var _held_for: float = 0.0
 
 
 func _ready() -> void:
@@ -36,8 +37,40 @@ func _physics_process(delta: float) -> void:
 	var scene: Node = _alien.get_parent()
 	if scene != null and scene.has_method("bot_think"):
 		scene.call("bot_think", self, _alien, delta)
+	_fight_back(delta)
 	_alien.set_remote_move(_move)
 	_shove_what_blocks_us(delta)
+
+
+## The moves every game shares: block what is coming, pick up who hides in a bubble, throw, wriggle.
+func _fight_back(delta: float) -> void:
+	if _alien.frozen or _alien.is_ghost():
+		return
+	if _alien.is_held():
+		if randf() < by_level(2.5, 4.5, 7.0) * delta:
+			_alien.queue_action("jump")
+		return
+	if _alien.is_holding():
+		_held_for += delta
+		if _held_for > 0.45:
+			_alien.queue_action("shove")
+		return
+	_held_for = 0.0
+	if not _alien.can_block and not _alien.can_catch or _alien.state_id() != Alien.State.NORMAL:
+		return
+	for node: Node in get_tree().get_nodes_in_group("aliens"):
+		var other := node as Alien
+		if other == _alien or other.is_ghost() or other.is_held():
+			continue
+		var gap: Vector3 = _alien.global_position - other.global_position
+		if absf(gap.y) > 1.0 or gap.length() > 2.2:
+			continue
+		var comes_at_us: bool = other.facing().dot(gap.normalized()) > 0.6 and other.velocity.dot(gap.normalized()) > 1.5
+		if comes_at_us and _alien.can_block and randf() < by_level(0.3, 1.2, 2.6) * delta:
+			press("block", 2.0)
+		elif _alien.can_catch and gap.length() < 1.2 and randf() < (by_level(0.4, 2.0, 5.0) if other.is_blocking() else by_level(0.05, 0.15, 0.3)) * delta:
+			_alien.set_facing(-gap)
+			press("grab", 3.0)
 
 
 ## Pushing but going nowhere for a moment (someone is standing in the way): shove them aside.

@@ -57,6 +57,7 @@ func _run() -> void:
 		await _test_pause()
 		await _test_menu_with_pad()
 	if part in [0, 2]:
+		await _test_moves()
 		await _test_sock_bop()
 		await _test_lava_carpet()
 		await _test_shelf_scramble()
@@ -478,6 +479,15 @@ func _test_controller() -> void:
 		_check(Input.is_action_pressed(PlayerInput.action_name(0, pair[0] as String)), "controller: %s works from any controller when alone" % pair[0])
 		_press_pad(3, pair[1] as JoyButton, false)
 		await _frames(2)
+	for pair: Array in [["grab", JOY_AXIS_TRIGGER_RIGHT], ["block", JOY_AXIS_TRIGGER_LEFT]]:
+		for pull: float in [1.0, 0.0] as Array[float]:
+			var trigger := InputEventJoypadMotion.new()
+			trigger.device = 3
+			trigger.axis = pair[1] as JoyAxis
+			trigger.axis_value = pull
+			Input.parse_input_event(trigger)
+			await _frames(2)
+			_check(Input.is_action_pressed(PlayerInput.action_name(0, pair[0] as String)) == (pull > 0.5), "controller: the trigger for %s, %s" % [pair[0], "pulled" if pull > 0.5 else "let go"])
 	Session.bot_count = 0
 	PlayerInput.register_all()
 	_press_pad(1, JOY_BUTTON_X, true)
@@ -736,6 +746,85 @@ func _test_sock_bop() -> void:
 	second.queue_action("shove")
 	await _frames(26)
 	_check(game.points[1] == 6 and game.hearts[0] == 4 and first.is_stunned(), "sock bop: the last heart is a knockout, worth 3 more")
+	game.queue_free()
+	await _frames(2)
+
+
+## Jump over somebody, block, pick up, throw, wriggle free.
+func _test_moves() -> void:
+	var game := await _open("trace_race")
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	_put(first, Vector3(-2.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(0.0, 0.05, 0.0), Vector3.LEFT)
+	first.controller = Alien.Controller.REMOTE
+	second.controller = Alien.Controller.REMOTE
+	await _frames(4)
+	# Hop over: run at them, jump, and come down behind them. Nobody falls over.
+	var highest: float = 0.0
+	first.set_remote_move(Vector2.RIGHT)
+	for frame: int in 60:
+		if frame == 6:
+			first.queue_action("jump")
+		await _frames(1)
+		highest = maxf(highest, first.global_position.y)
+	first.set_remote_move(Vector2.ZERO)
+	_check(highest > 1.4 and highest < 1.7 and first.global_position.x > 0.8 and absf(second.global_position.x) < 0.5, "moves: a jump clears somebody (%.2f m high)" % highest)
+	# A shove goes under a jumper.
+	_put(first, Vector3(-0.7, 1.2, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	second.queue_action("shove")
+	await _frames(3)
+	_check(not first.is_stunned(), "moves: a shove goes under your feet while you jump")
+	await _frames(60)
+	# Block.
+	_put(first, Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	await _frames(3)
+	second.queue_action("block")
+	await _frames(2)
+	_check(second.is_blocking() and (second.pack_state() >> 14) & 1 == 1, "moves: block makes a bubble that friends see too")
+	first.queue_action("shove")
+	await _frames(8)
+	_check(not second.is_stunned() and not first.is_stunned() and first.global_position.x < -0.75, "moves: a shove bounces off the bubble, back to whoever shoved")
+	await _frames(45)
+	_check(not second.is_blocking(), "moves: the bubble is gone after half a second")
+	# Pick up, through the bubble, and throw.
+	_put(first, Vector3(-0.5, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+	await _frames(40)
+	second.queue_action("block")
+	await _frames(2)
+	first.queue_action("grab")
+	await _frames(4)
+	_check(second.is_held() and first.carrying and second.global_position.y > 1.0, "moves: grab lifts somebody, even out of a bubble")
+	first.queue_action("shove")
+	await _frames(4)
+	_check(not second.is_held() and second.is_stunned() and second.velocity.x > 2.0 and not first.carrying, "moves: and throws them where you look")
+	await _frames(20)
+	_check(not second.can_be_caught(), "moves: nobody is picked up twice in a row")
+	# Wriggle free, and time runs out by itself.
+	for way: String in ["wriggle", "wait", "leave"]:
+		first._catch_wait = 0.0
+		second._catch_safe = 0.0
+		await _frames(50)
+		_put(first, Vector3(-0.5, 0.05, 0.0), Vector3.RIGHT)
+		_put(second, Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+		await _frames(3)
+		first.queue_action("grab")
+		await _frames(3)
+		var held: bool = second.is_held()
+		if way == "leave":
+			game.net_world.aliens.erase(0)  # what NetWorld does when a friend leaves
+			first.queue_free()
+			await _frames(3)
+			_check(held and not second.is_held(), "moves: if the one who holds you leaves the game, you are free")
+			break
+		for press: int in Alien.WRIGGLES if way == "wriggle" else 0:
+			second.queue_action("jump")
+			await _frames(3)
+		await _frames(2 if way == "wriggle" else 62)
+		_check(held and not second.is_held() and not second.is_stunned() and not first.carrying, "moves: you get free, standing (%s)" % way)
 	game.queue_free()
 	await _frames(2)
 

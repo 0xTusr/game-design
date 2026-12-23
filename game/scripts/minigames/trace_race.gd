@@ -34,6 +34,10 @@ var _bot_plan: Dictionary = {}  # seat -> cubes still to walk over
 var _bot_patience: Dictionary = {}
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "TRACE RACE"
 

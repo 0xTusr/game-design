@@ -39,6 +39,10 @@ var _seen_step: Step = Step.CALM
 var _bot_pillar: Dictionary = {}
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "TUMBLE ROOM"
 

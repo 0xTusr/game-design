@@ -152,7 +152,7 @@ no rigid body rollback, cooldowns and state machines must be rollback aware. Try
 - Interpolating remote aliens means you aim shoves at where they were, about 100 ms plus ping ago.
 - Puppets are still solid on the client; a predicted alien will bump into their delayed positions.
 - Interpolating a list by index breaks when items are removed. Give snowballs ids first.
-- ENet can take half a minute to notice somebody whose PC died. Friends send a sign of life every second and the host drops who is silent for 15 s; shorter would drop slow PCs that are loading. [ENetPacketPeer](https://docs.godotengine.org/en/stable/classes/class_enetpacketpeer.html)
+- ENet can take half a minute to notice somebody whose PC died. Everybody sends a sign of life every second; the host drops who is silent for 15 s, and friends leave a host who is; shorter would drop slow PCs that are loading. [ENetPacketPeer](https://docs.godotengine.org/en/stable/classes/class_enetpacketpeer.html)
 
 - A check after `peer_connected` is too late: the newcomer already gets the roster. Use `SceneMultiplayer.auth_callback`;
   a peer is not connected until both sides call `complete_auth`. The host sends random bytes, the friend answers with an

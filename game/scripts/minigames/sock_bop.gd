@@ -39,6 +39,10 @@ var _gold_paint: StandardMaterial3D
 var _bot_choice: Dictionary = {}
 
 
+func allows_block() -> bool:
+	return false
+
+
 func title() -> String:
 	return "SOCK BOP"
 

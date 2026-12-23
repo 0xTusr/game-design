@@ -49,7 +49,7 @@ var _title_label: Label
 var _timer_label: Label
 var _banner_label: Label
 var _rules_label: Label
-var _you_marks: Dictionary[Alien, Label3D] = {}
+var _you_marks: Dictionary[int, Label3D] = {}  # by seat
 var _results_label: RichTextLabel
 
 
@@ -94,6 +94,31 @@ func room_size() -> float:
 ## The buttons to show at the bottom: [[action, what it does], ...].
 func controls() -> Array:
 	return [["move", "Move"], ["shove", "Shove"], ["lunge", "Dive"], ["jump", "Jump"]]
+
+
+## Whether L2 makes a bubble that stops shoves. Off where hiding, dodging or driving is the point.
+func allows_block() -> bool:
+	return true
+
+
+## Whether R2 picks somebody up. Only where the grab button has no other job.
+func allows_catch() -> bool:
+	return false
+
+
+## The game's own buttons, plus block and catch where they work.
+func _all_controls() -> Array:
+	var list: Array = controls().duplicate()
+	var mine: Alien = my_alien()
+	if mine == null or mine.is_ghost():
+		return list
+	if mine.is_held():
+		return [["jump", "Press, press, press: wriggle free!"]]
+	if allows_catch():
+		list.append(["grab", "Throw!" if mine.carrying else "Pick up"])
+	if allows_block():
+		list.append(["block", "Block"])
+	return list
 
 
 ## Whether you get a ring under your own feet all game long (a hiding game says no).
@@ -299,9 +324,11 @@ func _physics_process(delta: float) -> void:
 				_send_state()
 	_update_hud()
 	_update_shake(delta)
-	for alien: Alien in _you_marks:
-		_you_marks[alien].visible = phase == Phase.INTRO
-		_you_marks[alien].position = alien.picture_position() + Vector3(0.0, 2.05 + 0.12 * sin(time_left * 7.0), 0.0)
+	for seat: int in _you_marks:
+		var alien: Alien = alien_of(seat)
+		_you_marks[seat].visible = phase == Phase.INTRO and alien != null
+		if alien != null:
+			_you_marks[seat].position = alien.picture_position() + Vector3(0.0, 2.05 + 0.12 * sin(time_left * 7.0), 0.0)
 
 
 ## While everybody waits for GO: an arrow over whoever plays at this screen. With eight it is easy to lose yourself.
@@ -326,7 +353,7 @@ func _mark_yours() -> void:
 		mark.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		mark.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mark)
-		_you_marks[alien] = mark
+		_you_marks[alien.player_index] = mark
 
 
 func _tick_authority(delta: float) -> void:
@@ -525,7 +552,7 @@ func _update_hud() -> void:
 	_say_countdown()
 	_controls.visible = phase != Phase.FINISHED
 	_controls.show_everything = phase == Phase.INTRO
-	_controls.show_moves(controls())
+	_controls.show_moves(_all_controls())
 	match phase:
 		Phase.INTRO:
 			_timer_label.text = ""
