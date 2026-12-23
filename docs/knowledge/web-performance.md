@@ -25,6 +25,10 @@ Measured on the founder's PC (RTX 4070 Laptop) in a real Chrome, 50 Mbit/s, 2560
 The download was never the main problem. **Building shaders was: 25 of the 32 seconds.**
 
 ## Rules
+**Keeping files** (`web/worker.js`, `forever`)
+- Only a file that is there may be kept for good. A rule in `_headers` also counts for missing files: in 0.5.2 a browser that came in the seconds of an
+  update would have remembered "not there" for a year. `web/settled.mjs` waits after a deploy until every file is served ten times in a row.
+
 **Shaders** (`game/web/boot.js`, "Workshop")
 - Godot's Compatibility renderer builds a shader the moment it first draws with it, and has no way to do that beforehand
   ([docs](https://docs.godotengine.org/en/stable/tutorials/performance/pipeline_compilations.html), [proposal](https://github.com/godotengine/godot-proposals/issues/15346)).

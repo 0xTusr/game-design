@@ -55,6 +55,11 @@ async function found() {
 	const numbers = [...(home + play).matchAll(/(\d+)(?:&nbsp;| )(?:\w+ )?minigames/g)].map((m) => +m[1]);
 	check(numbers.length > 4 && numbers.every((n) => n === GAMES), `every text says ${GAMES} minigames`);
 	check((await fetch(`${SITE}/not-here`)).status === 404, "a wrong address says so");
+	const kept = async (path) => (await fetch(SITE + path)).headers.get("cache-control") || "";
+	const boot = /src="(files\/boot-[^"]+)"/.exec(play)[1];
+	check((await kept(`/play/${boot}`)).includes("immutable") && (await kept("/fonts/fredoka.woff2")).includes("immutable"), "browsers keep the game's files for good");
+	const missing = await Promise.all(["/play/files/none.js", "/play/packed/none.bin", "/fonts/none.woff2"].map(kept));
+	check(missing.every((rule) => rule === "no-store"), "but never remember that a file was missing");
 }
 
 /** Chrome says "Page Unresponsive" when a click gets no answer for 15 seconds (a phone: 5). So nothing may keep the page busy that long in one go. */
