@@ -410,7 +410,7 @@ func _set_all_frozen(value: bool) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_state(new_phase: int, new_time_left: float, game_state: Dictionary) -> void:
-	if Net.mode != Net.Mode.CLIENT or phase == Phase.FINISHED:
+	if not is_inside_tree() or Net.mode != Net.Mode.CLIENT or phase == Phase.FINISHED:
 		return
 	phase = new_phase as Phase
 	time_left = new_time_left
@@ -419,6 +419,8 @@ func _rpc_state(new_phase: int, new_time_left: float, game_state: Dictionary) ->
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_results(final_results: Array, after_text: String) -> void:
+	if not is_inside_tree():
+		return
 	_apply_results(final_results)
 	_after_text = after_text
 

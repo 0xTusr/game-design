@@ -10,6 +10,8 @@ grep -c "PASS:\|PASS " "$LOGS"/*.log | sed 's|.*/|part |'
 grep -h "RESULT" "$LOGS"/*.log
 [ "$(grep -h "RESULT: ALL PASSED" "$LOGS"/*.log | wc -l)" -eq 6 ]
 CODE=$?
+# An error the editor only prints is a crash in the game we hand out.
+grep -q "SCRIPT ERROR" "$LOGS"/*.log && { echo "FAIL: script errors, see above"; CODE=1; }
 rm -f "$LOGS"/*.log
 rmdir "$LOGS"
 exit $CODE

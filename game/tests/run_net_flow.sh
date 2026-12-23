@@ -1,0 +1,29 @@
+#!/bin/sh
+# The real way through an online evening, IN A RELEASE BUILD: lobby, game, lobby, next game, for all games.
+# A mistake that only prints an error in the editor crashes the game people play, so this one has to run in
+# the same kind of build. Three pairs of host and friend at a time, no windows, about a minute.
+GODOT="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
+OUT="${FLOW_OUT:-D:/ProjectParty/builds/flowtest}"
+PROJECT="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
+LOGS="$(mktemp -d)"
+mkdir -p "$OUT"
+"$GODOT" --headless --path "$PROJECT" --import > /dev/null 2>&1
+"$GODOT" --headless --path "$PROJECT" --export-release FlowTest "$OUT/FlowTest.exe" > "$LOGS/build.txt" 2>&1
+pair() { # number, how, games
+	timeout 100 "$OUT/FlowTest.exe" --headless -- --role=host --port=2510$1 --by=$2 --games=$3 > "$LOGS/$1-host.log" 2>&1 &
+	A=$!
+	timeout 100 "$OUT/FlowTest.exe" --headless -- --role=friend --port=2510$1 --games=$3 > "$LOGS/$1-friend.log" 2>&1
+	[ $? -eq 0 ] || echo "pair $1: FAIL, the friend stopped with an error or crashed" >> "$LOGS/end.txt"
+	wait $A || echo "pair $1: FAIL, the host stopped with an error or crashed" >> "$LOGS/end.txt"
+}
+pair 1 pad slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble &
+pair 2 picker slipper_derby,laser_hop,bedroom_dash,biscuit_tower,snack_stack,card_flip &
+pair 3 pad hot_core,toy_traffic,brick_breach,tumble_room,clone_audit &
+wait
+grep -hE "FAIL" "$LOGS"/*.log "$LOGS/end.txt" 2>/dev/null
+GOOD=$(cat "$LOGS"/*.log | grep -c "RESULT: ALL PASSED")
+echo "$(cat "$LOGS"/*.log | grep -c "PASS ") checks passed, $GOOD of 6 copies finished without a crash"
+CODE=0
+{ [ "$GOOD" -eq 6 ] && [ ! -f "$LOGS/end.txt" ]; } || { CODE=1; echo "Logs: $LOGS"; }
+[ $CODE -eq 0 ] && rm -rf "${LOGS:?}"
+exit $CODE

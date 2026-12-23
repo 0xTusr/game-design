@@ -10,6 +10,8 @@ sleep 3
 CLIENT_CODE=$?
 wait $HOST
 HOST_CODE=$?
-grep -E "PASS|FAIL|RESULT|ERROR" host.log client.log
+grep -E "PASS|FAIL|RESULT|SCRIPT ERROR|  at: .*gd:" host.log client.log
+BAD=0
+grep -q "SCRIPT ERROR" host.log client.log && { echo "FAIL: script errors, a crash in the game we hand out"; BAD=1; }
 rm -f host.log client.log
-[ $HOST_CODE -eq 0 ] && [ $CLIENT_CODE -eq 0 ]
+[ $BAD -eq 0 ] && [ $HOST_CODE -eq 0 ] && [ $CLIENT_CODE -eq 0 ]

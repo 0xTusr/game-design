@@ -325,7 +325,7 @@ func _join(address: String, secret: String) -> void:
 
 
 func _on_players_changed() -> void:
-	if Net.mode == Net.Mode.CLIENT and Net.players.has(multiplayer.get_unique_id()):
+	if is_inside_tree() and Net.mode == Net.Mode.CLIENT and Net.players.has(multiplayer.get_unique_id()):
 		get_tree().change_scene_to_file(LOBBY_PATH)
 
 

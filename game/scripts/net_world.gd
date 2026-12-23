@@ -6,6 +6,11 @@ extends Node
 ##   client - sends its own inputs to the host and only displays snapshots
 ##   local  - nothing is sent; everyone plays on this machine
 
+## MESSAGES CAN COME TOO LATE. While a scene is being swapped, the old NetWorld is already out of the
+## tree but still gets what was on its way. `multiplayer` and `get_tree()` are null then, and in the
+## game we hand out that is not an error message but a crash. So everything that is called from the
+## network or by a signal of Net starts with `if not is_inside_tree(): return`.
+
 signal status_received(text: String)
 signal offer_received(offer: PackedInt32Array)
 
@@ -110,6 +115,8 @@ func _make_seat(seat: int, color_index: int, character: int, controller: Alien.C
 
 
 func _sync_aliens() -> void:
+	if not is_inside_tree():
+		return
 	var seats: Array[Seat] = _seats()
 	var present: Array[int] = []
 	for entry: Seat in seats:
@@ -185,7 +192,7 @@ func _send_input() -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _rpc_move(move: Vector2) -> void:
-	if Net.mode != Net.Mode.HOST:
+	if not is_inside_tree() or Net.mode != Net.Mode.HOST:
 		return
 	var alien: Alien = _alien_of_peer(multiplayer.get_remote_sender_id())
 	if alien != null:
@@ -194,7 +201,7 @@ func _rpc_move(move: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_action(action: String) -> void:
-	if Net.mode != Net.Mode.HOST:
+	if not is_inside_tree() or Net.mode != Net.Mode.HOST:
 		return
 	var alien: Alien = _alien_of_peer(multiplayer.get_remote_sender_id())
 	if alien != null:
@@ -203,7 +210,7 @@ func _rpc_action(action: String) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(data: PackedFloat32Array) -> void:
-	if Net.mode != Net.Mode.CLIENT:
+	if not is_inside_tree() or Net.mode != Net.Mode.CLIENT:
 		return
 	var index: int = 0
 	while index + SNAPSHOT_STRIDE <= data.size():
@@ -217,5 +224,7 @@ func _rpc_snapshot(data: PackedFloat32Array) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_status(text: String, now_offered: PackedInt32Array) -> void:
+	if not is_inside_tree():
+		return
 	status_received.emit(text)
 	offer_received.emit(now_offered)
