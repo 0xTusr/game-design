@@ -20,6 +20,8 @@ const SNAPSHOT_STRIDE: int = 11
 const PLACE_STEPS: float = 200.0  # half a centimetre, up to 163 m from the middle
 const STATUS_INTERVAL: float = 1.0
 const MOVE_EVERY: int = 3  # ticks between "still holding the same direction"
+## Actions from here on are not a button but a number from 0 to 1, in hundredths (see send_answer).
+const ANSWER: int = 100
 const ACTIONS: PackedStringArray = ["jump", "jump_end", "shove", "lunge", "grab", "block"]
 
 ## Text the lobby wants every client to show. The host fills this in.
@@ -245,6 +247,11 @@ func send_action(action: String) -> void:
 	Net._rpc_action.rpc_id(1, tag, ACTIONS.find(action))
 
 
+## Timing games: this PC tells the host where the marker was, so a slow connection never makes you miss.
+func send_answer(value: float) -> void:
+	Net._rpc_action.rpc_id(1, tag, ANSWER + roundi(clampf(value, 0.0, 1.0) * 100.0))
+
+
 func receive_move(peer: int, move: Vector2) -> void:
 	var alien: Alien = _alien_of_peer(peer)
 	if alien != null:
@@ -253,5 +260,7 @@ func receive_move(peer: int, move: Vector2) -> void:
 
 func receive_action(peer: int, action: int) -> void:
 	var alien: Alien = _alien_of_peer(peer)
-	if alien != null and action >= 0 and action < ACTIONS.size():
+	if alien != null and action >= ANSWER and action <= ANSWER + 100:
+		alien.answered.emit(alien, float(action - ANSWER) / 100.0)
+	elif alien != null and action >= 0 and action < ACTIONS.size():
 		alien.queue_action(ACTIONS[action])

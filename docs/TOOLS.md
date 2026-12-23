@@ -40,3 +40,12 @@ Not downloaded: KayKit Block Bits (not on the author's GitHub; the itch.io page 
 | `tools/audio/sfx.py` | OURS, working | Makes the 18 sound effects from maths (numpy, scipy). Claude cannot hear them, so the founder judges |
 | `tools/knowledge.py` | OURS, working | Checks the links between notes and rewrites `docs/knowledge/README.md` |
 
+## Browser version (2026-12-23, founder approved the downloads)
+
+| Tool | Verdict | Facts |
+| --- | --- | --- |
+| [wrangler](https://developers.cloudflare.com/workers/wrangler/) 4.177.0 | **INSTALLED** at `D:\tools\wrangler` | Cloudflare's own tool: runs the website and rooms on this PC, and puts them online |
+| Cloudflare Workers with Durable Objects | **CHOSEN** for the website and the rooms | Free plan: 100,000 room requests a day, files up to 25 MiB. Costs in `design/09-web-version.md` |
+| Cloudflare Pages | NOT CHOSEN | Cannot hold a Durable Object by itself; Cloudflare advises Workers for new projects |
+| Godot web export templates 4.7.2 (no threads) | **INSTALLED** at `D:\tools\godot-4.7.2\templates` | Without threads the page needs no special headers |
+| `web/browser_test.mjs` | OURS, working | Drives the installed Chrome directly, nothing extra to install |

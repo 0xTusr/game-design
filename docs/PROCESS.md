@@ -10,10 +10,11 @@ Design steps (1 to 7) are cheap to change; everything after Step 8 costs code.
 | 2 | Core economy and board rules | `design/02-economy-and-board-rules.md` | Draft saved, not locked |
 | 3 | Turn flow and match structure | `design/03-turn-and-match-flow.md` | Not started |
 | 4 | Items and sabotage | `design/04-items-and-sabotage.md` | Not started |
-| 5 | Minigames (format, categories, first 3) | `design/05-minigames.md` | **17 built** (2026-12-22), each for 2 to 8 players. Rules are proposals until playtested |
+| 5 | Minigames (format, categories, first 3) | `design/05-minigames.md` | **22 built** (2026-12-23), each for 2 to 8 players. Rules are proposals until playtested |
 | 6 | Board worlds, then the first board tile by tile | `design/06-board-maps.md` | Seven worlds proposed (2026-12-22), not locked. Tile by tile waits for Step 2 |
 | 7 | Characters, art and audio direction | `design/07-art-and-audio.md` | In progress: four animated aliens and four themed maps are in the game (2026-12-22). Open: mood, hats or costumes, sound |
 | 8 | Technical design (netcode, engine version, project layout) | `design/08-technical-design.md` | Locked (2026-12-20). Up to 8 players since 0.3.0 |
+| 8b | Browser version and website | `design/09-web-version.md` | **Built 2026-12-23** from 0.4.0, tested on this PC. Not online yet |
 | 9 | Paper prototype and balance sim | spreadsheet or script, findings doc | Not started |
 | 10 | Prototype milestones (see below) | playable builds | **M1-M3 built 2026-12-20**: menu, host/join over the network (host authority, tested with two processes), 3D lobby with one pad per minigame, and the first three minigames (Slick Rink Brawl, Battery Thieves, Trace Race) with shared intro, timer, results and points. Solo play vs CPU added. First playtest feedback built in on 2026-12-22 (physical actions, sound, controls, pause menu, play all). Then four more minigames, maps for 2 to 4 players, lobby password, fullscreen and Tailscale (2026-12-22). CPU levels and a zipped Windows build are ready too. Next: a playtest online with friends, then lock Step 2 and build the first board |
 | 11 | Playtest and iterate | playtest notes, rule changes | Not started |

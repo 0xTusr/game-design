@@ -47,6 +47,8 @@ var world: NetWorld
 
 func _ready() -> void:
 	add_child(door)
+	if WebReport.wanted():
+		add_child(WebReport.new())
 	# A browser stops drawing a tab nobody looks at. While we play online the page keeps us going (web/shell.html).
 	players_changed.connect(_tell_page)
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -212,9 +214,9 @@ func invite_text() -> String:
 	if room != null:
 		var page: String = play_page()
 		var with: String = "" if password.is_empty() else "  Password: %s" % password
-		return "Join my Project Party lobby!  Room code: %s%s" % [room.code, with] + ("" if page.is_empty() else "\n%s?room=%s" % [page, room.code])
+		return "Join my Party Invaders lobby!  Room code: %s%s" % [room.code, with] + ("" if page.is_empty() else "\n%s?room=%s" % [page, room.code])
 	var addresses: PackedStringArray = share_addresses()
-	var text: String = "Join my Project Party lobby!  Address: %s" % (addresses[0] if not addresses.is_empty() else "?")
+	var text: String = "Join my Party Invaders lobby!  Address: %s" % (addresses[0] if not addresses.is_empty() else "?")
 	return text + ("" if password.is_empty() else "  Password: %s" % password)
 
 
@@ -477,7 +479,8 @@ func share_points() -> void:
 
 
 func _broadcast_players() -> void:
-	_rpc_sync_players.rpc(players, Session.points)
+	if is_online_ready():  # not while we are hanging up
+		_rpc_sync_players.rpc(players, Session.points)
 	players_changed.emit()
 
 

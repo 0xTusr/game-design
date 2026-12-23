@@ -167,6 +167,17 @@ static func bookcase(parent: Node3D, height: float) -> void:
 	var wood := Color("7d5a45")
 	var deep: float = -4.2
 	Look.add_wood_floor(parent, -0.9)
+	if Look.simple:  # the plain background behind everything comes out white there
+		var dusk := StandardMaterial3D.new()
+		dusk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dusk.albedo_color = Color("4c3a55")
+		var far := QuadMesh.new()
+		far.size = Vector2(160.0, 160.0)
+		far.material = dusk
+		var wall := MeshInstance3D.new()
+		wall.mesh = far
+		wall.position = Vector3(0.0, 40.0, deep - 14.0)
+		parent.add_child(wall)
 	Look.add_box(parent, Vector3(24.0, height, 0.4), Vector3(0.0, height / 2.0 - 1.0, deep), wood.darkened(0.28), false)
 	for side: float in [-1.0, 1.0]:
 		Look.add_box(parent, Vector3(0.9, height, 4.6), Vector3(side * 9.6, height / 2.0 - 1.0, deep + 2.1), wood.lightened(0.08), false)

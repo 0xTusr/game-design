@@ -2,7 +2,8 @@
 # The website: download page, browser game and room server together.
 #   sh tools/web.sh build     makes web/dist
 #   sh tools/web.sh serve     runs it on this PC: http://localhost:8787
-#   sh tools/web.sh deploy    builds, checks and puts it online (once before: sh tools/web.sh login)
+#   sh tools/web.sh deploy    builds, puts it online and tests the real website (once before: sh tools/web.sh login)
+#   sh tools/web.sh live https://...   only tests the real website
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
 GODOT="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
@@ -36,10 +37,31 @@ check() {
 	echo "web/dist is ready: $(find "$ROOT/web/dist" -type f | wc -l) files, $(du -sm "$ROOT/web/dist" | cut -f1) MB, none over 25 MB"
 }
 
+live() { # rooms, page and the start of the game, on the real thing
+	[ -n "$1" ] || { echo "Which address? sh tools/web.sh live https://..."; exit 1; }
+	node "$ROOT/web/test.mjs" "$(echo "$1" | sed 's/^http/ws/; s#/$##')"
+	node "$ROOT/web/browser_test.mjs" "$1"
+}
+
+deploy() {
+	VERSION="$(sed -n 's/^config\/version="\([^"]*\)".*/\1/p' "$ROOT/game/project.godot")"
+	# The Windows button leads to the newest release on GitHub: both should be the same version.
+	[ -n "$(git -C "$ROOT" ls-remote --tags origin "v$VERSION")" ] || { echo "v$VERSION is not on GitHub yet: sh tools/publish.sh first."; exit 1; }
+	build
+	cd "$ROOT/web"
+	rm -f deploy.log
+	WRANGLER_OUTPUT_FILE_PATH="$ROOT/web/deploy.log" $RUN deploy  # on screen, because the first time it may ask something
+	URL="${WEBSITE:-$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)}"
+	sleep 5
+	live "$URL"
+	echo "Online: $URL (version $VERSION)"
+}
+
 case "$1" in
 	build) build ;;
 	serve) cd "$ROOT/web" && exec $RUN dev --port "${PORT:-8787}" --ip 127.0.0.1 ;;
 	login) $RUN login ;;
-	deploy) build; cd "$ROOT/web" && $RUN deploy ;;
-	*) sed -n '2,5p' "$0"; exit 1 ;;
+	deploy) deploy ;;
+	live) live "$2" ;;
+	*) sed -n '2,6p' "$0"; exit 1 ;;
 esac

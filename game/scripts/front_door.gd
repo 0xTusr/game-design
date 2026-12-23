@@ -8,7 +8,7 @@ signal changed
 
 enum State { CLOSED, OPENING, OPEN, FAILED }
 
-const NAME: String = "Project Party"
+const NAME: String = "Party Invaders"
 ## If the game crashes, the router forgets about us after this many seconds.
 const LEASE: int = 8 * 60 * 60
 

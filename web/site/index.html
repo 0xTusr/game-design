@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Project Party: a party game for 2 to 8 friends</title>
-  <meta name="description" content="Small aliens, a giant bedroom and 17 silly minigames. Free for Windows, online with friends or alone against the computer.">
+  <title>Party Invaders: a party game for 2 to 8 friends</title>
+  <meta name="description" content="Small aliens, a giant bedroom and 22 silly minigames. Play it in your browser or on Windows, online with friends or alone against the computer.">
   <meta name="theme-color" content="#7389c9">
   <link rel="icon" href="icon.png">
   <link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,11 +14,11 @@
 <body>
   <header>
     <div class="wrap">
-      <h1>Project Party</h1>
-      <p>Small aliens shove each other around a giant bedroom. 17 minigames for 2 to 8 players.</p>
-      <a class="button download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a>
-      <p class="small" id="version">Free, straight from GitHub</p>
-      <p class="small" id="not-windows" hidden>The game runs on Windows 10 and 11 only. Open this page on a Windows PC to play.</p>
+      <h1>Party Invaders</h1>
+      <p>Small aliens shove each other around a giant bedroom. 22&nbsp;minigames for 2 to 8 players.</p>
+      <p class="buttons"><a class="button" href="play/">Play in your browser</a> <a class="button second download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a></p>
+      <p class="small">The browser version loads about 30&nbsp;MB. The Windows version looks best.</p>
+      <p class="small" id="phone" hidden>You need a keyboard or a controller, so open this page on a computer to play.</p>
     </div>
     <img class="scene" src="img/lobby.jpg" width="1280" height="529" alt="Eight colourful aliens on a puzzle mat in a child's bedroom, in front of round pads that start the minigames">
   </header>
@@ -26,12 +26,19 @@
   <main>
     <section>
       <div class="wrap">
-        <h2>Start playing</h2>
-        <ol class="steps">
-          <li class="red"><h3>Unzip the whole folder</h3><p>Anywhere you like, for example your desktop.</p></li>
-          <li class="gold"><h3>Open ProjectParty.exe</h3><p>There is nothing to install and no account to make.</p></li>
-          <li class="green"><h3>Pick who plays</h3><p>Play alone against computer players, share one PC, or go online.</p></li>
-        </ol>
+        <h2>Two ways to play</h2>
+        <div class="two">
+          <div>
+            <h3>In your browser</h3>
+            <p>Works on any computer with a recent Chrome, Edge, Firefox or Safari. Nothing to install and no account to make.</p>
+            <p class="more"><a href="play/">Start the game</a></p>
+          </div>
+          <div>
+            <h3>On Windows</h3>
+            <p>Nicer light and up to 120 pictures a second. Unzip the whole folder and open ProjectParty.exe.</p>
+            <p class="more"><a class="download" href="https://github.com/0xTusr/game-design/releases/latest">Download the zip</a> <span id="version"></span></p>
+          </div>
+        </div>
         <p class="note">Windows may say "Windows protected your PC", because this home-made game is not signed. If you downloaded it from this page and trust it, choose More info, then Run anyway.</p>
       </div>
     </section>
@@ -40,29 +47,28 @@
         <h2>Play with friends online</h2>
         <div class="two">
           <div>
-            <h3>One of you hosts</h3>
+            <h3>In your browser</h3>
             <ol>
-              <li>Choose Play online with friends, then Host.</li>
-              <li>If Windows asks about the firewall, allow it.</li>
-              <li>Wait until the card says "Works from anywhere".</li>
+              <li>One of you chooses Play online with friends, then Host.</li>
               <li>Press C to copy the invite and send it.</li>
+              <li>Everybody else clicks the link, or types the four letters of the room code.</li>
             </ol>
           </div>
           <div>
-            <h3>Everybody else joins</h3>
+            <h3>On Windows</h3>
             <ol>
-              <li>Choose Play online with friends.</li>
-              <li>Paste the invite into the address box.</li>
-              <li>Press Join.</li>
+              <li>The host chooses Play online with friends, then Host, and lets the game through the firewall.</li>
+              <li>When the card says "Works from anywhere", press C and send the invite.</li>
+              <li>Everybody else pastes it into the address box and presses Join.</li>
             </ol>
           </div>
         </div>
-        <p class="note">Everybody needs the same version. The invite holds the host's internet address, so only send it to friends.</p>
+        <p class="note">Play all in the browser or all on Windows, not mixed. A Windows invite holds the host's internet address, so only send it to friends.</p>
       </div>
     </section>
     <section>
       <div class="wrap">
-        <h2>17 minigames</h2>
+        <h2>22 minigames</h2>
         <ul class="games">
         <li><img src="img/slick_rink.jpg" width="480" height="270" loading="lazy" alt=""><h3>Slick Rink Brawl</h3><p>Shove everyone off a slippery, tilting ice island.</p></li>
         <li><img src="img/battery_thieves.jpg" width="480" height="270" loading="lazy" alt=""><h3>Battery Thieves</h3><p>Steal batteries from the other bases and guard your own.</p></li>
@@ -81,6 +87,11 @@
         <li><img src="img/brick_breach.jpg" width="480" height="270" loading="lazy" alt=""><h3>Brick Breach</h3><p>Guard your wall of bricks and smash the others.</p></li>
         <li><img src="img/tumble_room.jpg" width="480" height="270" loading="lazy" alt=""><h3>Tumble Room</h3><p>The room picks a new way down. Find a pillar, fast.</p></li>
         <li><img src="img/clone_audit.jpg" width="480" height="270" loading="lazy" alt=""><h3>Clone Audit</h3><p>Hide in a crowd of clones and spot the real players.</p></li>
+        <li><img src="img/one_putt.jpg" width="480" height="270" loading="lazy" alt=""><h3>One Putt</h3><p>Mini golf where everybody putts at once and the balls collide.</p></li>
+        <li><img src="img/big_catch.jpg" width="480" height="270" loading="lazy" alt=""><h3>Big Catch</h3><p>Cast at a shadow, reel it in, and hope it is no boot.</p></li>
+        <li><img src="img/lights_out.jpg" width="480" height="270" loading="lazy" alt=""><h3>Lights Out</h3><p>Steal cookies while the giant sleeps. Lamp on? Freeze!</p></li>
+        <li><img src="img/bath_crossing.jpg" width="480" height="270" loading="lazy" alt=""><h3>Bathtime Crossing</h3><p>Hop over the bath on ducks, sponges and soap.</p></li>
+        <li><img src="img/memory_maze.jpg" width="480" height="270" loading="lazy" alt=""><h3>Memory Maze</h3><p>See the path for five seconds, then walk it in the dark.</p></li>
         </ul>
       </div>
     </section>
@@ -107,18 +118,20 @@
     <section>
       <div class="wrap">
         <h2>If it does not work</h2>
-        <details><summary>"No answer from ..." when joining</summary><p>The host's lobby has to be open. Ask for a new invite, because the address can change.</p></details>
-        <details><summary>"Different versions of the game"</summary><p>Everybody downloads the newest zip from this page. The version is at the bottom right of the menu.</p></details>
-        <details><summary>The host's card says the router said no</summary><p>Switch on UPnP in the router's settings and host again, or let another friend host.</p></details>
-        <details><summary>The game does not open</summary><p>It needs 64-bit Windows 10 or 11 and a graphics card that supports Vulkan. Updating the graphics driver often helps.</p></details>
+        <details><summary>The browser version is slow or does not start</summary><p>Close other heavy tabs and use the newest Chrome or Edge. In the browser's settings, hardware acceleration (graphics acceleration) has to be on.</p></details>
+        <details><summary>"There is no room with that code"</summary><p>A room closes when the host leaves. Ask the host for a new invite.</p></details>
+        <details><summary>Windows: "No answer from ..." when joining</summary><p>The host's lobby has to be open. Ask for a new invite, because the address can change.</p></details>
+        <details><summary>"Different versions of the game"</summary><p>Reload the page in the browser, or download the newest zip from here. The version is at the bottom right of the menu.</p></details>
+        <details><summary>Windows: the host's card says the router said no</summary><p>Switch on UPnP in the router's settings and host again, or play in the browser: that works behind every router.</p></details>
+        <details><summary>Windows: the game does not open</summary><p>It needs 64-bit Windows 10 or 11 and a graphics card that supports Vulkan. Updating the graphics driver often helps.</p></details>
       </div>
     </section>
   </main>
   <div class="blocks" aria-hidden="true"><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i></div>
   <footer>
     <div class="wrap">
-      <a class="button download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a>
-      <p><a href="https://github.com/0xTusr/game-design/releases">All versions</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design">Source code</a></p>
+      <a class="button" href="play/">Play in your browser</a>
+      <p><a class="download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design/releases">All versions</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design">Source code</a></p>
     </div>
   </footer>
 </body>

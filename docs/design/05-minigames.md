@@ -1,6 +1,6 @@
 # Step 5: Minigames
 
-Status: **17 games built, no rules locked. Ideas not built yet are at the end.** From the founder's Gemini
+Status: **22 games built, no rules locked. The five newest are at the end, with their designs.** From the founder's Gemini
 sessions, saved 2026-12-20. Pick the first 3 in `../QUESTIONS.md` question 23.
 
 Shared controller for all of them: **Move + Grab/Throw + Shove/Lunge.**
@@ -185,9 +185,23 @@ a card memory game, and everything still left from the first idea list.
 
 Idea 2 (Scrap Arena) is covered by Sock Bop. With that, the first list is done.
 
-## Next to build (noted 2026-12-22, designs are proposals)
+## The five newest (built 2026-12-22 and 23, version 0.4.0)
 
 Founder's rule (2026-12-22): **before building a mode, check it against every game we have, so nothing gets built twice.**
+
+| Game | From the idea | Heart of it | Trouble you make | Who wins |
+| --- | --- | --- | --- | --- |
+| **One Putt** | Battle golf with one putt | Six holes, everybody aims and stops a power meter at the same time | Balls knock each other, one nudge while rolling | Cup 5, first in 7, nearest 3/2/1, last hole double |
+| **Big Catch** | Fishing, timing bar | Ring on a shadow, cast, press in the green zone. Bigger fish, smaller zone; a boot is worth nothing | A perfect hit shakes your neighbours' bars | Points; a golden whale for everybody in the last 18 s |
+| **Lights Out** | Move while they are not looking | Fetch a cookie (+2) and carry it home (+3) while the giant sleeps | Shove somebody into the light | Points; caught three times = ghost |
+| **Bathtime Crossing** | Frogger style | Hop over rings, sponges, soap, bubbles and boats from mat to mat | Shoves, and two on a sponge sink it twice as fast | Crossings, 2 on the shining mat |
+| **Memory Maze** | Path shown for five seconds | Walk the path from memory, three rounds | Shove the leader onto a wrong tile | 5/3/2/1 per round |
+
+What changed against the design below: aims in One Putt are not shown to others; no towel pegs in the bath, a crossing is a crossing;
+Lights Out has three lives, not two, because with two lives eight players were all out after 24 s; the maze tray is 8 long and 4 to 7 wide.
+One Putt has a dip round the cup: without it under 1 in 100 random putts went in, now 2 to 17 (two players).
+
+## The designs of these five (as noted before building)
 
 ### Bathtime Crossing (the founder's "frogger style" idea)
 

@@ -105,6 +105,7 @@ func _on_order(text: String) -> void:
 			peer_connected.emit(id)
 		"gone":
 			if _who.erase(id):
+				_forget(id)
 				peer_disconnected.emit(id)
 		"no", "over":
 			reason = REASONS.get(order.get("why", "over"), "The connection to the room was lost.")
@@ -219,10 +220,16 @@ func _disconnect_peer(id: int, force: bool) -> void:
 		return
 	if not _who.erase(id):
 		return
+	_forget(id)
 	_flush()  # what we still wanted to tell them
 	_socket.send_text(JSON.stringify({"t": "drop", "id": id}))
 	if not force:
 		peer_disconnected.emit(id)
+
+
+## Nobody may read letters from somebody who has gone: the engine complains about a stranger.
+func _forget(id: int) -> void:
+	_inbox = _inbox.filter(func(letter: Array) -> bool: return letter[0] != id)
 
 
 func _get_packet_script() -> PackedByteArray:

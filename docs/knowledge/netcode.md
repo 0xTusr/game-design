@@ -4,7 +4,7 @@ title: Netcode for 2 to 8 friends, host authoritative
 use: Touching online play: snapshots, prediction, latency
 tags: [netcode, enet, rpc, interpolation, prediction]
 related: [godot-engineering, game-feel, godot-rendering]
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 ## Use this when
 Touching `net.gd`, `net_world.gd`, puppet movement, minigame state sync, or latency feel.
@@ -21,6 +21,14 @@ Decision T2 (host authority, client predicts itself) is locked. See [[godot-engi
 - A signal of `Net` can reach a node that is leaving: start with `if not is_inside_tree(): return`.
 - Results are made only for seats that still have an alien.
 - State goes out in parts: only changed keys (three times) and everything twice a second. `_on_state` puts it together.
+
+**Through the room server (browser, `RoomPeer`, see [the design](../design/09-web-version.md))**
+- Test it all with `ROOMS=ws://127.0.0.1:8787` in front of any `run_net_*.sh`, and in a real Chrome with `node web/browser_test.mjs`.
+- A browser stops drawing a covered tab, and Godot with it. While online, `web/shell.html` keeps the game going with a worker clock.
+  It must start **before** the handshake (`_tell_page()` in `join_room`), or a slow tab is refused as "wrong password".
+- WebSocket never loses anything but can stall. Movements are gathered for 30 ms and dropped when 48 KB is waiting.
+- Somebody left: throw away what they still had in the queue, or the engine complains about a stranger (`_forget`).
+- Say the reason first, close afterwards: a close code alone does not always arrive.
 
 **Godot** ([high-level multiplayer](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html))
 - Default `@rpc` is authority, call_remote, reliable, channel 0. Client requests use `any_peer`, and the host checks `get_remote_sender_id()`.
@@ -180,6 +188,9 @@ packet loses no animation; only 2 to 4 peers accepted, joins closed during match
 | Host does not wait for clients to load; a slow PC misses part of the intro (late messages are dropped by tag now) | `net.gd` | by design |
 | **Fixed 2026-12-22:** A join refused mid-match says why | `net.gd` `_on_auth_message` | tested for a wrong password only |
 | A jump pressed just before landing is dropped, worse with delay | `alien.gd` `_process_normal` | reasoned; add a short buffer |
+
+**A friend's screen runs before the first state arrives.** Anything the host sends (a seed, a path, tiles) is still empty then, and
+`_physics_process` and `_process` already run. Check for it first: Memory Maze read an empty list there, a crash in the game we hand out (found by `run_net_test.sh`).
 
 **Tests:** `run_net_test.sh` (basics), `run_net_flow.sh` (all games, real scene changes, release build), `run_net_chaos.sh`
 (leaving, coming back, kills, rubbish, 120 ms with 6% loss; `release` runs it in a release build, `SEED=n` varies it), `run_net_crowd.sh` (eight).

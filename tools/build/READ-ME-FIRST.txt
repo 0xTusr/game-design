@@ -1,4 +1,4 @@
-PROJECT PARTY (test build)
+PARTY INVADERS (test build)
 
 START
 1. Unzip the whole folder somewhere, for example your desktop.

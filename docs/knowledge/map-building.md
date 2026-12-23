@@ -4,7 +4,7 @@ title: How to build a new map, step by step
 use: Making or changing an arena, a room, a prop or a board world
 tags: [maps, props, workflow, recipe, performance]
 related: [environment-art, godot-rendering, toy-sculpting, godot-engineering]
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 # How to build a new map
 

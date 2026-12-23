@@ -68,12 +68,14 @@ func _physics_process(delta: float) -> void:
 	elif Net.mode == Net.Mode.CLIENT and Net.is_online_ready() and Net.players.has(multiplayer.get_unique_id()):
 		world.set_test_move(move)
 		world.send_action(action)
+		if _dice.randf() < 0.3:
+			world.send_answer(_dice.randf())
 		if _role == "nasty":
 			_send_rubbish(world)
 
 
 func _send_rubbish(world: NetWorld) -> void:
-	match _dice.randi() % 9:
+	match _dice.randi() % 10:
 		0:
 			Net._rpc_move.rpc_id(1, world.tag, 9000000000000, -9000000000000)
 		1:
@@ -82,6 +84,10 @@ func _send_rubbish(world: NetWorld) -> void:
 			Net.rpc_id(1, "_rpc_action", world.tag, "x".repeat(4000))
 		3:
 			Net._rpc_action.rpc_id(1, world.tag, 12345)
+			Net._rpc_action.rpc_id(1, world.tag, -5)
+		9:
+			for press: int in 60:
+				world.send_answer(0.6)
 		4:
 			for press: int in 60:
 				world.send_action("shove")
@@ -189,10 +195,12 @@ func _get_in(limit: float = PATIENCE) -> bool:
 func _friend() -> void:
 	await get_tree().create_timer(0.5).timeout
 	_check(await _get_in(50.0), "let in")
+	var seen: PackedStringArray = []
+	get_tree().scene_changed.connect(func() -> void: seen.append(get_tree().current_scene.scene_file_path.get_file().get_basename()))
 	for index: int in _games.size():
 		var file: String = _games[index]
 		if not await _wait_until(_game_is.bind(file), 60.0):
-			_check(false, "%s starts here too (now in %s, %s)" % [file, get_tree().current_scene, Net.last_message])
+			_check(false, "%s starts here too (now in %s, %s), saw %s" % [file, get_tree().current_scene, Net.last_message, ", ".join(seen)])
 			return
 		if _role == "victim" and index == 0 and _how == "kill":
 			await get_tree().create_timer(1.6).timeout
@@ -209,7 +217,8 @@ func _friend() -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_check(await _get_in(), "%s: left (%s) and came back" % [file, ["before GO", "while playing", "at the results"][moment]])
-		elif not await _wait_until(_in_lobby):
+		# On a bad connection "to the lobby" and "to the next game" can arrive together: then there is no lobby to see.
+		elif not await _wait_until(func() -> bool: return _in_lobby() or index + 1 < _games.size() and _game_is(_games[index + 1])):
 			_check(false, "%s: back in the lobby" % file)
 			return
 	_check(true, "all %d games survived" % _games.size())

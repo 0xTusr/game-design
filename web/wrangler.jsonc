@@ -1,7 +1,7 @@
 {
   // One Cloudflare Worker for everything: the download page, the browser game and the room server.
   // Build and publish with tools/web.sh. The files come from web/dist (made by that script, not in git).
-  "name": "project-party",
+  "name": "party-invaders",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,

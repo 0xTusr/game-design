@@ -52,6 +52,8 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 			func() -> void: Options.fullscreen = not Options.fullscreen],
 		[func() -> String: return "CPUs: " + Options.CPU_NAMES[Options.cpu_level],
 			func() -> void: Options.cpu_level = (Options.cpu_level + 1) % 3],
+		[func() -> String: return "How to play: " + ("Show" if Options.guide else "Skip"),
+			func() -> void: Options.guide = not Options.guide],
 	]
 	for choice: Array in choices:
 		var name_of: Callable = choice[0]

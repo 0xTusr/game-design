@@ -2,7 +2,8 @@
 # Puts the current version on GitHub. GitHub then tests it, builds the zip and makes the release
 # (.github/workflows/release.yml, about ten minutes).
 # Usage: sh tools/publish.sh
-# Before: raise config/version, write docs/releases/<version>.md, run the tests and tools/build.sh, commit on main.
+# Before: raise config/version, write docs/releases/<version>.md, sh tools/check.sh, sh tools/build.sh, commit on main.
+# After, when the release is there: sh tools/web.sh deploy (the browser version). All steps: docs/RELEASING.md
 set -e
 cd "$(dirname "$0")/.."
 VERSION="$(sed -n 's/^config\/version="\([^"]*\)".*/\1/p' game/project.godot)"

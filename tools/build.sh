@@ -5,7 +5,7 @@ set -e
 GODOT="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
 VERSION="$(sed -n 's/^config\/version="\(.*\)"/\1/p' "$ROOT/game/project.godot")"
-BUILDS="D:/ProjectParty/builds"
+BUILDS="${BUILDS:-D:/ProjectParty/builds}"
 OUT="$BUILDS/$VERSION"  # a folder per version, so an older one may be open while building
 if netstat -an | grep -q "UDP.*:24565 "; then echo "A game is hosting on this PC right now. Close that lobby first."; exit 1; fi
 mkdir -p "$OUT/ProjectParty"

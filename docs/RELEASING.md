@@ -1,0 +1,36 @@
+# How a new version goes out
+
+One version, two ways to play it: the Windows zip (GitHub) and the browser version (Cloudflare). They are made from the same
+files and carry the same number. Follow this list from top to bottom, every time.
+
+| # | Step | Command | Good when |
+| --- | --- | --- | --- |
+| 1 | New number and what is new | `config/version` in `game/project.godot`, `docs/releases/<version>.md` | The notes are written for players |
+| 2 | The website, if games were added | one `<li>` per game in `web/site/index.html`, its picture in `web/site/img/`, the number of games in the texts | Step 3 counts them |
+| 3 | Test everything | `sh tools/check.sh` (about ten minutes) | `CHECK (all): ALL PASSED` |
+| 4 | Look with your own eyes | `python tools/pictures.py`, then open `web/pictures/sheet-games.jpg` and `sheet-online.jpg` | Every game looks right in the browser |
+| 5 | Build the Windows zip | `sh tools/build.sh` | It ends with the zip, both joins passed |
+| 6 | Commit on `main`, publish | `sh tools/publish.sh` | GitHub Actions is green and the release has its zip (about ten minutes) |
+| 7 | Put the browser version online | `sh tools/web.sh deploy` | It ends with `Online: https://...`, after testing the real website |
+
+Something wrong online? `cd web`, then `node D:/tools/wrangler/node_modules/wrangler/bin/wrangler.js rollback` puts the version before
+back at once. The Windows zip of every older version stays on GitHub.
+
+## What the check covers
+
+| Part | What it plays |
+| --- | --- |
+| `smoke` | All minigames, rules, CPUs, maps for 2 to 8 players |
+| `friends-*` | PC to PC, like the Windows game: eight players and a ninth, a whole evening, people leaving, crashing, bad internet; in the editor's engine and in a release build |
+| `web-build` | Makes the website. No file may be over 25 MB, Cloudflare's limit |
+| `web-rooms` | The room server: codes, who hears what, limits, strangers kept out |
+| `web-crowd`, `web-friends`, `web-evening`, `web-trouble*` | The same evenings as above, but through room codes |
+| `web-browser` | A real Chrome with real clicks and keys: page on a computer and a phone, host, invite link, how-to-play, a game together, leaving, coming back, old links, and every minigame with eight aliens at 45 frames a second or more, without one error |
+
+Only the Windows game changed? `sh tools/check.sh game`. Only the website? `sh tools/check.sh web`. For a release: everything.
+
+A new minigame is picked up by all of these by itself, except its place on the website (step 2).
+
+## What no test covers
+
+Sound, controllers, fullscreen, Firefox and Safari, weak laptops, and whether it is fun. Try those by hand now and then.

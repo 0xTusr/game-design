@@ -53,7 +53,7 @@ func _build_ui() -> void:
 	panel.add_child(column)
 
 	var title := Label.new()
-	title.text = "PROJECT PARTY"
+	title.text = "PARTY INVADERS"
 	title.add_theme_font_size_override("font_size", 46)
 	title.add_theme_color_override("font_color", Color("ffe08a"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

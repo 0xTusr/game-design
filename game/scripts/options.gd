@@ -13,6 +13,8 @@ static var rumble: float = 0.7
 ## Which symbols to show for a controller: PS5 shapes or Xbox letters.
 static var ps5_buttons: bool = true
 static var fullscreen: bool = false
+## Show how to play before every minigame (online the host decides).
+static var guide: bool = true
 ## Last used online: the lobby password you host with, and the friend you joined.
 static var host_password: String = ""
 static var friend_address: String = ""
@@ -45,6 +47,7 @@ static func load_once() -> void:
 		rumble = file.get_value("play", "rumble", rumble)
 		ps5_buttons = file.get_value("play", "ps5_buttons", ps5_buttons)
 		fullscreen = file.get_value("play", "fullscreen", fullscreen)
+		guide = file.get_value("play", "guide", guide)
 		cpu_level = clampi(file.get_value("play", "cpu_level", cpu_level) as int, 0, 2)
 		set_players(file.get_value("play", "people", people) as int, file.get_value("play", "cpus", cpus) as int)
 		skipped = file.get_value("play", "skipped", skipped)
@@ -81,6 +84,7 @@ static func save() -> void:
 	file.set_value("play", "rumble", rumble)
 	file.set_value("play", "ps5_buttons", ps5_buttons)
 	file.set_value("play", "fullscreen", fullscreen)
+	file.set_value("play", "guide", guide)
 	file.set_value("play", "cpu_level", cpu_level)
 	file.set_value("play", "people", people)
 	file.set_value("play", "cpus", cpus)

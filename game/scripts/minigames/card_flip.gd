@@ -336,7 +336,7 @@ func _bot_pick(alien: Alien) -> Card:
 
 func _process(delta: float) -> void:
 	var time: float = Time.get_ticks_msec() * 0.001
-	var peek: bool = phase == Phase.INTRO or _elapsed < PEEK
+	var peek: bool = phase == Phase.INTRO or phase == Phase.GUIDE or _elapsed < PEEK
 	for card: Card in _cards:
 		var open: bool = peek or card.opened_by >= 0 or card.owner >= 0
 		card.up = lerpf(card.up, 1.0 if open else 0.0, 1.0 - exp(-13.0 * delta))

@@ -75,7 +75,7 @@ func _fight_back(delta: float) -> void:
 
 ## Pushing but going nowhere for a moment (someone is standing in the way): shove them aside.
 func _shove_what_blocks_us(delta: float) -> void:
-	var trying: bool = _move.length() > 0.3 and not _alien.frozen and _alien.state_id() == Alien.State.NORMAL
+	var trying: bool = _move.length() > 0.3 and not _alien.frozen and not _alien.steered and _alien.state_id() == Alien.State.NORMAL
 	if trying and _alien.velocity.length() < 0.5:
 		_stuck_time += delta
 	else:

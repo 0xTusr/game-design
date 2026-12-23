@@ -1,7 +1,7 @@
 # game-design
 
 Design base and early prototype of a 2 to 8 player online, turn-based party board game with
-real-time physics minigames, played by tiny aliens. Placeholder title: Project Party.
+real-time physics minigames, played by tiny aliens. Working title: Party Invaders.
 
 - [docs/PROCESS.md](docs/PROCESS.md): the step-by-step process and where we are
 - [docs/DECISIONS.md](docs/DECISIONS.md): every locked decision, with the reason

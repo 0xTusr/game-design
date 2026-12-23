@@ -44,25 +44,25 @@ header p { margin: 1.1rem auto 1.8rem; max-width: 34ch; text-wrap: balance; font
 .button:active { transform: translateY(7px); box-shadow: 0 0 0 #b97f14; }
 header .small { font-size: 1rem; margin: 1.3rem auto 0; max-width: 46ch; }
 header .small + .small { margin-top: .4rem; }
-#not-windows { font-weight: 600; }
+#phone { font-weight: 600; }
+header .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem 1.1rem; max-width: none; margin: 0 auto; }
+.button.second { background: var(--paper); box-shadow: 0 7px 0 #cdbfa0; }
+.button.second:hover { box-shadow: 0 5px 0 #cdbfa0; }
+.button.second:active { box-shadow: 0 0 0 #cdbfa0; }
 .scene { display: block; width: min(1120px, 100% - 2.5rem); height: auto; margin: 2.4rem auto 0; border-radius: 26px 26px 0 0; }
 
 /* The row of toy blocks that fences every arena */
 .blocks { height: 34px; background: var(--ink); display: flex; gap: 4px; padding: 4px 0; overflow: hidden; }
 .blocks i { flex: 1 0 70px; border-radius: 8px; background: var(--c); box-shadow: inset 0 4px 0 rgb(255 255 255 / .25); }
 
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem 2.6rem; list-style: none; counter-reset: step; margin: 0; padding: 0; }
-.steps li { counter-increment: step; }
-.steps li::before {
-  content: counter(step); display: grid; place-items: center; width: 3.1rem; height: 3.1rem; margin-bottom: .9rem;
-  border-radius: 14px; background: var(--c); color: var(--ink); font-weight: 700; font-size: 1.5rem; box-shadow: inset 0 5px 0 rgb(255 255 255 / .3);
-}
-.steps h3 { margin-bottom: .35rem; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.4rem 4rem; }
+.two h3 { font-size: 1.5rem; margin-bottom: .7rem; }
+.more { margin-top: .8rem; }
+.more a { font-weight: 600; }
 .note { margin-top: 2.2rem; color: var(--soft); }
 
 .friends { background: var(--ink); color: #fff; }
-.friends .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.4rem 4rem; }
-.friends h3 { color: var(--gold); font-size: 1.5rem; margin-bottom: .7rem; }
+.friends h3 { color: var(--gold); }
 .friends ol { margin: 0; padding-left: 1.3em; }
 .friends li { margin-bottom: .45rem; }
 .friends .note { color: #cfc6ec; }

@@ -112,5 +112,5 @@ func _stop(why: String) -> void:
 	if is_processing():  # not in tests
 		Engine.max_fps = 5
 		# Nothing is drawn while this message is open, so the card cools down right away.
-		OS.alert("The game stopped to protect your PC: %s.\nLet it cool down for a few minutes." % why, "Project Party")
+		OS.alert("The game stopped to protect your PC: %s.\nLet it cool down for a few minutes." % why, "Party Invaders")
 		get_tree().quit()
