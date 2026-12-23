@@ -95,6 +95,7 @@ export class Tab {
 	async click(text) {
 		const state = await this.until((s) => s.texts.some(([t, , , button]) => button && t.includes(text)));
 		if (!state) throw new Error(`no button "${text}" in ${JSON.stringify((await this.state()).texts.map((t) => t[0]))}`);
+		if (SHOWN) [this.width, this.height] = await this.run("[innerWidth, innerHeight]"); // a real window is as big as it is, and may go full screen
 		const [, x, y] = state.texts.find(([t, , , button]) => button && t.includes(text));
 		const at = { x: (x * this.width) / state.window[0], y: (y * this.height) / state.window[1], button: "left", clickCount: 1 };
 		await this.do("Input.dispatchMouseEvent", { ...at, type: "mouseMoved", button: "none" });

@@ -66,8 +66,9 @@ func _build_ui() -> void:
 	column.add_child(_status)
 	var stamp := Label.new()
 	stamp.text = "Version " + Net.version()
-	stamp.add_theme_font_size_override("font_size", 14)
-	stamp.modulate = Color(1.0, 1.0, 1.0, 0.7)
+	stamp.add_theme_font_size_override("font_size", 20)
+	stamp.add_theme_color_override("font_outline_color", Color("2a1b4a"))
+	stamp.add_theme_constant_override("outline_size", 6)
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	stamp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN

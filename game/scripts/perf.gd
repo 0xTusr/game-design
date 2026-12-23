@@ -56,8 +56,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):  # the page keeps the beat (game/web/boot.js), WebPace the level of the picture
 		WebPace.begin()
 		get_tree().root.size_changed.connect(func() -> void:
-			Look.apply_quality(get_tree().root)
-			Options.follow_window())  # Esc in the browser ends fullscreen without asking us
+			Look.apply_quality(get_tree().root))
 		_build_label()
 		return
 	# Mailbox: no tearing, and unlike plain V-Sync a 144 Hz screen does not fight a 120 cap.
@@ -167,6 +166,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	if OS.has_feature("web"):
+		Options.follow_window()  # the page goes full screen at the first click, and Esc ends it, both without asking us
 	var now: int = Time.get_ticks_usec()
 	var ms: float = float(now - _last_tick) / 1000.0
 	var first: bool = _last_tick == 0

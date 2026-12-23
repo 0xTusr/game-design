@@ -45,6 +45,7 @@ func _run() -> void:
 		_test_colors()
 		_test_guard()
 		_test_web_pace()
+		_test_pointer()
 		await _test_invite()
 		_test_cpu_level()
 		await _test_lobby()
@@ -111,6 +112,30 @@ func _test_guard() -> void:
 	Guard.judge(85, 50)
 	_check(Guard._stopping, "guard: a hot card stops the game")
 	Look.quality = 1
+
+
+func _test_pointer() -> void:
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_A
+	button.pressed = true
+	Pointer._input(button)
+	_check(not Pointer.shown, "pointer: gone with the first button on a controller")
+	var shake := InputEventMouseMotion.new()
+	shake.relative = Vector2(1.0, 0.0)
+	Pointer._input(shake)
+	_check(not Pointer.shown, "pointer: a rumbling table does not bring it back")
+	shake.relative = Vector2(20.0, 5.0)
+	Pointer._input(shake)
+	_check(Pointer.shown, "pointer: a real move does")
+	var stick := InputEventJoypadMotion.new()
+	stick.axis_value = 0.1
+	Pointer._input(stick)
+	_check(Pointer.shown, "pointer: a stick that hangs a little changes nothing")
+	stick.axis_value = -0.9
+	Pointer._input(stick)
+	_check(not Pointer.shown, "pointer: gone when somebody steers")
+	Pointer._input(InputEventMouseButton.new())
+	_check(Pointer.shown, "pointer: back with a click")
 
 
 ## The browser version finds the finest picture a PC can hold (WebPace).

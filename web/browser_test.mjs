@@ -1,5 +1,5 @@
 // Plays the browser version in a real Chrome without a window, with real clicks and keys. About two and a half minutes.
-//   node web/browser_test.mjs [http://localhost:8787] [online|games|page|lazy]    (start it with: sh tools/web.sh serve)
+//   node web/browser_test.mjs [http://localhost:8787] [online|screen|games|page|lazy]    (start it with: sh tools/web.sh serve)
 // Pictures of everything end up in web/pictures/: look at them before a release.
 // Against the real website (https://...): the page, the start of the game, and a host with a friend in one room. The rest works on this PC only.
 import { readFileSync, readdirSync, rmSync } from "node:fs";
@@ -127,6 +127,42 @@ async function online() {
 	await lost.close();
 }
 
+/** Full screen at the first click, the choice is remembered, and the pointer is away for whoever plays with keys or a controller. */
+async function screen() {
+	const full = "!!document.fullscreenElement", pointer = "getComputedStyle(document.getElementById('canvas')).cursor";
+	const soon = async (tab, code, wanted) => { for (let i = 0; i < 40; i++) { if ((await tab.run(code)) === wanted) return true; await sleep(100); } return false; };
+	const move = async (tab) => { for (let i = 0; i < 6; i++) { await tab.do("Input.dispatchMouseEvent", { type: "mouseMoved", x: 500 + i * 12, y: 300, button: "none" }); await sleep(30); } };
+	const tab = await Tab.open(`${SITE}/play/?args=--report`);
+	check(await soon(tab, "!!document.getElementById('full') && !document.getElementById('full').hidden", true), "while loading it says that a click fills the screen");
+	await tab.see("Play online", 40);
+	check(!(await tab.run(full)), "not full before the first click (a browser forbids that)");
+	await tab.click("Settings");
+	check(await soon(tab, full, true), "the first click fills the screen");
+	check(await tab.see("Screen: Full", 5), "and the click still did its work: the settings are open and say so");
+	await tab.press("s");
+	check(await soon(tab, pointer, "none"), "the pointer goes when somebody uses keys");
+	await move(tab);
+	check(await soon(tab, `${pointer} !== "none"`, true), "and comes back with the mouse");
+	await tab.click("Screen: Full");
+	check(await soon(tab, full, false), "the setting switches it off");
+	await tab.do("Page.reload"); await sleep(1000);
+	await tab.see("Play online", 40);
+	await tab.click("Settings"); await sleep(1500);
+	check(!(await tab.run(full)), "and that is remembered at the next visit");
+	await tab.click("Screen: Window");
+	check(await soon(tab, full, true), "the setting switches it on again");
+	await tab.click("Back"); await tab.click("Play:");
+	await tab.until((s) => s.phase === GUIDE, 25);
+	await tab.press(" ");
+	await tab.until((s) => s.phase === PLAYING, 20);
+	await move(tab);
+	check(await soon(tab, `${pointer} !== "none"`, true), "in a game the pointer comes back when the mouse moves");
+	check(await soon(tab, pointer, "none"), "and goes again when the mouse lies still");
+	await tab.picture("screen-game");
+	tab.fine("full screen");
+	await tab.close();
+}
+
 /** The page builds what the graphics card needs before the game asks (game/web/boot.js). Something new in the look? Then its list is old. */
 async function ready(tab, who) {
 	const shop = await tab.run("({ ...partyShop.count, names: partyShop.missed })");
@@ -164,8 +200,8 @@ async function games(lazy = false) {
 }
 
 try {
-	const parts = { page, online, games, live, lazy: () => games(true) };
-	const wanted = ONLY ? [ONLY] : HERE ? ["page", "online", "games"] : ["page", "live"];
+	const parts = { page, online, screen, games, live, lazy: () => games(true) };
+	const wanted = ONLY ? [ONLY] : HERE ? ["page", "online", "screen", "games"] : ["page", "live"];
 	for (const part of wanted) await parts[part]();
 } catch (error) { check(false, `the test itself: ${error.message}`); }
 const { failures, passed } = score();

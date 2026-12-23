@@ -28,6 +28,7 @@ Nobody sees anybody's internet address.
 | Compatibility renderer, single thread, files under 25 MB, own loading page, canvas focus, no scrolling | Yes. The engine itself is 40 MB, so it travels packed (6.9 MB) and the browser unpacks it |
 | Room codes of four letters, WebSocket relay on a Worker with a Durable Object, clean leaving | Yes |
 | Deploy script with wrangler | `tools/web.sh` |
+| Full screen | By itself at the first click or key (a browser forbids it earlier, and controller buttons do not count). Whoever leaves it stays out until the next visit; switched off in the settings it stays off. The whole page goes full, not the canvas, and `boot.js` tells the engine it was the canvas |
 | Pause key | Tab, because Esc leaves fullscreen in a browser. P already means "only this game" in the picker |
 | Keyboard, arrows, controllers, button pictures | Were there already |
 | Simple renderer for everything | No: only in the browser, or the Windows game loses its light and fog |

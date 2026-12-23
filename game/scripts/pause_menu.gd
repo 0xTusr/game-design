@@ -83,6 +83,11 @@ func open() -> void:
 	column.add_child(list)
 	column.add_child(UiKit.settings_row(func() -> void: settings_changed.emit()))
 	column.add_child(UiKit.button("Leave to main menu", _leave, Color("a8485a")))
+	var stamp := Label.new()
+	stamp.text = "Version " + Net.version()
+	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stamp.add_theme_font_size_override("font_size", 16)
+	column.add_child(stamp)
 	_first.grab_focus()
 
 

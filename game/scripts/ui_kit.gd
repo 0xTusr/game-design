@@ -78,6 +78,12 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 		made.custom_minimum_size = Vector2(0.0, 38.0)
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(made)
+		if made.text.begins_with("Screen: "):  # F11 or the browser can switch it as well
+			var look := Timer.new()
+			look.wait_time = 0.2
+			look.autostart = true
+			look.timeout.connect(func() -> void: made.text = name_of.call() as String)
+			made.add_child(look)
 	return grid
 
 

@@ -8,8 +8,9 @@ Version 0.5.0 made that browser version fast and sharp (`docs/knowledge/web-perf
 New versions go out by `docs/RELEASING.md`. Not tried by anybody yet: sound, fullscreen, Safari and weak computers in the
 browser, and a real evening with friends on their own internet.
 
-Noticed by the founder on 2026-12-23, to decide after trying 0.5.0:
-- Hide the mouse pointer while playing, show it when the mouse moves and in menus (the game never hides it now).
+Version 0.5.1 hides the pointer while somebody plays and starts the browser version in full screen (both asked by the founder, 2026-12-23).
+
+Noticed by the founder on 2026-12-23, still open:
 - The previews of the games looked blurry in 0.4.0. In 0.5.0 the films are 864 x 486 (were 560 x 316); the pictures in the game picker are still 480 x 270.
 - A blue "busy" circle at the pointer while playing. Not from the game's own pointer. Windows shows it when programs start; the cause is not proven.
 

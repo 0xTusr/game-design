@@ -366,6 +366,35 @@ if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)"
 // Keys belong to the game, also after a click next to it.
 addEventListener("pointerdown", () => canvas.focus());
 addEventListener("contextmenu", (event) => event.preventDefault());
+// The game starts in fullscreen. A browser allows that only during a click or a key, so the first one does it, also while loading (a controller
+// does not count for a browser). Once: whoever leaves it, wants to. Switched off in the settings (or F11): remembered for the next visit.
+// The whole page goes, not only the canvas, or the words on top of the game would be gone.
+const root = document.documentElement, fill = root.requestFullscreen || root.webkitRequestFullscreen;
+const wish = { get: () => { try { return localStorage.getItem("party-screen"); } catch { return null; } }, set: (what) => { try { localStorage.setItem("party-screen", what); } catch {} } };
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+// The engine only calls it full, and only listens, when it is the canvas itself.
+for (const name of ["fullscreenElement", "webkitFullscreenElement"]) {
+	const real = Object.getOwnPropertyDescriptor(Document.prototype, name)?.get;
+	if (real) Object.defineProperty(document, name, { get: () => (real.call(document) ? canvas : null) });
+}
+for (const kind of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(kind, (event) => {
+	if (event.target !== canvas) canvas.dispatchEvent(new Event(kind, { bubbles: true }));
+});
+if (fill) {
+	const leave = (document.exitFullscreen || document.webkitExitFullscreen).bind(document);
+	canvas.requestFullscreen = () => { wish.set("full"); return fill.call(root); }; // these two are what the game's own setting calls
+	document.exitFullscreen = () => { wish.set("window"); return leave(); };
+	const first = (event) => {
+		if (event.type === "keydown" && (event.key.length > 1 && event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) || event.target.closest?.("a")) return;
+		for (const kind of ["pointerup", "keydown"]) removeEventListener(kind, first, true);
+		element("full").hidden = true;
+		if (!isFull()) Promise.resolve(fill.call(root)).catch(() => {});
+	};
+	if (wish.get() !== "window") {
+		element("full").hidden = false;
+		for (const kind of ["pointerup", "keydown"]) addEventListener(kind, first, true);
+	}
+}
 // Fullscreen: Esc opens the game's menu, holding Esc leaves fullscreen (Chrome and Edge; elsewhere Tab opens the menu).
 document.addEventListener("fullscreenchange", () => {
 	if (document.fullscreenElement) navigator.keyboard?.lock?.(["Escape"]).catch(() => {});
