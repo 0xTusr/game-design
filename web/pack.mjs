@@ -55,7 +55,7 @@ swap("</title>", `</title>\n${[engine.url, game.url, shaders].filter(Boolean).ma
 writeFileSync(join(PLAY, "index.html"), page);
 for (const file of ["index.wasm", "index.pck", "index.js", "index.png"]) rmSync(join(PLAY, file), { force: true });
 
-// Link previews and search engines want whole addresses. Ours stands only in web/domain.txt, which is not on GitHub.
+// Link previews and search engines want whole addresses. Ours comes from web/domain.txt, which is not on GitHub.
 const domain = new URL("web/domain.txt", ROOT);
 const site = existsSync(domain) ? `https://${readFileSync(domain, "utf8").trim()}` : "";
 const version = /^config\/version="([^"]*)"/m.exec(readFileSync(new URL("game/project.godot", ROOT), "utf8"))[1];

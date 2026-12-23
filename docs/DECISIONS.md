@@ -70,3 +70,4 @@ Locked decisions only. Newest at the bottom.
 | 2026-12-23 | 8b | The frame cap of 60 in the browser is now "whatever divides the screen's rate, at most 84"; the cap of 120 for everything stays | A 144 Hz screen looks uneven at 60. The PC stays protected |
 | 2026-12-23 | 8b | The pointer is hidden while somebody plays (controller or keys) and comes back with the mouse; the browser version goes full screen at the first click or key | Founder. A browser forbids full screen before a click |
 | 2026-12-23 | 8b | Website: a 3D logo with our own aliens, a link preview, facts for search engines, a Questions part; no llms.txt | Founder asked for the logo and to be found. Google says such files do nothing |
+| 2026-12-23 | 8b | The GitHub page shows the logo and links to the website | Founder. Helps people and search engines find the game |

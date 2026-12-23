@@ -20,7 +20,7 @@ Touching `web/site/`, `tools/logo/`, or the top of `game/web/shell.html`. How fa
 - Cloudflare serves a robots.txt of its own when a site has none. It blocked nothing, but had no sitemap. Now we have our own.
 
 ## Rules
-- Our address stands only in `web/domain.txt`. In the site's files write `%SITE%`, `%VERSION%`, `%TODAY%`; `web/pack.mjs` fills them in.
+- Our address stands in `web/domain.txt` (what the scripts use, not on GitHub) and, since the founder said yes on 2026-12-23, in `README.md`. Nowhere else. In the site's files write `%SITE%`, `%VERSION%`, `%TODAY%`; `web/pack.mjs` fills them in.
 - Facts in the hidden JSON-LD block must also be true on the visible page. The number of games stands in several texts: `node web/browser_test.mjs http://localhost:8787 found` counts them.
 - Chats keep a preview for days. Changed the picture? Give it a new file name.
 - New logo or icon: change `tools/logo/logo.py`, then `sh tools/logo/make.sh` (Blender, processor only). `sizes` as argument only makes the sizes again.
