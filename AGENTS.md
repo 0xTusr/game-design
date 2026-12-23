@@ -43,7 +43,7 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
 - All minigames in a row: `-- --mix`. Game picker right away: `-- --page=games`. Settings live in `scripts/options.gd`, sounds in the `Sfx` autoload, effects in `scripts/fx.gd`.
 - Fullscreen check (fills the screen for 15 s, run it alone): `godot --path game res://tests/fullscreen_check.tscn -- --local --bots=3 --demo`
 - Build for friends: `sh tools/build.sh` (raise `config/version` first). Drive C is nearly full: tools, downloads and builds go to drive D.
-- **Every new version goes to GitHub** (founder, 2026-12-22): test, build, commit, then `sh tools/publish.sh "what is new"`. The repository is private; only the founder makes it public.
+- **Every new version goes to GitHub** (founder, 2026-12-22): raise `config/version`, write `docs/releases/<version>.md`, test, build, commit, then `sh tools/publish.sh`. GitHub tests it again and puts the zip on a release (`.github/workflows/release.yml`). The repository is private; only the founder makes it public.
 - CPU levels: `bot.by_level(easy, normal, hard)`. Measure them with `--demo --once --levels=0,2,0,2` (a level per seat, one game, then quit), 20 games or more, seats swapped halfway.
 - Watch CPUs play each other: add `--demo`. Lobby password on the command line: `--password=WORD`. Friends far away: `docs/play-with-friends.md`.
 - Smoke test (six parts, four at a time, about 25 s, must print `ALL PASSED` six times): `sh game/tests/run_smoke.sh`. One part: add `-- --part=1` to 6 to `godot --headless --path game --fixed-fps 60 res://tests/smoke_test.tscn` (a scene, not `--script`, so the `Net` autoload exists)
