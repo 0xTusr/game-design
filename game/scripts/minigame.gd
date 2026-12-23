@@ -15,6 +15,8 @@ const LOBBY_PATH: String = "res://scenes/lobby/lobby.tscn"
 const INTRO_SECONDS: float = 4.0
 const RESULTS_SECONDS: float = 7.0
 const STATE_INTERVAL: float = 1.0 / 30.0
+const STATE_WHOLE_EVERY: int = 15
+const STATE_REPEATS: int = 3
 const ORDINALS: PackedStringArray = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
 ## How many play: 2 to 8. Every map builds itself to fit that number (see by_crowd and ring_of_spots).
@@ -30,6 +32,10 @@ var auto_leave: bool = true
 
 var _playing: Array[int] = []
 var _state_clock: float = 0.0
+var _state_count: int = 0
+var _state_known: bool = false
+var _state_bytes: Dictionary = {}  # key -> what we sent (host) or heard (client) last
+var _state_repeats: Dictionary = {}
 var _camera: Camera3D
 var _camera_home: Vector3
 var _trauma: float = 0.0
@@ -269,6 +275,8 @@ func _ready() -> void:
 	var spots: Array[Vector3] = spawn_points()
 	for seat: int in PlayerInput.MAX_PLAYERS:
 		net_world.spawn_points[seat] = spots[slot_of(seat) % spots.size()]
+	net_world.state_received.connect(_on_state)
+	net_world.results_received.connect(_on_results)
 	add_child(net_world)
 	RoomKit.room_size = room_size()
 	build_world()
@@ -288,7 +296,7 @@ func _physics_process(delta: float) -> void:
 			_state_clock += delta
 			if _state_clock >= STATE_INTERVAL:
 				_state_clock = 0.0
-				_rpc_state.rpc(phase, time_left, collect_state())
+				_send_state()
 	_update_hud()
 	_update_shake(delta)
 	for alien: Alien in _you_marks:
@@ -345,6 +353,8 @@ func _begin_playing() -> void:
 
 
 func _skip() -> void:
+	if _leaving:  # already on the way out: never skip the next game of a mix too
+		return
 	_leaving = true
 	Net.change_scene_everywhere(_next_scene())
 
@@ -363,14 +373,18 @@ func _next_scene() -> String:
 
 func _finish() -> void:
 	var lasted: float = duration() - time_left
-	_apply_results(rank(scores()))
+	var final: Dictionary = scores()
+	for seat: int in final.keys():
+		if alien_of(seat) == null:  # left before the end
+			final.erase(seat)
+	_apply_results(rank(final))
 	if Session.demo:
 		print("DEMO %s lasted %.0f s, [seat, score, place, points]: %s" % [title(), lasted, results])
 		if OS.get_cmdline_user_args().has("--once"):  # measuring: one game and out
 			get_tree().quit()
 	_after_text = _mix_text()
 	if Net.mode == Net.Mode.HOST:
-		_rpc_results.rpc(results, _after_text)
+		Net._rpc_results.rpc(net_world.tag, results, _after_text)
 
 
 ## Party mix: what comes next, or who won it all.
@@ -408,18 +422,42 @@ func _set_all_frozen(value: bool) -> void:
 		alien.frozen = value
 
 
-@rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_state(new_phase: int, new_time_left: float, game_state: Dictionary) -> void:
-	if not is_inside_tree() or Net.mode != Net.Mode.CLIENT or phase == Phase.FINISHED:
+## Host: only what changed goes out (three times, in case one gets lost), and everything twice a second.
+func _send_state() -> void:
+	var state: Dictionary = collect_state()
+	var whole: bool = _state_count % STATE_WHOLE_EVERY == 0
+	_state_count += 1
+	var part: Dictionary = {}
+	for key: Variant in state:
+		var bytes: PackedByteArray = var_to_bytes(state[key])
+		if bytes != _state_bytes.get(key):
+			_state_bytes[key] = bytes
+			_state_repeats[key] = STATE_REPEATS
+		if whole or (_state_repeats[key] as int) > 0:
+			_state_repeats[key] = (_state_repeats[key] as int) - 1
+			part[key] = state[key]
+	Net._rpc_state.rpc(net_world.tag, phase, time_left, whole, part)
+
+
+## Client: puts the parts together. Games get fresh copies, so nothing they do to them stays in ours.
+func _on_state(new_phase: int, new_time_left: float, whole: bool, part: Dictionary) -> void:
+	if phase == Phase.FINISHED:
 		return
-	phase = new_phase as Phase
+	for key: Variant in part:
+		_state_bytes[key] = var_to_bytes(part[key])
+	_state_known = _state_known or whole
+	if not _state_known:
+		return
+	phase = clampi(new_phase, 0, Phase.size() - 1) as Phase
 	time_left = new_time_left
-	apply_state(game_state)
+	var state: Dictionary = {}
+	for key: Variant in _state_bytes:
+		state[key] = bytes_to_var(_state_bytes[key] as PackedByteArray)
+	apply_state(state)
 
 
-@rpc("authority", "call_remote", "reliable")
-func _rpc_results(final_results: Array, after_text: String) -> void:
-	if not is_inside_tree():
+func _on_results(final_results: Array, after_text: String) -> void:
+	if phase == Phase.FINISHED:
 		return
 	_apply_results(final_results)
 	_after_text = after_text

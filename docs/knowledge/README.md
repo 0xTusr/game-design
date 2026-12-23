@@ -11,7 +11,7 @@ What we have learned about building this game, as small linked notes. Written by
 | Writing GDScript, physics or tests, or hunting an engine bug | [Godot 4.7 engineering rules for this game](godot-engineering.md) | godot, gdscript, physics, patterns, testing, performance | 2026-12-22 |
 | Changing light, shaders, fog, glow or graphics settings | [A high-end toy-room look in Godot 4.7, built from code](godot-rendering.md) | godot, rendering, lighting, shaders, post-processing, performance | 2026-12-22 |
 | Making or changing an arena, a room, a prop or a board world | [How to build a new map, step by step](map-building.md) | maps, props, workflow, recipe, performance | 2026-12-22 |
-| Touching online play: snapshots, prediction, latency | [Netcode for 2 to 8 friends over a VPN, host authoritative](netcode.md) | netcode, enet, rpc, interpolation, prediction | 2026-12-22 |
+| Touching online play: snapshots, prediction, latency | [Netcode for 2 to 8 friends, host authoritative](netcode.md) | netcode, enet, rpc, interpolation, prediction | 2026-12-22 |
 | Designing or balancing a minigame, or planning a playtest | [Party minigame design, lessons and checklist](party-design.md) | party, minigames, onboarding, pacing, comeback, elimination, playtesting | 2026-12-22 |
 | Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-22 |
 | Designing or animating a character | [Research: characters, animation and the cartoon look](../research/characters-animation-rendering.md) | characters, animation, style | 2026-12-22 |

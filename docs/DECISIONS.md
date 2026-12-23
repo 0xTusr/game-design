@@ -54,3 +54,5 @@ Locked decisions only. Newest at the bottom.
 | 2026-12-22 | 5 | A how-to-play screen before every minigame: a clip, the goal, the controls, everybody presses Ready | Founder: people should know what to expect |
 | 2026-12-22 | all | The GitHub repository is public, and GitHub itself tests every version and builds its zip | Founder: "Can you make the repo public please" |
 | 2026-12-22 | 8 | While a lobby is open, the host's game opens one port in the router by itself (UPnP), only with a password; Tailscale stays as plan B | Founder: friends should "just connect without creating or doing anything"; Tailscale needed an account and an install per friend |
+| 2026-12-22 | 8 | Tailscale is out of the game. Friends join with the invite only; if the host's router refuses, another friend hosts | Founder: "nothing a external user sees" |
+| 2026-12-22 | 8 | All online messages go through the `Net` autoload, never through a scene | The 0.3.2 crash: a late message reached a scene that was already gone |

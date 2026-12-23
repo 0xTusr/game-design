@@ -22,7 +22,7 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--role="):
 			_role = arg.substr(7)
-		elif arg.begins_with("--address="):  # for example this PC's Tailscale address
+		elif arg.begins_with("--address="):  # for example this PC's address on the Wi-Fi
 			_address = arg.substr(10)
 	_run.call_deferred()
 

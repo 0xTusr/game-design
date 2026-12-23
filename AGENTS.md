@@ -49,5 +49,9 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
 - Smoke test (six parts, four at a time, about 25 s, must print `ALL PASSED` six times): `sh game/tests/run_smoke.sh`. One part: add `-- --part=1` to 6 to `godot --headless --path game --fixed-fps 60 res://tests/smoke_test.tscn` (a scene, not `--script`, so the `Net` autoload exists)
 - Full lobby test (host, seven friends and a ninth that is refused, no windows, about 50 s, `ALL PASSED` nine times): `sh game/tests/run_net_crowd.sh`
 - Tests set `Options.use_file = false`, so they never overwrite the founder's own settings. Keep that in every new test scene.
-- Network test (host + client processes, must end `ALL PASSED` twice): `sh game/tests/run_net_test.sh` (add this PC's Tailscale address to test over it)
+- Network test (host + client processes, must end `ALL PASSED` twice): `sh game/tests/run_net_test.sh`
+- **Anything online changed? Run these too.** A script error only prints in the editor, but crashes the game we hand out:
+  `sh game/tests/run_net_flow.sh` (all games in a row with real scene changes, in a release build, 45 s) and
+  `sh game/tests/run_net_chaos.sh` (people leaving, coming back, crashing, sending rubbish, bad internet; 70 s), then the same with `release`.
+- Online rules: no `@rpc` in a scene (all in `net.gd`), and other scenes only through `Net.change_scene()`. Why: `docs/knowledge/netcode.md`.
 - `untyped_declaration` is set to an error in `project.godot`, so untyped GDScript fails to load.

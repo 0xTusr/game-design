@@ -637,17 +637,20 @@ func _test_front_door() -> void:
 
 ## A friend who cannot reach the host must read why, instead of "Connecting" for ever.
 func _test_join_help() -> void:
-	var home := PackedStringArray(["127.0.0.1", "192.168.1.20", "100.20.1.1"])
-	var with_tailscale := PackedStringArray(["127.0.0.1", "192.168.1.20", "100.99.1.7"])
-	_check(Net.join_problem("100.64.1.2", home).begins_with("Tailscale is not on"), "join: without Tailscale you hear that right away")
-	_check(Net.join_problem("100.64.1.2", with_tailscale).is_empty() and Net.join_problem("192.168.1.5", home).is_empty(), "join: otherwise it goes ahead")
+	_check(Net.no_answer_text("192.168.1.5").contains("Wi-Fi") and Net.no_answer_text("8.8.4.4").contains("newest invite"), "join: a home address and an outside address get their own advice")
+	for address: String in Net.share_addresses():
+		_check(Net.is_home_address(address) and not address.begins_with("100."), "invite: only addresses a friend can use without other programs")
+	var tags: Dictionary = {NetWorld.tag_of(Minigame.LOBBY_PATH): true}
+	for path: String in Lobby.GAME_PATHS:
+		tags[NetWorld.tag_of(path)] = true
+	_check(tags.size() == Lobby.GAME_PATHS.size() + 1, "online: every scene has a tag of its own")
 	var old_port: int = Net.port
 	Net.port = 24998  # nobody listens there, and never the port of a real lobby
 	_check(Net.join_game("127.0.0.1") == OK, "join: starts calling an empty address")
 	Net.last_message = ""
 	Net.give_up()
 	_check(Net.mode == Net.Mode.LOCAL and Net.last_message.begins_with("No answer from 127.0.0.1"), "join: gives up and says that nobody answered")
-	Net.last_message = Net.no_answer_text("100.127.255.255")  # the longest text we show
+	Net.last_message = Net.no_answer_text("208.127.255.255")  # the longest text we show
 	Net.port = old_port
 	var menu := (load(Net.MENU_PATH) as PackedScene).instantiate() as Menu
 	get_tree().root.add_child(menu)
@@ -655,7 +658,7 @@ func _test_join_help() -> void:
 	menu._show_page(menu._online_page)
 	await _frames(3)
 	var card: Control = menu._status.get_parent().get_parent() as Control
-	_check(menu._status.text.contains("share link") and card is PanelContainer and card.size.y <= 700.0, "join: the help fits on a screen of 720 (%d)" % card.size.y)
+	_check(menu._status.text.contains("newest invite") and card is PanelContainer and card.size.y <= 700.0, "join: the help fits on a screen of 720 (%d)" % card.size.y)
 	Net.last_message = ""
 	menu.queue_free()
 	await _frames(2)

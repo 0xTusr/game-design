@@ -28,6 +28,10 @@ func _ready() -> void:
 			_port = int(arg.substr(7))
 		elif arg.begins_with("--by="):
 			_by = arg.substr(5)
+	# In the release build this scene is the only way in (project setting main_scene.flowtest).
+	if OS.get_cmdline_user_args().has("--chaos") and scene_file_path.ends_with("net_flow.tscn"):
+		get_tree().change_scene_to_file.call_deferred("res://tests/net_chaos.tscn")
+		return
 	if get_parent() == get_tree().root and get_tree().current_scene == self:
 		_move_out.call_deferred()
 
@@ -37,12 +41,16 @@ func _move_out() -> void:
 	tree.current_scene = null
 	Net.port = _port
 	Net.password = "FLOW1"
+	await _run_role()
+	print("[%s] RESULT: %s" % [_role, "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures])
+	tree.quit(_failures)
+
+
+func _run_role() -> void:
 	if _role == "host":
 		await _host()
 	else:
 		await _friend()
-	print("[%s] RESULT: %s" % [_role, "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures])
-	tree.quit(_failures)
 
 
 func _check(condition: bool, label: String) -> void:

@@ -135,7 +135,7 @@ func _go(path: String) -> void:
 	Net.leave()
 	PlayerInput.register_all()
 	Session.set_players(Options.people, Options.cpus)
-	get_tree().change_scene_to_file(path)
+	Net.change_scene(path)
 
 
 func _online_page(page: VBoxContainer) -> Control:
@@ -291,7 +291,7 @@ func _on_host_pressed() -> void:
 		return
 	if by_hand and Options.open_door and not Net.clean_password(Net.password).is_empty():
 		Net.door.open(Net.port)  # never without a password, and never from a test or the command line
-	get_tree().change_scene_to_file(LOBBY_PATH)
+	Net.change_scene(LOBBY_PATH)
 
 
 func _on_join_pressed() -> void:
@@ -305,10 +305,6 @@ func _on_join_pressed() -> void:
 func _join(address: String, secret: String) -> void:
 	_tries += 1
 	var this_try: int = _tries
-	var problem: String = Net.join_problem(address, IP.get_local_addresses())
-	if not problem.is_empty():
-		_status.text = problem
-		return
 	Net.password = secret
 	var error: Error = Net.join_game(address)
 	if error != OK:
@@ -326,7 +322,7 @@ func _join(address: String, secret: String) -> void:
 
 func _on_players_changed() -> void:
 	if is_inside_tree() and Net.mode == Net.Mode.CLIENT and Net.players.has(multiplayer.get_unique_id()):
-		get_tree().change_scene_to_file(LOBBY_PATH)
+		Net.change_scene(LOBBY_PATH)
 
 
 func _on_join_failed() -> void:

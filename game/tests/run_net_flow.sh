@@ -7,8 +7,10 @@ OUT="${FLOW_OUT:-D:/ProjectParty/builds/flowtest}"
 PROJECT="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
 LOGS="$(mktemp -d)"
 mkdir -p "$OUT"
+rm -f "$OUT/ready.txt"
 "$GODOT" --headless --path "$PROJECT" --import > /dev/null 2>&1
 "$GODOT" --headless --path "$PROJECT" --export-release FlowTest "$OUT/FlowTest.exe" > "$LOGS/build.txt" 2>&1
+date > "$OUT/ready.txt"  # run_net_chaos.sh release waits for this, so both can start together
 pair() { # number, how, games
 	timeout 100 "$OUT/FlowTest.exe" --headless -- --role=host --port=2510$1 --by=$2 --games=$3 > "$LOGS/$1-host.log" 2>&1 &
 	A=$!

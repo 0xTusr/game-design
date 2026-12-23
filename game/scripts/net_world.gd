@@ -6,17 +6,21 @@ extends Node
 ##   client - sends its own inputs to the host and only displays snapshots
 ##   local  - nothing is sent; everyone plays on this machine
 
-## MESSAGES CAN COME TOO LATE. While a scene is being swapped, the old NetWorld is already out of the
-## tree but still gets what was on its way. `multiplayer` and `get_tree()` are null then, and in the
-## game we hand out that is not an error message but a crash. So everything that is called from the
-## network or by a signal of Net starts with `if not is_inside_tree(): return`.
+## The messages themselves live in Net (see "Messages for the scene we are in" there), never here:
+## this node comes and goes with its scene.
 
 signal status_received(text: String)
 signal offer_received(offer: PackedInt32Array)
+signal state_received(phase: int, time_left: float, whole: bool, part: Dictionary)
+signal results_received(results: Array, after_text: String)
 
 const ALIEN_SCENE_PATH: String = "res://scenes/shared/alien.tscn"
-const SNAPSHOT_STRIDE: int = 6
-const STATUS_INTERVAL: float = 0.25
+## One alien in a snapshot: seat (1 byte), place (3 x 2), direction (2), what it is doing (2).
+const SNAPSHOT_STRIDE: int = 11
+const PLACE_STEPS: float = 200.0  # half a centimetre, up to 163 m from the middle
+const STATUS_INTERVAL: float = 1.0
+const MOVE_EVERY: int = 3  # ticks between "still holding the same direction"
+const ACTIONS: PackedStringArray = ["jump", "jump_end", "shove", "lunge", "grab"]
 
 ## Text the lobby wants every client to show. The host fills this in.
 var status_text: String = ""
@@ -27,7 +31,14 @@ var spawn_points: Array[Vector3] = Session.SPAWNS.duplicate()
 ## alien seat -> alien
 var aliens: Dictionary[int, Alien] = {}
 
+## Tells our messages from those of the scene before or after this one.
+var tag: int = 0
+
 var _scene_root: Node3D
+var _sent_status: Array = []
+var _sent_move: Vector2i = Vector2i.ZERO
+var _move_repeats: int = 0
+var _move_ticks: int = 0
 var _status_clock: float = 0.0
 var _test_move_active: bool = false
 var _test_move: Vector2 = Vector2.ZERO
@@ -44,8 +55,19 @@ class Seat extends RefCounted:
 
 func _ready() -> void:
 	_scene_root = get_parent() as Node3D
+	tag = tag_of(_scene_root.scene_file_path)
+	Net.world = self
 	Net.players_changed.connect(_sync_aliens)
 	_sync_aliens()
+
+
+func _exit_tree() -> void:
+	if Net.world == self:
+		Net.world = null
+
+
+static func tag_of(path: String) -> int:
+	return path.hash() & 0xFFFF
 
 
 func alien_for_seat(seat: int) -> Alien:
@@ -79,9 +101,10 @@ func _physics_process(delta: float) -> void:
 		Net.Mode.HOST:
 			_send_snapshot()
 			_status_clock += delta
-			if _status_clock >= STATUS_INTERVAL and not status_text.is_empty():
+			if not status_text.is_empty() and (_status_clock >= STATUS_INTERVAL or _sent_status != [status_text, offer]):
 				_status_clock = 0.0
-				_rpc_status.rpc(status_text, offer)
+				_sent_status = [status_text, offer]
+				Net._rpc_status.rpc(tag, status_text, offer)
 		Net.Mode.CLIENT:
 			_send_input()
 
@@ -159,19 +182,33 @@ func _alien_of_peer(peer: int) -> Alien:
 
 
 func _send_snapshot() -> void:
-	if aliens.is_empty():
-		return
-	var data := PackedFloat32Array()
+	if not aliens.is_empty():
+		Net._rpc_snapshot.rpc(tag, pack_snapshot())
+
+
+func pack_snapshot() -> PackedByteArray:
+	var data := PackedByteArray()
+	data.resize(aliens.size() * SNAPSHOT_STRIDE)
+	var at: int = 0
 	for seat: int in aliens:
 		var alien: Alien = aliens[seat]
-		var at: Vector3 = alien.global_position
-		data.append(float(seat))
-		data.append(at.x)
-		data.append(at.y)
-		data.append(at.z)
-		data.append(alien.facing_yaw())
-		data.append(float(alien.pack_state()))
-	_rpc_snapshot.rpc(data)
+		var place: Vector3 = alien.global_position
+		data.encode_u8(at, seat)
+		for axis: int in 3:
+			data.encode_s16(at + 1 + 2 * axis, clampi(roundi(place[axis] * PLACE_STEPS), -32768, 32767))
+		data.encode_s16(at + 7, roundi(wrapf(alien.facing_yaw(), -PI, PI) / PI * 32767.0))
+		data.encode_u16(at + 9, alien.pack_state())
+		at += SNAPSHOT_STRIDE
+	return data
+
+
+func receive_snapshot(data: PackedByteArray) -> void:
+	for at: int in range(0, data.size() - SNAPSHOT_STRIDE + 1, SNAPSHOT_STRIDE):
+		var alien: Alien = alien_for_seat(data.decode_u8(at))
+		if alien != null:
+			alien.apply_snapshot(
+					Vector3(data.decode_s16(at + 1), data.decode_s16(at + 3), data.decode_s16(at + 5)) / PLACE_STEPS,
+					float(data.decode_s16(at + 7)) / 32767.0 * PI, data.decode_u16(at + 9))
 
 
 func _send_input() -> void:
@@ -182,49 +219,37 @@ func _send_input() -> void:
 		move = Input.get_vector(
 				PlayerInput.action_name(0, "left"), PlayerInput.action_name(0, "right"),
 				PlayerInput.action_name(0, "up"), PlayerInput.action_name(0, "down"))
-	_rpc_move.rpc_id(1, move)
-	for action: String in ["jump", "shove", "lunge", "grab"]:
+	_send_move(Vector2i((move * 127.0).round()))
+	for action: String in ["jump", "shove", "lunge", "grab"] as Array[String]:
 		if Input.is_action_just_pressed(PlayerInput.action_name(0, action)):
-			_rpc_action.rpc_id(1, action)
+			send_action(action)
 	if Input.is_action_just_released(PlayerInput.action_name(0, "jump")):
-		_rpc_action.rpc_id(1, "jump_end")
+		send_action("jump_end")
 
 
-@rpc("any_peer", "call_remote", "unreliable_ordered")
-func _rpc_move(move: Vector2) -> void:
-	if not is_inside_tree() or Net.mode != Net.Mode.HOST:
-		return
-	var alien: Alien = _alien_of_peer(multiplayer.get_remote_sender_id())
+## A new direction goes out at once, and twice more in case one gets lost; after that now and then.
+func _send_move(move: Vector2i) -> void:
+	_move_ticks += 1
+	if move != _sent_move:
+		_sent_move = move
+		_move_repeats = 3
+	if _move_repeats > 0 or _move_ticks >= MOVE_EVERY:
+		_move_repeats -= 1
+		_move_ticks = 0
+		Net._rpc_move.rpc_id(1, tag, move.x, move.y)
+
+
+func send_action(action: String) -> void:
+	Net._rpc_action.rpc_id(1, tag, ACTIONS.find(action))
+
+
+func receive_move(peer: int, move: Vector2) -> void:
+	var alien: Alien = _alien_of_peer(peer)
 	if alien != null:
 		alien.set_remote_move(move)
 
 
-@rpc("any_peer", "call_remote", "reliable")
-func _rpc_action(action: String) -> void:
-	if not is_inside_tree() or Net.mode != Net.Mode.HOST:
-		return
-	var alien: Alien = _alien_of_peer(multiplayer.get_remote_sender_id())
-	if alien != null:
-		alien.queue_action(action)
-
-
-@rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_snapshot(data: PackedFloat32Array) -> void:
-	if not is_inside_tree() or Net.mode != Net.Mode.CLIENT:
-		return
-	var index: int = 0
-	while index + SNAPSHOT_STRIDE <= data.size():
-		var alien: Alien = alien_for_seat(int(data[index]))
-		if alien != null:
-			alien.apply_snapshot(
-					Vector3(data[index + 1], data[index + 2], data[index + 3]),
-					data[index + 4], int(data[index + 5]))
-		index += SNAPSHOT_STRIDE
-
-
-@rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_status(text: String, now_offered: PackedInt32Array) -> void:
-	if not is_inside_tree():
-		return
-	status_received.emit(text)
-	offer_received.emit(now_offered)
+func receive_action(peer: int, action: int) -> void:
+	var alien: Alien = _alien_of_peer(peer)
+	if alien != null and action >= 0 and action < ACTIONS.size():
+		alien.queue_action(ACTIONS[action])

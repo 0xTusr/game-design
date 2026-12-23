@@ -1,6 +1,6 @@
 ---
 id: netcode
-title: Netcode for 2 to 8 friends over a VPN, host authoritative
+title: Netcode for 2 to 8 friends, host authoritative
 use: Touching online play: snapshots, prediction, latency
 tags: [netcode, enet, rpc, interpolation, prediction]
 related: [godot-engineering, game-feel, godot-rendering]
@@ -11,6 +11,17 @@ Touching `net.gd`, `net_world.gd`, puppet movement, minigame state sync, or late
 Decision T2 (host authority, client predicts itself) is locked. See [[godot-engineering]], [[game-feel]].
 
 ## Rules
+**Learned the hard way (0.3.2 crashed when a game started)**
+- **No `@rpc` in a scene, ever.** All messages live in the autoload `Net` ("Messages for the scene we are in"). A scene that is
+  being swapped out is out of the tree but still gets what was on its way: `multiplayer` is null there. The editor prints an
+  error, **the release build dies without a word**. Each message carries `NetWorld.tag` and is dropped when it is for another scene.
+- **Change scenes only with `Net.change_scene()`** (deferred). `change_scene_to_file` takes the old scene out of the tree at
+  once, so whatever called it goes on without a tree.
+- So `SCRIPT ERROR` in any test log is a crash for a player. The test scripts fail on it.
+- A signal of `Net` can reach a node that is leaving: start with `if not is_inside_tree(): return`.
+- Results are made only for seats that still have an alien.
+- State goes out in parts: only changed keys (three times) and everything twice a second. `_on_state` puts it together.
+
 **Godot** ([high-level multiplayer](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html))
 - Default `@rpc` is authority, call_remote, reliable, channel 0. Client requests use `any_peer`, and the host checks `get_remote_sender_id()`.
 - Positions and held input: `unreliable_ordered`. Events that must arrive: `reliable`. Each transfer mode is its own stream, so never assume order between a reliable and an unreliable call.
@@ -26,7 +37,7 @@ Decision T2 (host authority, client predicts itself) is locked. See [[godot-engi
 - Correct visually with a decaying offset rather than a pop. [State sync](https://gafferongames.com/post/state_synchronization/)
 - [Lag compensation](https://www.gabrielgambetta.com/lag-compensation.html) rewinds the host to what the shooter saw. For shoving, skip it at first; if client shoves whiff, widen range or cone slightly for remote players.
 
-**For 4 friends on a VPN**
+**For a handful of friends**
 - Bandwidth is not the problem: 4 aliens are about 100 bytes of payload per tick. Send at 60 Hz, draw 100 ms behind. Skip compression and priority schemes.
 - Jitter, and shoves arriving late, are what will be felt. Test with added delay and loss.
 
@@ -141,13 +152,13 @@ no rigid body rollback, cooldowns and state machines must be rollback aware. Try
 - Interpolating remote aliens means you aim shoves at where they were, about 100 ms plus ping ago.
 - Puppets are still solid on the client; a predicted alien will bump into their delayed positions.
 - Interpolating a list by index breaks when items are removed. Give snowballs ids first.
-- ENet can take a long time to notice a dead host; tune `set_timeout` if it matters. [ENetPacketPeer](https://docs.godotengine.org/en/stable/classes/class_enetpacketpeer.html)
+- ENet can take half a minute to notice somebody whose PC died. Friends send a sign of life every second and the host drops who is silent for 15 s; shorter would drop slow PCs that are loading. [ENetPacketPeer](https://docs.godotengine.org/en/stable/classes/class_enetpacketpeer.html)
 
 - A check after `peer_connected` is too late: the newcomer already gets the roster. Use `SceneMultiplayer.auth_callback`;
   a peer is not connected until both sides call `complete_auth`. The host sends random bytes, the friend answers with an
   HMAC of them and the password, so the password never travels. (`net.gd`, tested in `tests/net_test.gd`)
 - To refuse with a reason, send it with `send_auth` and close about a second later, so the message can arrive.
-- Tailscale adds its own Windows firewall rule. On plain Wi-Fi, the first run of a program asks the user.
+- The first time the game hosts, Windows asks about the firewall.
 
 ## Our code: gaps
 Line numbers as read on 2026-12-22; files were being edited at the time.
@@ -166,12 +177,12 @@ packet loses no animation; only 2 to 4 peers accepted, joins closed during match
 | No tick number; lerp chase of latest packet | `net_world.gd:147-160`, `alien.gd:291` | read |
 | Points not reset or synced; each machine adds its own | `minigame.gd:223`, `menu.gd:88` | read |
 | Battery and snowball positions snap at 15 Hz; a carried battery steps behind its carrier | `minigame.gd:184`, `battery_thieves.gd:135`, `slick_rink.gd:125` | read |
-| Host does not wait for clients to load; unreliable calls can reach a missing node (log errors), a slow PC misses the start | `net.gd:98-99` | reasoned |
+| Host does not wait for clients to load; a slow PC misses part of the intro (late messages are dropped by tag now) | `net.gd` | by design |
 | **Fixed 2026-12-22:** A join refused mid-match says why | `net.gd` `_on_auth_message` | tested for a wrong password only |
 | A jump pressed just before landing is dropped, worse with delay | `alien.gd` `_process_normal` | reasoned; add a short buffer |
 
-**Tests to add:** NaN move is ignored; two same-tick shoves stun both; buffer and clock cases above;
-client points equal host points; `run_net_test.sh` once more with added delay and loss.
+**Tests:** `run_net_test.sh` (basics), `run_net_flow.sh` (all games, real scene changes, release build), `run_net_chaos.sh`
+(leaving, coming back, kills, rubbish, 120 ms with 6% loss; `release` runs it in a release build, `SEED=n` varies it), `run_net_crowd.sh` (eight).
 
 ## Sources
 Linked inline. How well netfox handles one player shoving another is unverified.

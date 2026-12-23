@@ -1,0 +1,224 @@
+extends "res://tests/net_flow.gd"
+## Online evenings where everything goes wrong. Run by tests/run_net_chaos.sh. Every copy presses random
+## buttons all the time. A role is one kind of person:
+##   host      starts game after game, and checks that the others are still there
+##   friend    a normal friend
+##   quitter   leaves in every game (before GO, while playing, at the results), knocks while it runs, comes back
+##   nasty     sends rubbish: impossible numbers, endless words, messages only a host may send
+##   victim    its program is killed in the first game (nobody says goodbye)
+##   lonely    the host vanishes in the middle of a game: is this friend back in the menu, with a reason?
+##   diehost   the host for that: --how=quit leaves politely, --how=kill just stops
+
+var _how: String = "quit"
+var _join_port: int = 0
+var _seed: int = 1
+var _fuzz: bool = true
+var _first_ids: Array = []
+var _clock: float = 0.0
+var _dice := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--how="):
+			_how = arg.substr(6)
+		elif arg.begins_with("--join-port="):
+			_join_port = int(arg.substr(12))
+		elif arg.begins_with("--seed="):
+			_seed = int(arg.substr(7))
+	super()
+	_dice.seed = _seed + hash(_role)
+	seed(_dice.seed)
+
+
+func _run_role() -> void:
+	match _role:
+		"host":
+			await _host()
+		"diehost":
+			await _die_as_host()
+		"lonely":
+			await _lonely()
+		_:
+			await _friend()
+
+
+# ---- Random buttons, for everybody ----------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	_clock -= delta
+	if not _fuzz or _clock > 0.0:
+		return
+	_clock = _dice.randf_range(0.05, 0.3)
+	var scene: Node = get_tree().current_scene
+	var world: NetWorld = scene.get("net_world") as NetWorld if scene is Lobby or scene is Minigame else null
+	if world == null or not world.is_inside_tree():
+		return
+	var move: Vector2 = Vector2.from_angle(_dice.randf() * TAU) * _dice.randf_range(0.0, 1.0)
+	var action: String = NetWorld.ACTIONS[_dice.randi() % NetWorld.ACTIONS.size()]
+	if Net.mode == Net.Mode.HOST:
+		var mine: Alien = world.alien_for_seat(0)
+		if mine != null and scene is Minigame:  # in the lobby the host's walk would open the list of games
+			mine.queue_action(action)
+			for side: String in ["left", "right", "up", "down"]:
+				if _dice.randf() < 0.4:
+					Input.action_press(PlayerInput.action_name(0, side))
+				else:
+					Input.action_release(PlayerInput.action_name(0, side))
+	elif Net.mode == Net.Mode.CLIENT and Net.is_online_ready() and Net.players.has(multiplayer.get_unique_id()):
+		world.set_test_move(move)
+		world.send_action(action)
+		if _role == "nasty":
+			_send_rubbish(world)
+
+
+func _send_rubbish(world: NetWorld) -> void:
+	match _dice.randi() % 9:
+		0:
+			Net._rpc_move.rpc_id(1, world.tag, 9000000000000, -9000000000000)
+		1:
+			Net.rpc_id(1, "_rpc_move", world.tag, NAN, INF)
+		2:
+			Net.rpc_id(1, "_rpc_action", world.tag, "x".repeat(4000))
+		3:
+			Net._rpc_action.rpc_id(1, world.tag, 12345)
+		4:
+			for press: int in 60:
+				world.send_action("shove")
+		5:
+			(multiplayer as SceneMultiplayer).send_bytes(PackedByteArray([1, 2, 3, 250, 0, 9]), 1)
+		6:
+			Net._rpc_cycle_color.rpc_id(1)
+			Net._rpc_cycle_character.rpc_id(1)
+		7:
+			Net.rpc_id(1, "_rpc_move")
+		8:
+			# Only the host may send these. The host must not even blink.
+			Net._rpc_load_scene.rpc_id(1, "res://scenes/menu.tscn")
+			Net._rpc_results.rpc_id(1, world.tag, [], "")
+			Net._rpc_snapshot.rpc_id(1, world.tag, PackedByteArray([1, 2, 3]))
+
+
+# ---- Host -----------------------------------------------------------------------------------
+
+func _host() -> void:
+	_check(Net.host_game() == OK, "hosting")
+	get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
+	_check(await _wait_until(_all_here), "everybody is in the lobby")
+	_first_ids = Net.players.keys()
+	for index: int in _games.size():
+		var file: String = _games[index]
+		await get_tree().create_timer(_dice.randf_range(0.0, 0.4)).timeout
+		var lobby := get_tree().current_scene as Lobby
+		if lobby == null:
+			_check(false, "%s: still in a lobby" % file)
+			return
+		lobby._start("res://scenes/minigames/%s.tscn" % file, false)
+		_check(await _wait_until(_game_is.bind(file)), "%s starts" % file)
+		var game := get_tree().current_scene as Minigame
+		if game == null:
+			return
+		await get_tree().create_timer(0.7).timeout
+		var fair: Array[bool] = [false]
+		game.finished.connect(func(rows: Array) -> void: fair[0] = not rows.is_empty() and rows.size() == game.seats().size())
+		game.skip_intro()
+		await get_tree().create_timer(3.4).timeout
+		if game.phase == Minigame.Phase.PLAYING:
+			game.time_left = 0.0
+		_check(await _wait_until(func() -> bool: return game.phase == Minigame.Phase.FINISHED, 5.0), "%s: has an end" % file)
+		_check(fair[0], "%s: results for exactly those who were left" % file)
+		await get_tree().create_timer(0.9).timeout
+		if index % 3 == 2:
+			game.time_left = 0.0  # the normal way back
+		else:
+			game._to_lobby()
+		if index == 0 and _how == "wait-new":
+			var before: Array = _first_ids
+			_check(await _wait_until(func() -> bool: return _all_here() and Net.players.keys().any(func(id: int) -> bool: return not before.has(id)), 40.0),
+					"whoever crashed is gone, and is let in again")
+			await get_tree().create_timer(1.0).timeout
+		_check(await _wait_until(_all_here), "%s: everybody is back in the lobby (%d of %d)" % [file, Net.players.size(), _friends + 1])
+
+
+func _all_here() -> bool:
+	return get_tree().current_scene is Lobby and Net.players.size() == _friends + 1 \
+			and (get_tree().current_scene as Lobby).get_aliens().size() == _friends + 1
+
+
+func _game_is(file: String) -> bool:
+	var game := get_tree().current_scene as Minigame
+	return game != null and game.is_node_ready() and game.scene_file_path.get_file().get_basename() == file
+
+
+func _die_as_host() -> void:
+	Net.host_game()
+	get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
+	_check(await _wait_until(_all_here), "everybody is in the lobby")
+	(get_tree().current_scene as Lobby)._start("res://scenes/minigames/%s.tscn" % _games[0], false)
+	await _wait_until(_game_is.bind(_games[0]))
+	(get_tree().current_scene as Minigame).skip_intro()
+	await get_tree().create_timer(1.5).timeout
+	if _how == "kill":
+		print("[diehost] RESULT: ALL PASSED")
+		OS.kill(OS.get_process_id())
+	else:
+		Net.leave()
+
+
+# ---- Friends --------------------------------------------------------------------------------
+
+## Keeps knocking until the host lets us in. True when we are in.
+func _get_in(limit: float = PATIENCE) -> bool:
+	var until: int = Time.get_ticks_msec() + int(limit * 1000.0)
+	while Time.get_ticks_msec() < until:
+		Net.last_message = ""
+		if _join_port > 0:
+			Net.port = _join_port
+		Net.join_game("127.0.0.1")
+		await _wait_until(func() -> bool: return not Net.last_message.is_empty() or Net.is_online_ready() and Net.players.has(multiplayer.get_unique_id()), 6.0)
+		if Net.mode == Net.Mode.CLIENT and Net.players.has(multiplayer.get_unique_id()):
+			if get_tree().current_scene == null or not get_tree().current_scene is Lobby:
+				get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
+			return true
+		await get_tree().create_timer(0.35).timeout
+	return false
+
+
+func _friend() -> void:
+	await get_tree().create_timer(0.5).timeout
+	_check(await _get_in(50.0), "let in")
+	for index: int in _games.size():
+		var file: String = _games[index]
+		if not await _wait_until(_game_is.bind(file), 60.0):
+			_check(false, "%s starts here too (now in %s, %s)" % [file, get_tree().current_scene, Net.last_message])
+			return
+		if _role == "victim" and index == 0 and _how == "kill":
+			await get_tree().create_timer(1.6).timeout
+			OS.kill(OS.get_process_id())
+		if _role == "quitter":
+			var game := get_tree().current_scene as Minigame
+			var moment: int = (index + _seed) % 3
+			if moment == 1:
+				await _wait_until(func() -> bool: return not is_instance_valid(game) or game.phase == Minigame.Phase.PLAYING)
+				await get_tree().create_timer(1.0 + _dice.randf()).timeout
+			elif moment == 2:
+				await _wait_until(func() -> bool: return not is_instance_valid(game) or game.phase == Minigame.Phase.FINISHED)
+			Net._back_to_menu("I left")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(await _get_in(), "%s: left (%s) and came back" % [file, ["before GO", "while playing", "at the results"][moment]])
+		elif not await _wait_until(_in_lobby):
+			_check(false, "%s: back in the lobby" % file)
+			return
+	_check(true, "all %d games survived" % _games.size())
+	await _wait_until(func() -> bool: return Net.mode == Net.Mode.LOCAL, 40.0)
+
+
+func _lonely() -> void:
+	await get_tree().create_timer(0.5).timeout
+	_check(await _get_in(), "let in")
+	_check(await _wait_until(_game_is.bind(_games[0])), "the game starts")
+	var began: int = Time.get_ticks_msec()
+	_check(await _wait_until(func() -> bool: return get_tree().current_scene is Menu and Net.mode == Net.Mode.LOCAL, 30.0), "the host is gone: back in the menu")
+	print("[lonely] that took %.1f s after the start of the game" % (float(Time.get_ticks_msec() - began) / 1000.0))
+	_check((get_tree().current_scene as Menu)._status.text.contains("host"), "and it says why")

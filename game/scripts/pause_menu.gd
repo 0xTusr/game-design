@@ -95,4 +95,4 @@ func _leave() -> void:
 	close()
 	Session.stop_mix()
 	Net.leave()
-	get_tree().change_scene_to_file(MENU_PATH)
+	Net.change_scene(MENU_PATH)

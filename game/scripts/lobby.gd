@@ -478,12 +478,10 @@ func _refresh_invite() -> void:
 	_invite_address.text = "Address   %s" % (best if not best.is_empty() else "no network found")
 	if Net.door.state == FrontDoor.State.OPEN:
 		_invite_reach.text = "Works from anywhere. Friends only need\nthe game. Share it with friends only."
-	elif Net.is_far_address(best):
-		_invite_reach.text = "Works for friends you invited in Tailscale."
 	else:
-		_invite_reach.text = "Works for friends on the same Wi-Fi.\nFriends elsewhere: both start Tailscale first."
+		_invite_reach.text = "Works for friends on the same Wi-Fi."
 	if Net.door.state == FrontDoor.State.FAILED:
-		_invite_reach.text = Net.door.reason + "\n" + _invite_reach.text
+		_invite_reach.text = "%s\nOnly friends on your Wi-Fi can join.\nFor friends elsewhere: switch UPnP on in\nyour router, or let another friend host." % Net.door.reason
 
 
 func _invite_line(parent: Control, text: String, size: int, color: Color) -> Label:

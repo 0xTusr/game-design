@@ -12,6 +12,9 @@ const MAX_PLAYERS: int = PlayerInput.MAX_PLAYERS
 ## Wrong passwords one address may send before the host stops listening to it.
 const MAX_WRONG: int = 8
 const FINGERPRINT_SIZE: int = 32
+## Every friend's game says once a second that it still runs. Silent for this long = gone (crashed, no internet).
+## Not shorter: a slow PC says nothing while it loads a map.
+const SILENCE_SECONDS: float = 15.0
 const MENU_PATH: String = "res://scenes/menu.tscn"
 
 var mode: Mode = Mode.LOCAL
@@ -26,9 +29,13 @@ var joinable: bool = false
 var last_message: String = ""
 ## Lets friends in from outside while we host (only when the Host button asks for it).
 var door: FrontDoor = FrontDoor.new()
+var _heard: Dictionary = {}  # host: peer id -> when it last said something (ms)
+var _alive_clock: float = 0.0
 var _joining: String = ""  # the address we are trying to reach
 ## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
 var players: Dictionary = {}
+## The NetWorld of the scene we are in (it puts itself here). Everything for it goes through us, see below.
+var world: NetWorld
 
 
 func _ready() -> void:
@@ -40,8 +47,29 @@ func _ready() -> void:
 	var gate := multiplayer as SceneMultiplayer
 	gate.auth_callback = _on_auth_message
 	gate.auth_timeout = 5.0
+	gate.server_relay = false  # friends only ever talk to the host, never to each other
 	gate.peer_authenticating.connect(_on_peer_authenticating)
 	gate.peer_authentication_failed.connect(_on_auth_failed)
+
+
+func _process(delta: float) -> void:
+	_alive_clock += delta
+	if _alive_clock < 1.0 or mode == Mode.LOCAL:
+		return
+	_alive_clock = 0.0
+	if mode == Mode.CLIENT:
+		if is_online_ready() and players.has(multiplayer.get_unique_id()):
+			_rpc_alive.rpc_id(1)
+		return
+	for id: int in players.keys():
+		if id != 1 and Time.get_ticks_msec() - (_heard.get(id, 0) as int) > int(SILENCE_SECONDS * 1000.0):
+			(multiplayer as SceneMultiplayer).disconnect_peer(id)
+			_on_peer_disconnected(id)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _rpc_alive() -> void:
+	_heard[multiplayer.get_remote_sender_id()] = Time.get_ticks_msec()
 
 
 # ---- The door: nobody is in the game before they proved they know the password. ----------
@@ -154,7 +182,7 @@ func _rpc_removed() -> void:
 func _back_to_menu(message: String) -> void:
 	leave()
 	last_message = message
-	get_tree().change_scene_to_file(MENU_PATH)
+	change_scene(MENU_PATH)
 
 
 ## Finds address and password in whatever was pasted (see invite_text).
@@ -172,32 +200,14 @@ func invite_text() -> String:
 
 ## Works for friends who live somewhere else; the others only work on the same network (Wi-Fi).
 static func is_far_address(address: String) -> bool:
-	return is_tailscale_address(address) or FrontDoor.is_public(address)
-
-
-## A Tailscale address: 100.64.0.0 to 100.127.255.255.
-static func is_tailscale_address(address: String) -> bool:
-	var parts: PackedStringArray = address.split(".")
-	return parts.size() == 4 and parts[0] == "100" and int(parts[1]) >= 64 and int(parts[1]) <= 127
-
-
-## Why joining cannot work, known before we even try ("" = go ahead). `ours` = this PC's own addresses.
-static func join_problem(address: String, ours: PackedStringArray) -> String:
-	if not is_tailscale_address(address):
-		return ""
-	for mine: String in ours:
-		if is_tailscale_address(mine):
-			return ""
-	return "Tailscale is not on on this PC, so the host cannot be reached.\nOpen the link the host sent you, sign in, switch Tailscale on, then Join again."
+	return FrontDoor.is_public(address)
 
 
 ## What to say when nobody answered at this address.
 static func no_answer_text(address: String) -> String:
-	if is_tailscale_address(address):
-		return "No answer from %s.\n1. Did you open the host's Tailscale share link and accept it?\n2. Does Tailscale on this PC list the host's PC?\n3. Is the host's lobby open right now?" % address
-	if address.begins_with("192.168.") or address.begins_with("10."):
-		return "No answer from %s.\nThat address only works on the host's own Wi-Fi. From anywhere else, use the one that starts with 100." % address
-	return "No answer from %s.\nCheck the address, and that the host's lobby is open." % address
+	if not is_far_address(address) and address.is_valid_ip_address():
+		return "No answer from %s.\nThat address only works on the host's own Wi-Fi.\nFrom anywhere else, ask the host for a new invite." % address
+	return "No answer from %s.\nIs the host's lobby open right now, and is this the newest invite?\nThe host's card must say \"Works from anywhere\"." % address
 
 
 ## Easy to say, easy to type.
@@ -241,6 +251,7 @@ func leave() -> void:
 	joinable = false
 	players.clear()
 	_questions.clear()
+	_heard.clear()
 
 
 func is_online_ready() -> bool:
@@ -274,33 +285,44 @@ func request_cycle_character() -> void:
 			_rpc_cycle_character.rpc_id(1)
 
 
+## THE way to another scene, for all code. The old scene leaves only when nobody is in the middle of
+## something: a scene that swaps itself out halfway through its own _physics_process goes on without
+## a tree, and that crashes the game we hand out.
+func change_scene(path: String) -> void:
+	_change_now.call_deferred(path)
+
+
+func _change_now(path: String) -> void:
+	get_tree().change_scene_to_file(path)
+
+
 ## The host loads a scene on every machine; clients wait to be told.
 func change_scene_everywhere(path: String) -> void:
 	if mode == Mode.CLIENT:
 		return
 	if mode == Mode.HOST:
 		_rpc_load_scene.rpc(path)
-	get_tree().change_scene_to_file(path)
+	change_scene(path)
 
 
-## Addresses a friend can type to join: the one that works for everybody first, then Tailscale, then home-network ones.
+## Addresses a friend can type to join: the one that works from anywhere first, then the ones for the same Wi-Fi.
 func share_addresses() -> PackedStringArray:
-	var tailscale := PackedStringArray()
-	var lan := PackedStringArray()
-	for address: String in IP.get_local_addresses():
-		var parts: PackedStringArray = address.split(".")
-		if parts.size() != 4:
-			continue
-		if is_tailscale_address(address):
-			tailscale.append(address)
-		elif parts[0] == "192" and parts[1] == "168" or parts[0] == "10":
-			lan.append(address)
 	var all := PackedStringArray()
 	if door.state == FrontDoor.State.OPEN:
 		all.append(door.address)
-	all.append_array(tailscale)
-	all.append_array(lan)
+	for address: String in IP.get_local_addresses():
+		if is_home_address(address):
+			all.append(address)
 	return all
+
+
+## 192.168.x.x, 10.x.x.x and 172.16 to 172.31: the addresses routers hand out inside a home.
+static func is_home_address(address: String) -> bool:
+	var parts: PackedStringArray = address.split(".")
+	if parts.size() != 4:
+		return false
+	var second: int = int(parts[1])
+	return parts[0] == "192" and second == 168 or parts[0] == "10" or parts[0] == "172" and second >= 16 and second <= 31
 
 
 func _free_seat() -> int:
@@ -361,19 +383,30 @@ func _broadcast_players() -> void:
 
 func _on_peer_connected(id: int) -> void:
 	if mode != Mode.HOST:
+		_forget_after_silence(id)
 		return
 	var seat: int = _free_seat()
 	if not joinable or seat < 0:
 		multiplayer.multiplayer_peer.disconnect_peer(id)
 		return
+	_forget_after_silence(id)
+	_heard[id] = Time.get_ticks_msec()
 	players[id] = [seat, _free_color(), seat % AlienRig.KINDS.size()]
 	_broadcast_players()
 
 
+## Somebody whose game or internet died says no goodbye. Not too short: a slow PC is silent while it loads a map.
+func _forget_after_silence(id: int) -> void:
+	var peer: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
+	if peer != null:
+		peer.set_timeout(32, 6000, 18000)
+
+
 func _on_peer_disconnected(id: int) -> void:
+	_heard.erase(id)
 	if mode == Mode.HOST and players.has(id):
 		players.erase(id)
-		_broadcast_players()
+		_broadcast_players.call_deferred()  # not while the connection is still being taken apart
 
 
 func _on_connection_failed() -> void:
@@ -395,16 +428,63 @@ func _rpc_sync_players(roster: Dictionary, points: Array) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_cycle_color() -> void:
-	if mode == Mode.HOST:
+	if mode == Mode.HOST and joinable:
 		_cycle_color_for(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_cycle_character() -> void:
-	if mode == Mode.HOST:
+	if mode == Mode.HOST and joinable:
 		_cycle_character_for(multiplayer.get_remote_sender_id())
 
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_load_scene(path: String) -> void:
-	get_tree().change_scene_to_file(path)
+	if path == Minigame.LOBBY_PATH or Lobby.GAME_PATHS.has(path):
+		change_scene(path)
+
+
+# ---- Messages for the scene we are in -----------------------------------------------------
+# ALL of them come in here, at the autoload, because this node is never swapped out. A message that
+# is late (its scene is gone) or early (its scene is still loading) carries another scene's tag and
+# is dropped. Never put an @rpc in a scene: that is how 0.3.2 crashed.
+
+func _is_for_us(tag: int, from: Mode) -> bool:
+	return mode == from and is_instance_valid(world) and world.is_inside_tree() and world.tag == tag
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _rpc_move(tag: int, x: int, y: int) -> void:
+	if _is_for_us(tag, Mode.HOST):
+		world.receive_move(multiplayer.get_remote_sender_id(), Vector2(float(x), float(y)) / 127.0)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_action(tag: int, action: int) -> void:
+	if _is_for_us(tag, Mode.HOST):
+		world.receive_action(multiplayer.get_remote_sender_id(), action)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _rpc_snapshot(tag: int, data: PackedByteArray) -> void:
+	if _is_for_us(tag, Mode.CLIENT):
+		world.receive_snapshot(data)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 2)
+func _rpc_state(tag: int, phase: int, time_left: float, whole: bool, part: Dictionary) -> void:
+	if _is_for_us(tag, Mode.CLIENT):
+		world.state_received.emit(phase, time_left, whole, part)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_results(tag: int, results: Array, after_text: String) -> void:
+	if _is_for_us(tag, Mode.CLIENT):
+		world.results_received.emit(results, after_text)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 3)
+func _rpc_status(tag: int, text: String, offered: PackedInt32Array) -> void:
+	if _is_for_us(tag, Mode.CLIENT):
+		world.status_received.emit(text)
+		world.offer_received.emit(offered)

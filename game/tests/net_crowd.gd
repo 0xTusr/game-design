@@ -11,6 +11,7 @@ var _game: Minigame
 var _done: bool = false
 var _played: int = 0
 var _worst_text: String = ""
+var _all_text: String = ""
 var _off: int = 0
 
 
@@ -81,6 +82,7 @@ func _run_host() -> void:
 		var began: int = Time.get_ticks_msec()
 		await get_tree().create_timer(1.3).timeout
 		var sent: float = host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA) * 8.0 / float(Time.get_ticks_msec() - began) / 1000.0
+		_all_text += "%s %.2f, " % [_game.title(), sent]
 		if sent > most:
 			most = sent
 			most_in = _game.title()
@@ -90,6 +92,7 @@ func _run_host() -> void:
 		_rpc_compare.rpc(places)
 		await get_tree().create_timer(0.2).timeout
 	print("[host] most data out: %.2f Mbit/s in %s, for %d friends" % [most, most_in, PLAYERS - 1])
+	print("[host] most data out, per game: " + _all_text)
 	_check(most < 6.0, "a normal home connection can host eight")
 	_rpc_done.rpc()
 	await get_tree().create_timer(1.0).timeout
