@@ -3,24 +3,69 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Party Invaders: a party game for 2 to 8 friends</title>
-  <meta name="description" content="Small aliens, a giant bedroom and 22 silly minigames. Play it in your browser or on Windows, online with friends or alone against the computer.">
+  <!-- %SITE% is our address: web/pack.mjs fills it in from web/domain.txt -->
+  <title>Party Invaders: free browser party game for 2 to 8 friends</title>
+  <meta name="description" content="Small aliens, a giant bedroom and 22 silly minigames. Play free in your browser, online with friends or against the computer. Nothing to install.">
+  <link rel="canonical" href="%SITE%/">
   <meta name="theme-color" content="#7389c9">
-  <link rel="icon" href="icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Party Invaders">
+  <meta property="og:url" content="%SITE%/">
+  <meta property="og:title" content="Party Invaders: a party game for 2 to 8 friends">
+  <meta property="og:description" content="Small aliens, a giant bedroom and 22 silly minigames. Free, in your browser, no account.">
+  <meta property="og:image" content="%SITE%/img/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Party Invaders logo with four small aliens climbing on the letters">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" href="icon.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="download.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": "%SITE%/#site", "url": "%SITE%/", "name": "Party Invaders", "inLanguage": "en" },
+      {
+        "@type": ["VideoGame", "WebApplication"],
+        "@id": "%SITE%/#game",
+        "name": "Party Invaders",
+        "url": "%SITE%/",
+        "description": "A free party game for 2 to 8 players. Small aliens shove each other around a giant bedroom in 22 physics minigames, online with friends or against the computer.",
+        "image": ["%SITE%/img/share.jpg", "%SITE%/icon-512.png"],
+        "genre": ["Party game", "Physics game"],
+        "applicationCategory": "GameApplication",
+        "gamePlatform": ["Web browser", "Windows"],
+        "operatingSystem": "Any computer with a current browser, or 64-bit Windows 10 or 11",
+        "browserRequirements": "Needs JavaScript and WebGL 2",
+        "playMode": ["MultiPlayer", "SinglePlayer"],
+        "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 8 },
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "dateModified": "%TODAY%",
+        "sameAs": "https://github.com/0xTusr/game-design",
+        "softwareVersion": "%VERSION%",
+        "downloadUrl": "https://github.com/0xTusr/game-design/releases/latest",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <header>
     <div class="wrap">
-      <h1>Party Invaders</h1>
-      <p>Small aliens shove each other around a giant bedroom. 22&nbsp;minigames for 2 to 8 players.</p>
+      <h1><img src="img/logo-small.webp" srcset="img/logo-small.webp 760w, img/logo.webp 1520w" sizes="(max-width: 800px) 92vw, 760px" width="760" height="378" fetchpriority="high" alt="Party Invaders"></h1>
+      <p>A free party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 22&nbsp;minigames.</p>
       <p class="buttons"><a class="button" href="play/">Play in your browser</a> <a class="button second download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a></p>
-      <p class="small">The browser version loads about 30&nbsp;MB. The Windows version looks best.</p>
+      <p class="small">The browser version starts after about 12&nbsp;MB. The Windows version looks best.</p>
       <p class="small" id="phone" hidden>You need a keyboard or a controller, so open this page on a computer to play.</p>
     </div>
-    <img class="scene" src="img/lobby.jpg" width="1280" height="529" alt="Eight colourful aliens on a puzzle mat in a child's bedroom, in front of round pads that start the minigames">
+    <img class="scene" src="img/lobby-small.webp" srcset="img/lobby-small.webp 1120w, img/lobby.webp 2240w" sizes="(max-width: 1160px) 95vw, 1120px" width="1120" height="463" alt="Eight colourful aliens on a puzzle mat in a child's bedroom, in front of round pads that start the minigames">
   </header>
   <div class="blocks" aria-hidden="true"><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i></div>
   <main>
@@ -70,28 +115,28 @@
       <div class="wrap">
         <h2>22 minigames</h2>
         <ul class="games">
-        <li><img src="img/slick_rink.jpg" width="480" height="270" loading="lazy" alt=""><h3>Slick Rink Brawl</h3><p>Shove everyone off a slippery, tilting ice island.</p></li>
-        <li><img src="img/battery_thieves.jpg" width="480" height="270" loading="lazy" alt=""><h3>Battery Thieves</h3><p>Steal batteries from the other bases and guard your own.</p></li>
-        <li><img src="img/trace_race.jpg" width="480" height="270" loading="lazy" alt=""><h3>Trace Race</h3><p>Paint the floor. Close a ring and everything inside is yours.</p></li>
-        <li><img src="img/sock_bop.jpg" width="480" height="270" loading="lazy" alt=""><h3>Sock Bop</h3><p>Boxing with rolled-up socks. Dodge for a golden punch.</p></li>
-        <li><img src="img/lava_carpet.jpg" width="480" height="270" loading="lazy" alt=""><h3>Lava Carpet</h3><p>The floor is lava, and every cushion sinks under you.</p></li>
-        <li><img src="img/shelf_scramble.jpg" width="480" height="270" loading="lazy" alt=""><h3>Shelf Scramble</h3><p>Climb a giant bookcase before the view leaves you behind.</p></li>
-        <li><img src="img/slipper_derby.jpg" width="480" height="270" loading="lazy" alt=""><h3>Slipper Derby</h3><p>Three laps on a slipper, a duck, a rocket or a train.</p></li>
-        <li><img src="img/laser_hop.jpg" width="480" height="270" loading="lazy" alt=""><h3>Laser Hop</h3><p>Jump the red beam, stay down for the blue one.</p></li>
-        <li><img src="img/bedroom_dash.jpg" width="480" height="270" loading="lazy" alt=""><h3>Bedroom Dash</h3><p>An obstacle course in a new order every time.</p></li>
-        <li><img src="img/biscuit_tower.jpg" width="480" height="270" loading="lazy" alt=""><h3>Biscuit Tower</h3><p>Three floors of biscuits that crumble as you run.</p></li>
-        <li><img src="img/snack_stack.jpg" width="480" height="270" loading="lazy" alt=""><h3>Snack Stack</h3><p>Catch falling food on your head and don't brake too hard.</p></li>
-        <li><img src="img/card_flip.jpg" width="480" height="270" loading="lazy" alt=""><h3>Card Flip</h3><p>Find the twin, or snatch the card somebody else opened.</p></li>
-        <li><img src="img/hot_core.jpg" width="480" height="270" loading="lazy" alt=""><h3>Hot Core</h3><p>Get rid of the ticking core before it goes off.</p></li>
-        <li><img src="img/toy_traffic.jpg" width="480" height="270" loading="lazy" alt=""><h3>Toy Traffic</h3><p>Grab parcels between toy cars that keep turning round.</p></li>
-        <li><img src="img/brick_breach.jpg" width="480" height="270" loading="lazy" alt=""><h3>Brick Breach</h3><p>Guard your wall of bricks and smash the others.</p></li>
-        <li><img src="img/tumble_room.jpg" width="480" height="270" loading="lazy" alt=""><h3>Tumble Room</h3><p>The room picks a new way down. Find a pillar, fast.</p></li>
-        <li><img src="img/clone_audit.jpg" width="480" height="270" loading="lazy" alt=""><h3>Clone Audit</h3><p>Hide in a crowd of clones and spot the real players.</p></li>
-        <li><img src="img/one_putt.jpg" width="480" height="270" loading="lazy" alt=""><h3>One Putt</h3><p>Mini golf where everybody putts at once and the balls collide.</p></li>
-        <li><img src="img/big_catch.jpg" width="480" height="270" loading="lazy" alt=""><h3>Big Catch</h3><p>Cast at a shadow, reel it in, and hope it is no boot.</p></li>
-        <li><img src="img/lights_out.jpg" width="480" height="270" loading="lazy" alt=""><h3>Lights Out</h3><p>Steal cookies while the giant sleeps. Lamp on? Freeze!</p></li>
-        <li><img src="img/bath_crossing.jpg" width="480" height="270" loading="lazy" alt=""><h3>Bathtime Crossing</h3><p>Hop over the bath on ducks, sponges and soap.</p></li>
-        <li><img src="img/memory_maze.jpg" width="480" height="270" loading="lazy" alt=""><h3>Memory Maze</h3><p>See the path for five seconds, then walk it in the dark.</p></li>
+        <li><img src="img/slick_rink.webp" width="800" height="450" loading="lazy" alt="Four aliens on a round sheet of ice on a purple rug"><h3>Slick Rink Brawl</h3><p>Shove everyone off a slippery, tilting ice island.</p></li>
+        <li><img src="img/battery_thieves.webp" width="800" height="450" loading="lazy" alt="Aliens carry yellow batteries to their coloured bases on a cutting mat"><h3>Battery Thieves</h3><p>Steal batteries from the other bases and guard your own.</p></li>
+        <li><img src="img/trace_race.webp" width="800" height="450" loading="lazy" alt="A dark floor that fills up with the colour of every alien"><h3>Trace Race</h3><p>Paint the floor. Close a ring and everything inside is yours.</p></li>
+        <li><img src="img/sock_bop.webp" width="800" height="450" loading="lazy" alt="Aliens box with rolled-up socks in a small ring"><h3>Sock Bop</h3><p>Boxing with rolled-up socks. Dodge for a golden punch.</p></li>
+        <li><img src="img/lava_carpet.webp" width="800" height="450" loading="lazy" alt="Aliens jump over cushions and books above orange lava"><h3>Lava Carpet</h3><p>The floor is lava, and every cushion sinks under you.</p></li>
+        <li><img src="img/shelf_scramble.webp" width="800" height="450" loading="lazy" alt="Aliens climb up the shelves of a giant bookcase"><h3>Shelf Scramble</h3><p>Climb a giant bookcase before the view leaves you behind.</p></li>
+        <li><img src="img/slipper_derby.webp" width="800" height="450" loading="lazy" alt="Aliens race on slippers along a toy race track"><h3>Slipper Derby</h3><p>Three laps on a slipper, a duck, a rocket or a train.</p></li>
+        <li><img src="img/laser_hop.webp" width="800" height="450" loading="lazy" alt="A red laser beam turns round a dark disc with jumping aliens"><h3>Laser Hop</h3><p>Jump the red beam, stay down for the blue one.</p></li>
+        <li><img src="img/bedroom_dash.webp" width="800" height="450" loading="lazy" alt="Aliens run over an obstacle course with swinging bars"><h3>Bedroom Dash</h3><p>An obstacle course in a new order every time.</p></li>
+        <li><img src="img/biscuit_tower.webp" width="800" height="450" loading="lazy" alt="A floor of six-sided biscuits with holes in it"><h3>Biscuit Tower</h3><p>Three floors of biscuits that crumble as you run.</p></li>
+        <li><img src="img/snack_stack.webp" width="800" height="450" loading="lazy" alt="Aliens balance falling food on a checked picnic mat"><h3>Snack Stack</h3><p>Catch falling food on your head and don't brake too hard.</p></li>
+        <li><img src="img/card_flip.webp" width="800" height="450" loading="lazy" alt="A green field of big memory cards with toys on them"><h3>Card Flip</h3><p>Find the twin, or snatch the card somebody else opened.</p></li>
+        <li><img src="img/hot_core.webp" width="800" height="450" loading="lazy" alt="Aliens throw a glowing core at each other on a blue mat"><h3>Hot Core</h3><p>Get rid of the ticking core before it goes off.</p></li>
+        <li><img src="img/toy_traffic.webp" width="800" height="450" loading="lazy" alt="Aliens collect parcels on a road with a big toy train"><h3>Toy Traffic</h3><p>Grab parcels between toy cars that keep turning round.</p></li>
+        <li><img src="img/brick_breach.webp" width="800" height="450" loading="lazy" alt="Every alien guards a wall of toy bricks of its own colour"><h3>Brick Breach</h3><p>Guard your wall of bricks and smash the others.</p></li>
+        <li><img src="img/tumble_room.webp" width="800" height="450" loading="lazy" alt="Dice and balls roll through a yellow room with pillars"><h3>Tumble Room</h3><p>The room picks a new way down. Find a pillar, fast.</p></li>
+        <li><img src="img/clone_audit.webp" width="800" height="450" loading="lazy" alt="A crowd of grey aliens that all look the same"><h3>Clone Audit</h3><p>Hide in a crowd of clones and spot the real players.</p></li>
+        <li><img src="img/one_putt.webp" width="800" height="450" loading="lazy" alt="Aliens in golf balls on a green with one hole"><h3>One Putt</h3><p>Mini golf where everybody putts at once and the balls collide.</p></li>
+        <li><img src="img/big_catch.webp" width="800" height="450" loading="lazy" alt="Aliens fish in a round paddling pool"><h3>Big Catch</h3><p>Cast at a shadow, reel it in, and hope it is no boot.</p></li>
+        <li><img src="img/lights_out.webp" width="800" height="450" loading="lazy" alt="Aliens sneak past toys in a dark bedroom while a giant sleeps"><h3>Lights Out</h3><p>Steal cookies while the giant sleeps. Lamp on? Freeze!</p></li>
+        <li><img src="img/bath_crossing.webp" width="800" height="450" loading="lazy" alt="Aliens hop over a bath on ducks and sponges"><h3>Bathtime Crossing</h3><p>Hop over the bath on ducks, sponges and soap.</p></li>
+        <li><img src="img/memory_maze.webp" width="800" height="450" loading="lazy" alt="A path of glowing tiles on a dark floor"><h3>Memory Maze</h3><p>See the path for five seconds, then walk it in the dark.</p></li>
         </ul>
       </div>
     </section>
@@ -116,6 +161,19 @@
       </div>
     </section>
     <section>
+      <div class="wrap">
+        <h2>Questions</h2>
+        <div class="two answers">
+          <div><h3>Is it free?</h3><p>Yes. There is nothing to buy, no advertising and no account to make.</p></div>
+          <div><h3>How many people can play?</h3><p>2 to 8 in one party. Every map changes its size to the number of players. Alone works too: the computer plays the other aliens.</p></div>
+          <div><h3>Do my friends have to install something?</h3><p>No. You host in the browser and send a link. They click it and stand in your lobby.</p></div>
+          <div><h3>Does it work on a Mac?</h3><p>Yes, in the browser. Only the download is for Windows.</p></div>
+          <div><h3>Can we play on one computer?</h3><p>Yes. Two people share the keyboard, and everybody else takes a controller. PlayStation and Xbox controllers both work.</p></div>
+          <div><h3>How long does a game take?</h3><p>Most minigames last about a minute. Play all 22 in a row, or choose only the ones you like.</p></div>
+        </div>
+      </div>
+    </section>
+    <section class="controls">
       <div class="wrap">
         <h2>If it does not work</h2>
         <details><summary>The browser version is slow or does not start</summary><p>Close other heavy tabs and use the newest Chrome or Edge. In the browser's settings, hardware acceleration (graphics acceleration) has to be on.</p></details>

@@ -18,6 +18,7 @@ var show_players: bool = true
 
 var _tiles: Array[Button] = []
 var _play: Button
+var _small := ShaderMaterial.new()
 var _was_people: int = 0
 var _was_cpus: int = 0
 
@@ -25,6 +26,7 @@ var _was_cpus: int = 0
 func _ready() -> void:
 	layer = 40
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_small.shader = preload("res://shaders/small_picture.gdshader")
 	_was_people = Options.people
 	_was_cpus = Options.cpus
 	var shade := ColorRect.new()
@@ -96,6 +98,8 @@ func _tile(index: int) -> Button:
 	picture.position = Vector2(6.0, 6.0)
 	picture.size = Vector2(TILE.x - 12.0, TILE.y - 34.0)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.material = _small
 	tile.add_child(picture)
 	var label := Label.new()
 	label.name = "Name"
@@ -109,10 +113,14 @@ func _tile(index: int) -> Button:
 	var badge := Label.new()
 	badge.name = "Badge"
 	badge.text = "ON"
-	badge.add_theme_font_size_override("font_size", 14)
+	badge.add_theme_font_size_override("font_size", 11)
 	badge.add_theme_color_override("font_color", Color("2c2354"))
-	badge.add_theme_stylebox_override("normal", UiKit._face(GOLD))
-	badge.position = Vector2(TILE.x - 58.0, 10.0)
+	var face: StyleBoxFlat = UiKit._face(GOLD)
+	face.set_corner_radius_all(8)
+	face.content_margin_left = 7.0
+	face.content_margin_right = 7.0
+	badge.add_theme_stylebox_override("normal", face)
+	badge.position = Vector2(TILE.x - 40.0, 9.0)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(badge)
 	tile.gui_input.connect(func(event: InputEvent) -> void:

@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play Party Invaders</title>
 <meta name="robots" content="noindex">
+<meta name="description" content="Click and you are in: 22 silly minigames for 2 to 8 friends, free in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Party Invaders">
+<meta property="og:title" content="Come and play Party Invaders!">
+<meta property="og:description" content="Click and you are in: 22 silly minigames for 2 to 8 friends. No account, nothing to install.">
+<meta property="og:image" content="%SITE%/img/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Party Invaders logo with four small aliens climbing on the letters">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../icon.png">
 <link rel="preload" href="../fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -14,7 +25,8 @@ body { font: 500 1.05rem/1.5 Fredoka, system-ui, sans-serif; color: #2a1b4a; tou
 #canvas { display: block; outline: none; }
 #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.1rem; padding: 1.5rem; text-align: center;
 	background: #7786c7 radial-gradient(#ffe59a 2px, transparent 3px) 0 0 / 118px 118px; }
-#wait h1 { margin: 0; font-size: clamp(2.6rem, 9vw, 5rem); line-height: 1; font-weight: 700; color: #fff; text-shadow: 0 .06em 0 #2a1b4a; }
+#wait h1 { margin: 0; font-size: 3rem; line-height: 1; color: #fff; }
+#wait h1 img { display: block; width: min(600px, 88vw, 80vh); height: auto; }
 #wait p { margin: 0; max-width: 34ch; text-wrap: balance; }
 #bar { display: flex; gap: 6px; padding: 8px; background: #2a1b4a; border-radius: 16px; }
 #bar i { width: clamp(16px, 5vw, 38px); height: 30px; border-radius: 8px; background: #43326b; }
@@ -31,7 +43,7 @@ $GODOT_HEAD_INCLUDE
 <body>
 <canvas id="canvas" tabindex="0">Your browser cannot show this game.</canvas>
 <div id="wait">
-	<h1>Party Invaders</h1>
+	<h1><img src="../img/logo-small.webp" width="760" height="378" alt="Party Invaders"></h1>
 	<div id="bar" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100"></div>
 	<p id="note" role="status">Loading the toys</p>
 	<p id="full" hidden>Click anywhere to play full screen</p>

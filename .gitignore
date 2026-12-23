@@ -18,3 +18,4 @@ web/build.log
 web/pictures/
 web/deploy.log
 web/domain.txt
+game/override.cfg

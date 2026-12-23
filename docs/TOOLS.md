@@ -50,3 +50,7 @@ Not downloaded: KayKit Block Bits (not on the author's GitHub; the itch.io page 
 | Godot web export templates 4.7.2 (no threads) | **INSTALLED** at `D:\tools\godot-4.7.2\templates` | Without threads the page needs no special headers |
 | `web/browser_test.mjs` | OURS, working | Drives the installed Chrome directly, nothing extra to install |
 | `web/measure.mjs`, `web/soak.mjs`, `web/firefox.mjs`, `web/shaders.mjs` | OURS, working | Speed, every game to its end, Firefox, and the shader list. See `knowledge/web-performance.md` |
+| [Lighthouse](https://github.com/GoogleChrome/lighthouse) 13.9.1 | **INSTALLED** at `D:\tools\lighthouse` | Google, Apache 2.0. Checks speed, readability and search basics of the website |
+| [GEO Optimizer](https://github.com/Auriti-Labs/geo-optimizer-skill) 4.34.1 | **INSTALLED** at `D:\tools\geo` | MIT. Checks what AI crawlers can read. Its score also rewards files without proven use |
+| [Unlighthouse](https://github.com/harlan-zw/unlighthouse) | NOT NEEDED | MIT, runs Lighthouse over many pages; we have one |
+| `tools/logo/` | OURS, working | Blender draws logo and icon from our aliens and Fredoka; `sizes.py` makes every size and the link preview |

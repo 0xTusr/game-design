@@ -3,11 +3,11 @@ id: web-performance
 title: Fast and sharp in the browser
 use: Touching the browser version: loading, caching, stutter, resolution, frame rate
 tags: [web, webgl, shaders, caching, loading, performance, cloudflare]
-related: [godot-rendering, godot-engineering, map-building, netcode]
+related: [godot-rendering, godot-engineering, map-building, netcode, being-found]
 updated: 2026-12-23
 ---
 ## Use this when
-Touching `game/web/`, `web/`, `scripts/web_pace.gd`, or anything behind `Look.simple`. How it should look: [[godot-rendering]].
+Touching `game/web/`, `web/`, `scripts/web_pace.gd`, or anything behind `Look.simple`. How it should look: [[godot-rendering]]. Texts, logo and link previews: [[being-found]].
 
 ## What was wrong in 0.4.0, and what it is now
 Measured on the founder's PC (RTX 4070 Laptop) in a real Chrome, 50 Mbit/s, 2560 x 1271, eight aliens.

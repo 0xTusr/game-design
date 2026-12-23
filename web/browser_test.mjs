@@ -1,5 +1,5 @@
 // Plays the browser version in a real Chrome without a window, with real clicks and keys. About two and a half minutes.
-//   node web/browser_test.mjs [http://localhost:8787] [online|screen|games|page|lazy]    (start it with: sh tools/web.sh serve)
+//   node web/browser_test.mjs [http://localhost:8787] [online|screen|games|page|found|lazy]    (start it with: sh tools/web.sh serve)
 // Pictures of everything end up in web/pictures/: look at them before a release.
 // Against the real website (https://...): the page, the start of the game, and a host with a friend in one room. The rest works on this PC only.
 import { readFileSync, readdirSync, rmSync } from "node:fs";
@@ -37,6 +37,24 @@ async function page() {
 		tab.fine(`page on a ${name}`);
 		await tab.close();
 	}
+}
+
+/** What a chat shows when somebody sends the link, and what search engines read. */
+async function found() {
+	const text = async (path) => { const answer = await fetch(SITE + path); return answer.ok ? answer.text() : ""; };
+	const [home, play, robots, map] = await Promise.all(["/", "/play/", "/robots.txt", "/sitemap.xml"].map(text));
+	check(![home, play, robots, map].some((t) => !t || /%[A-Z]+%/.test(t)), "start page, game, robots.txt and sitemap.xml are there and filled in");
+	for (const [name, html] of [["the start page", home], ["an invite", play]]) {
+		const tag = (key) => new RegExp(`<meta (?:property|name)="${key}" content="([^"]+)"`).exec(html)?.[1] || "";
+		const address = tag("og:image"), answer = await fetch(SITE + address.replace(/^https:\/\/[^/]+/, "")), bytes = Buffer.from(await answer.arrayBuffer());
+		check(tag("og:title") && tag("og:description") && tag("twitter:card") === "summary_large_image" && answer.headers.get("content-type") === "image/jpeg" && bytes.length < 300e3,
+			`${name} has a preview for chats, with a picture under 300 KB (${Math.round(bytes.length / 1024)} KB)`);
+	}
+	const facts = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(home)[1]);
+	check(facts["@graph"].length === 2, "the facts for search engines can be read");
+	const numbers = [...(home + play).matchAll(/(\d+)(?:&nbsp;| )(?:\w+ )?minigames/g)].map((m) => +m[1]);
+	check(numbers.length > 4 && numbers.every((n) => n === GAMES), `every text says ${GAMES} minigames`);
+	check((await fetch(`${SITE}/not-here`)).status === 404, "a wrong address says so");
 }
 
 /** Chrome says "Page Unresponsive" when a click gets no answer for 15 seconds (a phone: 5). So nothing may keep the page busy that long in one go. */
@@ -200,8 +218,8 @@ async function games(lazy = false) {
 }
 
 try {
-	const parts = { page, online, screen, games, live, lazy: () => games(true) };
-	const wanted = ONLY ? [ONLY] : HERE ? ["page", "online", "screen", "games"] : ["page", "live"];
+	const parts = { page, found, online, screen, games, live, lazy: () => games(true) };
+	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "screen", "games"] : ["page", "found", "live"];
 	for (const part of wanted) await parts[part]();
 } catch (error) { check(false, `the test itself: ${error.message}`); }
 const { failures, passed } = score();
