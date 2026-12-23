@@ -10,7 +10,7 @@ Founder's answers, given in chat. Dated per section.
 | 2 | Skills | Can code and review code. Claude writes all of it under his direction. No art, 3D or sound skills stated, so those come from asset packs or generation |
 | 3 | Time | Not a constraint. Available to review and steer whenever Claude is building |
 | 4 | Purpose | Fun with friends first, learn game dev along the way, release publicly only if it turns out good |
-| 5 | Working title | Placeholder for now: **Project Party**. Title ideas floated and not chosen: Warranty Void, Orbital Grudge, Core Meltdown Party, Glitch & Shove, Terms of Sabotage, Bonk Station |
+| 5 | Working title | **Party Invaders** for now (chosen 2026-12-23, before that the placeholder Project Party). Title ideas floated and not chosen: Warranty Void, Orbital Grudge, Core Meltdown Party, Glitch & Shove, Terms of Sabotage, Bonk Station |
 
 ## B. Look, camera, platform (2026-12-20)
 
