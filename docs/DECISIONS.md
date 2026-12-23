@@ -1,0 +1,54 @@
+# Decision log
+
+Locked decisions only. Newest at the bottom.
+
+| Date | Step | Decision | Why |
+| --- | --- | --- | --- |
+| 2026-12-20 | 1 | 4-player online, turn-based board plus real-time physics minigames, comedy sci-fi | Founder's concept, see `design/01-concept-and-pillars.md` |
+| 2026-12-20 | 1 | Four pillars: turn-based strategy with slapstick execution; 80/20 ruthless vs recovery; anthology sci-fi boards; online-first low-friction flow | Every later decision is tested against these |
+| 2026-12-20 | 1 | Solo build with Claude writing the code; friends are playtesters; fun first, release only if good | `ANSWERS.md` A |
+| 2026-12-20 | 1 | 2.5D (3D world, fixed camera), Windows PC only, keyboard plus controller, one shared small-alien body with colours and hats, free asset packs | `ANSWERS.md` B |
+| 2026-12-20 | 8 | Friends-only room codes, one player hosts, 2 to 4 players, no bots, online only, no in-game chat, match continues if a player drops (host drop ends it) | `ANSWERS.md` C |
+| 2026-12-20 | 5 | Solid shoveable character (not full ragdoll), all six actions in a shared controller, 45 to 60 s free-for-all minigames, ghosts for knocked-out players | Keeps online sync feasible, `ANSWERS.md` D |
+| 2026-12-20 | 5 | First three minigames: Slick Rink Brawl, Battery Thieves, Trace Race | One from each kind, chosen by Claude on the founder's delegation |
+| 2026-12-20 | 2 | Credits buy Data Cores, HP with knockouts, one-use gadgets (hold 3), 15 to 20 min matches of about 6 rounds, one minigame per round, meanness 3 of 5 | `ANSWERS.md` E. Numbers in design/02 still need tightening for 6 rounds |
+| 2026-12-20 | 1 | Pillar 3 amended: anthology of worlds, first board is a bedroom or house, tiny aliens | Founder's pick at question 34 |
+| 2026-12-20 | 1 | Must have: earned comeback, scream-laugh moments, replayable minigames. Must never be: a grind, unfair to new players, long waits, too complicated | `ANSWERS.md` F |
+| 2026-12-20 | 8 | Godot 4.7.2; host is the authority with client prediction (netfox); Tailscale VPN from the founder's own PC for friends first, relay and room codes later; Claude uses the Godot command line plus godot-ai and godot-mcp | `design/08-technical-design.md`. Both plugins are installed after Godot is, with godot-ai telemetry off |
+| 2026-12-20 | 8 (early) | Engine family: Godot 4, typed GDScript | Free, MIT, text-based scenes that Claude Code can read and diff, built-in multiplayer API. Exact version decided at Step 8 |
+| 2026-12-20 | 10 | Build order: lobby and first minigames before the board. Lobby pads pick the minigame (everyone must stand on the same pad). Minigame points by placing (4 players: 4/3/2/1) | Founder asked for lobby and minigames first. **Proposed defaults, not locked** |
+| 2026-12-20 | 5 | Slick Rink Brawl: shrinking ice island, drifting push, rolling snowballs, ghosts fling snowballs. Battery Thieves: 3 batteries per base, carrying is 25% slower, shove makes you drop it, robbed player gets siren and instant lunges for 5 s. Trace Race: 5-petal flower line, each player paints their own copy, first to 95% wins, shoving allowed | Claude's rule choices on the founder's delegation. **Proposed defaults, not locked**: see `design/05-minigames.md` |
+| 2026-12-20 | 10 | Look pass uses no downloads: code-made toy materials with outline shader, sky, bloom, SSAO, MSAA 4x, squash and stretch, screen shake, confetti. AgX tonemap tried and rejected (washed out colours), Filmic kept | `docs/research/quality-and-assets.md`. Font, sound and 3D prop packs wait for the founder's download approval |
+| 2026-12-20 | 10 | Solo play: computer players (CPU) fill the last seats in local games, 1 v 1 or vs 3 CPUs, from the menu. Each minigame has its own simple brain; bots run a little under full speed. Local only, not online | Founder asked to play alone. **Proposed default, not locked**; difficulty untuned until hand-tested |
+| 2026-12-22 | 7 | Style: bright, stylized 3D cartoon, very high-end look. Art direction comes before more gameplay. Blender for characters | Founder and friend asked for it. Which alien is **still open** |
+| 2026-12-22 | 7 | All four aliens are playable (Gloop, Sprout, Chomp, Bubble). Looks only: they share one skeleton, size and moves | Founder: "Maybe all I". Replaces "one shared body shape" from `ANSWERS.md` |
+| 2026-12-22 | 10 | Frame rate always capped: 120 FPS when the monitor can show it, otherwise a constant 60. Every drop is written to `logs/performance.csv` | Founder's rule |
+| 2026-12-22 | 7 | Each map is its own themed corner of the giant room, with its own light and sculpted toys: lobby (sunny bedroom), Battery Thieves (robot workbench), Trace Race (blanket fort at night), Slick Rink (frozen pond by moonlight). No outlines | Founder wanted maps of much higher quality. **Themes are Claude's proposal, not locked** |
+| 2026-12-22 | all | What we learn goes in the linked notes in `docs/knowledge/` | Founder asked for a graph and system to reuse |
+| 2026-12-22 | 5 | After the first playtest: softer shoves that grow with your speed, 18 m rink, batteries picked up by touch (carry two, throw, kick, spill), snowballs can be shoved back, slower Trace Race CPUs | Founder: shoves too hard, ice too small, batteries hard to pick up, actions must feel physical. **Numbers are Claude's, not locked** |
+| 2026-12-22 | 10 | "Play all" runs every minigame in a row with points carried over; each one can also be started from the menu | Founder asked to go through the modes one by one |
+| 2026-12-22 | 10 | Buttons are always on screen, keyboard and controller, with PS5 symbols by default (Xbox letters in settings). Pause menu with skip and settings | Founder asked for controls on screen and for controller controls |
+| 2026-12-22 | 7 | Sounds are made by our own script (`tools/audio/sfx.py`), no downloads | Nothing to license. Style **still open** |
+| 2026-12-22 | 10 | **The game must never run the PC hard.** Hard cap 120 FPS, 20 in the background, 4 worker threads, and a guard that gets calmer at 78 degrees and stops the game at 84 to 87 | Founder's rule: better that the game stops than that it strains the computer |
+| 2026-12-22 | 5 | Second playtest: ice camera closer and moving in as the ice shrinks; Battery Thieves hits push 40% less, knock you over for a shorter time, and you cannot be hit again for 1.2 s; its CPUs are slower, shove a third as often, and only the robbed one gives chase | Founder: ice too zoomed out, CPUs and pushes in the battery game too hard |
+| 2026-12-22 | 5 | Four new minigames from the friend's list: Sock Bop (punch and dodge), Lava Carpet (floor is lava), Shelf Scramble (rising screen), Slipper Derby (goofy rideables). The ice rink now tips toward whoever stands on it, instead of wind | Founder: build what the friend asked for. **Rules and numbers are Claude's, not locked** |
+| 2026-12-22 | 5 | Every map builds itself for 2, 3 or 4 players: Battery Thieves is two sides, a triangle or four corners; the others get smaller, with fewer cushions and boards | Founder's request, `design/05-minigames.md` |
+| 2026-12-22 | 6 | Seven board worlds, one signature trick each, Big Little House first | Friend's list. **Proposal, not locked, not built**, `design/06-board-maps.md` |
+| 2026-12-22 | 8 | The host sets a lobby password. Friends prove they know it before they get a seat (the password itself is never sent). The lobby shows address and password; the host can remove players | Founder wants to run the lobby as admin |
+| 2026-12-22 | 10 | Fullscreen (F11, Alt+Enter or Settings), borderless. The 3D picture is drawn with at most 1200 lines and enlarged; text stays sharp | Founder's request, and it keeps a big screen from working the graphics card harder |
+| 2026-12-22 | 8 | Tailscale installed on the founder's PC; friends get this PC shared with them, not the whole network | Founder approved, `play-with-friends.md` |
+| 2026-12-22 | 10 | CPU difficulty: Easy, Normal (as before), Hard. In the menu, Settings and the pause screen, and it works right away. Hard CPUs react and choose better but never move faster than a person | Founder's request. **Numbers are Claude's**, measured CPU against CPU |
+| 2026-12-22 | 8 | Windows build for friends with `sh tools/build.sh`: one .exe, zipped on drive D. Everybody needs the same version; the lobby refuses another one and says so | Founder approved the export templates |
+| 2026-12-22 | all | Big files (tools, downloads, builds) go to drive D, not C | Founder: C is getting full |
+| 2026-12-22 | 5 | Shelf Scramble: camera about 14% further back, the view climbs much faster when somebody is high up, and the last 20 s are a sprint | Founder after playing it. **Numbers are Claude's** |
+| 2026-12-22 | 10 | In every menu X (PS5) or A (Xbox) selects and Circle or B goes back, on any controller | Founder found that X did nothing in the menus |
+| 2026-12-22 | 5 | Ten new minigames, 17 in total: Laser Hop, Bedroom Dash, Biscuit Tower, Snack Stack, Card Flip, Hot Core, Toy Traffic, Brick Breach, Tumble Room, Clone Audit | Founder's requests plus everything left on the first list, `design/05-minigames.md`. **Rules and numbers are Claude's, not locked** |
+| 2026-12-22 | 5 | Four ideas noted for later: Bathtime Crossing (frogger style), One Putt (battle golf with one putt), Big Catch (timing bar), Lights Out (move while they sleep) | Founder and friend: note them for the future |
+| 2026-12-22 | 8 | Next direction: up to 8 players, maps and games scale with them | Founder: this should be our direction. Starts after build 0.2.0 |
+| 2026-12-22 | 8 | 2 to 8 players. Every map builds itself for the exact number | Founder: "whatever number, however many people we have". **Sizes are Claude's** |
+| 2026-12-22 | 10 | Short main menu. Games are chosen on their own screen with pictures, also from the lobby. The lobby has three random games, party mix, shuffle and choose instead of 18 small pads | Founder: no massive list on the main screen; eight aliens do not fit on a small pad |
+| 2026-12-22 | 5 | Trace Race gets new rules: a floor of cubes you paint and steal, closed rings fill | Founder: the line was too small on such a big map. **Ring and bucket rules are Claude's** |
+| 2026-12-22 | 7 | A light "this is you": an arrow before GO, then a ring under your own feet on your own screen | Founder's idea, kept subtle. Not in Clone Audit |
+| 2026-12-22 | 5 | Never build a minigame that is close to one we have. Check the list first | Founder |
+| 2026-12-22 | all | Every new version is published on GitHub, with the zip as a release. Private repository to begin with | Founder asked for GitHub; **private is Claude's choice**, easy to change later, hard to undo the other way round |
+| 2026-12-22 | 5 | A how-to-play screen before every minigame: a clip, the goal, the controls, everybody presses Ready | Founder: people should know what to expect |

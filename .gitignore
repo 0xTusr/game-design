@@ -1,0 +1,11 @@
+# Godot 4
+.godot/
+*.translation
+.mono/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+logs/
+builds/

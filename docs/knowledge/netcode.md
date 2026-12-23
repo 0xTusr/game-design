@@ -1,0 +1,177 @@
+---
+id: netcode
+title: Netcode for 2 to 8 friends over a VPN, host authoritative
+use: Touching online play: snapshots, prediction, latency
+tags: [netcode, enet, rpc, interpolation, prediction]
+related: [godot-engineering, game-feel, godot-rendering]
+updated: 2026-12-22
+---
+## Use this when
+Touching `net.gd`, `net_world.gd`, puppet movement, minigame state sync, or latency feel.
+Decision T2 (host authority, client predicts itself) is locked. See [[godot-engineering]], [[game-feel]].
+
+## Rules
+**Godot** ([high-level multiplayer](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html))
+- Default `@rpc` is authority, call_remote, reliable, channel 0. Client requests use `any_peer`, and the host checks `get_remote_sender_id()`.
+- Positions and held input: `unreliable_ordered`. Events that must arrive: `reliable`. Each transfer mode is its own stream, so never assume order between a reliable and an unreliable call.
+- RPCs need the same node path and the same RPC declarations on both ends.
+- Never trust client values: check finite, clamp, rate limit. Keep `allow_object_decoding` false. [SceneMultiplayer](https://docs.godotengine.org/en/stable/classes/class_scenemultiplayer.html)
+- The API is polled on process frames, not physics ticks. [SceneTree](https://docs.godotengine.org/en/stable/classes/class_scenetree.html)
+- [Spawner](https://docs.godotengine.org/en/stable/classes/class_multiplayerspawner.html) and [Synchronizer](https://docs.godotengine.org/en/stable/classes/class_multiplayersynchronizer.html): do not use them for the aliens. Our roster already spawns them, and a Synchronizer writes properties on arrival with no tick number or interpolation buffer. They suit slow state if hand-written RPCs grow.
+
+**Theory**
+- Draw remote things slightly in the past, between two known states. [Entity interpolation](https://www.gabrielgambetta.com/entity-interpolation.html)
+- Buffer enough to survive two lost packets plus jitter; a higher send rate allows a shorter delay. Do not extrapolate through collisions. [Snapshot interpolation](https://gafferongames.com/post/snapshot_interpolation/)
+- Predict your own player: number inputs, apply at once, and when the host acknowledges number N, take its state and replay the later ones. [Reconciliation](https://www.gabrielgambetta.com/client-side-prediction-server-reconciliation.html)
+- Correct visually with a decaying offset rather than a pop. [State sync](https://gafferongames.com/post/state_synchronization/)
+- [Lag compensation](https://www.gabrielgambetta.com/lag-compensation.html) rewinds the host to what the shooter saw. For shoving, skip it at first; if client shoves whiff, widen range or cone slightly for remote players.
+
+**For 4 friends on a VPN**
+- Bandwidth is not the problem: 4 aliens are about 100 bytes of payload per tick. Send at 60 Hz, draw 100 ms behind. Skip compression and priority schemes.
+- Jitter, and shoves arriving late, are what will be felt. Test with added delay and loss.
+
+## Recipes
+**Step 0, small fixes**
+```gdscript
+# net_world.gd _ready: snapshot after every alien has moved this tick
+process_physics_priority = 100
+# net_world.gd _rpc_move
+if Net.mode != Net.Mode.HOST or not move.is_finite():
+	return
+```
+
+**Step 1, snapshot buffer.** Ran headless on their own (out-of-order drop, midpoint, hold at end,
+teleport, delay stayed 5.8 to 6.6 ticks with 0 to 3 ticks jitter and 5% loss). Not yet tried over a network.
+```gdscript
+class_name SnapshotBuffer
+extends RefCounted
+const MAX_FRAMES: int = 32
+const TELEPORT_DISTANCE: float = 4.0
+class Frame extends RefCounted:
+	var tick: int = 0; var packed: int = 0
+	var position: Vector3 = Vector3.ZERO; var yaw: float = 0.0
+var _frames: Array[Frame] = []
+func push(tick: int, position: Vector3, yaw: float, packed: int) -> void:
+	if not _frames.is_empty() and tick <= _frames[-1].tick:
+		return
+	var frame := Frame.new()
+	frame.tick = tick; frame.position = position; frame.yaw = yaw; frame.packed = packed
+	_frames.append(frame)
+	if _frames.size() > MAX_FRAMES:
+		_frames.remove_at(0)
+func sample(at: float) -> Frame:
+	while _frames.size() >= 2 and float(_frames[1].tick) <= at:
+		_frames.remove_at(0)
+	if _frames.is_empty():
+		return null
+	var from: Frame = _frames[0]
+	if _frames.size() == 1 or at <= float(from.tick):
+		return from
+	var to: Frame = _frames[1]
+	if from.position.distance_to(to.position) > TELEPORT_DISTANCE:
+		return from
+	var t: float = (at - float(from.tick)) / float(to.tick - from.tick)
+	var out := Frame.new()
+	out.tick = from.tick; out.packed = from.packed
+	out.position = from.position.lerp(to.position, t)
+	out.yaw = lerp_angle(from.yaw, to.yaw, t)
+	return out
+```
+Client clock, one per `NetWorld`; `advance()` once per physics tick:
+```gdscript
+var render_tick: float = -1.0
+var _newest: int = -1
+func received(tick: int) -> void:
+	_newest = maxi(_newest, tick)
+func advance() -> float:
+	if _newest < 0:
+		return -1.0
+	var error: float = float(_newest) - 6.0 - render_tick  # 6 ticks = 100 ms
+	if render_tick < 0.0 or absf(error) > 30.0:
+		render_tick = maxf(float(_newest) - 6.0, 0.0)
+	else:
+		render_tick += 1.0 + clampf(error * 0.05, -0.1, 0.1)
+	return render_tick
+```
+Wiring (not run): host prepends a tick number to the snapshot; client calls `received(tick)` and
+`push` per seat; `NetWorld` then calls this instead of `_process_puppet`:
+```gdscript
+func show_at(at: float) -> void:  # in Alien
+	var frame: SnapshotBuffer.Frame = _buffer.sample(at)
+	if frame == null:
+		return
+	var jumped: bool = global_position.distance_to(frame.position) > PUPPET_SNAP_DISTANCE
+	global_position = frame.position
+	if jumped:
+		reset_physics_interpolation()
+	_apply_packed(frame.packed)  # the state and counter part of apply_snapshot
+	_puppet_yaw = frame.yaw
+```
+State flags come from the same frame, so shove animations stay in step with positions.
+**Step 2, predict only your own walking** (no replay yet)
+- Input becomes `{seq, move, buttons}` every tick; the snapshot adds the last `seq` applied per seat.
+- While your alien is NORMAL, run the normal movement code locally and remember position by `seq`.
+- When the host says STUNNED, LUNGING or GHOST, stop predicting and follow the buffer. The host always wins a shove.
+```gdscript
+var _history: Dictionary[int, Vector3] = {}
+func record(seq: int, position: Vector3) -> void:
+	_history[seq] = position
+## How far to move the predicted alien now.
+func correction(acked_seq: int, host_position: Vector3) -> Vector3:
+	if not _history.has(acked_seq):
+		return Vector3.ZERO
+	var error: Vector3 = host_position - _history[acked_seq]
+	var fix: Vector3 = error if error.length() > 1.5 else error * 0.2
+	for seq: int in _history.keys():
+		if seq <= acked_seq:
+			_history.erase(seq)
+		else:
+			_history[seq] += fix
+	return fix
+```
+Checked headless. The client also needs `speed_scale`, `external_accel` and other knobs now set only on the host.
+
+**Step 3, only if step 2 feels wrong:** full replay, or [netfox](https://github.com/foxssake/netfox) (MIT, v1.49.12).
+netfox [caveats](https://foxssake.github.io/netfox/latest/netfox/tutorials/rollback-caveats/): scale velocity by
+`NetworkTime.physics_factor` around `move_and_slide`, refresh the floor flag with a zero-velocity move,
+no rigid body rollback, cooldowns and state machines must be rollback aware. Try it on a branch first.
+
+## Traps
+- A lerp toward the latest packet has little delay but turns jitter and loss into speed changes.
+- Interpolating remote aliens means you aim shoves at where they were, about 100 ms plus ping ago.
+- Puppets are still solid on the client; a predicted alien will bump into their delayed positions.
+- Interpolating a list by index breaks when items are removed. Give snowballs ids first.
+- ENet can take a long time to notice a dead host; tune `set_timeout` if it matters. [ENetPacketPeer](https://docs.godotengine.org/en/stable/classes/class_enetpacketpeer.html)
+
+- A check after `peer_connected` is too late: the newcomer already gets the roster. Use `SceneMultiplayer.auth_callback`;
+  a peer is not connected until both sides call `complete_auth`. The host sends random bytes, the friend answers with an
+  HMAC of them and the password, so the password never travels. (`net.gd`, tested in `tests/net_test.gd`)
+- To refuse with a reason, send it with `send_auth` and close about a second later, so the message can arrive.
+- Tailscale adds its own Windows firewall rule. On plain Wi-Fi, the first run of a program asks the user.
+
+## Our code: gaps
+Line numbers as read on 2026-12-22; files were being edited at the time.
+
+**Right:** host runs all rules (`net.gd:1-22`); client sends inputs, never positions; host maps sender
+to alien itself (`net_world.gd` `_rpc_move`, `_rpc_action`); move length clamped (`alien.gd:160`);
+move unreliable_ordered and actions reliable; roster, scene load and results reliable;
+`Minigame._rpc_state` ignores late state after results; shove and grab sent as counters, so one lost
+packet loses no animation; only 2 to 4 peers accepted, joins closed during matches.
+
+| Risk | Where | Status |
+| --- | --- | --- |
+| **Fixed 2026-12-22:** Host favoured: simultaneous shoves stun only the later seat (fix in [[godot-engineering]]) | `alien.gd` ~208, ~323 | reproduced |
+| **Fixed 2026-12-22:** `NaN` move passes the clamp; in ghost state the position becomes `NaN` for everyone | `alien.gd:160`, `net_world.gd:178` | reproduced by calling `set_remote_move` |
+| Snapshot is sent before aliens move, so it is one tick old (`NetWorld` precedes them in the tree) | `net_world.gd:65-68,147` | tree order checked |
+| No tick number; lerp chase of latest packet | `net_world.gd:147-160`, `alien.gd:291` | read |
+| Points not reset or synced; each machine adds its own | `minigame.gd:223`, `menu.gd:88` | read |
+| Battery and snowball positions snap at 15 Hz; a carried battery steps behind its carrier | `minigame.gd:184`, `battery_thieves.gd:135`, `slick_rink.gd:125` | read |
+| Host does not wait for clients to load; unreliable calls can reach a missing node (log errors), a slow PC misses the start | `net.gd:98-99` | reasoned |
+| **Fixed 2026-12-22:** A join refused mid-match says why | `net.gd` `_on_auth_message` | tested for a wrong password only |
+| A jump pressed just before landing is dropped, worse with delay | `alien.gd` `_process_normal` | reasoned; add a short buffer |
+
+**Tests to add:** NaN move is ignored; two same-tick shoves stun both; buffer and clock cases above;
+client points equal host points; `run_net_test.sh` once more with added delay and loss.
+
+## Sources
+Linked inline. How well netfox handles one player shoving another is unverified.

@@ -1,0 +1,21 @@
+PROJECT PARTY (test build)
+
+START
+1. Unzip the whole folder somewhere, for example your desktop.
+2. Double-click ProjectParty.exe.
+   Windows may say "Windows protected your PC", because this home-made game is not signed.
+   Only go on if you got it straight from your friend: More info, then Run anyway.
+
+PLAY ONLINE
+1. Install Tailscale (https://tailscale.com/download), sign in, and open the link your friend sent you.
+2. Leave Tailscale on.
+3. In the game: Play online with friends, paste the invite into the address box, Join.
+Everybody needs the same version (bottom right of the menu).
+
+PLAY ALONE OR ON ONE PC
+Main menu: set how many people and CPUs play (up to 8 together), then Play, Choose games or Lobby.
+
+KEYS   WASD move, F shove, Shift dive, Space jump, E grab, Esc menu, F11 fullscreen.
+       Controllers work too.
+
+Needs Windows 10 or 11 (64-bit) and a graphics card with Vulkan support.

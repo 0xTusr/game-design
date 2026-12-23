@@ -1,0 +1,1106 @@
+extends Node
+## Headless smoke test: movement and shoving, colours, ranking, the lobby pads,
+## and the minigames' rules. It runs as a scene (not --script) so the Net autoload exists. Run:
+##   godot --headless --path game res://tests/smoke_test.tscn
+
+const LOBBY_SCENE: PackedScene = preload("res://scenes/lobby/lobby.tscn")
+const SLICK_SCENE: PackedScene = preload("res://scenes/minigames/slick_rink.tscn")
+const BATTERY_SCENE: PackedScene = preload("res://scenes/minigames/battery_thieves.tscn")
+const TRACE_SCENE: PackedScene = preload("res://scenes/minigames/trace_race.tscn")
+
+var _failures: int = 0
+var _start_path: String = ""
+
+
+func _ready() -> void:
+	Options.use_file = false
+	Options.skipped = []
+	Options.set_players(1, 3)
+	_run.call_deferred()
+
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		print("PASS  ", label)
+	else:
+		print("FAIL  ", label)
+		_failures += 1
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await get_tree().physics_frame
+
+
+func _run() -> void:
+	Session.player_count = 2
+	Session.reset_points()
+	# Parts that do not depend on each other: `--part=1` to `--part=6` (tests/run_smoke.sh runs all).
+	var part: int = 0
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = arg.trim_prefix("--part=").to_int()
+	if part in [0, 1]:
+		_test_ranking()
+		_test_colors()
+		_test_guard()
+		_test_invite()
+		_test_cpu_level()
+		await _test_lobby()
+		await _test_slick_rink()
+		await _test_tilt()
+		await _test_battery_thieves()
+		await _test_trace_race()
+		await _test_bots()
+		await _test_characters()
+		await _test_controller()
+		await _test_pause()
+		await _test_menu_with_pad()
+	if part in [0, 2]:
+		await _test_sock_bop()
+		await _test_lava_carpet()
+		await _test_shelf_scramble()
+		await _test_slipper_derby()
+		await _test_mix()
+	if part in [0, 3]:
+		await _test_laser_hop()
+		await _test_bedroom_dash()
+		await _test_biscuit_tower()
+		await _test_snack_stack()
+		await _test_card_flip()
+		await _test_hot_core()
+		await _test_toy_traffic()
+		await _test_brick_breach()
+		await _test_tumble_room()
+		await _test_clone_audit()
+	for third: int in 3:  # the most work, so three parts
+		if part in [0, 4 + third]:
+			await _test_every_crowd([[2, 3, 4], [5, 6], [7, 8]][third] as Array)
+	print("RESULT: ", "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
+	get_tree().quit(_failures)
+
+
+func _test_ranking() -> void:
+	var rows: Array = Minigame.rank({0: 5.0, 1: 9.0, 2: 5.0, 3: 1.0})
+	_check(rows[0][0] == 1 and rows[0][2] == 1 and rows[0][3] == 4, "ranking: best score is 1st with 4 points")
+	_check(rows[1][2] == 2 and rows[2][2] == 2, "ranking: equal scores share a rank")
+	_check(rows[3][0] == 3 and rows[3][2] == 4 and rows[3][3] == 1, "ranking: last place gets 1 point")
+
+
+func _test_guard() -> void:
+	Guard.judge(65, 45)
+	_check(Guard.step == 0 and Perf.target_fps == 120, "guard: a cool card changes nothing")
+	Guard.judge(79, 50)
+	_check(Guard.step == 1 and Perf.target_fps == 60, "guard: a warm card drops the cap to 60")
+	Perf.set_target(500)
+	_check(Perf.target_fps == 60 and Engine.max_fps == 60, "guard: nothing can raise the cap again")
+	for check: int in 20:
+		Guard.judge(79, 50)
+	_check(Guard.step == 3 and Perf.target_fps == 30 and Look.quality == 0, "guard: still warm ends at 30 FPS and low graphics")
+	_check(not Guard._stopping, "guard: warm alone does not stop the game")
+	Guard.judge(85, 50)
+	Guard.judge(85, 50)
+	_check(Guard._stopping, "guard: a hot card stops the game")
+	Look.quality = 1
+
+
+func _test_colors() -> void:
+	Session.player_count = 4
+	Session.color_indices = [0, 1, 2, 3, 4, 5, 6, 7]
+	Session.cycle_color(0)
+	_check(Session.color_indices[0] == 4, "colors: cycling skips colours other players use")
+	Session.cycle_color(0)
+	_check(Session.color_indices[0] == 5, "colors: cycling moves on to the next free colour")
+	for step: int in Session.PALETTE.size() - 5:
+		Session.cycle_color(0)
+	_check(Session.color_indices[0] == 0, "colors: cycling wraps around the palette")
+	Session.color_indices = [0, 1, 2, 3, 4, 5, 6, 7]
+	Session.player_count = 2
+
+
+func _test_lobby() -> void:
+	_start_path = ""
+	var lobby := LOBBY_SCENE.instantiate() as Lobby
+	lobby.auto_change_scene = false
+	lobby.start_requested.connect(func(path: String) -> void: _start_path = path)
+	get_tree().root.add_child(lobby)
+	await _frames(30)
+	_check(lobby.offer.size() == 4 and lobby.offer[3] == Lobby.GAME_PATHS.size(), "lobby: three games on the pads and all of them in the mix")
+	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
+	var aliens: Array[Alien] = lobby.get_aliens()
+	_check(aliens.size() == 2, "lobby: one alien per local player")
+	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.SHUFFLE_PAD] + Vector3(0.0, 0.1, 0.0)
+	await _frames(70)
+	_check(lobby.offer[0] > 2 and lobby.offer[1] > 2 and lobby.offer[2] > 2, "lobby: one player on the shuffle pad deals three other games")
+	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
+	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.CHOOSE_PAD] + Vector3(0.0, 0.1, 0.0)
+	await _frames(70)
+	_check(lobby._picker != null and aliens[0].frozen, "lobby: the choose pad opens the list of games")
+	lobby._picker.close()
+	await _frames(3)
+	_check(lobby._picker == null and not aliens[0].frozen, "lobby: closing the list goes on in the lobby")
+	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
+	_check(not lobby.is_counting_down(), "lobby: no countdown while nobody is on a pad")
+
+	var on_pad := Vector3(0.0, 0.1, 0.0)
+	aliens[0].global_position = Lobby.PAD_SPOTS[1] + on_pad
+	await _frames(20)
+	_check(not lobby.is_counting_down(), "lobby: no countdown with only one of two on a pad")
+
+	aliens[1].global_position = Lobby.PAD_SPOTS[1] + on_pad + Vector3(1.0, 0.0, 0.0)
+	await _frames(20)
+	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same pad")
+
+	aliens[1].global_position = Lobby.PAD_SPOTS[0] + on_pad
+	await _frames(20)
+	_check(not lobby.is_counting_down(), "lobby: two different pads do not start a game")
+
+	aliens[0].global_position = Lobby.PAD_SPOTS[2] + on_pad
+	aliens[1].global_position = Lobby.PAD_SPOTS[2] + on_pad + Vector3(0.8, 0.0, 0.0)
+	await _frames(Lobby.COUNTDOWN_SECONDS as int * 60 + 40)
+	_check(_start_path == "res://scenes/minigames/trace_race.tscn", "lobby: the pad's own minigame starts after the countdown")
+	lobby.queue_free()
+	await _frames(2)
+
+
+func _test_slick_rink() -> void:
+	Session.reset_points()
+	var game := SLICK_SCENE.instantiate() as SlickRink
+	game.auto_leave = false
+	get_tree().root.add_child(game)
+	await _frames(30)
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	_check(first.frozen and second.frozen, "slick rink: aliens are frozen during the intro")
+	game.skip_intro()
+	await _frames(5)
+	_check(not first.frozen and game.phase == Minigame.Phase.PLAYING, "slick rink: the game goes live after the intro")
+	_check(first.friction_scale < 0.5, "slick rink: the ice is slippery")
+
+	second.global_position = first.global_position + Vector3(0.0, 0.0, -1.0)
+	first.set_facing(Vector3.FORWARD)
+	await _frames(2)
+	first.shove()
+	await get_tree().process_frame
+	_check(second.is_stunned(), "slick rink: shove stuns the alien in front")
+	_check(second.velocity.z < -4.0, "slick rink: shove pushes it away from the shover")
+	var hit_at: Vector3 = second.global_position
+	await _frames(90)
+	_check(not second.is_stunned(), "slick rink: stunned alien gets back up")
+	var slid: float = hit_at.distance_to(second.global_position)
+	_check(slid > 2.0 and slid < 5.0, "slick rink: one shove slides an alien 2 to 5 m (%.1f m of a %.0f m rink)" % [slid, game.start_radius * 2.0])
+	first.global_position = Vector3(0.0, 0.1, 0.0)
+	second.global_position = Vector3(0.0, 0.1, 4.8)
+	first.velocity = Vector3.ZERO
+	first.set_facing(Vector3.FORWARD)
+	var ball: SlickRink.Boulder = game._spawn_boulder(Vector3(0.0, 0.8, -1.8), Vector3.BACK)
+	first.shove()
+	await _frames(20)
+	_check(ball.position.z < -3.0, "slick rink: a snowball can be shoved back")
+	game._boulders.clear()
+	first.velocity = Vector3.ZERO
+	first.global_position = Vector3(0.0, 0.1, 0.0)
+	second.velocity = Vector3.ZERO
+	game._spawn_boulder(second.global_position + Vector3(0.0, 0.8, -2.0), Vector3.BACK)
+	await _frames(15)
+	_check(second.is_stunned() and game._boulders.is_empty(), "slick rink: a snowball bursts on whoever it hits")
+	second.global_position = Vector3(0.0, 0.1, 4.8)
+	second.velocity = Vector3.ZERO
+	await _frames(60)
+	first.set_facing(Vector3.FORWARD)
+	first.velocity = Vector3.ZERO
+	first.global_position = Vector3(0.0, 0.1, 0.0)
+	first.lunge()
+	await _frames(90)
+	var dived: float = Vector2(first.global_position.x, first.global_position.z).length()
+	_check(dived > 1.0 and dived < 4.0, "slick rink: a dive does not carry you off the ice (%.1f m)" % dived)
+
+	second.global_position = Vector3(30.0, 0.1, 0.0)
+	await _frames(60)
+	_check(second.is_ghost(), "slick rink: an alien that falls off becomes a ghost")
+	_check(game.phase == Minigame.Phase.FINISHED, "slick rink: game ends when one player is left")
+	_check(game.results.size() == 2 and game.results[0][0] == 0, "slick rink: the survivor is ranked first")
+	_check(Session.points[0] == 2 and Session.points[1] == 1, "slick rink: points are awarded by placing")
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_battery_thieves() -> void:
+	Session.reset_points()
+	var game := BATTERY_SCENE.instantiate() as BatteryThieves
+	game.auto_leave = false
+	get_tree().root.add_child(game)
+	await _frames(30)
+	game.skip_intro()
+	await _frames(5)
+	var thief: Alien = game.alien_of(0)
+	var victim: Alien = game.alien_of(1)
+	_check(game.batteries_in_base(0) == 3 and game.batteries_in_base(1) == 3, "batteries: every base starts with 3")
+	_check(game._batteries.size() == 9, "batteries: a duel has three more in the middle")
+	for extra: BatteryThieves.Battery in game._batteries.slice(6):
+		extra.body.queue_free()
+		extra.node.queue_free()
+		game._batteries.erase(extra)
+
+	thief.global_position = game.base_of(0)
+	await _frames(3)
+	thief.queue_action("grab")
+	await _frames(3)
+	_check(not game.is_carrying(0), "batteries: you cannot grab from your own base")
+
+	thief.global_position = game.base_of(1) + Vector3(0.0, 0.1, 0.0)
+	await _frames(3)
+	thief.queue_action("grab")
+	await _frames(3)
+	_check(game.is_carrying(0), "batteries: grabbing next to another base picks one up")
+	_check(game.batteries_in_base(1) == 2, "batteries: the victim base lost one")
+	_check(thief.speed_scale < 1.0, "batteries: carrying makes you slower")
+	_check(victim.lunge_ready_instantly, "batteries: the robbed player gets an instant lunge")
+
+	thief.global_position = game.base_of(0)
+	await _frames(60)
+	_check(not game.is_carrying(0) and game.batteries_in_base(0) == 4, "batteries: carrying one home drops it in the circle")
+	_check(is_equal_approx(thief.speed_scale, 1.0), "batteries: speed returns to normal at home")
+
+	victim.global_position = Vector3(0.0, 0.1, -3.6)
+	await _frames(5)
+	thief.global_position = game.base_of(1) + Vector3(0.0, 0.1, 0.0)
+	await _frames(3)
+	_check(game.carried_by(0) == 1, "batteries: just touching one picks it up")
+	await _frames(60)
+	_check(game.carried_by(0) == BatteryThieves.MAX_CARRY, "batteries: staying there picks up a second, and no more")
+
+	thief.global_position = Vector3(0.4, 0.1, 0.0)
+	thief.set_facing(Vector3.LEFT)
+	await _frames(3)
+	thief.queue_action("grab")
+	await _frames(60)
+	_check(game.carried_by(0) == 1 and game.batteries_in_base(0) == 5, "batteries: a throw toward home lands in the circle")
+
+	thief.receive_shove(Vector3(3.0, 0.0, 0.0))
+	await _frames(2)
+	var spin_before: float = thief._stun_left
+	await _frames(3)
+	thief.receive_shove(Vector3(3.0, 0.0, 0.0))
+	_check(thief._stun_left < spin_before, "batteries: nobody can be knocked over again and again")
+	_check(not game.is_carrying(0) and is_equal_approx(thief.speed_scale, 1.0), "batteries: getting shoved spills what you carry")
+	thief.global_position = game.base_of(0)
+	await _frames(70)
+	var loose: BatteryThieves.Battery = null
+	for battery: BatteryThieves.Battery in game._batteries:
+		if battery.base < 0 and battery.holder < 0:
+			loose = battery
+	_check(loose != null and loose.position.y > 0.2 and loose.position.y < 0.6, "batteries: the spilled one comes to rest on the floor")
+	if loose != null:
+		# From a fixed spot: a spilled battery can lie anywhere, also against a wall.
+		loose.body.linear_velocity = Vector3.ZERO
+		loose.body.angular_velocity = Vector3.ZERO
+		loose.body.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.42, 0.0))
+		await _frames(2)
+		victim.global_position = Vector3(0.0, 0.1, 1.7)
+		victim.set_facing(Vector3.FORWARD)
+		thief.global_position = game.base_of(0)
+		game._pickup_wait[1] = 1.0
+		await _frames(2)
+		var kicked_from: Vector3 = loose.position
+		victim.queue_action("shove")
+		await _frames(30)
+		_check(kicked_from.z - loose.position.z > 1.2, "batteries: a shove kicks a loose one away (%.1f m)" % (kicked_from.z - loose.position.z))
+
+	# One dropped on top of another still counts, and does not leave its owner chasing it.
+	var before: int = game.batteries_in_base(0)
+	if loose != null:
+		game._release(loose, Vector3.ZERO)
+		loose.body.global_transform = Transform3D(Basis.IDENTITY, game._batteries[1].position + Vector3(0.0, 0.85, 0.0))
+		await _frames(60)
+		_check(game.batteries_in_base(0) == before + 1, "batteries: one stacked on another counts too")
+
+	game.time_left = 0.1
+	await _frames(15)
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "batteries: the player with most batteries ranks first")
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_trace_race() -> void:
+	Session.reset_points()
+	var game := TRACE_SCENE.instantiate() as TraceRace
+	game.auto_leave = false
+	get_tree().root.add_child(game)
+	await _frames(30)
+	game.skip_intro()
+	await _frames(5)
+	var runner: Alien = game.alien_of(0)
+	var rival: Alien = game.alien_of(1)
+	game.owners.fill(TraceRace.NOBODY)
+	_put(rival, game.place_of(8), Vector3.BACK)
+	var ring: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(4, 3), Vector2i(4, 4), Vector2i(3, 4), Vector2i(2, 4)]
+	for cell: Vector2i in ring:
+		_put(runner, game.place_of(game._index(cell)), Vector3.BACK)
+		await _frames(3)
+	_check(game.count_of(0) == 7, "trace: running over cubes paints them (%d)" % game.count_of(0))
+	_put(rival, game.place_of(game._index(Vector2i(3, 3))), Vector3.BACK)
+	_put(runner, game.place_of(game._index(Vector2i(2, 3))), Vector3.BACK)
+	await _frames(20)
+	_check(game.count_of(0) == 8 and game.owners[game._index(Vector2i(3, 3))] == 1, "trace: a rival inside keeps the ring from filling")
+	_put(rival, game.place_of(8), Vector3.BACK)
+	await _frames(20)
+	_check(game.count_of(0) == 9, "trace: the ring fills when the rival has left, and takes the rival's cube")
+	_put(rival, game.place_of(game._index(Vector2i(2, 2))), Vector3.BACK)
+	await _frames(3)
+	_check(game.owners[game._index(Vector2i(2, 2))] == 1 and game.count_of(0) == 8, "trace: a rival steals a cube by running over it")
+	_put(rival, game.place_of(8), Vector3.BACK)
+	game.bucket = game._index(Vector2i(6, 3))
+	_put(runner, game.place_of(game.bucket), Vector3.BACK)
+	await _frames(3)
+	_check(game.bucket < 0 and game.count_of(0) >= 18, "trace: a paint bucket splashes a patch (%d cubes)" % game.count_of(0))
+	game.time_left = 0.02
+	await _frames(5)
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0 and game.results[1][0] == 1, "trace: most cubes wins when the time is up")
+	game.queue_free()
+	await _frames(2)
+
+
+## One human (seat 0, idle) against one computer player (seat 1) in every scene.
+## All four aliens share one skeleton, play the same, and act out what the network tells them.
+func _test_characters() -> void:
+	var bones: Array[PackedStringArray] = []
+	for kind: int in AlienRig.KINDS.size():
+		var rig := AlienRig.new()
+		add_child(rig)
+		rig.set_kind(kind)
+		var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var names := PackedStringArray()
+		for index: int in skeleton.get_bone_count():
+			names.append(skeleton.get_bone_name(index))
+		bones.append(names)
+		_check(names.has("mouth") and rig.find_child("eye_L", true, false) != null, "characters: %s has a mouth and eyes" % AlienRig.TITLES[kind])
+		rig.queue_free()
+	_check(bones[0] == bones[1] and bones[1] == bones[2] and bones[2] == bones[3], "characters: all four share one skeleton")
+
+	var host := Alien.new()
+	var friend := Alien.new()
+	for alien: Alien in [host, friend]:
+		var visual := Node3D.new()
+		visual.name = "Visual"
+		alien.add_child(visual)
+	friend.controller = Alien.Controller.PUPPET
+	add_child(host)
+	add_child(friend)
+	friend.apply_snapshot(Vector3.ZERO, 0.0, host.pack_state())
+	host.carrying = true
+	host.shove()
+	friend.apply_snapshot(Vector3.ZERO, 0.0, host.pack_state())
+	_check(friend.carrying and friend.pack_state() >> 4 == host.pack_state() >> 4, "characters: a friend's screen sees carrying and shoves")
+	host.receive_shove(Vector3.RIGHT)
+	friend.apply_snapshot(Vector3.ZERO, 0.0, host.pack_state())
+	_check(friend.is_stunned(), "characters: a friend's screen sees the tumble")
+	host.queue_free()
+	friend.queue_free()
+
+	var before: int = Session.character_indices[0]
+	for step: int in AlienRig.KINDS.size():
+		Session.cycle_character(0)
+	_check(Session.character_indices[0] == before, "characters: picking goes round and back to the start")
+	await _frames(2)
+
+
+func _test_bots() -> void:
+	Session.set_bots(1)
+	Session.reset_points()
+	_check(Session.is_bot(1) and not Session.is_bot(0), "bots: the last seat is the computer's")
+	_check(Session.seat_name(0) == "You" and Session.seat_name(1) == "CPU", "bots: names read You and CPU")
+
+	var lobby := LOBBY_SCENE.instantiate() as Lobby
+	lobby.auto_change_scene = false
+	get_tree().root.add_child(lobby)
+	await _frames(30)
+	var lobby_aliens: Array[Alien] = lobby.get_aliens()
+	_check(lobby_aliens[1].has_node("Bot") and not lobby_aliens[0].has_node("Bot"), "bots: only the CPU alien has a brain")
+	await _frames(120)
+	_check(not lobby.is_counting_down(), "bots: the CPU waits while the human is not on a pad")
+	lobby_aliens[0].global_position = Lobby.PAD_SPOTS[1] + Vector3(0.0, 0.1, 0.0)
+	await _frames(240)
+	_check(lobby.is_counting_down(), "bots: the CPU walks to the pad the human stands on")
+	lobby.queue_free()
+	await _frames(2)
+
+	var slick := SLICK_SCENE.instantiate() as SlickRink
+	slick.auto_leave = false
+	get_tree().root.add_child(slick)
+	await _frames(20)
+	slick.skip_intro()
+	await _frames(600)
+	var cpu: Alien = slick.alien_of(1)
+	_check(not cpu.is_ghost() or slick.phase == Minigame.Phase.FINISHED, "bots: slick rink CPU survives ten seconds on its own")
+	slick.queue_free()
+	await _frames(2)
+
+	var battery := BATTERY_SCENE.instantiate() as BatteryThieves
+	battery.auto_leave = false
+	get_tree().root.add_child(battery)
+	await _frames(20)
+	battery.skip_intro()
+	await _frames(60 * 20)
+	_check(battery.batteries_in_base(1) > 3 or battery.is_carrying(1), "bots: battery CPU steals a battery within 20 seconds")
+	battery.queue_free()
+	await _frames(2)
+
+	var trace := TRACE_SCENE.instantiate() as TraceRace
+	trace.auto_leave = false
+	get_tree().root.add_child(trace)
+	await _frames(20)
+	trace.skip_intro()
+	await _frames(60 * 10)
+	_check(trace.count_of(1) > 14, "bots: trace race CPU paints cubes and closes rings (%d after 10 s)" % trace.count_of(1))
+	trace.queue_free()
+	await _frames(2)
+	Session.bot_count = 0
+	Session.player_count = 2
+
+
+## The gold pad: every minigame once, one after the other, then back to the lobby.
+func _press_pad(device: int, button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _test_controller() -> void:
+	Session.player_count = 2
+	Session.bot_count = 1
+	PlayerInput.register_all()
+	for pair: Array in [["jump", JOY_BUTTON_A], ["lunge", JOY_BUTTON_B], ["shove", JOY_BUTTON_X], ["grab", JOY_BUTTON_Y]]:
+		_press_pad(3, pair[1] as JoyButton, true)
+		await _frames(2)
+		_check(Input.is_action_pressed(PlayerInput.action_name(0, pair[0] as String)), "controller: %s works from any controller when alone" % pair[0])
+		_press_pad(3, pair[1] as JoyButton, false)
+		await _frames(2)
+	Session.bot_count = 0
+	PlayerInput.register_all()
+	_press_pad(1, JOY_BUTTON_X, true)
+	await _frames(2)
+	_check(Input.is_action_pressed("p1_shove") and not Input.is_action_pressed("p0_shove"), "controller: with two people, controller 2 only moves player 2")
+	_press_pad(1, JOY_BUTTON_X, false)
+	await _frames(2)
+
+
+func _test_pause() -> void:
+	var pause := PauseMenu.new()
+	add_child(pause)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_press_pad(0, JOY_BUTTON_START, true)
+	await _frames(3)
+	_check(get_tree().paused, "pause: the Options button stops the game")
+	_press_pad(0, JOY_BUTTON_START, false)
+	_press_pad(0, JOY_BUTTON_B, true)
+	await _frames(3)
+	_check(not get_tree().paused, "pause: circle goes back to the game")
+	_press_pad(0, JOY_BUTTON_B, false)
+	pause.queue_free()
+	process_mode = Node.PROCESS_MODE_INHERIT
+	await _frames(2)
+
+
+func _test_mix() -> void:
+	Session.points = [5, 5, 0, 0, 0, 0, 0, 0]
+	var lobby := LOBBY_SCENE.instantiate() as Lobby
+	lobby.auto_change_scene = false
+	lobby.start_requested.connect(func(path: String) -> void: _start_path = path)
+	get_tree().root.add_child(lobby)
+	await _frames(10)
+	for alien: Alien in lobby.get_aliens():
+		alien.global_position = Lobby.PAD_SPOTS[Lobby.MIX_PAD] + Vector3(0.6 * alien.player_index, 0.1, 0.0)
+	await _frames(Lobby.COUNTDOWN_SECONDS as int * 60 + 40)
+	var played: Array[String] = [_start_path]
+	_check(Session.points[0] == 0, "mix: points start from zero")
+	lobby.queue_free()
+	await _frames(2)
+	var game := TRACE_SCENE.instantiate() as TraceRace
+	game.auto_leave = false
+	get_tree().root.add_child(game)
+	await _frames(5)
+	_check(game._mix_text().begins_with("Next: BATTERY"), "mix: the results say what comes next")
+	for turn: int in Lobby.GAME_PATHS.size() - 1:
+		played.append(game._next_scene())
+	_check(PackedStringArray(played) == Lobby.GAME_PATHS, "mix: every minigame is played once, in order")
+	Session.points = [3, 7, 0, 0, 0, 0, 0, 0]
+	_check(game._mix_text() == "Player 2 wins the party mix!", "mix: the last results name the overall winner")
+	_check(game._next_scene() == Minigame.LOBBY_PATH and not Session.mix_running, "mix: it ends in the lobby")
+	game.queue_free()
+	await _frames(2)
+
+
+## Every minigame with 2 to 8 players: the map fits, nobody starts in thin air, CPUs can play it.
+func _test_every_crowd(totals: Array) -> void:
+	Session.demo = true
+	for path: String in Lobby.GAME_PATHS:
+		var name_of: String = path.get_file().get_basename()
+		for total: int in totals:
+			Session.player_count = total
+			var game := (load(path) as PackedScene).instantiate() as Minigame
+			game.auto_leave = false
+			get_tree().root.add_child(game)
+			await _frames(25)
+			var spots: Array[Vector3] = []
+			var grounded: bool = true
+			for alien: Alien in game.net_world.alien_list():
+				spots.append(alien.global_position)
+				grounded = grounded and alien.is_on_floor()
+			var closest: float = INF
+			for first: int in spots.size():
+				for second: int in first:
+					closest = minf(closest, spots[first].distance_to(spots[second]))
+			game.skip_intro()
+			await _frames(240)
+			game.time_left = minf(game.time_left, 0.05)
+			await _frames(5)
+			_check(game.crowd == total and spots.size() == total and grounded and closest > 1.2 and game.phase == Minigame.Phase.FINISHED and game.results.size() == total,
+					"crowd: %s with %d players (nearest start %.1f m apart, on the floor: %s, %d ranked)" % [name_of, total, closest, grounded, game.results.size()])
+			game.queue_free()
+			await _frames(2)
+	Session.demo = false
+	Session.player_count = 2
+
+
+func _test_invite() -> void:
+	Net.password = "SOCK123"
+	var found: PackedStringArray = Net.read_invite("hey! Join my lobby!  Address: 100.64.1.2  Password: SOCK123")
+	_check(found[0] == "100.64.1.2" and found[1] == "SOCK123", "invite: address and password are read from a pasted message")
+	_check(Net.read_invite(Net.invite_text())[1] == "SOCK123", "invite: our own invite can be pasted back")
+	var question := PackedByteArray([1, 2, 3])
+	_check(Net._fingerprint(question, "Sock 123") == Net._fingerprint(question, "sock123") and Net._fingerprint(question, "sock124") != Net._fingerprint(question, "sock123"), "invite: capitals and spaces do not matter, letters do")
+	Net.password = ""
+
+
+## Opens a minigame for two players without CPUs and skips the countdown.
+func _open(file: String) -> Minigame:
+	Session.reset_points()
+	Session.player_count = 2
+	var game := (load("res://scenes/minigames/%s.tscn" % file) as PackedScene).instantiate() as Minigame
+	game.auto_leave = false
+	get_tree().root.add_child(game)
+	await _frames(20)
+	game.skip_intro()
+	await _frames(3)
+	return game
+
+
+func _put(alien: Alien, at: Vector3, look: Vector3) -> void:
+	alien.global_position = at
+	alien.velocity = Vector3.ZERO
+	alien.set_facing(look)
+
+
+func _test_tilt() -> void:
+	var game := await _open("slick_rink") as SlickRink
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	game._elapsed = 30.0
+	game._boulder_clock = 99.0
+	_put(first, Vector3(2.0, 0.1, 1.0), Vector3.BACK)
+	_put(second, Vector3(2.0, 0.1, -1.0), Vector3.BACK)
+	await _frames(50)
+	_check(game.tilt.x > 0.03 and game.height_at(Vector3(4.0, 0.0, 0.0)) < -0.1, "tilt: the ice leans to the side they stand on (%.1f degrees)" % rad_to_deg(game.tilt.x))
+	_check(first.global_position.x > 2.2, "tilt: standing still, you slide downhill (%.1f m)" % (first.global_position.x - 2.0))
+	_check(first.is_on_floor() and absf(first.global_position.y - game.height_at(first.global_position)) < 0.2, "tilt: your feet stay on the ice")
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_sock_bop() -> void:
+	var game := await _open("sock_bop") as SockBop
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(1.2, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	first.queue_action("shove")
+	await _frames(4)
+	_check(first.is_winding() and not second.is_stunned(), "sock bop: a punch winds up first, so it can be seen coming")
+	await _frames(22)
+	_check(game.points[0] == 1 and game.hearts[1] == 3, "sock bop: a punch scores a point and takes a heart")
+	await _frames(120)
+	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(1.2, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	first.queue_action("shove")
+	await _frames(12)
+	second.queue_action("lunge")
+	await _frames(14)
+	_check(game.points[0] == 1 and (game.gold_left[1] as float) > 0.0, "sock bop: a dodge at the last moment gives a golden glove")
+	_check(first.is_stunned(), "sock bop: whoever missed falls over")
+	await _frames(100)
+	_put(second, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(first, Vector3(1.2, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	second.queue_action("shove")
+	await _frames(26)
+	_check(game.points[1] == 2 and game.hearts[0] == 2, "sock bop: a golden punch counts double")
+	await _frames(120)
+	game.hearts[0] = 1
+	_put(second, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(first, Vector3(1.2, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	second.queue_action("shove")
+	await _frames(26)
+	_check(game.points[1] == 6 and game.hearts[0] == 4 and first.is_stunned(), "sock bop: the last heart is a knockout, worth 3 more")
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_lava_carpet() -> void:
+	var game := await _open("lava_carpet") as LavaCarpet
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	await _frames(40)
+	_check(game._stones.any(func(stone: LavaCarpet.Stone) -> bool: return stone.sunk > 0.1), "lava: a cushion sinks while you stand on it")
+	_put(first, game._stones[4].home + Vector3(1.75, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	_check(game.lives[0] == 2, "lava: touching it costs a life")
+	await _frames(110)
+	_check(not first.is_ghost() and first.is_on_floor() and game.lives[0] == 2, "lava: it throws you back onto a cushion")
+	for count: int in 20:
+		game._doom_one()
+	var left: Array[LavaCarpet.Stone] = game._stones.filter(game._usable)
+	_check(left.size() == 3 and game._all_in_reach(left), "lava: three cushions stay for two players, all within a jump")
+	game.lives[1] = 1
+	game._burn_wait[1] = 0.0
+	_put(second, game._stones[4].home + Vector3(1.75, 0.05, 0.0), Vector3.BACK)
+	await _frames(5)
+	_check(second.is_ghost() and game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "lava: no lives left means out, and the other one wins")
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_shelf_scramble() -> void:
+	# The shelf is different every time: open new ones until one has two plain books above each other.
+	var game: ShelfScramble = null
+	var lower: ShelfScramble.Board = null
+	var upper: ShelfScramble.Board = null
+	for attempt: int in 8:
+		game = await _open("shelf_scramble") as ShelfScramble
+		for board: ShelfScramble.Board in game._boards:
+			for above: ShelfScramble.Board in game._boards:
+				var plain: bool = board.kind == ShelfScramble.Kind.BOOK and above.kind == ShelfScramble.Kind.BOOK
+				var over: bool = absf(above.home.x - board.home.x) < board.half + above.half - 0.8
+				if plain and over and board.home.y > 1.0 and board.home.y < 6.0 and absf(above.home.y - board.home.y - ShelfScramble.ROW) < 0.3:
+					lower = board
+					upper = above
+		if lower != null:
+			break
+		game.queue_free()
+		await _frames(2)
+	_check(lower != null, "shelf: there are boards to climb")
+	if lower == null:
+		return
+	var climber: Alien = game.alien_of(0)
+	var faller: Alien = game.alien_of(1)
+	var x: float = clampf(upper.home.x, lower.home.x - lower.half + 0.3, lower.home.x + lower.half - 0.3)
+	game.view = 4.5
+	_put(climber, Vector3(x, lower.home.y + 0.05, 0.0), Vector3.BACK)
+	await _frames(4)
+	climber.queue_action("jump")
+	await _frames(70)
+	_check(climber.is_on_floor() and absf(climber.global_position.y - upper.home.y) < 0.2, "shelf: you jump up through a board and land on it (%.1f m, board at %.1f m)" % [climber.global_position.y, upper.home.y])
+	game._rise = 0.0
+	var calm: float = game.view
+	game._elapsed = 10.0
+	await _frames(30)
+	calm = game.view - calm
+	climber.global_position.y = upper.home.y
+	game.view = upper.home.y - 3.0
+	var pulled: float = game.view
+	await _frames(30)
+	pulled = game.view - pulled
+	_check(pulled > calm * 1.8, "shelf: the view climbs faster when you are high up (%.2f m against %.2f m in half a second)" % [pulled, calm])
+	_check(ShelfScramble.base_rise(69.0) > ShelfScramble.base_rise(45.0) * 1.8, "shelf: the end is a sprint")
+	_put(faller, Vector3(0.0, game.view - ShelfScramble.OUT_BELOW - 0.3, 0.0), Vector3.BACK)
+	await _frames(4)
+	_check(faller.is_ghost(), "shelf: too far below the view is out")
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "shelf: the last one on the shelf wins")
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_slipper_derby() -> void:
+	var game := await _open("slipper_derby") as SlipperDerby
+	var racer: Alien = game.alien_of(0)
+	await _frames(20)
+	_check(racer.riding, "derby: everybody sits on a ride")
+	var before: float = game._racers[0].progress
+	var far: Vector2 = game.point_at(game.length * 0.5)
+	_put(racer, Vector3(far.x, 0.1, far.y), Vector3.BACK)
+	await _frames(10)
+	_check(absf(game._racers[0].progress - before) < 6.0, "derby: cutting across to the far side gains nothing (%.1f m)" % (game._racers[0].progress - before))
+	await _frames(70)
+	var back := Vector2(racer.global_position.x, racer.global_position.z)
+	_check(back.distance_to(game._line[game._racers[0].index]) < 1.5, "derby: a lost racer is put back on the road")
+	var ticks: int = 0
+	while game._racers[0].finish < 0.0 and ticks < 1200:
+		var next: Vector2 = game.point_at(game._racers[0].progress + 1.5)
+		var way: Vector2 = game.way_at(game._racers[0].progress + 1.5)
+		_put(racer, Vector3(next.x, 0.05, next.y), Vector3(way.x, 0.0, way.y))
+		await _frames(1)
+		ticks += 1
+	_check(game._racers[0].finish > 0.0 and game._racers[0].progress >= game.length * 3.0, "derby: three laps and you are in")
+	_check(game.phase == Minigame.Phase.PLAYING and game._last_call > 8.0, "derby: the others get ten more seconds")
+	game._last_call = 0.02
+	await _frames(5)
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "derby: the first one in wins")
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_cpu_level() -> void:
+	var before: int = Options.cpu_level
+	var alien := Alien.new()
+	alien.player_index = 1
+	var bot := Bot.new()
+	bot._alien = alien
+	var got: Array[float] = []
+	for level: int in 3:
+		Options.cpu_level = level
+		got.append(bot.by_level(1.0, 2.0, 3.0))
+	_check(got == ([1.0, 2.0, 3.0] as Array[float]), "cpu level: easy, normal and hard each get their own numbers, right away")
+	Session.seat_levels = [2, 0]
+	_check(Session.cpu_level(1) == 0 and Session.cpu_level(3) == 2, "cpu level: one seat can differ (for measuring)")
+	Session.seat_levels = []
+	bot.free()
+	alien.free()
+	Options.cpu_level = before
+
+
+func _tap_pad(device: int, button: JoyButton) -> void:
+	_press_pad(device, button, true)
+	await _frames(3)
+	_press_pad(device, button, false)
+	await _frames(3)
+
+
+## The whole menu can be used with a controller, whichever number it has.
+func _test_menu_with_pad() -> void:
+	var menu := (load("res://scenes/menu.tscn") as PackedScene).instantiate() as Control
+	get_tree().root.add_child(menu)
+	await _frames(5)
+	for device: int in [0, 2]:
+		var first: Control = get_viewport().gui_get_focus_owner()
+		await _tap_pad(device, JOY_BUTTON_DPAD_DOWN)
+		_check(first != null and get_viewport().gui_get_focus_owner() != first, "menu: the d-pad of controller %d moves to the next button" % (device + 1))
+		for button: Node in menu.find_children("*", "Button", true, false):
+			if (button as Button).text.begins_with("Play online"):
+				(button as Button).grab_focus()
+		await _tap_pad(device, JOY_BUTTON_A)
+		_check(not menu.find_children("*", "LineEdit", true, false).is_empty(), "menu: X on controller %d selects" % (device + 1))
+		await _tap_pad(device, JOY_BUTTON_B)
+		_check(menu.find_children("*", "LineEdit", true, false).is_empty(), "menu: Circle on controller %d goes back" % (device + 1))
+	await _test_picker(menu)
+	menu.queue_free()
+	await _frames(2)
+	var pause := PauseMenu.new()
+	add_child(pause)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	await _frames(2)
+	await _tap_pad(2, JOY_BUTTON_START)
+	var opened: bool = pause._root != null
+	await _tap_pad(2, JOY_BUTTON_A)
+	_check(opened and pause._root == null, "pause: Options opens it, X on Keep playing closes it")
+	pause.queue_free()
+	get_tree().paused = false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	await _frames(2)
+
+
+## The screen with all games, with a controller only.
+func _test_picker(menu: Control) -> void:
+	menu.call("_open_picker")
+	await _frames(5)
+	var picker := menu.get_child(-1) as GamePicker
+	var asked: Array[PackedStringArray] = []
+	picker.play_asked.disconnect(Callable(menu, "_play_games"))
+	picker.play_asked.connect(func(paths: PackedStringArray) -> void: asked.append(paths))
+	await _tap_pad(0, JOY_BUTTON_A)
+	_check(Options.chosen_games().size() == Lobby.GAME_PATHS.size() - 1 and not Options.is_chosen(Lobby.GAME_PATHS[0]), "picker: X switches a game off")
+	await _tap_pad(0, JOY_BUTTON_DPAD_RIGHT)
+	await _tap_pad(0, JOY_BUTTON_X)
+	_check(asked.size() == 1 and asked[0] == PackedStringArray([Lobby.GAME_PATHS[1]]), "picker: Square plays only the one you are on")
+	picker._on_play()
+	_check(asked[1].size() == Lobby.GAME_PATHS.size() - 1, "picker: Play plays the ones that are on")
+	picker._set_all(false)
+	_check(picker._play.disabled, "picker: with none on there is nothing to play")
+	picker._set_all(true)
+	await _tap_pad(0, JOY_BUTTON_B)
+	await _frames(3)
+	_check(not is_instance_valid(picker), "picker: Circle closes it")
+
+
+func _close(game: Minigame) -> void:
+	game.queue_free()
+	await _frames(2)
+
+
+func _test_laser_hop() -> void:
+	var game := await _open("laser_hop") as LaserHop
+	var first: Alien = game.alien_of(0)
+	game._safe.clear()
+	var beam: LaserHop.Beam = game._beams[0]
+	var on_beam: Vector3 = Vector3(cos(beam.angle), 0.0, sin(beam.angle)) * 2.6
+	_check(game.touches(beam, on_beam) and not game.touches(beam, on_beam + Vector3.UP * 0.6) and not game.touches(beam, -on_beam), "laser: the red beam hits your feet, a jump clears it")
+	_put(first, on_beam + Vector3(0.0, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	_check(game.lives[0] == 2 and first.is_stunned(), "laser: touching it costs a life")
+	_put(first, on_beam.rotated(Vector3.UP, 0.05) + Vector3(0.0, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	_check(game.lives[0] == 2, "laser: right after a hit you are safe")
+	game.lives[1] = 1
+	game.hurt(game.alien_of(1), Vector3.ZERO)
+	await _frames(3)
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "laser: the last one in wins")
+	await _close(game)
+
+
+func _test_bedroom_dash() -> void:
+	var game := await _open("bedroom_dash") as BedroomDash
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	_put(first, Vector3(BedroomDash.START + BedroomDash.PART + 0.8, 0.1, 0.0), Vector3.RIGHT)
+	await _frames(10)
+	var flag: float = game._flags[0]
+	_check(flag > BedroomDash.START + BedroomDash.PART, "dash: reaching a new part sets the checkpoint")
+	_put(first, Vector3(flag + 5.0, -3.0, 0.0), Vector3.RIGHT)
+	await _frames(3)
+	_check(absf(first.global_position.x - flag) < 1.0 and first.global_position.y > 0.0, "dash: falling puts you back at the checkpoint")
+	_put(second, Vector3(game.finish_x + 0.6, 0.1, 0.0), Vector3.RIGHT)
+	await _frames(3)
+	_check(game._finish_at.has(1) and game._call_left > 10.0 and (game.scores()[1] as float) > (game.scores()[0] as float), "dash: the first one in starts the last call")
+	game._call_left = 0.02
+	await _frames(4)
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 1, "dash: then it ends, the first one in wins")
+	await _close(game)
+
+
+func _test_biscuit_tower() -> void:
+	var game := await _open("biscuit_tower") as BiscuitTower
+	game._star_clock = 99.0
+	var first: Alien = game.alien_of(0)
+	await _frames(6)
+	var below: BiscuitTower.Biscuit = game.biscuit_under(first.global_position)
+	_check(below != null and below.cracked and not below.gone, "biscuits: the first step only cracks one")
+	await _frames(130)
+	_check(below.gone and BiscuitTower.storey_of(first.global_position) == 1 and not first.is_ghost(), "biscuits: stand too long and you drop one floor")
+	_put(game.alien_of(1), Vector3(0.0, -BiscuitTower.DROP * 2.0 - 2.5, 0.0), Vector3.BACK)
+	await _frames(4)
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "biscuits: below the last floor you are out")
+	await _close(game)
+
+
+func _test_snack_stack() -> void:
+	var game := await _open("snack_stack") as SnackStack
+	game._clock = 99.0
+	game._drops.clear()
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(2.0, 0.05, 2.0), Vector3.RIGHT)
+	for kind: int in [0, 1, 2, 3, 4, 0]:
+		var drop := SnackStack.Drop.new()
+		drop.kind = kind
+		drop.id = 900 + game._drops.size()
+		drop.at = Vector3(0.0, 2.4 + 0.9 * float(game._drops.size()), 0.0)
+		game._drops.append(drop)
+	await _frames(150)
+	var stack: SnackStack.Stack = game._stacks[0]
+	_check(stack.layers.size() == 6, "snack: food that lands on your head stays there (%d)" % stack.layers.size())
+	_put(second, Vector3(-1.2, 0.05, 0.0), Vector3.RIGHT)
+	await _frames(3)
+	second.queue_action("shove")
+	await _frames(12)
+	_check(stack.layers.size() < 6 and stack.layers.size() > 0, "snack: a shove knocks the top off (%d left)" % stack.layers.size())
+	await _frames(90)
+	var left: int = stack.layers.size()
+	_put(first, game._plates[0] + Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _frames(25)
+	_check(stack.points == SnackStack.worth(left) and stack.layers.is_empty(), "snack: your own plate turns it into points")
+	_check(SnackStack.worth(8) > 2 * SnackStack.worth(4), "snack: one tall one beats two small ones")
+	await _close(game)
+
+
+func _test_card_flip() -> void:
+	var game := await _open("card_flip") as CardFlip
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	game._elapsed = CardFlip.PEEK + 0.1
+	game._swap_clock = 99.0
+	for index: int in game._cards.size():
+		game._cards[index].symbol = index / 2
+	var flip := func(alien: Alien, index: int) -> void: _put(alien, game.place_of(game._cards[index].slot) + Vector3(0.0, 0.1, 0.0), Vector3.BACK)
+	flip.call(first, 0)
+	await _frames(3)
+	first.queue_action("grab")
+	await _frames(3)
+	flip.call(first, 1)
+	await _frames(3)
+	first.queue_action("grab")
+	await _frames(3)
+	_check(game.pairs[0] == 1 and game._cards[0].owner == 0, "cards: two of the same are yours")
+	flip.call(first, 2)
+	await _frames(3)
+	first.queue_action("grab")
+	await _frames(3)
+	flip.call(first, 4)
+	await _frames(3)
+	first.queue_action("grab")
+	await _frames(3)
+	_check(game._cards[2].opened_by == 0 and game._cards[4].opened_by == 0, "cards: two different ones stay open for a moment")
+	await _frames(65)
+	_check(game._cards[2].opened_by < 0 and game._cards[4].opened_by < 0 and game.pairs[0] == 1, "cards: then they close again")
+	flip.call(first, 6)
+	await _frames(3)
+	first.queue_action("grab")
+	flip.call(second, 7)
+	await _frames(3)
+	second.queue_action("grab")
+	await _frames(3)
+	_check(game.pairs[1] == 1 and game.pairs[0] == 1, "cards: the twin of a rival's open card snatches the pair")
+	await _close(game)
+
+
+func _test_hot_core() -> void:
+	var game := await _open("hot_core") as HotCore
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	game._give(first)
+	game.fuse = 20.0
+	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(1.2, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	first.queue_action("shove")
+	await _frames(8)
+	_check(game.holder == 1, "core: a shove passes it on")
+	await _frames(90)
+	_put(second, Vector3(-2.5, 0.05, 0.0), Vector3.RIGHT)
+	_put(first, Vector3(1.0, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	second.queue_action("grab")
+	await _frames(3)
+	_check(game.loose and game.holder < 0, "core: you can throw it")
+	await _frames(30)
+	_check(game.holder == 0, "core: it sticks to whoever it hits")
+	game.fuse = 0.01
+	await _frames(3)
+	_check(game.lives[0] == 2 and game.lives[1] == 3, "core: when it blows, the holder loses a life")
+	await _close(game)
+
+
+func _test_toy_traffic() -> void:
+	var game := await _open("toy_traffic") as ToyTraffic
+	var first: Alien = game.alien_of(0)
+	game._clocks.fill(99.0)
+	game._cars.clear()
+	game._box_clock = 99.0
+	game._boxes.clear()
+	game._boxes[500] = Vector3(1.0, 0.0, 1.05)
+	_put(first, Vector3(1.0, 0.05, 1.05), Vector3.RIGHT)
+	await _frames(3)
+	_check(game.parcels[0] == 1 and game._boxes.is_empty(), "traffic: walking over a parcel takes it")
+	var car := ToyTraffic.Car.new()
+	car.id = 700
+	car.lane = 2
+	car.x = -4.0
+	car.speed = 8.0
+	game._cars.append(car)
+	game._blame[0] = [1, game._elapsed + 0.4]
+	await _frames(45)
+	_check(game.parcels[0] == 0 and game.parcels[1] == 1, "traffic: run over, you lose it, and whoever shoved you gets one")
+	game._cars.clear()
+	var way: float = game.way
+	game._turn_in = 0.05
+	await _frames(6)
+	_check(game.way == -way, "traffic: after the siren everything drives the other way")
+	first.queue_action("jump")
+	await _frames(6)
+	_check(first.global_position.y < 0.3, "traffic: no jumping over the cars")
+	await _close(game)
+
+
+func _test_brick_breach() -> void:
+	var game := await _open("brick_breach") as BrickBreach
+	var first: Alien = game.alien_of(0)
+	var side: Vector3 = game.out_of(game.side_of[0] as int)
+	var ball: BrickBreach.Ball = game._balls[0]
+	_put(first, Vector3(0.0, 0.05, 4.5), Vector3.BACK)
+	ball.at = side * 4.0 + Vector3(0.0, 0.42, 0.0)
+	ball.speed = side * 8.0
+	await _frames(20)
+	_check((game.bricks[0] as PackedByteArray).count(1) == game.brick_count() - 1, "bricks: a ball at your wall breaks one")
+	_put(first, Vector3(0.0, 0.05, 0.0), -side)
+	ball.at = -side * 1.0 + Vector3(0.0, 0.42, 0.0)
+	ball.speed = side * 0.5
+	ball.quiet = 0.5
+	first.queue_action("shove")
+	await _frames(4)
+	_check(ball.owner == 0 and ball.speed.dot(-side) > 9.0, "bricks: a shove smashes the ball away (%.1f m/s)" % ball.speed.length())
+	var last := PackedByteArray()
+	last.resize(game.brick_count())
+	last[0] = 1
+	game.bricks[1] = last
+	_put(game.alien_of(1), Vector3(0.0, 0.05, 4.5), Vector3.BACK)
+	_put(first, Vector3(0.0, 0.05, -4.5), Vector3.BACK)
+	await _frames(60)
+	_check(game.alien_of(1).is_ghost() and game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "bricks: no bricks left means out")
+	await _close(game)
+
+
+func _test_tumble_room() -> void:
+	var game := await _open("tumble_room") as TumbleRoom
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	for junk: TumbleRoom.Junk in game._junk:
+		junk.at = Vector3(-5.0, 0.0, -5.0)
+	game.side = 1
+	game.step = TumbleRoom.Step.PULL
+	game._step_left = 5.0
+	_put(first, Vector3(1.5, 0.05, 3.0), Vector3.BACK)
+	_put(second, Vector3(-TumbleRoom.PILLAR - 0.5, 0.05, 0.0), Vector3.BACK)
+	await _frames(100)
+	_check(game.lives[0] == 2, "tumble: standing still, you slide into the pins")
+	_check(game.lives[1] == 3 and second.global_position.x < 0.0, "tumble: behind the pillar you are safe")
+	await _close(game)
+
+
+func _test_clone_audit() -> void:
+	var game := await _open("clone_audit") as CloneAudit
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	var away := func() -> void:
+		for clone: CloneAudit.Clone in game._clones:
+			clone.at = Vector3(-6.5, 0.0, -4.5)
+			clone.goal = clone.at
+			clone.wait = 30.0
+	away.call()
+	_check(first.body_color == second.body_color and first.character == second.character, "clones: all players look the same")
+	game._stamps[0] = Vector3(3.0, 0.0, 3.0)
+	_put(first, Vector3(3.0, 0.05, 3.0), Vector3.RIGHT)
+	_put(second, Vector3(5.5, 0.05, -3.0), Vector3.RIGHT)
+	await _frames(56)
+	_check(game.points[0] == 1 and game._stamps[0] != Vector3(3.0, 0.0, 3.0), "clones: standing on a stamp is a point, then it moves")
+	_put(first, Vector3(2.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(3.2, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	first.queue_action("shove")
+	await _frames(8)
+	_check(game.points[0] == 4 and (game._shown[1] as float) > 0.0, "clones: catching a rival is three points")
+	await _frames(100)
+	away.call()
+	var clone: CloneAudit.Clone = game._clones[0]
+	clone.at = Vector3(3.2, 0.0, -2.0)
+	clone.goal = clone.at
+	_put(second, Vector3(5.5, 0.05, 4.0), Vector3.RIGHT)
+	_put(first, Vector3(2.0, 0.05, -2.0), Vector3.RIGHT)
+	await _frames(3)
+	first.queue_action("shove")
+	await _frames(8)
+	_check(game.points[0] == 3 and clone.down > 0.0 and first.body_color != CloneAudit.GREY, "clones: shoving a clone costs a point and shows who you are")
+	await _close(game)

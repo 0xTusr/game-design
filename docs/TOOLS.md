@@ -1,0 +1,42 @@
+# Tools
+
+Verdicts for this repo. The universal index is `~/.claude/ARMORY.md`.
+Facts below were read from the GitHub API and raw LICENSE files on 2026-12-20.
+
+| Tool | Verdict | Facts |
+| --- | --- | --- |
+| [Godot 4](https://github.com/godotengine/godot) | **INSTALLED 4.7.2** at `D:\tools\godot-4.7.2\bin\` (console exe: `Godot_v4.7.2-stable_win64_console.exe`), SHA512 verified against the official SUMS file | MIT. Latest stable is **4.8** (released 2026-12-10, ten days old). Previous line is **4.7.2** (2026-08-18). Godot has no "LTS" releases; 4.7.2 is simply the mature previous version. Version pick is a Step 8 decision: 4.7.2 for plugin compatibility, or 4.8 once a 4.8.1 patch lands |
+| [Tailscale](https://tailscale.com) | **INSTALLED 1.106.6** (2026-12-22, `winget`, official installer, hash checked by winget), signed in | Client is BSD-3-Clause per winget (raw LICENSE not read). Personal plan is free for non-commercial use, up to 6 users; sharing one machine works on all plans (tailscale.com/pricing and kb/1084, read 2026-12-22). A shared machine is all the friend can see. Adds its own Windows firewall rule, so the game is reachable on the 100.x address. How to: `play-with-friends.md` |
+| Godot export templates 4.7.2 | **INSTALLED** 2026-12-22, only the two 64-bit Windows files, in `D:\tools\godot-4.7.2\templates\` | From `Godot_v4.7.2-stable_export_templates.tpz` (1,281 MB, official GitHub release, SHA512 checked). `game/export_presets.cfg` points at them |
+| `tools/build.sh` | OURS, working | Builds, checks (a friend joins it, it joins a friend) and zips the game to `D:\ProjectParty\builds\` |
+| [Coding-Solo/godot-mcp](https://github.com/Coding-Solo/godot-mcp) | CANDIDATE, not installed | MIT (raw LICENSE). 7,207 stars. Launches the editor, runs the project, captures debug output. Last push 2026-04-16, so eight months quiet; check it works with the chosen Godot version before relying on it |
+| [hi-godot/godot-ai](https://github.com/hi-godot/godot-ai) | CANDIDATE, not installed | MIT (raw LICENSE). 4,224 stars, created 2026-04-12, pushed 2026-12-20 (active). Needs Godot 4.7 or newer (its AGENTS.md), sends telemetry by default (opt out with GODOT_AI_DISABLE_TELEMETRY=true) |
+
+Not needed until Step 8. Design steps 2 to 7 need no engine.
+
+## Assets installed (2026-12-20, founder approved the download)
+
+| Asset | Source | Licence | Size | Where |
+| --- | --- | --- | --- | --- |
+| Fredoka (variable TTF) | github.com/google/fonts, `ofl/fredoka` | SIL OFL 1.1 (`OFL.txt` kept beside it) | 159 KB | `game/assets/fonts/`, used through `fredoka_bold.tres` (weight 650) as the project UI font |
+| KayKit Furniture Bits 1.0 (glTF only) | github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0 (the author's own repo) | CC0 (`LICENSE.txt` kept beside it) | 1.1 MB of the glTF part (3.6 MB zip on itch) | `game/assets/kaykit_furniture/`, **no longer used** since our own sculpted toys replaced it (2026-12-22) |
+
+Not downloaded: KayKit Block Bits (not on the author's GitHub; the itch.io page needs a browser click), Kenney sounds (download sizes not verified), Phantom Camera addon.
+
+## Character tools (checked 2026-12-22)
+
+| Tool | Verdict | Facts |
+| --- | --- | --- |
+| [Blender 5.3.1](https://www.blender.org) | **INSTALLED** by the founder at `C:\Program Files\Blender Foundation\Blender 5.3\` | GPL, the art you make is yours. Claude runs it from scripts in the background |
+| Blender MCP servers (official Blender Lab, `ahujasid` community one) | NOT NEEDED now | They let Claude drive an open Blender window. Background scripts already do that, can be re-run and saved in the repo. The community one's extras are asset downloads and AI generators we are not using. Suggested by the founder; claims not verified beyond the repo |
+| Sequential Thinking, Context7 / Fetch MCP | NOT NEEDED | Claude already plans steps and reads live docs |
+| [Meshy](https://www.meshy.ai/pricing) | NOT CHOSEN | Free output is CC BY 4.0 (credit needed), paid output is yours |
+| [Tripo](https://www.tripo3d.ai/pricing) | NOT CHOSEN | Commercial use on paid plans only (seen in search results, page not readable) |
+| [Rodin](https://hyper3d.ai/legal/terms) | NOT CHOSEN | Terms do not state who owns the output |
+| [Hunyuan3D 2.1](https://huggingface.co/tencent/Hunyuan3D-2.1/raw/main/LICENSE) | REJECTED | Licence excludes the EU, UK and South Korea |
+| [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) | REJECTED | MIT, but needs 24 GB of video memory and is tested on Linux only |
+| `tools/characters/clay.py` + `aliens.py` | OURS, working | Python, numpy, scikit-image. Sculpts the four aliens with bones and saves .glb |
+| `tools/props/toybox.py` | OURS, working | Sculpts the 27 toys used in the maps |
+| `tools/audio/sfx.py` | OURS, working | Makes the 18 sound effects from maths (numpy, scipy). Claude cannot hear them, so the founder judges |
+| `tools/knowledge.py` | OURS, working | Checks the links between notes and rewrites `docs/knowledge/README.md` |
+

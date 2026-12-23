@@ -1,0 +1,348 @@
+class_name Look
+extends RefCounted
+## The shared look of the game: soft toy materials, rounded edges, three warm-and-cool
+## lights, a gentle bloom, and the fixed camera. No dark outlines (docs/design/07).
+## Everything here is code so scenes stay small and the style lives in one place.
+
+const FLOOR_SHADER: Shader = preload("res://shaders/play_floor.gdshader")
+## The bedroom floor lies a little lower, so the play mat has a visible thick edge.
+const BEDROOM_FLOOR: float = -0.4
+const CAMERA_FOV: float = 36.0
+
+
+static var _rounded_cache: Dictionary[String, ArrayMesh] = {}
+
+
+static func toy_material(color: Color, roughness: float = 0.55) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic_specular = 0.25
+	material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	material.rim_enabled = true
+	material.rim = 0.25
+	material.rim_tint = 0.6
+	return material
+
+
+static func glow_material(color: Color, energy: float = 1.6) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = energy
+	return material
+
+
+## On big screens the 3D picture is drawn with at most this many lines and enlarged (text stays
+## sharp). A 1440p or 4K fullscreen would otherwise make the graphics card work 2 to 4 times as hard.
+const MOST_LINES: float = 1200.0
+## 0 = low (weak PCs), 1 = high. Perf lowers it if a machine cannot hold 60 FPS.
+static var quality: int = 1
+## The colour far-away toys fade toward; set by the mood of the scene.
+static var haze_color: Color = Color("9fb0d0")
+static var _environment: Environment
+static var _camera_attributes: CameraAttributesPractical
+
+
+## Light, sky colour, air and bloom for one scene.
+## Moods: "ring", "lava", "shelf", "race" and "day" (bedroom), "bench" (warm lamp), "fort" (dark, glowing), "ice" (moonlight).
+static func add_lighting(parent: Node3D, mood: String = "day") -> void:
+	# ambient colour, ambient energy, sun colour, sun energy, sun degrees, window colour, window energy, haze
+	var recipe: Array = {
+		"day": [Color("c9cdf0"), 0.50, Color("fff0dc"), 0.52, Vector3(-55.0, 34.0, 0.0), Color("ffe2b8"), 7.5, Color("9fb0d0")],
+		"bench": [Color("d8c8dc"), 0.50, Color("fff0e0"), 0.62, Vector3(-58.0, 28.0, 0.0), Color("ffdcb0"), 6.0, Color("b59f9a")],
+		"fort": [Color("a9a6dc"), 0.50, Color("fff0e2"), 0.48, Vector3(-60.0, 30.0, 0.0), Color("d8d2ff"), 4.0, Color("4c4b8c")],
+		"ice": [Color("a9b8f0"), 0.46, Color("e8eeff"), 0.55, Vector3(-56.0, 32.0, 0.0), Color("d8e6ff"), 4.0, Color("6a7cb8")],
+		"ring": [Color("cdbfe6"), 0.50, Color("ffe9d0"), 0.55, Vector3(-58.0, 30.0, 0.0), Color("ffd9a0"), 7.0, Color("7f70a4")],
+		"lava": [Color("eeb09c"), 0.50, Color("ffdcc0"), 0.55, Vector3(-60.0, 30.0, 0.0), Color("ffb47a"), 3.5, Color("7a4654")],
+		"shelf": [Color("dccfd8"), 0.55, Color("fff0dc"), 0.75, Vector3(-40.0, 26.0, 0.0), Color("ffe0b0"), 2.5, Color("8c7f8e")],
+		"race": [Color("cfd6f0"), 0.52, Color("fff2dc"), 0.60, Vector3(-58.0, 30.0, 0.0), Color("ffe6bc"), 6.0, Color("93aebf")],
+	}[mood]
+	haze_color = recipe[7] as Color
+	var env := Environment.new()
+	_environment = env
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = haze_color
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = recipe[0] as Color
+	env.ambient_light_energy = recipe[1] as float
+	# A small painted sky, used only for reflections on shiny things.
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = (recipe[5] as Color).lerp(Color.WHITE, 0.2)
+	sky_material.sky_horizon_color = haze_color.lightened(0.25)
+	sky_material.ground_horizon_color = haze_color
+	sky_material.ground_bottom_color = Color("8a5c48")
+	env.sky = Sky.new()
+	env.sky.sky_material = sky_material
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.6
+	env.glow_enabled = true
+	env.glow_intensity = 0.45
+	env.glow_hdr_threshold = 1.05
+	env.glow_bloom = 0.0
+	env.ssao_enabled = true
+	env.ssao_radius = 0.9
+	env.ssao_intensity = 1.8
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.02
+	env.adjustment_contrast = 1.04
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.0  # only the box of air below catches the light
+	env.volumetric_fog_length = 48.0
+	env.volumetric_fog_anisotropy = 0.4
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = env
+	parent.add_child(world_environment)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = recipe[4] as Vector3
+	sun.light_color = recipe[2] as Color
+	sun.light_energy = recipe[3] as float
+	sun.shadow_opacity = 0.8
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.6
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 44.0
+	sun.shadow_normal_bias = 2.5
+	sun.light_volumetric_fog_energy = 0.0
+	parent.add_child(sun)
+	_add_soft_light(parent, Vector3(-25.0, -50.0, 0.0), Color(0.72, 0.78, 1.0), 0.12)
+	_add_soft_light(parent, Vector3(-30.0, 170.0, 0.0), Color(1.0, 0.95, 0.9), 0.24)
+	_add_window(parent, recipe[5] as Color, recipe[6] as float)
+	var dust: GPUParticles3D = motes(130, Vector3(11.0, 3.5, 7.0), 0.06, Color(1.0, 0.93, 0.78, 0.55))
+	dust.position = Vector3(1.0, 4.0, 0.0)
+	parent.add_child(dust)
+	apply_quality(parent.get_viewport())
+
+
+## A window we never see: its panes of light fall across the arena, with faint shafts in the air.
+static func _add_window(parent: Node3D, color: Color, energy: float) -> void:
+	var window := SpotLight3D.new()
+	window.light_color = color
+	window.light_energy = energy
+	window.spot_range = 40.0
+	window.spot_angle = 27.0
+	window.spot_attenuation = 0.4
+	window.spot_angle_attenuation = 0.2
+	window.shadow_enabled = true
+	window.shadow_blur = 1.5
+	window.shadow_normal_bias = 2.0
+	window.light_specular = 0.3
+	window.light_projector = _window_cookie()
+	window.light_volumetric_fog_energy = 2.0
+	parent.add_child(window)
+	window.look_at_from_position(Vector3(15.0, 15.0, -9.0), Vector3(-0.5, 0.0, 0.6))
+	var air := FogVolume.new()
+	air.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	air.size = Vector3(24.0, 11.0, 18.0)
+	air.position = Vector3(4.0, 5.0, -2.0)
+	var fog := FogMaterial.new()
+	fog.density = 0.012
+	fog.albedo = color
+	fog.edge_fade = 0.4
+	air.material = fog
+	parent.add_child(air)
+
+
+static func _window_cookie() -> ImageTexture:
+	var size: int = 256
+	var image := Image.create_empty(size, size, false, Image.FORMAT_RGB8)
+	for y: int in size:
+		for x: int in size:
+			var u: float = (float(x) + 0.5) / size * 2.0 - 1.0
+			var v: float = (float(y) + 0.5) / size * 2.0 - 1.0
+			var pane: float = smoothstep(0.66, 0.56, absf(u)) * smoothstep(0.76, 0.66, absf(v))
+			var bars: float = smoothstep(0.02, 0.06, absf(u)) * smoothstep(0.02, 0.06, absf(v))
+			image.set_pixel(x, y, Color.WHITE * (pane * bars))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+## Specks floating in a box of air: dust in the light, or snow.
+static func motes(amount: int, extents: Vector3, size: float, color: Color) -> GPUParticles3D:
+	var dot := GradientTexture2D.new()
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+	dot.gradient = fade
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	var process := ParticleProcessMaterial.new()
+	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process.emission_box_extents = extents
+	process.gravity = Vector3.ZERO
+	process.spread = 180.0
+	process.initial_velocity_min = 0.03
+	process.initial_velocity_max = 0.12
+	process.scale_min = 0.5
+	process.scale_max = 1.2
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	paint.billboard_keep_scale = true
+	paint.albedo_texture = dot
+	paint.albedo_color = color
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	quad.material = paint
+	var particles := GPUParticles3D.new()
+	particles.amount = amount
+	particles.lifetime = 12.0
+	particles.preprocess = 12.0
+	particles.process_material = process
+	particles.draw_pass_1 = quad
+	particles.visibility_aabb = AABB(-extents * 1.5, extents * 3.0)
+	return particles
+
+
+## Switches the costly extras on or off, for the scene that is running and the next ones.
+static func apply_quality(viewport: Viewport) -> void:
+	var high: bool = quality > 0
+	if _environment != null:
+		_environment.ssao_enabled = high
+		_environment.volumetric_fog_enabled = high
+	if _camera_attributes != null:
+		_camera_attributes.dof_blur_far_enabled = high
+		_camera_attributes.dof_blur_near_enabled = high
+	if viewport != null:
+		viewport.msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_2X
+		viewport.scaling_3d_scale = (1.0 if high else 0.75) * minf(1.0, MOST_LINES / maxf(viewport.get_window().size.y, 1.0))
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+
+
+static func _add_soft_light(parent: Node3D, degrees: Vector3, color: Color, energy: float) -> void:
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = degrees
+	light.light_color = color
+	light.light_energy = energy
+	light.light_specular = 0.0  # or it glares off shiny floors
+	light.light_volumetric_fog_energy = 0.0
+	light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	parent.add_child(light)
+
+
+## The fixed 2.5D camera: high and back, looking at the middle of the arena.
+static func add_camera(parent: Node3D, from: Vector3 = Vector3(0.0, 12.0, 18.4), target: Vector3 = Vector3(0.0, 0.2, -0.5)) -> Camera3D:
+	var camera := Camera3D.new()
+	camera.fov = CAMERA_FOV
+	parent.add_child(camera)
+	camera.look_at_from_position(from, target)
+	# A touch of blur in front of and behind the arena makes the room feel like a miniature.
+	var focus: float = from.distance_to(target)
+	_camera_attributes = CameraAttributesPractical.new()
+	_camera_attributes.dof_blur_far_distance = focus + 9.0
+	_camera_attributes.dof_blur_far_transition = 9.0
+	_camera_attributes.dof_blur_near_distance = focus - 8.0
+	_camera_attributes.dof_blur_near_transition = 4.0
+	_camera_attributes.dof_blur_amount = 0.06
+	camera.attributes = _camera_attributes
+	apply_quality(parent.get_viewport())
+	return camera
+
+
+static func add_box(parent: Node3D, size: Vector3, center: Vector3, color: Color, solid: bool = true) -> Node3D:
+	var holder: Node3D = StaticBody3D.new() if solid else Node3D.new()
+	holder.position = center
+	if solid:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		shape.shape = box
+		holder.add_child(shape)
+	var instance := MeshInstance3D.new()
+	instance.mesh = rounded_box(size)
+	instance.material_override = toy_material(color, 0.6)
+	holder.add_child(instance)
+	parent.add_child(holder)
+	return holder
+
+
+## A square foam play mat, `half` metres from middle to edge, with its top at height 0.
+static func add_mat(parent: Node3D, half: float, light: Color, dark: Color, style: int = 0, line: Color = Color.TRANSPARENT, half_z: float = 0.0) -> void:
+	var deep: float = half_z if half_z > 0.0 else half  # not every arena is square
+	var mat: Node3D = add_box(parent, Vector3(half * 2.0, 1.0, deep * 2.0), Vector3(0.0, -0.5, 0.0), light)
+	var material := floor_material(light, dark, half / 4.0, style)
+	material.set_shader_parameter("arena", half)
+	if line.a > 0.0:
+		material.set_shader_parameter("groove_color", line)
+	(mat.get_child(1) as MeshInstance3D).material_override = material
+
+
+static func add_wood_floor(parent: Node3D, height: float) -> void:
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(120.0, 90.0)
+	# Tinted by the mood, so the same boards look sunny, lamplit or moonlit.
+	ground.material = floor_material(Color("9c6a4a").lerp(haze_color, 0.28), Color("88573c").lerp(haze_color, 0.24), 1.7, 1)
+	var node := MeshInstance3D.new()
+	node.mesh = ground
+	node.position.y = height
+	parent.add_child(node)
+
+
+static func floor_material(light: Color, dark: Color, cell: float, style: int) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = FLOOR_SHADER
+	material.set_shader_parameter("color_a", light)
+	material.set_shader_parameter("color_b", dark)
+	material.set_shader_parameter("groove_color", dark.darkened(0.35))
+	material.set_shader_parameter("cell", cell)
+	material.set_shader_parameter("style", style)
+	return material
+
+
+## A box with soft edges, so light catches its corners like a moulded toy.
+## Each face is a small grid squeezed toward the edges; every point is then pushed out
+## from an inner box by the edge radius, which rounds edges and corners alike.
+static func rounded_box(size: Vector3, radius: float = 0.16) -> ArrayMesh:
+	var key: String = "%s/%s" % [size, radius]
+	if _rounded_cache.has(key):
+		return _rounded_cache[key]
+	var half: Vector3 = size / 2.0
+	var edge: float = minf(radius, minf(half.x, minf(half.y, half.z)) * 0.9)
+	var inner: Vector3 = half - Vector3.ONE * edge
+	var steps := PackedFloat32Array()
+	for index: int in 6:
+		steps.append(tan(PI / 4.0 * float(index) / 5.0))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var start: int = 0
+	for axis: int in 3:
+		for side: float in [1.0, -1.0]:
+			var u: int = (axis + 1) % 3
+			var v: int = (axis + 2) % 3
+			var us: PackedFloat32Array = _edge_grid(inner[u], edge, steps)
+			var vs: PackedFloat32Array = _edge_grid(inner[v], edge, steps)
+			for a: float in us:
+				for b: float in vs:
+					var on_box := Vector3.ZERO
+					on_box[axis] = side * half[axis]
+					on_box[u] = a
+					on_box[v] = b
+					var core: Vector3 = on_box.clamp(-inner, inner)
+					var normal: Vector3 = (on_box - core).normalized()
+					tool.set_normal(normal)
+					tool.add_vertex(core + normal * edge)
+			for i: int in us.size() - 1:
+				for j: int in vs.size() - 1:
+					var p: int = start + i * vs.size() + j
+					var quad: PackedInt32Array = [p, p + vs.size(), p + 1, p + 1, p + vs.size(), p + vs.size() + 1]
+					if side > 0.0:
+						quad.reverse()
+					for corner: int in quad:
+						tool.add_index(corner)
+			start += us.size() * vs.size()
+	var mesh: ArrayMesh = tool.commit()
+	_rounded_cache[key] = mesh
+	return mesh
+
+
+static func _edge_grid(inner: float, edge: float, steps: PackedFloat32Array) -> PackedFloat32Array:
+	var grid := PackedFloat32Array()
+	for index: int in range(steps.size() - 1, -1, -1):
+		grid.append(-inner - edge * steps[index])
+	for step: float in steps:
+		grid.append(inner + edge * step)
+	return grid

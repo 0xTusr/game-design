@@ -1,0 +1,53 @@
+# Agent instructions (game-design)
+
+This repo is the design base and early prototype of a 2 to 8 player online party board game
+with physics minigames (placeholder title: Project Party). Design docs are in `docs/`, the Godot project is in `game/`.
+
+## How we work here
+
+- **Follow the staged process in `docs/PROCESS.md`.** One step at a time, in order.
+- **Ask before deciding.** At each step, ask the founder the open questions for
+  that step (with a recommendation), then write the answers into that step's
+  doc under `docs/design/`. Never fill a design decision in silently.
+- **Log every locked decision** in `docs/DECISIONS.md` (date, decision, why).
+  A locked decision is not re-litigated without new information.
+- Update the status table in `docs/PROCESS.md` when a step is locked.
+- Tools: check `~/.claude/ARMORY.md` first, then `docs/TOOLS.md`.
+- Originality: this is genre-inspired (party board game plus physics minigames).
+  Never copy another game's characters, boards, minigames, names or art.
+
+## Knowledge graph (read before building, update after learning)
+
+- Start at `docs/knowledge/README.md`: a table of "when you are doing X, read Y" and a graph of linked notes.
+- Learned something, or proved a note wrong? Change the note the same day, link it with `[[id]]`, then run `python tools/knowledge.py` (it fails on broken links).
+- New map: follow `docs/knowledge/map-building.md`. New model: `docs/knowledge/toy-sculpting.md`.
+
+## When code starts (Step 8 onward)
+
+- Engine: Godot 4 (see `docs/TOOLS.md` for the version decision).
+- Typed GDScript everywhere (`func roll_dice(sides: int) -> int:`).
+- Scenes and resources stay text (`.tscn`, `.tres`) so they diff cleanly.
+
+## Running the game (Godot 4.7.2 is at `D:\tools\godot-4.7.2\bin\`)
+
+Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.exe`.
+
+- Play: double-click `play.bat` (or `play.bat 4` for four people at this PC). In PowerShell, a quoted path needs `&` in front of it.
+- Re-import after adding scripts or scenes: `godot --headless --path game --import`
+- Solo vs computer: menu button "Play alone vs CPU (1 v 1)", or `play.bat` with `-- --local --bots=1` (up to 7 CPUs). CPU brains live in `bot_think()` of the lobby and each minigame (helper: `scripts/bot.gd`).
+- Online play: `play.bat` opens the menu. Command-line shortcuts after `--`: `--local`, `--host`, `--join=ADDRESS`, `--players=N`.
+- Frame rate: autoload `Perf` caps at 120 or 60 and logs drops to `logs/performance.csv`; F3 shows it. Speed test of a scene: `godot --path game res://scenes/minigames/trace_race.tscn -- --local --bots=3 --bench`
+- **Never run the founder's PC hard.** Autoload `Guard` lowers the frame rate or stops the game when the graphics card gets warm; do not weaken it, and never remove the 120 cap. Run windowed tests and movie renders one at a time.
+- New minigame: a script in `scripts/minigames/`, a scene in `scenes/minigames/`, one line each in `GAME_NAMES`, `GAME_PATHS`, `GAME_COLORS` (`scripts/lobby.gd`), and a test. Games with lives build on `scripts/survival.gd`. The game picker (`scripts/game_picker.gd`) shows it by itself; add a 480 x 270 picture `assets/game_pics/<file name>.jpg`. **Before designing one, compare it with the table in `docs/design/05-minigames.md`: never build something close to a game we have.**
+- **Every map builds itself for 2 to 8 players**: `by_crowd(two, three, four, eight)` (5 to 7 land in between), `ring_of_spots`, `far_apart`. The crowd test plays all of them.
+- All minigames in a row: `-- --mix`. Game picker right away: `-- --page=games`. Settings live in `scripts/options.gd`, sounds in the `Sfx` autoload, effects in `scripts/fx.gd`.
+- Fullscreen check (fills the screen for 15 s, run it alone): `godot --path game res://tests/fullscreen_check.tscn -- --local --bots=3 --demo`
+- Build for friends: `sh tools/build.sh` (raise `config/version` first). Drive C is nearly full: tools, downloads and builds go to drive D.
+- **Every new version goes to GitHub** (founder, 2026-12-22): test, build, commit, then `sh tools/publish.sh "what is new"`. The repository is private; only the founder makes it public.
+- CPU levels: `bot.by_level(easy, normal, hard)`. Measure them with `--demo --once --levels=0,2,0,2` (a level per seat, one game, then quit), 20 games or more, seats swapped halfway.
+- Watch CPUs play each other: add `--demo`. Lobby password on the command line: `--password=WORD`. Friends far away: `docs/play-with-friends.md`.
+- Smoke test (six parts, four at a time, about 25 s, must print `ALL PASSED` six times): `sh game/tests/run_smoke.sh`. One part: add `-- --part=1` to 6 to `godot --headless --path game --fixed-fps 60 res://tests/smoke_test.tscn` (a scene, not `--script`, so the `Net` autoload exists)
+- Full lobby test (host, seven friends and a ninth that is refused, no windows, about 50 s, `ALL PASSED` nine times): `sh game/tests/run_net_crowd.sh`
+- Tests set `Options.use_file = false`, so they never overwrite the founder's own settings. Keep that in every new test scene.
+- Network test (host + client processes, must end `ALL PASSED` twice): `sh game/tests/run_net_test.sh` (add this PC's Tailscale address to test over it)
+- `untyped_declaration` is set to an error in `project.godot`, so untyped GDScript fails to load.

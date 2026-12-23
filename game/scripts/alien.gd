@@ -1,0 +1,831 @@
+class_name Alien
+extends CharacterBody3D
+## One alien. Move, jump, lunge, shove, grab, tumble when shoved, and float as a ghost.
+##
+## Who drives it (the controller):
+##   LOCAL  - reads this machine's keyboard or controller and simulates the physics
+##   REMOTE - the host simulates it from inputs that arrive over the network
+##   PUPPET - a client only displays it, following snapshots from the host
+##
+## Minigames tune an alien through the plain properties below (friction, speed, slopes...),
+## and listen to its signals (shoved, fell off, grab, ghost action).
+
+signal was_shoved(alien: Alien)
+signal fell_off(alien: Alien)
+signal grab_pressed(alien: Alien)
+## A shove was thrown, hit or miss: minigames use it to knock their own objects about.
+signal swung(alien: Alien)
+## Out of the game (every machine).
+signal knocked_out(alien: Alien)
+signal ghost_action(alien: Alien)
+## Host only: a shove landed on someone, or someone dived out of the way of it.
+signal hit_landed(alien: Alien, victim: Alien)
+signal dodged(alien: Alien, attacker: Alien)
+
+enum State { NORMAL, LUNGING, STUNNED, GHOST }
+enum Controller { LOCAL, REMOTE, PUPPET }
+
+const MOVE_SPEED: float = 6.0
+const ACCEL: float = 40.0
+const FRICTION: float = 35.0
+const SLIDE_FRICTION: float = 14.0
+const JUMP_SPEED: float = 7.5
+const GRAVITY: float = 24.0
+## Forgiving jumps: still works just after leaving an edge, or if pressed just before landing.
+const JUMP_GRACE: float = 0.10
+const JUMP_BUFFER: float = 0.12
+const LUNGE_SPEED: float = 11.0
+const LUNGE_TIME: float = 0.18
+const LUNGE_COOLDOWN: float = 0.8
+const LUNGE_HIT_RANGE: float = 1.1
+const LUNGE_IMPULSE: float = 5.0
+const SHOVE_RANGE: float = 1.7
+const SHOVE_HEIGHT: float = 1.3
+## A standing shove, plus a share of how fast you were running at them: speed is strength.
+const SHOVE_IMPULSE: float = 5.0
+const SHOVE_FROM_SPEED: float = 0.45
+## The one who shoves is pushed back a little (you feel it most on ice).
+const SHOVE_RECOIL: float = 1.8
+## Both freeze for a blink when a hit lands; it is what makes it feel solid.
+const HIT_PAUSE: float = 0.06
+## Aliens running into each other hand over this share of the closing speed.
+const BUMP_SHARE: float = 0.55
+const BUMP_MIN: float = 2.0
+## How much speed is left after being knocked into a wall.
+const WALL_BOUNCE: float = 0.5
+## A press this long before it is possible still counts.
+const ACTION_BUFFER: float = 0.12
+const SHOVE_COOLDOWN: float = 0.45
+const SHOVE_CONE_DOT: float = 0.3
+const STUN_TIME: float = 0.6
+const STUN_POP: float = 3.0
+const FALL_LIMIT: float = -8.0
+const TURN_SPEED: float = 14.0
+const GHOST_SPEED: float = 5.0
+const GHOST_HEIGHT: float = 3.0
+const GHOST_ACTION_COOLDOWN: float = 3.0
+const RIDE_ACCEL: float = 13.0
+const RIDE_BRAKE: float = 10.0
+const BOOST_TIME: float = 0.9
+const BOOST_COOLDOWN: float = 5.0
+const BOOST_SCALE: float = 1.5
+## A dodge works a moment longer than the dive itself.
+const DODGE_EXTRA: float = 0.10
+const PUPPET_SMOOTHING: float = 25.0
+const PUPPET_SNAP_DISTANCE: float = 4.0
+
+## Seat number: decides spawn point and colour.
+@export var player_index: int = 0
+@export var body_color: Color = Color.WHITE
+## Which of the four characters (see AlienRig.KINDS). Looks only: they all play the same.
+@export var character: int = 0
+## Set before the alien enters the scene tree.
+@export var controller: Controller = Controller.LOCAL
+
+## Which local input set drives this alien (only used by LOCAL controllers).
+var input_player: int = 0
+## The network peer this alien belongs to (0 when playing locally).
+var peer_id: int = 0
+var spawn_position: Vector3 = Vector3.ZERO
+
+# Knobs for minigames.
+var frozen: bool = false
+var speed_scale: float = 1.0
+## How hard hits land on this alien, how long they knock it over, and how long it then
+## cannot be hit again. Minigames set these: a gentle one uses less push and more safety.
+var hit_scale: float = 1.0
+var stun_scale: float = 1.0
+var safe_after_hit: float = 0.0
+var shove_scale: float = 1.0
+## Seconds between pressing shove and the hit. Above 0 it can be seen coming, and dodged.
+var windup: float = 0.0
+## A dive slips through shoves instead of being a headbutt.
+var dive_dodges: bool = false
+var jump_scale: float = 1.0
+var ghost_height: float = GHOST_HEIGHT
+## Speed the floor itself gives you (tilted ice): standing still means sliding along with it.
+var drift: Vector3 = Vector3.ZERO
+## Riding something: the stick says where to go, and the ride turns after it (see mount()).
+var riding: bool = false
+var ride_speed: float = 8.0
+var ride_turn: float = 3.6
+## How fast sideways sliding dies out; low is slippery.
+var ride_grip: float = 7.0
+var accel_scale: float = 1.0
+var friction_scale: float = 1.0
+var external_accel: Vector3 = Vector3.ZERO
+var respawn_on_fall: bool = true
+var lunge_ready_instantly: bool = false
+## Holding something over its head (only changes the pose).
+var carrying: bool = false
+
+## The visible character and all of its animation.
+var rig: AlienRig
+
+var _state: State = State.NORMAL
+var _facing: Vector3 = Vector3.BACK  # toward the camera, so the eyes show at the start
+var _lunge_left: float = 0.0
+var _lunge_cooldown: float = 0.0
+var _shove_cooldown: float = 0.0
+var _ghost_cooldown: float = 0.0
+var _stun_left: float = 0.0
+var _lunge_hit_done: bool = false
+var _fall_reported: bool = false
+var _actions: Dictionary[String, StringName] = {}
+var _shove_count: int = 0
+var _grab_count: int = 0
+var _jump_grace: float = 0.0
+var _jump_buffer: float = 0.0
+var _jump_rising: bool = false
+var _want_jump_end: bool = false
+var _shove_buffer: float = 0.0
+var _lunge_buffer: float = 0.0
+var _pause: float = 0.0
+var _safe_left: float = 0.0
+var _bump_quiet: float = 0.0
+var _windup_left: float = 0.0
+var _dodge_left: float = 0.0
+var _boost_left: float = 0.0
+var _boost_wait: float = 0.0
+var _puppet_flags: int = 0
+var _ride: Node3D
+var _ride_lean: Spring = Spring.new()
+var _ride_yaw: float = 0.0
+var _tag: Label3D
+
+# What the last drawn frame showed, to notice changes (works the same for network puppets).
+var _seen_state: State = State.NORMAL
+var _seen_grounded: bool = true
+var _seen_shoves: int = 0
+var _seen_at: Vector3 = Vector3.ZERO
+var _seen_fall: float = 0.0
+var _trail: GPUParticles3D
+var _look_clock: float = 0.0
+var _look_at: Alien
+
+var _move_input: Vector2 = Vector2.ZERO
+var _want_jump: bool = false
+var _want_shove: bool = false
+var _want_lunge: bool = false
+var _want_grab: bool = false
+
+var _puppet_target: Vector3 = Vector3.ZERO
+var _puppet_yaw: float = 0.0
+var _puppet_has_target: bool = false
+var _puppet_grounded: bool = true
+
+@onready var _visual: Node3D = $Visual
+var _ring: Node3D
+
+
+func _ready() -> void:
+	add_to_group("aliens")
+	for action: String in PlayerInput.ACTIONS:
+		_actions[action] = PlayerInput.action_name(input_player, action)
+	# The picture is moved by hand every drawn frame (see _process), so it is as smooth as
+	# the frame rate, while the physics keeps its fixed 60 steps a second.
+	_visual.top_level = true
+	_visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_visual.global_position = global_position
+	rig = AlienRig.new()
+	_visual.add_child(rig)
+	rig.set_kind(character)
+	rig.set_color(body_color)
+	set_trail(Color(1.0, 0.97, 0.92, 0.35))
+	_visual.rotation.y = facing_yaw()
+	_puppet_yaw = _visual.rotation.y
+
+
+func set_body_color(color: Color) -> void:
+	body_color = color
+	if rig != null:
+		rig.set_color(color)
+
+
+func set_character(index: int) -> void:
+	character = index
+	if rig != null:
+		rig.set_kind(index)
+
+
+## What the feet throw up when moving fast: dust, or ice chips.
+func set_trail(color: Color) -> void:
+	if _trail != null:
+		_trail.queue_free()
+	_trail = Fx.trail(color)
+	_visual.add_child(_trail)
+
+
+## Where the picture of this alien is right now (smoother than the physics position).
+func picture_position() -> Vector3:
+	return _visual.global_position
+
+
+## True when the person at this machine plays this alien.
+func is_mine() -> bool:
+	return controller == Controller.LOCAL or (controller == Controller.PUPPET and player_index == Net.local_seat())
+
+
+func is_stunned() -> bool:
+	return _state == State.STUNNED
+
+
+## A punch is on its way (works on a friend's screen too).
+func is_winding() -> bool:
+	return _windup_left > 0.0 or _puppet_flags & 1 == 1
+
+
+func is_dodging() -> bool:
+	return dive_dodges and (_state == State.LUNGING or _dodge_left > 0.0)
+
+
+func is_boosting() -> bool:
+	return _boost_left > 0.0 or _puppet_flags & 2 == 2
+
+
+## 0 (just used) to 1 (ready).
+func boost_ready() -> float:
+	return 1.0 - _boost_wait / BOOST_COOLDOWN
+
+
+func can_be_hit() -> bool:
+	return _state != State.GHOST and _safe_left <= 0.0 and not is_dodging()
+
+
+## Goes up by one with every shove, on every machine.
+func swing_count() -> int:
+	return _shove_count
+
+
+## Things a minigame hangs on the picture (gloves, a ride) go in here.
+func picture() -> Node3D:
+	return _visual
+
+
+func is_on_ground() -> bool:
+	return _puppet_grounded if controller == Controller.PUPPET else is_on_floor()
+
+
+## Sit on something. `height` is where the seat is; the ride faces the way we go.
+func mount(ride: Node3D, height: float) -> void:
+	riding = true
+	_ride = ride
+	_visual.add_child(ride)
+	rig.position.y = height
+
+
+## A free burst of speed (a boost strip), or our own turbo.
+func boost(seconds: float = BOOST_TIME) -> void:
+	_boost_left = maxf(_boost_left, seconds)
+
+
+## Thrown up into the air, still in control (bouncy pillow).
+func launch(speed: float) -> void:
+	velocity.y = speed
+	_jump_rising = false
+
+
+## A few words or symbols floating over the head. Empty text hides it.
+func set_tag(text: String, color: Color = Color.WHITE, height: float = 1.75) -> void:
+	if _tag == null:
+		_tag = Label3D.new()
+		_tag.font = load("res://assets/fonts/fredoka_bold.tres")
+		_tag.font_size = 72
+		_tag.outline_size = 22
+		_tag.pixel_size = 0.0062
+		_tag.outline_modulate = Color(0.12, 0.08, 0.22)
+		_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_tag.no_depth_test = true
+		_visual.add_child(_tag)
+	_tag.position.y = height
+	_tag.modulate = color
+	if _tag.text != text:
+		_tag.text = text
+
+
+## A soft ring under the feet of whoever plays at this screen, so you find yourself in a crowd of eight.
+## Only drawn here: nobody else sees it on theirs.
+func show_ring() -> void:
+	if _ring != null:
+		return
+	_ring = Node3D.new()
+	_visual.add_child(_ring)
+	for part: Array in [[0.50, 0.64, Color(0.12, 0.08, 0.22, 0.45)], [0.53, 0.61, Color(body_color.lightened(0.55), 0.85)]]:
+		var mesh := TorusMesh.new()
+		mesh.inner_radius = part[0] as float
+		mesh.outer_radius = part[1] as float
+		mesh.rings = 40
+		mesh.ring_segments = 4
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.albedo_color = part[2] as Color
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.material_override = paint
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.scale.y = 0.12
+		node.position.y = 0.05 if _ring.get_child_count() == 0 else 0.065
+		_ring.add_child(node)
+
+
+func is_ghost() -> bool:
+	return _state == State.GHOST
+
+
+func state_id() -> int:
+	return _state
+
+
+func facing() -> Vector3:
+	return _facing
+
+
+func facing_yaw() -> float:
+	return atan2(-_facing.x, -_facing.z)
+
+
+func set_facing(direction: Vector3) -> void:
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	if flat.length() > 0.001:
+		_facing = flat.normalized()
+
+
+## Network input for a REMOTE alien. Never trust the length: clients can send anything.
+func set_remote_move(move: Vector2) -> void:
+	_move_input = move.limit_length(1.0) if move.is_finite() else Vector2.ZERO
+
+
+func queue_action(action: String) -> void:
+	match action:
+		"jump":
+			_want_jump = true
+		"jump_end":
+			_want_jump_end = true
+		"shove":
+			_want_shove = true
+		"lunge":
+			_want_lunge = true
+		"grab":
+			_want_grab = true
+
+
+## A client applies what the host says about this alien (PUPPET only).
+func apply_snapshot(pos: Vector3, yaw: float, packed: int) -> void:
+	_puppet_target = pos
+	_puppet_yaw = yaw
+	if not _puppet_has_target or global_position.distance_to(pos) > PUPPET_SNAP_DISTANCE:
+		global_position = pos
+		reset_physics_interpolation()
+	_puppet_has_target = true
+	var was: State = _state
+	_state = (packed & 3) as State
+	if _state == State.STUNNED and was != State.STUNNED:
+		was_shoved.emit(self)  # so a friend's screen shakes too
+	_puppet_grounded = (packed >> 2) & 1 == 1
+	carrying = (packed >> 3) & 1 == 1
+	_puppet_flags = packed >> 12
+	var shoves: int = (packed >> 4) & 15
+	var grabs: int = (packed >> 8) & 15
+	if shoves != _shove_count:
+		_shove_count = shoves
+		rig.play_shove()
+	if grabs != _grab_count:
+		_grab_count = grabs
+		rig.play_grab()
+
+
+## Push every alien in a short cone in front of us, harder the faster we run at them.
+func shove() -> void:
+	if _state != State.NORMAL or _shove_cooldown > 0.0:
+		return
+	_shove_cooldown = SHOVE_COOLDOWN + windup
+	_shove_buffer = 0.0
+	if windup > 0.0:
+		_windup_left = windup  # the hit comes at the end of it
+	else:
+		_swing()
+
+
+func _swing() -> void:
+	_shove_count = (_shove_count + 1) & 15
+	rig.play_shove()
+	var hits: Array[Alien] = _nearby_aliens(SHOVE_RANGE, true)
+	for other: Alien in hits:
+		if other.is_dodging():
+			other.dodged.emit(other, self)
+			continue
+		if other.can_be_hit():
+			hit_landed.emit(self, other)
+		# Lands after everyone has moved, so two shoves at once hit both (no first-player advantage).
+		var way: Vector3 = (_flat_offset_to(other).normalized() + _facing).normalized()
+		other.receive_shove.call_deferred(way * shove_power(way))
+	if not hits.is_empty():
+		_pause = HIT_PAUSE
+		velocity -= _facing * SHOVE_RECOIL
+	swung.emit(self)
+
+
+## Speed given to whatever we shove in direction `way`.
+func shove_power(way: Vector3) -> float:
+	return (SHOVE_IMPULSE + clampf(velocity.dot(way), 0.0, MOVE_SPEED) * SHOVE_FROM_SPEED) * shove_scale
+
+
+func lunge() -> void:
+	if _state != State.NORMAL or _lunge_cooldown > 0.0:
+		return
+	_state = State.LUNGING
+	_lunge_left = LUNGE_TIME
+	_lunge_hit_done = false
+	_lunge_buffer = 0.0
+	_windup_left = 0.0  # diving cancels a punch: that is a feint
+	_dodge_left = LUNGE_TIME + DODGE_EXTRA
+	velocity.y = 2.0
+
+
+func receive_shove(impulse: Vector3) -> void:
+	if _state == State.GHOST or _safe_left > 0.0 or is_dodging():
+		return
+	_windup_left = 0.0
+	_boost_left = 0.0
+	_state = State.STUNNED
+	_stun_left = STUN_TIME * stun_scale
+	_safe_left = _stun_left + safe_after_hit if safe_after_hit > 0.0 else 0.0
+	_pause = HIT_PAUSE
+	velocity = Vector3(impulse.x * hit_scale, STUN_POP, impulse.z * hit_scale)
+	was_shoved.emit(self)
+
+
+## Knocked by another body, but still on our feet.
+func bump(push: Vector3) -> void:
+	if _state != State.GHOST and not frozen:
+		velocity += push
+
+
+## Become a floating ghost: nobody can touch you and you cannot touch anyone,
+## except through whatever the minigame lets a ghost do (ghost_action).
+func enter_ghost() -> void:
+	_state = State.GHOST
+	_fall_reported = true
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	collision_mask = 0
+	var at: Vector3 = global_position
+	global_position = Vector3(at.x, ghost_height, at.z)
+	reset_physics_interpolation()
+
+
+func _physics_process(delta: float) -> void:
+	if controller == Controller.PUPPET:
+		_process_puppet(delta)
+		return
+	if controller == Controller.LOCAL:
+		_read_local_input()
+	if frozen:
+		_move_input = Vector2.ZERO
+		_clear_action_flags()
+	_shove_buffer = ACTION_BUFFER if _want_shove else maxf(_shove_buffer - delta, 0.0)
+	_lunge_buffer = ACTION_BUFFER if _want_lunge else maxf(_lunge_buffer - delta, 0.0)
+	_bump_quiet = maxf(_bump_quiet - delta, 0.0)
+	_safe_left = maxf(_safe_left - delta, 0.0)
+	_dodge_left = maxf(_dodge_left - delta, 0.0)
+	_boost_left = maxf(_boost_left - delta, 0.0)
+	_boost_wait = maxf(_boost_wait - delta, 0.0)
+	if _pause > 0.0:
+		_pause -= delta
+		return
+	_shove_cooldown = maxf(_shove_cooldown - delta, 0.0)
+	_lunge_cooldown = maxf(_lunge_cooldown - delta, 0.0)
+	_ghost_cooldown = maxf(_ghost_cooldown - delta, 0.0)
+	if _state != State.GHOST and not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	match _state:
+		State.NORMAL:
+			if riding:
+				_process_riding(delta)
+			else:
+				_process_normal(delta)
+		State.LUNGING:
+			_process_lunging(delta)
+		State.STUNNED:
+			_process_stunned(delta)
+		State.GHOST:
+			_process_ghost(delta)
+	_move_and_bump()
+	_clear_action_flags()
+	if global_position.y < FALL_LIMIT and _state != State.GHOST:
+		_handle_fall()
+
+
+## Move, hand momentum to anyone we run into, and bounce off walls when knocked over.
+func _move_and_bump() -> void:
+	var before: Vector3 = velocity
+	move_and_slide()
+	for index: int in get_slide_collision_count():
+		var contact: KinematicCollision3D = get_slide_collision(index)
+		var normal: Vector3 = contact.get_normal()
+		if absf(normal.y) > 0.6:
+			continue
+		normal = Vector3(normal.x, 0.0, normal.z).normalized()
+		var other := contact.get_collider() as Alien
+		if other != null:
+			var closing: float = (other.velocity - before).dot(normal)
+			if closing > BUMP_MIN:
+				other.bump(-normal * closing * BUMP_SHARE)
+				var after: Vector3 = before + normal * closing * BUMP_SHARE
+				velocity = Vector3(after.x, velocity.y, after.z)
+				if _bump_quiet <= 0.0:
+					_bump_quiet = 0.25
+					Sfx.play("bump", -7.0)
+		elif _state == State.STUNNED and before.dot(normal) < -2.0:
+			var back: Vector3 = before.bounce(normal) * WALL_BOUNCE
+			velocity = Vector3(back.x, velocity.y, back.z)
+			Sfx.play("bump", -3.0)
+
+
+func _clear_action_flags() -> void:
+	_want_jump_end = false
+	_want_jump = false
+	_want_shove = false
+	_want_lunge = false
+	_want_grab = false
+
+
+func _read_local_input() -> void:
+	_move_input = Input.get_vector(
+			_actions["left"], _actions["right"], _actions["up"], _actions["down"])
+	# OR with anything already queued (tests and scripted actions use queue_action).
+	_want_jump = _want_jump or Input.is_action_just_pressed(_actions["jump"])
+	_want_jump_end = _want_jump_end or Input.is_action_just_released(_actions["jump"])
+	_want_shove = _want_shove or Input.is_action_just_pressed(_actions["shove"])
+	_want_lunge = _want_lunge or Input.is_action_just_pressed(_actions["lunge"])
+	_want_grab = _want_grab or Input.is_action_just_pressed(_actions["grab"])
+
+
+func _process_puppet(delta: float) -> void:
+	if not _puppet_has_target:
+		return
+	global_position = global_position.lerp(_puppet_target, clampf(PUPPET_SMOOTHING * delta, 0.0, 1.0))
+
+
+func _process_normal(delta: float) -> void:
+	if _windup_left > 0.0:
+		_windup_left -= delta
+		if _windup_left <= 0.0:
+			_swing()
+	var horizontal := Vector2(velocity.x, velocity.z)
+	var flow := Vector2(drift.x, drift.z)
+	var pace: float = MOVE_SPEED * speed_scale * (0.35 if _windup_left > 0.0 else 1.0)
+	if _move_input.length() > 0.0:
+		horizontal = horizontal.move_toward(
+				_move_input * pace + flow, ACCEL * accel_scale * delta)
+		set_facing(Vector3(_move_input.x, 0.0, _move_input.y))
+	else:
+		horizontal = horizontal.move_toward(flow, FRICTION * friction_scale * delta)
+	velocity.x = horizontal.x
+	velocity.z = horizontal.y
+	velocity += external_accel * delta
+	_try_jump(delta)
+	if _want_grab:
+		_grab_count = (_grab_count + 1) & 15
+		rig.play_grab()
+		grab_pressed.emit(self)
+	if _shove_buffer > 0.0 and _windup_left <= 0.0:
+		shove()
+	if _lunge_buffer > 0.0:
+		lunge()
+
+
+func _try_jump(delta: float) -> void:
+	_jump_grace = JUMP_GRACE if is_on_floor() else maxf(_jump_grace - delta, 0.0)
+	_jump_buffer = JUMP_BUFFER if _want_jump else maxf(_jump_buffer - delta, 0.0)
+	if _jump_buffer > 0.0 and _jump_grace > 0.0:
+		velocity.y = JUMP_SPEED * jump_scale
+		_jump_buffer = 0.0
+		_jump_grace = 0.0
+		_jump_rising = true
+	elif _want_jump_end and _jump_rising and velocity.y > 0.0:
+		velocity.y *= 0.5  # let go early for a small hop
+	if velocity.y <= 0.0 or _want_jump_end:
+		_jump_rising = false
+
+
+## Speed lives along the nose; sideways speed is a slide that the grip eats up.
+func _process_riding(delta: float) -> void:
+	var throttle: float = _move_input.length()
+	var turn_left: float = 0.0
+	if throttle > 0.2:
+		turn_left = _facing.signed_angle_to(Vector3(_move_input.x, 0.0, _move_input.y).normalized(), Vector3.UP)
+		_facing = _facing.rotated(Vector3.UP, clampf(turn_left, -ride_turn * delta, ride_turn * delta)).normalized()
+		if absf(turn_left) > 2.0:
+			throttle *= 0.35  # looking back: brake into the turn
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var along: float = flat.dot(_facing)
+	var aside: Vector3 = (flat - _facing * along) * exp(-ride_grip * delta)
+	var top: float = ride_speed * speed_scale * throttle * (BOOST_SCALE if _boost_left > 0.0 else 1.0)
+	along = move_toward(along, top, (RIDE_ACCEL * (2.5 if _boost_left > 0.0 else 1.0) if top > along else RIDE_BRAKE) * delta)
+	velocity.x = _facing.x * along + aside.x
+	velocity.z = _facing.z * along + aside.z
+	_try_jump(delta)
+	if _shove_buffer > 0.0:
+		shove()
+	if _lunge_buffer > 0.0 and _boost_wait <= 0.0:
+		_lunge_buffer = 0.0
+		_boost_wait = BOOST_COOLDOWN
+		boost()
+
+
+func _process_lunging(delta: float) -> void:
+	velocity.x = _facing.x * LUNGE_SPEED
+	velocity.z = _facing.z * LUNGE_SPEED
+	if not _lunge_hit_done and not dive_dodges:
+		for other: Alien in _nearby_aliens(LUNGE_HIT_RANGE, false):
+			var way: Vector3 = (_flat_offset_to(other).normalized() + _facing).normalized()
+			other.receive_shove.call_deferred(way * LUNGE_IMPULSE)
+			_pause = HIT_PAUSE
+			_lunge_hit_done = true
+			_lunge_left = 0.0  # a headbutt stops the one who dives, too
+	_lunge_left -= delta
+	if _lunge_left <= 0.0:
+		_state = State.NORMAL
+		# Leave the dive at running speed, or on ice you would slide straight off the edge.
+		var after: Vector2 = Vector2(velocity.x, velocity.z).limit_length(MOVE_SPEED * 0.6)
+		velocity.x = after.x
+		velocity.z = after.y
+		_lunge_cooldown = 0.0 if lunge_ready_instantly else LUNGE_COOLDOWN
+
+
+func _process_stunned(delta: float) -> void:
+	if is_on_floor():
+		var horizontal := Vector2(velocity.x, velocity.z)
+		horizontal = horizontal.move_toward(Vector2.ZERO, SLIDE_FRICTION * friction_scale * delta)
+		velocity.x = horizontal.x
+		velocity.z = horizontal.y
+	velocity += external_accel * delta
+	_stun_left -= delta
+	if _stun_left <= 0.0:
+		_state = State.NORMAL
+
+
+func _process_ghost(_delta: float) -> void:
+	velocity = Vector3(_move_input.x, 0.0, _move_input.y) * GHOST_SPEED
+	global_position.y = ghost_height
+	if _move_input.length() > 0.0:
+		set_facing(Vector3(_move_input.x, 0.0, _move_input.y))
+	if _want_shove and _ghost_cooldown <= 0.0:
+		_ghost_cooldown = GHOST_ACTION_COOLDOWN
+		ghost_action.emit(self)
+
+
+func _handle_fall() -> void:
+	if respawn_on_fall:
+		_respawn()
+	elif not _fall_reported:
+		_fall_reported = true
+		fell_off.emit(self)
+
+
+func _nearby_aliens(range_limit: float, need_in_front: bool) -> Array[Alien]:
+	var found: Array[Alien] = []
+	for node: Node in get_tree().get_nodes_in_group("aliens"):
+		var other := node as Alien
+		if other == null or other == self or other.is_ghost():
+			continue
+		if absf(other.global_position.y - global_position.y) > SHOVE_HEIGHT:
+			continue  # on another floor
+		var offset: Vector3 = _flat_offset_to(other)
+		if offset.length() > range_limit:
+			continue
+		if need_in_front and offset.normalized().dot(_facing) < SHOVE_CONE_DOT:
+			continue
+		found.append(other)
+	return found
+
+
+func _flat_offset_to(other: Alien) -> Vector3:
+	var offset: Vector3 = other.global_position - global_position
+	offset.y = 0.0
+	return offset
+
+
+func _respawn() -> void:
+	global_position = spawn_position
+	reset_physics_interpolation()
+	velocity = Vector3.ZERO
+	_state = State.NORMAL
+	rig.snap()
+
+
+## Every drawn frame: put the picture where the body is between two physics steps, and act.
+func _process(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var puppet: bool = controller == Controller.PUPPET
+	var goal_yaw: float = _puppet_yaw if puppet else facing_yaw()
+	_visual.global_position = get_global_transform_interpolated().origin
+	if riding and _state == State.STUNNED:
+		_visual.rotation.y += 13.0 * delta  # spun round by the hit
+	else:
+		_visual.rotation.y = lerp_angle(_visual.rotation.y, goal_yaw, 1.0 - exp(-TURN_SPEED * delta))
+	if _ride != null:
+		_animate_ride(delta)
+	if _ring != null:
+		_ring.visible = _state != State.GHOST and _ride == null
+		_ring.scale = Vector3.ONE * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.005))
+	var grounded: bool = _puppet_grounded if puppet else is_on_floor()
+	_animate(delta, grounded or _state == State.GHOST)
+	_react(delta, grounded)
+
+
+## Sounds, dust, chunks and rumble. Driven only by what is seen to change, so a friend's
+## machine reacts exactly like the host's.
+func _react(delta: float, grounded: bool) -> void:
+	var at: Vector3 = _visual.global_position
+	var moved: Vector3 = at - _seen_at
+	var speed: float = Vector2(moved.x, moved.z).length() / delta if moved.length() < 2.0 else 0.0
+	var place: Node = get_parent()
+	if _state != _seen_state:
+		match _state:
+			State.STUNNED:
+				var way: Vector3 = Vector3(velocity.x, 0.0, velocity.z).normalized()
+				Sfx.play("hit", 0.0 if is_mine() else -4.0)
+				Fx.burst(place, at + Vector3(0.0, 0.7, 0.0), body_color.lightened(0.25), 14, 6.0, way)
+				Fx.ring(place, at + Vector3(0.0, 0.5, 0.0), Color(1.0, 0.98, 0.9, 0.8), 1.2, 0.22)
+				rumble(0.5, 0.8, 0.18)
+			State.LUNGING:
+				Sfx.play("dive", -6.0)
+				Fx.dust(place, at)
+			State.GHOST:
+				Sfx.play("pop")
+				Fx.burst(place, at, body_color, 26, 8.0)
+				Fx.popup(place, at + Vector3(0.0, 1.2, 0.0), "OUT!", body_color.lightened(0.2))
+				rumble(0.7, 1.0, 0.35)
+				knocked_out.emit(self)
+	if _shove_count != _seen_shoves:
+		Sfx.play("whoosh", -9.0 if is_mine() else -14.0)
+		rumble(0.35, 0.0, 0.07)
+	if grounded and not _seen_grounded and _seen_fall < -4.0:
+		Fx.dust(place, at, Color(1.0, 0.97, 0.92, 0.4), 6)
+		Sfx.play("land", -9.0)
+	elif not grounded and _seen_grounded and _state == State.NORMAL and moved.y > 0.01 and not frozen:
+		Sfx.play("jump", -10.0 if is_mine() else -16.0)
+	_seen_fall = minf(moved.y / delta, _seen_fall) if not grounded else 0.0
+	_trail.emitting = grounded and speed > 3.2 and _state != State.GHOST
+	_seen_state = _state
+	_seen_shoves = _shove_count
+	_seen_grounded = grounded
+	_seen_at = at
+
+
+## Shake the controller of whoever plays this alien at this machine.
+func rumble(weak: float, strong: float, seconds: float) -> void:
+	if is_mine() and Options.rumble > 0.0:
+		for device: int in PlayerInput.devices_of(input_player):
+			Input.start_joy_vibration(device, weak * Options.rumble, strong * Options.rumble, seconds)
+
+
+## Everything the picture needs, packed into one small number for the network:
+## state, on the floor, carrying, and counters that tick up on every shove and grab.
+func pack_state() -> int:
+	return _state | (int(is_on_floor()) << 2) | (int(carrying) << 3) | (_shove_count << 4) | (_grab_count << 8) \
+			| (int(_windup_left > 0.0) << 12) | (int(_boost_left > 0.0) << 13)
+
+
+func _animate(delta: float, grounded: bool) -> void:
+	_look_clock -= delta
+	if _look_clock <= 0.0:
+		_look_clock = 0.25
+		_look_at = _nearest_other()
+	rig.has_look_target = is_instance_valid(_look_at)
+	if rig.has_look_target:
+		rig.look_target = _look_at.global_position
+	if riding:
+		# Sitting: no running legs, just the bumps of the road.
+		rig.has_look_target = false
+		rig.tick(delta, Vector3(0.0, _visual.global_position.y, 0.0), _visual.rotation.y, _state, true, false)
+		return
+	rig.tick(delta, _visual.global_position, _visual.rotation.y, _state, grounded, carrying)
+
+
+## Lean into turns, nose up when boosting, and a little engine shiver.
+func _animate_ride(delta: float) -> void:
+	var turned: float = angle_difference(_ride_yaw, _visual.rotation.y) / delta
+	_ride_yaw = _visual.rotation.y
+	_ride_lean.wobble(clampf(turned * 0.07, -0.3, 0.3), 2.4, 0.35, delta)
+	var nose: float = 0.16 if is_boosting() else 0.0
+	_ride.rotation = Vector3(lerpf(_ride.rotation.x, nose, 1.0 - exp(-10.0 * delta)), _ride.rotation.y, _ride_lean.x)
+	rig.rotation.z = -_ride_lean.x * 0.8
+
+
+func _nearest_other() -> Alien:
+	var best: Alien = null
+	var best_distance: float = 7.0
+	for node: Node in get_tree().get_nodes_in_group("aliens"):
+		var other := node as Alien
+		if other == null or other == self:
+			continue
+		var distance: float = global_position.distance_to(other.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = other
+	return best

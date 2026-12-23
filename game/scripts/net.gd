@@ -1,0 +1,370 @@
+extends Node
+## Autoload "Net": who is connected, and the host/join plumbing.
+## The host owns the truth. Clients get the player list from the host and never decide it.
+
+signal players_changed
+signal join_failed
+
+enum Mode { LOCAL, HOST, CLIENT }
+
+const DEFAULT_PORT: int = 24565
+const MAX_PLAYERS: int = PlayerInput.MAX_PLAYERS
+## Wrong passwords one address may send before the host stops listening to it.
+const MAX_WRONG: int = 8
+const FINGERPRINT_SIZE: int = 32
+const MENU_PATH: String = "res://scenes/menu.tscn"
+
+var mode: Mode = Mode.LOCAL
+## Host: what friends must type to get in ("" = anyone who has the address). Client: what we typed.
+var password: String = ""
+var _questions: Dictionary = {}  # peer id -> the random bytes we asked it to mix with the password
+var _wrong: Dictionary = {}  # address -> wrong passwords so far
+var port: int = DEFAULT_PORT
+## The host only lets new players in while this is true (the lobby sets it).
+var joinable: bool = false
+## Message for the menu to show after something went wrong.
+var last_message: String = ""
+## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
+var players: Dictionary = {}
+
+
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	var gate := multiplayer as SceneMultiplayer
+	gate.auth_callback = _on_auth_message
+	gate.auth_timeout = 5.0
+	gate.peer_authenticating.connect(_on_peer_authenticating)
+	gate.peer_authentication_failed.connect(_on_auth_failed)
+
+
+# ---- The door: nobody is in the game before they proved they know the password. ----------
+# The host sends random bytes, the friend answers with a fingerprint of those bytes plus the
+# password. The password itself never goes over the network.
+
+func _on_peer_authenticating(id: int) -> void:
+	if mode != Mode.HOST:
+		return
+	var question: PackedByteArray = Crypto.new().generate_random_bytes(16)
+	_questions[id] = question
+	(multiplayer as SceneMultiplayer).send_auth(id, PackedByteArray([1]) + question)
+
+
+func _on_auth_message(id: int, data: PackedByteArray) -> void:
+	if data.is_empty():
+		return
+	var gate := multiplayer as SceneMultiplayer
+	if mode == Mode.CLIENT:
+		if data[0] == 1:
+			gate.send_auth(id, _fingerprint(data.slice(1), password) + version().to_utf8_buffer())
+			gate.complete_auth(id)
+		else:
+			_refused.call_deferred(data.slice(1).get_string_from_utf8())
+		return
+	if mode != Mode.HOST or not _questions.has(id):
+		return
+	var question: PackedByteArray = _questions[id]
+	_questions.erase(id)
+	var address: String = _address_of(id)
+	var reason: String = ""
+	if (_wrong.get(address, 0) as int) >= MAX_WRONG:
+		reason = "Too many wrong passwords. Ask the host to open the lobby again."
+	elif data.slice(FINGERPRINT_SIZE).get_string_from_utf8() != version():
+		reason = "Different versions of the game: the host has %s. Ask the host for the newest one." % version()
+	elif data.slice(0, FINGERPRINT_SIZE) != _fingerprint(question, password):
+		_wrong[address] = (_wrong.get(address, 0) as int) + 1
+		reason = "Wrong password. Ask the host for the one on their screen."
+	elif _free_seat() < 0:
+		reason = "That lobby is full (%d players)." % MAX_PLAYERS
+	elif not joinable:
+		reason = "They are in the middle of a minigame. Try again when they are back in the lobby."
+	if reason.is_empty():
+		gate.complete_auth(id)
+		return
+	gate.send_auth(id, PackedByteArray([2]) + reason.to_utf8_buffer())
+	# Give the message a moment to arrive before closing the door.
+	await get_tree().create_timer(1.0).timeout
+	if mode == Mode.HOST and gate.get_authenticating_peers().has(id):
+		gate.disconnect_peer(id)
+
+
+## Goes up with every build we hand out (project setting application/config/version).
+static func version() -> String:
+	return ProjectSettings.get_setting("application/config/version", "?")
+
+
+static func _fingerprint(question: PackedByteArray, secret: String) -> PackedByteArray:
+	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, question, ("party:" + clean_password(secret)).to_utf8_buffer())
+
+
+## Capitals and spaces do not matter, so a password can be read out loud.
+static func clean_password(text: String) -> String:
+	return text.strip_edges().to_upper().replace(" ", "")
+
+
+func _address_of(id: int) -> String:
+	var peer: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
+	return peer.get_remote_address() if peer != null else ""
+
+
+func _refused(reason: String) -> void:
+	if mode != Mode.CLIENT:
+		return
+	leave()
+	last_message = reason
+	join_failed.emit()
+
+
+func _on_auth_failed(id: int) -> void:
+	_questions.erase(id)
+	if mode == Mode.CLIENT:
+		_refused("The host did not let us in. Check the password.")
+
+
+## Host: put a player out of the lobby.
+func remove_player(seat: int) -> void:
+	if mode != Mode.HOST:
+		return
+	for id: int in players:
+		if id != 1 and (players[id] as Array)[0] == seat:
+			_rpc_removed.rpc_id(id)
+			await get_tree().create_timer(0.3).timeout
+			if mode == Mode.HOST and players.has(id):
+				multiplayer.multiplayer_peer.disconnect_peer(id)
+			return
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_removed() -> void:
+	_back_to_menu.call_deferred("The host removed you from the lobby.")
+
+
+func _back_to_menu(message: String) -> void:
+	leave()
+	last_message = message
+	get_tree().change_scene_to_file(MENU_PATH)
+
+
+## Finds address and password in whatever was pasted (see invite_text).
+static func read_invite(text: String) -> PackedStringArray:
+	var number := RegEx.create_from_string("\\b(\\d{1,3}(?:\\.\\d{1,3}){3})\\b").search(text)
+	var secret := RegEx.create_from_string("(?i)password:?\\s*(\\S+)").search(text)
+	return PackedStringArray([number.get_string(1) if number != null else "", secret.get_string(1) if secret != null else ""])
+
+
+func invite_text() -> String:
+	var addresses: PackedStringArray = share_addresses()
+	var text: String = "Join my Project Party lobby!  Address: %s" % (addresses[0] if not addresses.is_empty() else "?")
+	return text + ("" if password.is_empty() else "  Password: %s" % password)
+
+
+## Friends far away use the Tailscale one; the others only work on the same network (Wi-Fi).
+static func is_far_address(address: String) -> bool:
+	return address.begins_with("100.")
+
+
+## Easy to say, easy to type.
+static func random_password() -> String:
+	var words: PackedStringArray = ["DUCK", "SOCK", "LAVA", "MOON", "TOAST", "ROBOT", "JELLY", "PICKLE", "WAFFLE", "BUTTON", "NOODLE", "ROCKET"]
+	return "%s%d" % [words[randi() % words.size()], randi_range(100, 999)]
+
+
+func host_game() -> Error:
+	leave()
+	_wrong.clear()
+	var peer := ENetMultiplayerPeer.new()
+	var error: Error = peer.create_server(port, MAX_PLAYERS + 1)  # room to tell a ninth why not
+	if error != OK:
+		return error
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.HOST
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0]]}
+	return OK
+
+
+func join_game(address: String) -> Error:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	var error: Error = peer.create_client(address.strip_edges(), port)
+	if error != OK:
+		return error
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.CLIENT
+	return OK
+
+
+func leave() -> void:
+	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	if peer != null:
+		peer.close()
+	multiplayer.multiplayer_peer = null
+	mode = Mode.LOCAL
+	joinable = false
+	players.clear()
+	_questions.clear()
+
+
+func is_online_ready() -> bool:
+	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	return peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+## This machine's seat number (0 when playing locally).
+func local_seat() -> int:
+	if mode == Mode.LOCAL:
+		return 0
+	var entry: Variant = players.get(multiplayer.get_unique_id())
+	if entry == null:
+		return 0
+	return (entry as Array)[0] as int
+
+
+func request_cycle_color() -> void:
+	match mode:
+		Mode.HOST:
+			_cycle_color_for(1)
+		Mode.CLIENT:
+			_rpc_cycle_color.rpc_id(1)
+
+
+func request_cycle_character() -> void:
+	match mode:
+		Mode.HOST:
+			_cycle_character_for(1)
+		Mode.CLIENT:
+			_rpc_cycle_character.rpc_id(1)
+
+
+## The host loads a scene on every machine; clients wait to be told.
+func change_scene_everywhere(path: String) -> void:
+	if mode == Mode.CLIENT:
+		return
+	if mode == Mode.HOST:
+		_rpc_load_scene.rpc(path)
+	get_tree().change_scene_to_file(path)
+
+
+## Addresses a friend can type to join: Tailscale first, then home-network ones.
+func share_addresses() -> PackedStringArray:
+	var tailscale := PackedStringArray()
+	var lan := PackedStringArray()
+	for address: String in IP.get_local_addresses():
+		var parts: PackedStringArray = address.split(".")
+		if parts.size() != 4:
+			continue
+		var second: int = int(parts[1])
+		if parts[0] == "100" and second >= 64 and second <= 127:
+			tailscale.append(address)
+		elif parts[0] == "192" and parts[1] == "168" or parts[0] == "10":
+			lan.append(address)
+	tailscale.append_array(lan)
+	return tailscale
+
+
+func _free_seat() -> int:
+	var used: Array[int] = []
+	for id: int in players:
+		used.append((players[id] as Array)[0] as int)
+	for seat: int in MAX_PLAYERS:
+		if not used.has(seat):
+			return seat
+	return -1
+
+
+func _free_color() -> int:
+	var used: Array[int] = []
+	for id: int in players:
+		used.append((players[id] as Array)[1] as int)
+	for index: int in Session.PALETTE.size():
+		if not used.has(index):
+			return index
+	return 0
+
+
+func _cycle_color_for(id: int) -> void:
+	if not players.has(id):
+		return
+	var taken: Array[int] = []
+	for other: int in players:
+		if other != id:
+			taken.append((players[other] as Array)[1] as int)
+	var entry: Array = players[id]
+	var next: int = entry[1]
+	for step: int in Session.PALETTE.size():
+		next = (next + 1) % Session.PALETTE.size()
+		if not taken.has(next):
+			break
+	players[id] = [entry[0], next, entry[2]]
+	_broadcast_players()
+
+
+func _cycle_character_for(id: int) -> void:
+	if not players.has(id):
+		return
+	var entry: Array = players[id]
+	players[id] = [entry[0], entry[1], ((entry[2] as int) + 1) % AlienRig.KINDS.size()]
+	_broadcast_players()
+
+
+## Host: tell everyone the current point totals (they travel with the player list).
+func share_points() -> void:
+	if mode == Mode.HOST:
+		_broadcast_players()
+
+
+func _broadcast_players() -> void:
+	_rpc_sync_players.rpc(players, Session.points)
+	players_changed.emit()
+
+
+func _on_peer_connected(id: int) -> void:
+	if mode != Mode.HOST:
+		return
+	var seat: int = _free_seat()
+	if not joinable or seat < 0:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
+	players[id] = [seat, _free_color(), seat % AlienRig.KINDS.size()]
+	_broadcast_players()
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if mode == Mode.HOST and players.has(id):
+		players.erase(id)
+		_broadcast_players()
+
+
+func _on_connection_failed() -> void:
+	leave()
+	last_message = "Could not connect. Check the address and that the host is running."
+	join_failed.emit()
+
+
+func _on_server_disconnected() -> void:
+	_back_to_menu("The host left the game.")
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_sync_players(roster: Dictionary, points: Array) -> void:
+	players = roster
+	Session.points.assign(points)
+	players_changed.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_cycle_color() -> void:
+	if mode == Mode.HOST:
+		_cycle_color_for(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_cycle_character() -> void:
+	if mode == Mode.HOST:
+		_cycle_character_for(multiplayer.get_remote_sender_id())
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_load_scene(path: String) -> void:
+	get_tree().change_scene_to_file(path)

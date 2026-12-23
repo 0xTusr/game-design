@@ -1,0 +1,53 @@
+# Knowledge graph
+
+What we have learned about building this game, as small linked notes. Written by `python tools/knowledge.py`; do not edit by hand.
+
+**How to use it:** find your job in the table, read that note, follow its `[[links]]`. After learning something new, change the note (or add one with the same header), link it from a related note, and run the script.
+
+| When you are... | Read | Tags | Updated |
+| --- | --- | --- | --- |
+| Deciding how a scene should look: composition, colour, scale, readability | [Environment art for small fixed-camera toy arenas](environment-art.md) | environment, composition, readability, lighting, colour, set-dressing, scale | 2026-12-22 |
+| Making a move, hit or win feel better: shake, squash, timing, sound | [Game feel and juice for a tiny-alien party brawler](game-feel.md) | game-feel, juice, controls, camera, audio, accessibility, godot | 2026-12-22 |
+| Writing GDScript, physics or tests, or hunting an engine bug | [Godot 4.7 engineering rules for this game](godot-engineering.md) | godot, gdscript, physics, patterns, testing, performance | 2026-12-22 |
+| Changing light, shaders, fog, glow or graphics settings | [A high-end toy-room look in Godot 4.7, built from code](godot-rendering.md) | godot, rendering, lighting, shaders, post-processing, performance | 2026-12-22 |
+| Making or changing an arena, a room, a prop or a board world | [How to build a new map, step by step](map-building.md) | maps, props, workflow, recipe, performance | 2026-12-22 |
+| Touching online play: snapshots, prediction, latency | [Netcode for 2 to 8 friends over a VPN, host authoritative](netcode.md) | netcode, enet, rpc, interpolation, prediction | 2026-12-22 |
+| Designing or balancing a minigame, or planning a playtest | [Party minigame design, lessons and checklist](party-design.md) | party, minigames, onboarding, pacing, comeback, elimination, playtesting | 2026-12-22 |
+| Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-22 |
+| Designing or animating a character | [Research: characters, animation and the cartoon look](../research/characters-animation-rendering.md) | characters, animation, style | 2026-12-22 |
+| Choosing fonts, sounds or free asset packs | [Research: first quality pass and free asset packs](../research/quality-and-assets.md) | assets, licences, rendering | 2026-12-22 |
+
+```mermaid
+graph LR
+  environment-art
+  game-feel
+  godot-engineering
+  godot-rendering
+  map-building
+  netcode
+  party-design
+  toy-sculpting
+  characters-research
+  quality-research
+  characters-research --- game-feel
+  characters-research --- godot-rendering
+  characters-research --- toy-sculpting
+  environment-art --- game-feel
+  environment-art --- godot-engineering
+  environment-art --- godot-rendering
+  environment-art --- map-building
+  environment-art --- party-design
+  environment-art --- toy-sculpting
+  game-feel --- godot-engineering
+  game-feel --- netcode
+  game-feel --- party-design
+  game-feel --- quality-research
+  godot-engineering --- godot-rendering
+  godot-engineering --- map-building
+  godot-engineering --- netcode
+  godot-engineering --- party-design
+  godot-rendering --- map-building
+  godot-rendering --- netcode
+  godot-rendering --- quality-research
+  map-building --- toy-sculpting
+```

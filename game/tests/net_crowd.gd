@@ -1,0 +1,128 @@
+extends Node
+## A full lobby: one host and seven clients play every minigame for a moment, and a ninth is turned away.
+## tests/run_net_crowd.sh starts them all. Every copy prints PASS/FAIL lines.
+
+const TEST_PORT: int = 24997
+const PLAYERS: int = PlayerInput.MAX_PLAYERS
+
+var _failures: int = 0
+var _role: String = "host"
+var _game: Minigame
+var _done: bool = false
+var _played: int = 0
+var _worst_text: String = ""
+var _off: int = 0
+
+
+func _ready() -> void:
+	Options.use_file = false
+	Options.skipped = []
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--role="):
+			_role = arg.substr(7)
+	_run.call_deferred()
+
+
+func _check(condition: bool, label: String) -> void:
+	print("[%s] %s  %s" % [_role, "PASS" if condition else "FAIL", label])
+	if not condition:
+		_failures += 1
+
+
+func _wait_until(condition: Callable, timeout: float) -> bool:
+	var waited: float = 0.0
+	while waited < timeout and not condition.call():
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	return condition.call()
+
+
+func _run() -> void:
+	Net.port = TEST_PORT
+	Net.password = "FULL8"
+	if _role == "host":
+		await _run_host()
+	elif _role == "ninth":
+		Net.join_game("127.0.0.1")
+		_check(await _wait_until(func() -> bool: return Net.last_message.contains("full"), 10.0), "a ninth player is told the lobby is full (%s)" % Net.last_message)
+	else:
+		Net.join_game("127.0.0.1")
+		_check(await _wait_until(func() -> bool: return Net.players.size() == PLAYERS, 25.0), "sees all %d players" % PLAYERS)
+		await _wait_until(func() -> bool: return _done, 80.0)
+		_check(_played == Lobby.GAME_PATHS.size() and _off == 0, "all %d minigames look the same as at the host's (%d off%s)" % [_played, _off, _worst_text])
+	print("[%s] RESULT: %s" % [_role, "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures])
+	Net.leave()
+	get_tree().quit(_failures)
+
+
+func _run_host() -> void:
+	_check(Net.host_game() == OK, "host starts listening")
+	Net.joinable = true
+	_check(await _wait_until(func() -> bool: return Net.players.size() == PLAYERS, 25.0), "%d players joined" % Net.players.size())
+	var seats: Array[int] = []
+	var colors: Array[int] = []
+	for entry: Array in Net.players.values():
+		if not seats.has(entry[0] as int):
+			seats.append(entry[0] as int)
+		if not colors.has(entry[1] as int):
+			colors.append(entry[1] as int)
+	_check(seats.size() == PLAYERS and colors.size() == PLAYERS, "everybody has an own seat and an own colour")
+	await get_tree().create_timer(2.5).timeout  # the ninth knocks now
+	_check(Net.players.size() == PLAYERS, "still %d after the ninth" % PLAYERS)
+	var host: ENetConnection = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
+	var most: float = 0.0
+	var most_in: String = ""
+	for path: String in Lobby.GAME_PATHS:
+		_rpc_open.rpc(path)
+		_open(path)
+		await get_tree().create_timer(0.7).timeout
+		_game.skip_intro()
+		host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+		var began: int = Time.get_ticks_msec()
+		await get_tree().create_timer(1.3).timeout
+		var sent: float = host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA) * 8.0 / float(Time.get_ticks_msec() - began) / 1000.0
+		if sent > most:
+			most = sent
+			most_in = _game.title()
+		var places := PackedVector3Array()
+		for seat: int in PLAYERS:
+			places.append(_game.alien_of(seat).global_position)
+		_rpc_compare.rpc(places)
+		await get_tree().create_timer(0.2).timeout
+	print("[host] most data out: %.2f Mbit/s in %s, for %d friends" % [most, most_in, PLAYERS - 1])
+	_check(most < 6.0, "a normal home connection can host eight")
+	_rpc_done.rpc()
+	await get_tree().create_timer(1.0).timeout
+
+
+func _open(path: String) -> void:
+	if _game != null:
+		_game.get_parent().remove_child(_game)
+		_game.queue_free()
+	_game = (load(path) as PackedScene).instantiate() as Minigame
+	_game.name = "Game"
+	_game.auto_leave = false
+	get_tree().root.add_child(_game)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_open(path: String) -> void:
+	_open(path)
+	_game.net_world.set_test_move(Vector2.from_angle(TAU * float(Net.local_seat()) / float(PLAYERS)) * 0.25)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_compare(places: PackedVector3Array) -> void:
+	var worst: float = 0.0
+	for seat: int in PLAYERS:
+		var alien: Alien = _game.alien_of(seat)
+		worst = maxf(worst, 99.0 if alien == null else alien.global_position.distance_to(places[seat]))
+	_played += 1
+	if worst > 1.5 or _game.crowd != PLAYERS or _game.phase != Minigame.Phase.PLAYING:
+		_off += 1
+		_worst_text += ", %s %.2f m" % [_game.title(), worst]
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_done() -> void:
+	_done = true

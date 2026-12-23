@@ -1,0 +1,122 @@
+class_name Options
+extends RefCounted
+## The player's own settings, remembered between sessions on this PC.
+
+const FILE: String = "user://settings.cfg"
+const LEVELS: Array[float] = [0.0, 0.35, 0.7, 1.0]
+const CPU_NAMES: PackedStringArray = ["Easy", "Normal", "Hard"]
+const LEVEL_NAMES: PackedStringArray = ["Off", "Low", "Medium", "Full"]
+
+static var volume: float = 0.7
+static var shake: float = 1.0
+static var rumble: float = 0.7
+## Which symbols to show for a controller: PS5 shapes or Xbox letters.
+static var ps5_buttons: bool = true
+static var fullscreen: bool = false
+## Last used online: the lobby password you host with, and the friend you joined.
+static var host_password: String = ""
+static var friend_address: String = ""
+
+## How good the computer players are: 0 easy, 1 normal, 2 hard.
+static var cpu_level: int = 1
+## Who plays on this PC: people here plus computer players. Together 2 to 8.
+static var people: int = 1
+static var cpus: int = 3
+## The minigames switched OFF for the party mix, by file name. So a new game is on by itself.
+static var skipped: PackedStringArray = []
+
+## Tests switch this off, so they never touch the settings of whoever plays on this PC.
+static var use_file: bool = true
+
+static var _loaded: bool = false
+
+
+static func load_once() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var file := ConfigFile.new()
+	if file.load(FILE) == OK:
+		volume = file.get_value("play", "volume", volume)
+		shake = file.get_value("play", "shake", shake)
+		rumble = file.get_value("play", "rumble", rumble)
+		ps5_buttons = file.get_value("play", "ps5_buttons", ps5_buttons)
+		fullscreen = file.get_value("play", "fullscreen", fullscreen)
+		cpu_level = clampi(file.get_value("play", "cpu_level", cpu_level) as int, 0, 2)
+		set_players(file.get_value("play", "people", people) as int, file.get_value("play", "cpus", cpus) as int)
+		skipped = file.get_value("play", "skipped", skipped)
+		host_password = file.get_value("online", "host_password", host_password)
+		friend_address = file.get_value("online", "friend_address", friend_address)
+	apply()
+
+
+static func apply() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	if DisplayServer.get_name() == "headless" or OS.has_feature("movie"):
+		return
+	# Borderless: switching to another program and back is instant.
+	var is_full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	if fullscreen != is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+static func save() -> void:
+	if not use_file:
+		return
+	var file := ConfigFile.new()
+	file.set_value("play", "volume", volume)
+	file.set_value("play", "shake", shake)
+	file.set_value("play", "rumble", rumble)
+	file.set_value("play", "ps5_buttons", ps5_buttons)
+	file.set_value("play", "fullscreen", fullscreen)
+	file.set_value("play", "cpu_level", cpu_level)
+	file.set_value("play", "people", people)
+	file.set_value("play", "cpus", cpus)
+	file.set_value("play", "skipped", skipped)
+	file.set_value("online", "host_password", host_password)
+	file.set_value("online", "friend_address", friend_address)
+	file.save(FILE)
+	apply()
+
+
+static func set_players(here: int, computers: int) -> void:
+	people = clampi(here, 1, PlayerInput.MAX_PLAYERS)
+	cpus = clampi(computers, 1 if people == 1 else 0, PlayerInput.MAX_PLAYERS - people)
+
+
+static func is_chosen(path: String) -> bool:
+	return not skipped.has(path.get_file().get_basename())
+
+
+static func set_chosen(path: String, on: bool) -> void:
+	var name_of: String = path.get_file().get_basename()
+	if on:
+		while skipped.has(name_of):
+			skipped.remove_at(skipped.find(name_of))
+	elif not skipped.has(name_of):
+		skipped.append(name_of)
+
+
+## The minigames that are on. All of them when none is, so a mix always has something to play.
+static func chosen_games() -> PackedStringArray:
+	var paths: PackedStringArray = []
+	for path: String in Lobby.GAME_PATHS:
+		if is_chosen(path):
+			paths.append(path)
+	return paths if not paths.is_empty() else Lobby.GAME_PATHS
+
+
+static func level_name(value: float) -> String:
+	return LEVEL_NAMES[_level(value)]
+
+
+static func next_level(value: float) -> float:
+	return LEVELS[(_level(value) + 1) % LEVELS.size()]
+
+
+static func _level(value: float) -> int:
+	var best: int = 0
+	for index: int in LEVELS.size():
+		if absf(LEVELS[index] - value) < absf(LEVELS[best] - value):
+			best = index
+	return best

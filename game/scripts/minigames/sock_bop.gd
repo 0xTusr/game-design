@@ -1,0 +1,306 @@
+class_name SockBop
+extends Minigame
+## Sock Bop: punch and dodge, with rolled-up socks on both hands.
+##
+## A punch winds up for a moment (the glove pulls back and swells), so it can be seen coming.
+## Diving out of the way in time trips the puncher and turns your next punch golden (double).
+## Four hearts; at zero you are flattened for a moment and come back with all of them.
+
+const GAME_SECONDS: float = 60.0
+const HEARTS: int = 4
+const WINDUP: float = 0.26
+const GOLD_SECONDS: float = 5.0
+const KNOCKOUT_POINTS: int = 3
+const GOLD_COLOR := Color("ffc93a")
+
+
+class Gloves extends RefCounted:
+	var left: MeshInstance3D
+	var right: MeshInstance3D
+	var reach := Spring.new()
+	var size := Spring.new(1.0)
+	var out_time: float = 1.0
+	var seen_swings: int = 0
+
+
+## seat -> value; the host decides, everybody shows.
+var hearts: Dictionary = {}
+var points: Dictionary = {}
+var gold_left: Dictionary = {}
+var _dodges: Dictionary = {}
+var _knockouts: Dictionary = {}
+
+var _seen_hearts: Dictionary = {}
+var _seen_dodges: Dictionary = {}
+var _seen_knockouts: Dictionary = {}
+var _gloves: Dictionary = {}
+var _sock_paint: Dictionary = {}
+var _gold_paint: StandardMaterial3D
+var _bot_choice: Dictionary = {}
+
+
+func title() -> String:
+	return "SOCK BOP"
+
+
+func rules() -> String:
+	return "Punch the others! Dodge just before a punch lands\nand your next one is GOLDEN: double damage."
+
+
+func controls() -> Array:
+	return [["move", "Move"], ["shove", "Punch"], ["lunge", "Dodge"], ["jump", "Jump"]]
+
+
+func duration() -> float:
+	return GAME_SECONDS
+
+
+func spawn_points() -> Array[Vector3]:
+	return ring_of_spots(ring_half() * (0.6 if crowd == 2 else 0.76))
+
+
+func mood() -> String:
+	return "ring"
+
+
+func camera_from() -> Vector3:
+	return camera_target() + Vector3(0.0, 9.2, 14.4) * by_crowd(0.80, 0.90, 1.0, 1.26)
+
+
+func camera_target() -> Vector3:
+	return Vector3(0.0, 0.4, 0.2)
+
+
+func ring_half() -> float:
+	return by_crowd(4.0, 4.7, 5.4, 7.2)
+
+
+func build_world() -> void:
+	var half: float = ring_half()
+	Look.add_mat(self, half, Color("d9cbe8"), Color("cbbade"), 0)
+	RoomKit.fence(self, half, "ropes", [Color("e2574c"), Color("f4f0e6"), Color("4aa3d8"), Color("e2574c")] as Array[Color])
+	RoomKit.sock_ring(self)
+	_gold_paint = Look.glow_material(GOLD_COLOR, 0.7)
+
+
+func on_aliens_ready() -> void:
+	for alien: Alien in net_world.alien_list():
+		var seat: int = alien.player_index
+		alien.windup = WINDUP
+		alien.dive_dodges = true
+		alien.stun_scale = 0.7
+		alien.safe_after_hit = 0.35
+		alien.hit_landed.connect(_on_hit)
+		alien.dodged.connect(_on_dodged)
+		hearts[seat] = HEARTS
+		_seen_hearts[seat] = HEARTS
+		for counter: Dictionary in [points, _dodges, _knockouts, _seen_dodges, _seen_knockouts]:
+			counter[seat] = 0
+		gold_left[seat] = 0.0
+		_make_gloves(alien)
+
+
+func tick_host(delta: float) -> void:
+	for seat: int in seats():
+		gold_left[seat] = maxf((gold_left.get(seat, 0.0) as float) - delta, 0.0)
+		alien_of(seat).shove_scale = 1.5 if (gold_left[seat] as float) > 0.0 else 1.0
+
+
+func scores() -> Dictionary:
+	var result: Dictionary = {}
+	for seat: int in seats():
+		result[seat] = float(points[seat] as int)
+	return result
+
+
+func collect_state() -> Dictionary:
+	var rows := PackedInt32Array()
+	for seat: int in seats():
+		rows.append_array([seat, hearts[seat] as int, points[seat] as int, _dodges[seat] as int, _knockouts[seat] as int, int((gold_left[seat] as float) > 0.0)])
+	return {"r": rows}
+
+
+func apply_state(game_state: Dictionary) -> void:
+	var rows: PackedInt32Array = game_state.get("r", PackedInt32Array())
+	for at: int in range(0, rows.size() - 5, 6):
+		var seat: int = rows[at]
+		hearts[seat] = rows[at + 1]
+		points[seat] = rows[at + 2]
+		_dodges[seat] = rows[at + 3]
+		_knockouts[seat] = rows[at + 4]
+		gold_left[seat] = float(rows[at + 5])
+
+
+func _on_hit(alien: Alien, victim: Alien) -> void:
+	if not is_authority() or phase != Phase.PLAYING:
+		return
+	var seat: int = alien.player_index
+	var target: int = victim.player_index
+	var golden: bool = (gold_left[seat] as float) > 0.0
+	gold_left[seat] = 0.0
+	points[seat] = (points[seat] as int) + (2 if golden else 1)
+	hearts[target] = (hearts[target] as int) - (2 if golden else 1)
+	victim.stun_scale = 0.7
+	if (hearts[target] as int) <= 0:
+		points[seat] = (points[seat] as int) + KNOCKOUT_POINTS
+		hearts[target] = HEARTS
+		_knockouts[target] = (_knockouts[target] as int) + 1
+		victim.stun_scale = 3.0  # flat on the back for a moment
+
+
+func _on_dodged(alien: Alien, attacker: Alien) -> void:
+	if not is_authority() or phase != Phase.PLAYING:
+		return
+	gold_left[alien.player_index] = GOLD_SECONDS
+	_dodges[alien.player_index] = (_dodges[alien.player_index] as int) + 1
+	attacker.stun_scale = 0.9
+	attacker.receive_shove.call_deferred(attacker.facing() * 2.5)  # swung at air, fell over it
+
+
+## Computer player: circle in, punch when in range, and sometimes read a punch in time.
+func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
+	if phase != Phase.PLAYING:
+		return
+	bot.effort = bot.by_level(0.62, 0.78, 0.95)
+	var target: Alien = _nearest_rival(alien)
+	if target == null:
+		return
+	var seat: int = alien.player_index
+	var offset: Vector3 = (target.global_position - alien.global_position) * Vector3(1.0, 0.0, 1.0)
+	var toward: Vector3 = offset.normalized()
+	var threat: Alien = _punch_coming_at(alien)
+	if threat == null:
+		_bot_choice.erase(seat)
+	elif not _bot_choice.has(seat):
+		_bot_choice[seat] = randf() < bot.by_level(0.12, 0.38, 0.6)  # decide once per punch, or it would dodge them all
+	if threat != null and (_bot_choice[seat] as bool):
+		var away: Vector3 = (alien.global_position - threat.global_position).normalized().cross(Vector3.UP)
+		if (alien.global_position + away * 2.0).length() > (alien.global_position - away * 2.0).length():
+			away = -away
+		bot.steer(Vector2(away.x, away.z))
+		if alien.facing().dot(away) > 0.7:
+			bot.press("lunge", 1.0)
+		return
+	if target.is_stunned():
+		bot.steer(Vector2(-toward.x, -toward.z) * (0.5 if offset.length() < 2.2 else 0.0))
+	elif offset.length() > 1.35:
+		var side: Vector3 = toward.cross(Vector3.UP) * (0.5 if seat % 2 == 0 else -0.5)
+		bot.steer(Vector2(toward.x + side.x, toward.z + side.z))
+	else:
+		bot.steer(Vector2(toward.x, toward.z) * 0.4)
+		if alien.facing().dot(toward) > 0.6:
+			bot.press("shove", 0.9)
+
+
+func _nearest_rival(alien: Alien) -> Alien:
+	var best: Alien = null
+	var best_score: float = INF
+	for other: Alien in net_world.alien_list():
+		if other == alien:
+			continue
+		var score: float = other.global_position.distance_to(alien.global_position) + (3.0 if other.is_stunned() else 0.0)
+		if score < best_score:
+			best_score = score
+			best = other
+	return best
+
+
+func _punch_coming_at(alien: Alien) -> Alien:
+	for other: Alien in net_world.alien_list():
+		var offset: Vector3 = alien.global_position - other.global_position
+		if other != alien and other.is_winding() and offset.length() < 2.3 and other.facing().dot(offset.normalized()) > 0.5:
+			return other
+	return null
+
+
+# ---- The picture, on every machine ---------------------------------------------------
+
+func _process(delta: float) -> void:
+	for alien: Alien in net_world.alien_list():
+		var seat: int = alien.player_index
+		if _gloves.has(seat):
+			_draw_gloves(alien, _gloves[seat] as Gloves, delta)
+			_show_changes(alien, seat)
+
+
+func _draw_gloves(alien: Alien, gloves: Gloves, delta: float) -> void:
+	var golden: bool = (gold_left[alien.player_index] as float) > 0.0
+	var winding: bool = alien.is_winding()
+	if alien.swing_count() != gloves.seen_swings:
+		gloves.seen_swings = alien.swing_count()
+		gloves.out_time = 0.0
+		gloves.reach.v = 26.0
+	gloves.out_time += delta
+	var goal: float = 1.25 if gloves.out_time < 0.09 else (-0.55 if winding else 0.0)
+	gloves.reach.wobble(goal, 6.0 if gloves.out_time < 0.3 else 5.0, 0.55, delta)
+	gloves.size.wobble(1.5 if winding or gloves.out_time < 0.12 else (1.2 if golden else 1.0), 5.0, 0.45, delta)
+	var bob: float = sin(Time.get_ticks_msec() * 0.009 + float(alien.player_index)) * 0.04
+	gloves.right.position = Vector3(0.44 - 0.3 * clampf(gloves.reach.x, 0.0, 1.0), 0.62 + bob, -0.46 - gloves.reach.x)
+	gloves.left.position = Vector3(-0.44, 0.62 - bob, -0.46 + 0.25 * gloves.reach.x)
+	gloves.right.scale = Vector3.ONE * gloves.size.x
+	gloves.left.scale = Vector3.ONE * (1.2 if golden else 1.0)
+	var paint: Material = _gold_paint if golden else _sock_paint[alien.player_index] as Material
+	gloves.right.material_override = paint
+	gloves.left.material_override = paint
+
+
+func _show_changes(alien: Alien, seat: int) -> void:
+	var at: Vector3 = alien.picture_position() + Vector3(0.0, 1.6, 0.0)
+	if hearts[seat] != _seen_hearts[seat]:
+		if (hearts[seat] as int) < (_seen_hearts[seat] as int):
+			Fx.popup(self, at, "BOP!", Color("fff2c9"), 90)
+		_seen_hearts[seat] = hearts[seat]
+	if _knockouts[seat] != _seen_knockouts[seat]:
+		_seen_knockouts[seat] = _knockouts[seat]
+		Fx.popup(self, at + Vector3(0.0, 0.5, 0.0), "FLATTENED!", Color("ff8d6b"), 120)
+		Fx.burst(self, at, Color("fff2c9"), 22, 8.0)
+		Sfx.play("pop", -2.0)
+		add_shake(0.6)
+	if _dodges[seat] != _seen_dodges[seat]:
+		_seen_dodges[seat] = _dodges[seat]
+		Fx.popup(self, at + Vector3(0.0, 0.4, 0.0), "DODGED!", GOLD_COLOR, 110)
+		Fx.ring(self, alien.picture_position(), GOLD_COLOR, 1.5)
+		Sfx.play("score", -5.0 if alien.is_mine() else -12.0)
+		alien.rumble(0.4, 0.1, 0.10)
+	var left: int = hearts[seat]
+	alien.set_tag("%s\n%d" % ["♥".repeat(left) if _has_heart() else "●".repeat(left), points[seat] as int], seat_color(seat).lightened(0.35), 2.0)
+
+
+static var _heart_known: int = -1
+
+
+## Not every font has a heart.
+static func _has_heart() -> bool:
+	if _heart_known < 0:
+		_heart_known = int((load("res://assets/fonts/fredoka_bold.tres") as Font).has_char("♥".unicode_at(0)))
+	return _heart_known == 1
+
+
+func _make_gloves(alien: Alien) -> void:
+	var seat: int = alien.player_index
+	_sock_paint[seat] = Look.toy_material(seat_color(seat).lightened(0.3), 0.85)
+	var gloves := Gloves.new()
+	gloves.left = _make_glove(alien)
+	gloves.right = _make_glove(alien)
+	gloves.seen_swings = alien.swing_count()
+	_gloves[seat] = gloves
+
+
+## A rolled-up sock: a soft ball with a cuff.
+func _make_glove(alien: Alien) -> MeshInstance3D:
+	var ball := SphereMesh.new()
+	ball.radius = 0.27
+	ball.height = 0.5
+	var node := MeshInstance3D.new()
+	node.mesh = ball
+	var cuff := TorusMesh.new()
+	cuff.inner_radius = 0.12
+	cuff.outer_radius = 0.24
+	var band := MeshInstance3D.new()
+	band.mesh = cuff
+	band.material_override = Look.toy_material(Color("f6f1e6"), 0.85)
+	band.rotation.x = PI / 2.0
+	band.position.z = 0.2
+	node.add_child(band)
+	alien.picture().add_child(node)
+	return node

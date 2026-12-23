@@ -1,0 +1,34 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back;
+// Sculpted toys (tools/props/toybox.py). Vertex colour = paint, alpha = baked soft shadow.
+// Same soft light as the aliens, so everything looks made of the same stuff.
+uniform vec4 shade_tint : source_color = vec4(0.62, 0.45, 0.80, 1.0);
+uniform vec4 haze : source_color = vec4(0.62, 0.66, 0.80, 1.0);
+uniform float quiet : hint_range(0.0, 1.0) = 0.0; // background toys: calmer, closer to the room's haze
+uniform float roughness : hint_range(0.0, 1.0) = 0.38;
+uniform float glow : hint_range(0.0, 4.0) = 0.0;
+uniform float softness : hint_range(0.0, 1.0) = 0.4;
+
+void fragment() {
+	vec3 color = COLOR.rgb;
+	float grey = dot(color, vec3(0.3, 0.59, 0.11));
+	color = mix(color, mix(vec3(grey), haze.rgb, 0.55), quiet * 0.6);
+	float crease = 1.0 - smoothstep(0.1, 0.95, COLOR.a);
+	color = mix(color, color * shade_tint.rgb * 0.75, crease * 0.75);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float from_above = smoothstep(-0.2, 0.9, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	ALBEDO = color;
+	EMISSION = color * glow + mix(color, vec3(1.0, 0.95, 0.88), 0.4) * fresnel * from_above * 0.22;
+	ROUGHNESS = roughness;
+	SPECULAR = 0.45;
+	AO = COLOR.a;
+	AO_LIGHT_AFFECT = 0.2;
+}
+
+void light() {
+	float facing = dot(NORMAL, LIGHT);
+	float wrapped = clamp((facing + softness) / (1.0 + softness), 0.0, 1.0);
+	DIFFUSE_LIGHT += wrapped * wrapped * ATTENUATION * LIGHT_COLOR / PI;
+	float shine = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), mix(160.0, 12.0, ROUGHNESS));
+	SPECULAR_LIGHT += shine * smoothstep(0.0, 0.2, facing) * ATTENUATION * LIGHT_COLOR / PI * 0.35 * SPECULAR_AMOUNT * (1.0 - ROUGHNESS);
+}

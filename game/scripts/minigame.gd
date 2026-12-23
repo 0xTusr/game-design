@@ -1,0 +1,594 @@
+class_name Minigame
+extends Node3D
+## Base class for every minigame. It owns the parts they all share:
+## the world look, the aliens, the intro countdown, the timer, the results screen,
+## and sending the game state from the host to the clients.
+##
+## The host (or a local game) runs the rules. A client only draws what the host says.
+## A minigame overrides the small functions in the "Override these" block.
+
+signal finished(final_results: Array)
+
+enum Phase { INTRO, PLAYING, FINISHED }
+
+const LOBBY_PATH: String = "res://scenes/lobby/lobby.tscn"
+const INTRO_SECONDS: float = 4.0
+const RESULTS_SECONDS: float = 7.0
+const STATE_INTERVAL: float = 1.0 / 30.0
+const ORDINALS: PackedStringArray = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
+
+## How many play: 2 to 8. Every map builds itself to fit that number (see by_crowd and ring_of_spots).
+var crowd: int = 4
+var net_world: NetWorld
+var phase: Phase = Phase.INTRO
+## Seconds left in the current phase (intro countdown, game time, or results screen).
+var time_left: float = INTRO_SECONDS
+## Rows of [seat, score, rank, points], best first. Filled when the game finishes.
+var results: Array = []
+## Tests switch this off so the scene is not swapped out from under them.
+var auto_leave: bool = true
+
+var _playing: Array[int] = []
+var _state_clock: float = 0.0
+var _camera: Camera3D
+var _camera_home: Vector3
+var _trauma: float = 0.0
+var _noise := FastNoiseLite.new()
+var _confetti: GPUParticles3D
+var _leaving: bool = false
+var _after_text: String = ""
+var _controls: ControlsBar
+var _said: String = ""
+var _title_label: Label
+var _timer_label: Label
+var _banner_label: Label
+var _rules_label: Label
+var _you_marks: Dictionary[Alien, Label3D] = {}
+var _results_label: RichTextLabel
+
+
+# ---- Override these ---------------------------------------------------------
+
+func title() -> String:
+	return "Minigame"
+
+
+func rules() -> String:
+	return ""
+
+
+func duration() -> float:
+	return 45.0
+
+
+func spawn_points() -> Array[Vector3]:
+	return Session.SPAWNS.duplicate()
+
+
+## Which light the arena has (see Look.add_lighting).
+func mood() -> String:
+	return "day"
+
+
+## Where the camera stands. Further back for a bigger arena.
+func camera_from() -> Vector3:
+	return Vector3(0.0, 12.0, 18.4)
+
+
+## The point it looks at.
+func camera_target() -> Vector3:
+	return Vector3(0.0, 0.2, -0.5)
+
+
+## How big the room round the map is. A bigger arena gets a bigger room, so the toys stay clear of it.
+func room_size() -> float:
+	return by_crowd(1.0, 1.0, 1.0, 1.25)
+
+
+## The buttons to show at the bottom: [[action, what it does], ...].
+func controls() -> Array:
+	return [["move", "Move"], ["shove", "Shove"], ["lunge", "Dive"], ["jump", "Jump"]]
+
+
+## Whether you get a ring under your own feet all game long (a hiding game says no).
+func marks_you() -> bool:
+	return true
+
+
+## A word in big letters in the middle of the screen while playing ("" = nothing). Every machine.
+func shout() -> String:
+	return ""
+
+
+## Build the arena (floor, walls, props). Runs on every machine.
+func build_world() -> void:
+	pass
+
+
+## Runs on every machine once the aliens exist: connect signals, set alien knobs.
+func on_aliens_ready() -> void:
+	pass
+
+
+## Host only: the game just went live.
+func on_playing_started() -> void:
+	pass
+
+
+## Host only: the game rules, every physics tick while playing.
+func tick_host(_delta: float) -> void:
+	pass
+
+
+## Host only: seat -> score, higher is better. Called when the game finishes.
+func scores() -> Dictionary:
+	return {}
+
+
+## Host only: return true to end the game before the time runs out.
+func is_over() -> bool:
+	return false
+
+
+## Local games only: what a computer player does each tick (see Bot for the helpers).
+## Do nothing unless `phase == Phase.PLAYING`.
+func bot_think(_bot: Bot, _alien: Alien, _delta: float) -> void:
+	pass
+
+
+## Host only: small dictionary of whatever clients need to draw the game.
+func collect_state() -> Dictionary:
+	return {}
+
+
+## Client only: draw what the host sent.
+func apply_state(_game_state: Dictionary) -> void:
+	pass
+
+# -----------------------------------------------------------------------------
+
+
+## The seats that take part, known before the map is built.
+func _find_players() -> void:
+	_playing.clear()
+	if Net.mode == Net.Mode.LOCAL:
+		for seat: int in Session.player_count:
+			_playing.append(seat)
+	else:
+		for peer: int in Net.players:
+			_playing.append((Net.players[peer] as Array)[0] as int)
+		_playing.sort()
+	crowd = clampi(_playing.size(), 2, PlayerInput.MAX_PLAYERS)
+
+
+## 0, 1, 2 ... for the players in this match. Seats can have holes when someone left online.
+func slot_of(seat: int) -> int:
+	return maxi(_playing.find(seat), 0)
+
+
+## One value for a duel, one for three, one for four and one for eight players.
+## Five, six and seven land evenly between four and eight.
+func by_crowd(two: float, three: float, four: float, eight: float) -> float:
+	return [two, three, four][crowd - 2] if crowd <= 4 else lerpf(four, eight, float(crowd - 4) / 4.0)
+
+
+## `crowd` places evenly round a circle, the first one front left.
+func ring_of_spots(radius: float) -> Array[Vector3]:
+	return oval_of_spots(radius, radius)
+
+
+## The same on an oval: a wide arena holds more people without the camera going further away.
+func oval_of_spots(wide: float, deep: float) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	for index: int in crowd:
+		var angle: float = PI / 2.0 + PI / float(crowd) - TAU * float(index) / float(crowd)
+		spots.append(Vector3(cos(angle) * wide, 0.1, sin(angle) * deep))
+	return spots
+
+
+## `count` of these places, as far from each other as possible, beginning with the first one.
+static func far_apart(places: Array[Vector3], count: int) -> Array[Vector3]:
+	var picked: Array[Vector3] = [places[0]]
+	while picked.size() < count:
+		var best: Vector3 = places[0]
+		var best_gap: float = -1.0
+		for place: Vector3 in places:
+			var gap: float = INF
+			for other: Vector3 in picked:
+				gap = minf(gap, place.distance_squared_to(other))
+			if gap > best_gap:
+				best_gap = gap
+				best = place
+		picked.append(best)
+	return picked
+
+
+func is_authority() -> bool:
+	return Net.mode != Net.Mode.CLIENT
+
+
+func seats() -> Array[int]:
+	var result: Array[int] = []
+	for seat: int in net_world.aliens:
+		result.append(seat)
+	result.sort()
+	return result
+
+
+## The alien whose player sits at this screen (the first one, when several share it).
+func my_alien() -> Alien:
+	return alien_of(Net.local_seat())
+
+
+func alien_of(seat: int) -> Alien:
+	return net_world.alien_for_seat(seat)
+
+
+## Ranks seats by score (higher is better). Equal scores share a rank.
+static func rank(score_by_seat: Dictionary) -> Array:
+	var seat_list: Array = score_by_seat.keys()
+	seat_list.sort_custom(func(a: int, b: int) -> bool:
+		var score_a: float = score_by_seat[a]
+		var score_b: float = score_by_seat[b]
+		if is_equal_approx(score_a, score_b):
+			return a < b
+		return score_a > score_b)
+	var rows: Array = []
+	var rank_number: int = 1
+	for index: int in seat_list.size():
+		var seat: int = seat_list[index]
+		var score: float = score_by_seat[seat]
+		if index > 0:
+			var previous: float = score_by_seat[seat_list[index - 1]]
+			if not is_equal_approx(score, previous):
+				rank_number = index + 1
+		rows.append([seat, score, rank_number, seat_list.size() - rank_number + 1])
+	return rows
+
+
+func seat_color(seat: int) -> Color:
+	if Net.mode == Net.Mode.LOCAL:
+		return Session.color_of(seat)
+	for peer: int in Net.players:
+		var entry: Array = Net.players[peer]
+		if entry[0] == seat:
+			return Session.PALETTE[entry[1] as int]
+	return Color.WHITE
+
+
+func _ready() -> void:
+	Session.load_cmdline()
+	PlayerInput.register_all()
+	Net.joinable = false
+	_find_players()
+	Look.add_lighting(self, mood())
+	_camera = Look.add_camera(self, camera_from(), camera_target())
+	_camera_home = _camera.position
+	net_world = NetWorld.new()
+	net_world.name = "NetWorld"
+	var spots: Array[Vector3] = spawn_points()
+	for seat: int in PlayerInput.MAX_PLAYERS:
+		net_world.spawn_points[seat] = spots[slot_of(seat) % spots.size()]
+	add_child(net_world)
+	RoomKit.room_size = room_size()
+	build_world()
+	_build_hud()
+	_build_confetti()
+	_set_all_frozen(true)
+	on_aliens_ready()
+	for alien: Alien in net_world.alien_list():
+		alien.was_shoved.connect(func(_who: Alien) -> void: add_shake(0.35))
+	_mark_yours()
+
+
+func _physics_process(delta: float) -> void:
+	if is_authority():
+		_tick_authority(delta)
+		if Net.mode == Net.Mode.HOST:
+			_state_clock += delta
+			if _state_clock >= STATE_INTERVAL:
+				_state_clock = 0.0
+				_rpc_state.rpc(phase, time_left, collect_state())
+	_update_hud()
+	_update_shake(delta)
+	for alien: Alien in _you_marks:
+		_you_marks[alien].visible = phase == Phase.INTRO
+		_you_marks[alien].position = alien.picture_position() + Vector3(0.0, 2.05 + 0.12 * sin(time_left * 7.0), 0.0)
+
+
+## While everybody waits for GO: an arrow over whoever plays at this screen. With eight it is easy to lose yourself.
+func _mark_yours() -> void:
+	for alien: Alien in net_world.alien_list():
+		if not alien.is_mine() or Session.is_bot(alien.player_index):
+			continue
+		if marks_you():
+			alien.show_ring()
+		var alone: bool = Net.mode != Net.Mode.LOCAL or Session.human_count() == 1
+		var mark := Label3D.new()
+		mark.font = load("res://assets/fonts/fredoka_bold.tres")
+		mark.text = "%s\n▼" % ("YOU" if alone else "P%d" % (alien.player_index + 1))
+		mark.font_size = 96
+		mark.outline_size = 28
+		mark.line_spacing = -34.0
+		mark.pixel_size = 0.0068
+		mark.modulate = seat_color(alien.player_index).lightened(0.3)
+		mark.outline_modulate = Color(0.12, 0.08, 0.22)
+		mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mark.no_depth_test = true
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		mark.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(mark)
+		_you_marks[alien] = mark
+
+
+func _tick_authority(delta: float) -> void:
+	time_left -= delta
+	match phase:
+		Phase.INTRO:
+			if time_left <= 0.0:
+				_begin_playing()
+		Phase.PLAYING:
+			tick_host(delta)
+			if time_left <= 0.0 or is_over():
+				_finish()
+		Phase.FINISHED:
+			if time_left <= 0.0 and auto_leave and not _leaving:
+				_leaving = true
+				Net.change_scene_everywhere(_next_scene())
+
+
+func _begin_playing() -> void:
+	phase = Phase.PLAYING
+	time_left = duration()
+	_set_all_frozen(false)
+	on_playing_started()
+
+
+func _skip() -> void:
+	_leaving = true
+	Net.change_scene_everywhere(_next_scene())
+
+
+func _to_lobby() -> void:
+	Session.stop_mix()
+	_skip()
+
+
+func _next_scene() -> String:
+	if not Session.mix.is_empty():
+		return Session.mix.pop_front()
+	Session.stop_mix()
+	return LOBBY_PATH
+
+
+func _finish() -> void:
+	var lasted: float = duration() - time_left
+	_apply_results(rank(scores()))
+	if Session.demo:
+		print("DEMO %s lasted %.0f s, [seat, score, place, points]: %s" % [title(), lasted, results])
+		if OS.get_cmdline_user_args().has("--once"):  # measuring: one game and out
+			get_tree().quit()
+	_after_text = _mix_text()
+	if Net.mode == Net.Mode.HOST:
+		_rpc_results.rpc(results, _after_text)
+
+
+## Party mix: what comes next, or who won it all.
+func _mix_text() -> String:
+	if not Session.mix_running:
+		return ""
+	if not Session.mix.is_empty():
+		return "Next: %s" % Lobby.GAME_NAMES[Lobby.GAME_PATHS.find(Session.mix[0])]
+	var best: Array[int] = Session.leaders(seats())
+	if best.size() > 1:
+		return "Party mix: it's a tie!"
+	var winner: String = Session.seat_name(best[0])
+	return "You win the party mix!" if winner == "You" else "%s wins the party mix!" % winner
+
+
+func _apply_results(final_results: Array) -> void:
+	results = final_results
+	phase = Phase.FINISHED
+	time_left = RESULTS_SECONDS
+	_set_all_frozen(true)
+	Session.add_points(results)
+	for row: Array in results:
+		var alien: Alien = alien_of(row[0] as int)
+		if alien != null:
+			alien.set_facing(Vector3.BACK)  # celebrate (or sulk) toward the camera
+			alien.rig.mood = AlienRig.Mood.WIN if (row[2] as int) == 1 else AlienRig.Mood.LOSE
+	Sfx.play("win", -4.0)
+	_confetti.restart()
+	_confetti.emitting = true
+	finished.emit(results)
+
+
+func _set_all_frozen(value: bool) -> void:
+	for alien: Alien in net_world.alien_list():
+		alien.frozen = value
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_state(new_phase: int, new_time_left: float, game_state: Dictionary) -> void:
+	if Net.mode != Net.Mode.CLIENT or phase == Phase.FINISHED:
+		return
+	phase = new_phase as Phase
+	time_left = new_time_left
+	apply_state(game_state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_results(final_results: Array, after_text: String) -> void:
+	_apply_results(final_results)
+	_after_text = after_text
+
+
+# ---- HUD --------------------------------------------------------------------
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+
+	_title_label = _make_label(root, 30, Control.PRESET_CENTER_TOP, Vector2(0.0, 12.0))
+	_timer_label = _make_label(root, 54, Control.PRESET_CENTER_TOP, Vector2(0.0, 52.0))
+	_banner_label = _make_label(root, 110, Control.PRESET_CENTER, Vector2(0.0, -40.0))
+	_rules_label = _make_label(root, 26, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, -178.0))
+	_title_label.text = title()
+	_rules_label.text = rules()
+
+	_controls = ControlsBar.new()
+	root.add_child(_controls)
+	var pause := PauseMenu.new()
+	if is_authority():
+		pause.choices = [["Skip this minigame", _skip], ["Back to the lobby", _to_lobby]]
+	pause.settings_changed.connect(_controls.refresh)
+	add_child(pause)
+
+	_results_label = RichTextLabel.new()
+	_results_label.bbcode_enabled = true
+	_results_label.fit_content = true
+	_results_label.scroll_active = false
+	_results_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(0.16, 0.11, 0.30, 0.86)
+	panel.set_corner_radius_all(26)
+	panel.set_content_margin_all(14.0)
+	_results_label.add_theme_stylebox_override("normal", panel)
+	_results_label.add_theme_font_size_override("normal_font_size", 24)
+	_results_label.add_theme_font_size_override("bold_font_size", 28)
+	# A slim bar along the bottom, so everyone can watch the winner dance.
+	_results_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 20)
+	_results_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_results_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_results_label.visible = false
+	root.add_child(_results_label)
+
+
+func _make_label(parent: Control, font_size: int, preset: Control.LayoutPreset, offset: Vector2) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_constant_override("outline_size", maxi(font_size / 6, 3))
+	label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.set_anchors_preset(preset)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.position += offset
+	parent.add_child(label)
+	return label
+
+
+func _update_hud() -> void:
+	_say_countdown()
+	_controls.visible = phase != Phase.FINISHED
+	_controls.show_everything = phase == Phase.INTRO
+	_controls.show_moves(controls())
+	match phase:
+		Phase.INTRO:
+			_timer_label.text = ""
+			_banner_label.text = str(maxi(ceili(time_left), 1))
+			_rules_label.visible = true
+			_results_label.visible = false
+		Phase.PLAYING:
+			_timer_label.text = str(maxi(ceili(time_left), 0))
+			_banner_label.text = "GO!" if time_left > duration() - 1.0 else shout()
+			_rules_label.visible = false
+		Phase.FINISHED:
+			_timer_label.text = _after_text
+			_banner_label.text = ""
+			_rules_label.visible = false
+			_results_label.visible = true
+			_results_label.text = _results_text()
+
+
+## A beep for each number, a chord for GO!, and a warning in the last five seconds.
+func _say_countdown() -> void:
+	var now: String = ""
+	if phase == Phase.INTRO and time_left <= 3.0:
+		now = "count %d" % ceili(time_left)
+	elif phase == Phase.PLAYING:
+		now = "go" if time_left > duration() - 1.0 else ("last %d" % ceili(time_left) if time_left <= 5.0 else "")
+	if now == _said or time_left <= 0.0:
+		return
+	_said = now
+	if now == "go":
+		Sfx.play("go", -5.0)
+	elif not now.is_empty():
+		Sfx.play("count", -7.0, 1.3 if now.begins_with("last") else 1.0)
+
+
+func _results_text() -> String:
+	# Up to four in one row, more in two.
+	var many: bool = results.size() > 4
+	_results_label.add_theme_font_size_override("normal_font_size", 19 if many else 24)
+	_results_label.add_theme_font_size_override("bold_font_size", 23 if many else 28)
+	var text: String = "[table=%d]" % (ceili(float(results.size()) / 2.0) if many else results.size())
+	for row: Array in results:
+		var seat: int = row[0]
+		var rank_number: int = row[2]
+		var gained: int = row[3]
+		text += "[cell padding=24,2,24,2][center][b]%s  [color=#%s]●[/color] %s[/b]\n+%d   total %d[/center][/cell]" % [
+				ORDINALS[clampi(rank_number - 1, 0, ORDINALS.size() - 1)], seat_color(seat).lightened(0.15).to_html(false),
+				Session.seat_name(seat), gained, Session.points[seat]]
+	text += "[/table]"
+	return text
+
+
+## Tests use this to jump straight past the intro countdown.
+func skip_intro() -> void:
+	if phase == Phase.INTRO:
+		time_left = 0.0
+
+
+## Screen shake: hits add "trauma" (0 to 1) that fades away; the shake grows with its square.
+func add_shake(amount: float) -> void:
+	_trauma = minf(_trauma + amount, 1.0)
+
+
+func _update_shake(delta: float) -> void:
+	_noise.frequency = 0.25  # the default is so slow that the shake cannot be seen
+	_trauma = maxf(_trauma - 1.5 * delta, 0.0)
+	var strength: float = _trauma * _trauma * Options.shake
+	var t: float = Time.get_ticks_msec() * 0.06
+	_camera.position = _camera_home + Vector3(
+			_noise.get_noise_1d(t), _noise.get_noise_1d(t + 100.0), 0.0) * 0.5 * strength
+	_camera.rotation.z = _noise.get_noise_1d(t + 200.0) * deg_to_rad(2.0) * strength
+
+
+## A one-shot burst of coloured paper over the arena when the game ends.
+func _build_confetti() -> void:
+	var material := ParticleProcessMaterial.new()
+	material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	material.emission_box_extents = Vector3(6.0, 0.1, 4.0)
+	material.direction = Vector3(0.0, -1.0, 0.0)
+	material.spread = 25.0
+	material.initial_velocity_min = 1.0
+	material.initial_velocity_max = 4.0
+	material.gravity = Vector3(0.0, -3.0, 0.0)
+	material.angle_min = -180.0
+	material.angle_max = 180.0
+	material.angular_velocity_min = -240.0
+	material.angular_velocity_max = 240.0
+	material.hue_variation_min = -1.0
+	material.hue_variation_max = 1.0
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.22, 0.14)
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(1.0, 0.45, 0.45)
+	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
+	quad.material = paper
+	_confetti = GPUParticles3D.new()
+	_confetti.process_material = material
+	_confetti.draw_pass_1 = quad
+	_confetti.amount = 90
+	_confetti.lifetime = 2.6
+	_confetti.one_shot = true
+	_confetti.explosiveness = 0.9
+	_confetti.emitting = false
+	_confetti.position = Vector3(0.0, 7.0, 0.0)
+	_confetti.visibility_aabb = AABB(Vector3(-12.0, -12.0, -12.0), Vector3(24.0, 24.0, 24.0))
+	add_child(_confetti)
