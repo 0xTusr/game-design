@@ -60,7 +60,9 @@ deploy() {
 	[ -z "$NAME" ] || { DOMAIN="--domain $NAME"; WEBSITE="https://$NAME"; }
 	WRANGLER_OUTPUT_FILE_PATH="$ROOT/web/deploy.log" $RUN deploy $DOMAIN  # on screen, because the first time it may ask something
 	URL="${WEBSITE:-$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)}"
-	sleep 5
+	# For a few seconds some of Cloudflare's computers still hand out the old page, which asks for files that are gone.
+	for TRY in $(seq 1 40); do curl -s -m 5 "$URL/play/" | cmp -s - dist/play/index.html && break; sleep 3; done
+	sleep 10
 	live "$URL"
 	echo "Online: $URL (version $VERSION)"
 }
