@@ -34,7 +34,8 @@ version (bottom right of the menu), also you: play from the same .exe you sent, 
 
 | What you see | Try |
 | --- | --- |
-| "Could not connect" | Tailscale on for both? Did the friend accept the share? Is the lobby open? |
+| "No answer from 100...", or endless "Connecting" before 0.3.1 | Almost always: the friend has not accepted your share link, or Tailscale is off on their PC. Check on yours: `tailscale status` must list the friend's PC. Only your own PC in the list means nobody is connected to you yet (happened 2026-12-22) |
+| "Tailscale is not on on this PC" | The friend installs Tailscale, signs in with the account that accepted the link, switches it on |
 | "Different versions of the game" | Send the newest zip to everybody |
 | Windows says "Windows protected your PC" | Normal for a home-made game that is not signed: More info, Run anyway. Only for a file you got straight from your friend |
 | "Wrong password" | Capitals and spaces do not matter, everything else does |

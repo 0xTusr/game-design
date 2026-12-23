@@ -6,6 +6,10 @@ extends Control
 const LOBBY_PATH: String = "res://scenes/lobby/lobby.tscn"
 
 var _status: Label
+## A host that has not answered by now is not going to.
+const NO_ANSWER_SECONDS: float = 12.0
+
+var _tries: int = 0
 var _address: LineEdit
 var _password: LineEdit
 var _join_password: LineEdit
@@ -54,6 +58,8 @@ func _build_ui() -> void:
 	_holder = VBoxContainer.new()
 	column.add_child(_holder)
 	_status = _note("")
+	_status.add_theme_font_size_override("font_size", 17)
+	_status.add_theme_color_override("font_color", Color("ffe08a"))
 	column.add_child(_status)
 	var stamp := Label.new()
 	stamp.text = "Version " + Net.version()
@@ -287,6 +293,12 @@ func _on_join_pressed() -> void:
 
 
 func _join(address: String, secret: String) -> void:
+	_tries += 1
+	var this_try: int = _tries
+	var problem: String = Net.join_problem(address, IP.get_local_addresses())
+	if not problem.is_empty():
+		_status.text = problem
+		return
 	Net.password = secret
 	var error: Error = Net.join_game(address)
 	if error != OK:
@@ -296,6 +308,10 @@ func _join(address: String, secret: String) -> void:
 		Options.friend_address = address
 		Options.save()
 	_status.text = "Connecting to %s ..." % address
+	# Without this a friend stares at "Connecting" for half a minute and learns nothing.
+	await get_tree().create_timer(NO_ANSWER_SECONDS).timeout
+	if this_try == _tries:
+		Net.give_up()
 
 
 func _on_players_changed() -> void:

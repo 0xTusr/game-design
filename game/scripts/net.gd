@@ -24,6 +24,7 @@ var port: int = DEFAULT_PORT
 var joinable: bool = false
 ## Message for the menu to show after something went wrong.
 var last_message: String = ""
+var _joining: String = ""  # the address we are trying to reach
 ## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
 var players: Dictionary = {}
 
@@ -123,6 +124,12 @@ func _on_auth_failed(id: int) -> void:
 		_refused("The host did not let us in. Check the password.")
 
 
+## Client: stop waiting for a host that does not answer.
+func give_up() -> void:
+	if mode == Mode.CLIENT and not is_online_ready():
+		_on_connection_failed()
+
+
 ## Host: put a player out of the lobby.
 func remove_player(seat: int) -> void:
 	if mode != Mode.HOST:
@@ -165,6 +172,31 @@ static func is_far_address(address: String) -> bool:
 	return address.begins_with("100.")
 
 
+## A Tailscale address: 100.64.0.0 to 100.127.255.255.
+static func is_tailscale_address(address: String) -> bool:
+	var parts: PackedStringArray = address.split(".")
+	return parts.size() == 4 and parts[0] == "100" and int(parts[1]) >= 64 and int(parts[1]) <= 127
+
+
+## Why joining cannot work, known before we even try ("" = go ahead). `ours` = this PC's own addresses.
+static func join_problem(address: String, ours: PackedStringArray) -> String:
+	if not is_tailscale_address(address):
+		return ""
+	for mine: String in ours:
+		if is_tailscale_address(mine):
+			return ""
+	return "Tailscale is not on on this PC, so the host cannot be reached.\nOpen the link the host sent you, sign in, switch Tailscale on, then Join again."
+
+
+## What to say when nobody answered at this address.
+static func no_answer_text(address: String) -> String:
+	if is_tailscale_address(address):
+		return "No answer from %s.\n1. Did you open the host's Tailscale share link and accept it?\n2. Does Tailscale on this PC list the host's PC?\n3. Is the host's lobby open right now?" % address
+	if address.begins_with("192.168.") or address.begins_with("10."):
+		return "No answer from %s.\nThat address only works on the host's own Wi-Fi. From anywhere else, use the one that starts with 100." % address
+	return "No answer from %s.\nCheck the address, and that the host's lobby is open." % address
+
+
 ## Easy to say, easy to type.
 static func random_password() -> String:
 	var words: PackedStringArray = ["DUCK", "SOCK", "LAVA", "MOON", "TOAST", "ROBOT", "JELLY", "PICKLE", "WAFFLE", "BUTTON", "NOODLE", "ROCKET"]
@@ -186,8 +218,9 @@ func host_game() -> Error:
 
 func join_game(address: String) -> Error:
 	leave()
+	_joining = address.strip_edges()
 	var peer := ENetMultiplayerPeer.new()
-	var error: Error = peer.create_client(address.strip_edges(), port)
+	var error: Error = peer.create_client(_joining, port)
 	if error != OK:
 		return error
 	multiplayer.multiplayer_peer = peer
@@ -254,8 +287,7 @@ func share_addresses() -> PackedStringArray:
 		var parts: PackedStringArray = address.split(".")
 		if parts.size() != 4:
 			continue
-		var second: int = int(parts[1])
-		if parts[0] == "100" and second >= 64 and second <= 127:
+		if is_tailscale_address(address):
 			tailscale.append(address)
 		elif parts[0] == "192" and parts[1] == "168" or parts[0] == "10":
 			lan.append(address)
@@ -338,7 +370,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connection_failed() -> void:
 	leave()
-	last_message = "Could not connect. Check the address and that the host is running."
+	last_message = no_answer_text(_joining)
 	join_failed.emit()
 
 

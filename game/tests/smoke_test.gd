@@ -44,7 +44,7 @@ func _run() -> void:
 		_test_ranking()
 		_test_colors()
 		_test_guard()
-		_test_invite()
+		await _test_invite()
 		_test_cpu_level()
 		await _test_lobby()
 		await _test_slick_rink()
@@ -573,6 +573,33 @@ func _test_invite() -> void:
 	var question := PackedByteArray([1, 2, 3])
 	_check(Net._fingerprint(question, "Sock 123") == Net._fingerprint(question, "sock123") and Net._fingerprint(question, "sock124") != Net._fingerprint(question, "sock123"), "invite: capitals and spaces do not matter, letters do")
 	Net.password = ""
+	await _test_join_help()
+
+
+## A friend who cannot reach the host must read why, instead of "Connecting" for ever.
+func _test_join_help() -> void:
+	var home := PackedStringArray(["127.0.0.1", "192.168.1.20", "100.20.1.1"])
+	var with_tailscale := PackedStringArray(["127.0.0.1", "192.168.1.20", "100.99.1.7"])
+	_check(Net.join_problem("100.64.1.2", home).begins_with("Tailscale is not on"), "join: without Tailscale you hear that right away")
+	_check(Net.join_problem("100.64.1.2", with_tailscale).is_empty() and Net.join_problem("192.168.1.5", home).is_empty(), "join: otherwise it goes ahead")
+	var old_port: int = Net.port
+	Net.port = 24998  # nobody listens there, and never the port of a real lobby
+	_check(Net.join_game("127.0.0.1") == OK, "join: starts calling an empty address")
+	Net.last_message = ""
+	Net.give_up()
+	_check(Net.mode == Net.Mode.LOCAL and Net.last_message.begins_with("No answer from 127.0.0.1"), "join: gives up and says that nobody answered")
+	Net.last_message = Net.no_answer_text("100.127.255.255")  # the longest text we show
+	Net.port = old_port
+	var menu := (load(Net.MENU_PATH) as PackedScene).instantiate() as Menu
+	get_tree().root.add_child(menu)
+	await _frames(3)
+	menu._show_page(menu._online_page)
+	await _frames(3)
+	var room: Rect2 = get_viewport().get_visible_rect()
+	_check(menu._status.text.contains("share link") and room.encloses(menu._status.get_global_rect()), "join: the help fits on the screen %s" % menu._status.get_global_rect())
+	Net.last_message = ""
+	menu.queue_free()
+	await _frames(2)
 
 
 ## Opens a minigame for two players without CPUs and skips the countdown.
