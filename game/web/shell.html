@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Project Party</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icon.png">
+<link rel="preload" href="../fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Fredoka; src: url(../fonts/fredoka.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #7786c7; overscroll-behavior: none; }
+body { font: 500 1.05rem/1.5 Fredoka, system-ui, sans-serif; color: #2a1b4a; touch-action: none; }
+#canvas { display: block; outline: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.1rem; padding: 1.5rem; text-align: center;
+	background: #7786c7 radial-gradient(#ffe59a 2px, transparent 3px) 0 0 / 118px 118px; }
+#wait h1 { margin: 0; font-size: clamp(2.6rem, 9vw, 5rem); line-height: 1; font-weight: 700; color: #fff; text-shadow: 0 .06em 0 #2a1b4a; }
+#wait p { margin: 0; max-width: 34ch; text-wrap: balance; }
+#bar { display: flex; gap: 6px; padding: 8px; background: #2a1b4a; border-radius: 16px; }
+#bar i { width: clamp(16px, 5vw, 38px); height: 30px; border-radius: 8px; background: #43326b; }
+#bar i.on { background: var(--c); box-shadow: inset 0 5px 0 #ffffff40; }
+#wait a { color: inherit; font-weight: 600; }
+#wait.problem #bar { display: none; }
+[hidden] { display: none !important; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Your browser cannot show this game.</canvas>
+<div id="wait">
+	<h1>Project Party</h1>
+	<div id="bar" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100"></div>
+	<p id="note" role="status">Loading the toys</p>
+	<p id="small" hidden>This game needs a keyboard or a controller, so a computer works best.</p>
+	<p><a href="../">Back to the start page</a></p>
+</div>
+<noscript>This game needs JavaScript.</noscript>
+<script>
+// A browser (almost) stops calling a page that is not on screen, also behind another window. When you host a room and look at your chat for a
+// moment, the game would stop for everybody. So while playing online (the game sets partyOnline), a small
+// timer keeps it going at a calm pace. Playing alone it simply pauses.
+(() => {
+	const real = window.requestAnimationFrame.bind(window);
+	const waiting = new Map();
+	let next = 1;
+	let drawn = 0; // when the browser itself last asked for a picture
+	const call = (id, now) => {
+		const task = waiting.get(id);
+		if (waiting.delete(id)) task(now);
+	};
+	window.partyOnline = false;
+	window.requestAnimationFrame = (task) => {
+		const id = next++;
+		waiting.set(id, task);
+		real((now) => {
+			drawn = performance.now();
+			call(id, now);
+		});
+		return id;
+	};
+	window.cancelAnimationFrame = (id) => waiting.delete(id);
+	const clock = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" })));
+	clock.onmessage = () => {
+		if (window.partyOnline && performance.now() - drawn > 100) for (const id of [...waiting.keys()]) call(id, performance.now());
+	};
+})();
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+const CONFIG = $GODOT_CONFIG;
+const canvas = document.getElementById("canvas");
+const wait = document.getElementById("wait");
+const note = document.getElementById("note");
+const bar = document.getElementById("bar");
+const COLORS = ["#8d6cc8", "#e79f63", "#ffcc45", "#8fbc92", "#92acd9", "#e26d5f"];
+for (let i = 0; i < 12; i++) bar.append(Object.assign(document.createElement("i"), { style: `--c:${COLORS[i % 6]}` }));
+
+function problem(text) {
+	wait.hidden = false;
+	wait.classList.add("problem");
+	note.textContent = text;
+}
+
+// Cloudflare takes files up to 25 MB and the engine is bigger, so it is stored packed. We unpack it on the way in.
+const realFetch = window.fetch.bind(window);
+window.fetch = async (what, how) => {
+	const url = new URL(typeof what === "string" ? what : what.url, location.href);
+	if (!url.pathname.endsWith("/index.wasm")) return realFetch(what, how);
+	const packed = await realFetch(url.href.replace("index.wasm", "engine.bin"), how);
+	if (!packed.ok) return packed;
+	return new Response(packed.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } });
+};
+
+// Testing on your own PC: /play/?args=--local,--bots=3
+if (["localhost", "127.0.0.1"].includes(location.hostname)) {
+	const args = new URLSearchParams(location.search).get("args");
+	if (args) CONFIG.args = ["--", ...args.split(",")];
+}
+
+if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) document.getElementById("small").hidden = false;
+
+// Keys belong to the game, also after a click next to it.
+addEventListener("pointerdown", () => canvas.focus());
+addEventListener("contextmenu", (event) => event.preventDefault());
+// Fullscreen: Esc opens the game's menu, holding Esc leaves fullscreen (Chrome and Edge; elsewhere Tab opens the menu).
+document.addEventListener("fullscreenchange", () => {
+	if (document.fullscreenElement) navigator.keyboard?.lock?.(["Escape"]).catch(() => {});
+	else navigator.keyboard?.unlock?.();
+});
+canvas.addEventListener("webglcontextlost", () => problem("The graphics card dropped the game. Reload the page to go on."));
+
+const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (missing.length || !window.DecompressionStream) {
+	problem("This browser is too old for the game. A new Chrome, Edge, Firefox or Safari works. " + missing.join(", "));
+} else {
+	new Engine(CONFIG).startGame({
+		onProgress(now, total) {
+			const part = total > 0 ? Math.min(now / total, 1) : 0;
+			[...bar.children].forEach((block, i) => block.classList.toggle("on", i < Math.round(part * 12)));
+			bar.setAttribute("aria-valuenow", Math.round(part * 100));
+			if (part >= 1) note.textContent = "Setting up the bedroom";
+		},
+	}).then(() => {
+		wait.hidden = true;
+		canvas.focus();
+	}, (error) => {
+		console.error(error);
+		problem("The game did not start. Reload the page to try again. (" + (error?.message || error) + ")");
+	});
+}
+</script>
+</body>
+</html>

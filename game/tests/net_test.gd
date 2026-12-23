@@ -63,7 +63,7 @@ func _run() -> void:
 func _run_host() -> void:
 	Session.points = [3, 1, 0, 0, 0, 0, 0, 0]
 	Net.password = "Duck 42"
-	_check(Net.host_game() == OK, "host starts listening")
+	_check(RoomLink.host() == OK, "host starts listening")
 	_start_lobby()
 	await get_tree().physics_frame
 	_check(await _wait_until(func() -> bool: return Net.players.size() == 2), "host sees the client join")
@@ -92,18 +92,18 @@ func _run_host() -> void:
 func _run_client() -> void:
 	await get_tree().create_timer(0.5).timeout
 	Net.password = "WRONG"
-	Net.join_game(_address)
+	RoomLink.join(_address)
 	_check(await _wait_until(func() -> bool: return Net.last_message.begins_with("Wrong password")), "a wrong password is refused, with the reason")
 	_check(Net.players.is_empty(), "the refused player never saw who is in the lobby")
 	Net.password = "duck42"
 	Net.last_message = ""
 	var ours: String = Net.version()
 	ProjectSettings.set_setting("application/config/version", "0.0.1")
-	Net.join_game(_address)
+	RoomLink.join(_address)
 	_check(await _wait_until(func() -> bool: return Net.last_message.begins_with("Different versions")), "an older copy of the game is told to update")
 	ProjectSettings.set_setting("application/config/version", ours)
 	Net.password = "duck42"  # capitals and spaces do not matter
-	_check(Net.join_game(_address) == OK, "client starts connecting")
+	_check(RoomLink.join(_address) == OK, "client starts connecting")
 	_check(await _wait_until(func() -> bool: return Net.players.size() == 2), "client receives the roster")
 	_check(Session.points[0] == 3 and Session.points[1] == 1, "client sees the same points as the host")
 	_start_lobby()

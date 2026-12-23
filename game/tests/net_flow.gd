@@ -78,7 +78,7 @@ func _in_game(file: String) -> bool:
 
 
 func _host() -> void:
-	_check(Net.host_game() == OK, "hosting")
+	_check(RoomLink.host() == OK, "hosting")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(func() -> bool: return _in_lobby() and Net.players.size() == _friends + 1), "everybody is in the lobby")
 	for file: String in _games:
@@ -112,7 +112,7 @@ func _walk_onto_pad(lobby: Lobby, game: int) -> void:
 
 func _friend() -> void:
 	await get_tree().create_timer(0.8).timeout
-	_check(Net.join_game("127.0.0.1") == OK, "joining")
+	_check(RoomLink.join("127.0.0.1") == OK, "joining")
 	_check(await _wait_until(func() -> bool: return Net.players.has(multiplayer.get_unique_id())), "let in")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(_in_lobby), "in the lobby")

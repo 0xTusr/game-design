@@ -31,6 +31,7 @@ static var skipped: PackedStringArray = []
 static var use_file: bool = true
 
 static var _loaded: bool = false
+static var _started: bool = false
 
 
 static func load_once() -> void:
@@ -59,8 +60,16 @@ static func apply() -> void:
 		return
 	# Borderless: switching to another program and back is instant.
 	var is_full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	if OS.has_feature("web") and not _started:
+		_started = true  # a page may only fill the screen after a click
+		fullscreen = is_full
 	if fullscreen != is_full:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## The window went in or out of fullscreen without us.
+static func follow_window() -> void:
+	fullscreen = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 
 
 static func save() -> void:

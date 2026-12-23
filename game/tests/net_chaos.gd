@@ -102,7 +102,7 @@ func _send_rubbish(world: NetWorld) -> void:
 # ---- Host -----------------------------------------------------------------------------------
 
 func _host() -> void:
-	_check(Net.host_game() == OK, "hosting")
+	_check(RoomLink.host() == OK, "hosting")
 	get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
 	_check(await _wait_until(_all_here), "everybody is in the lobby")
 	_first_ids = Net.players.keys()
@@ -138,6 +138,8 @@ func _host() -> void:
 					"whoever crashed is gone, and is let in again")
 			await get_tree().create_timer(1.0).timeout
 		_check(await _wait_until(_all_here), "%s: everybody is back in the lobby (%d of %d)" % [file, Net.players.size(), _friends + 1])
+	if _how == "linger":  # a friend far away sees the lobby a little later than we do
+		await get_tree().create_timer(2.0).timeout
 
 
 func _all_here() -> bool:
@@ -151,7 +153,7 @@ func _game_is(file: String) -> bool:
 
 
 func _die_as_host() -> void:
-	Net.host_game()
+	RoomLink.host()
 	get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
 	_check(await _wait_until(_all_here), "everybody is in the lobby")
 	(get_tree().current_scene as Lobby)._start("res://scenes/minigames/%s.tscn" % _games[0], false)
@@ -174,7 +176,7 @@ func _get_in(limit: float = PATIENCE) -> bool:
 		Net.last_message = ""
 		if _join_port > 0:
 			Net.port = _join_port
-		Net.join_game("127.0.0.1")
+		RoomLink.join("127.0.0.1")
 		await _wait_until(func() -> bool: return not Net.last_message.is_empty() or Net.is_online_ready() and Net.players.has(multiplayer.get_unique_id()), 6.0)
 		if Net.mode == Net.Mode.CLIENT and Net.players.has(multiplayer.get_unique_id()):
 			if get_tree().current_scene == null or not get_tree().current_scene is Lobby:

@@ -53,6 +53,13 @@ func _ready() -> void:
 		_run_benchmark()
 		return
 	_follow_screen()
+	if OS.has_feature("web"):  # the browser shows the frames and says nothing about the PC, so stay at 60
+		limit(SAFE_FPS)
+		get_tree().root.size_changed.connect(func() -> void:
+			Look.apply_quality(get_tree().root)
+			Options.follow_window())  # Esc in the browser ends fullscreen without asking us
+		_build_label()
+		return
 	# Mailbox: no tearing, and unlike plain V-Sync a 144 Hz screen does not fight a 120 cap.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
 	# The 3D picture is limited on big screens, so tell it when the window changes size.
@@ -226,6 +233,8 @@ func _open_log() -> void:
 
 
 func _write(event: String, detail: String, worst: float) -> void:
+	if _path.is_empty():
+		return
 	var file := FileAccess.open(_path, FileAccess.READ_WRITE)
 	if file == null:
 		return

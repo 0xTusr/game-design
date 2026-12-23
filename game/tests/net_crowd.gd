@@ -44,10 +44,10 @@ func _run() -> void:
 	if _role == "host":
 		await _run_host()
 	elif _role == "ninth":
-		Net.join_game("127.0.0.1")
+		RoomLink.join("127.0.0.1")
 		_check(await _wait_until(func() -> bool: return Net.last_message.contains("full"), 10.0), "a ninth player is told the lobby is full (%s)" % Net.last_message)
 	else:
-		Net.join_game("127.0.0.1")
+		RoomLink.join("127.0.0.1")
 		_check(await _wait_until(func() -> bool: return Net.players.size() == PLAYERS, 25.0), "sees all %d players" % PLAYERS)
 		await _wait_until(func() -> bool: return _done, 80.0)
 		_check(_played == Lobby.GAME_PATHS.size() and _off == 0, "all %d minigames look the same as at the host's (%d off%s)" % [_played, _off, _worst_text])
@@ -57,7 +57,7 @@ func _run() -> void:
 
 
 func _run_host() -> void:
-	_check(Net.host_game() == OK, "host starts listening")
+	_check(RoomLink.host() == OK, "host starts listening")
 	Net.joinable = true
 	_check(await _wait_until(func() -> bool: return Net.players.size() == PLAYERS, 25.0), "%d players joined" % Net.players.size())
 	var seats: Array[int] = []
@@ -70,7 +70,8 @@ func _run_host() -> void:
 	_check(seats.size() == PLAYERS and colors.size() == PLAYERS, "everybody has an own seat and an own colour")
 	await get_tree().create_timer(2.5).timeout  # the ninth knocks now
 	_check(Net.players.size() == PLAYERS, "still %d after the ninth" % PLAYERS)
-	var host: ENetConnection = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
+	var direct := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var messages: int = 0
 	var most: float = 0.0
 	var most_in: String = ""
 	for path: String in Lobby.GAME_PATHS:
@@ -78,10 +79,12 @@ func _run_host() -> void:
 		_open(path)
 		await get_tree().create_timer(0.7).timeout
 		_game.skip_intro()
-		host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+		_bytes_out(direct)
+		messages -= Net.room.sent_messages if Net.room != null else 0
 		var began: int = Time.get_ticks_msec()
 		await get_tree().create_timer(1.3).timeout
-		var sent: float = host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA) * 8.0 / float(Time.get_ticks_msec() - began) / 1000.0
+		var sent: float = _bytes_out(direct) * 8.0 / float(Time.get_ticks_msec() - began) / 1000.0
+		messages += Net.room.sent_messages if Net.room != null else 0
 		_all_text += "%s %.2f, " % [_game.title(), sent]
 		if sent > most:
 			most = sent
@@ -93,9 +96,20 @@ func _run_host() -> void:
 		await get_tree().create_timer(0.2).timeout
 	print("[host] most data out: %.2f Mbit/s in %s, for %d friends" % [most, most_in, PLAYERS - 1])
 	print("[host] most data out, per game: " + _all_text)
+	if Net.room != null:
+		print("[host] messages out: %.0f a second" % (messages / 1.3 / Lobby.GAME_PATHS.size()))
 	_check(most < 6.0, "a normal home connection can host eight")
 	_rpc_done.rpc()
 	await get_tree().create_timer(1.0).timeout
+
+
+## Sent since the last time we asked.
+func _bytes_out(direct: ENetMultiplayerPeer) -> float:
+	if direct != null:
+		return direct.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+	var sent: int = Net.room.sent_bytes
+	Net.room.sent_bytes = 0
+	return sent
 
 
 func _open(path: String) -> void:

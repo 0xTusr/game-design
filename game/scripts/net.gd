@@ -4,6 +4,8 @@ extends Node
 
 signal players_changed
 signal join_failed
+## Host: our room is open, friends can use the code now.
+signal room_opened
 
 enum Mode { LOCAL, HOST, CLIENT }
 
@@ -16,6 +18,9 @@ const FINGERPRINT_SIZE: int = 32
 ## Not shorter: a slow PC says nothing while it loads a map.
 const SILENCE_SECONDS: float = 15.0
 const MENU_PATH: String = "res://scenes/menu.tscn"
+## The letters a room code is made of (web/worker.js deals them): no vowels, so it never spells a word.
+const CODE_LETTERS: String = "BCDFGHJKLMNPQRSTVWXZ"
+const CODE_LENGTH: int = 4
 
 var mode: Mode = Mode.LOCAL
 ## Host: what friends must type to get in ("" = anyone who has the address). Client: what we typed.
@@ -32,6 +37,8 @@ var door: FrontDoor = FrontDoor.new()
 var _heard: Dictionary = {}  # host: peer id -> when it last said something (ms)
 var _alive_clock: float = 0.0
 var _joining: String = ""  # the address we are trying to reach
+## Set while we play through the room server instead of straight from PC to PC.
+var room: RoomPeer
 ## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
 var players: Dictionary = {}
 ## The NetWorld of the scene we are in (it puts itself here). Everything for it goes through us, see below.
@@ -40,13 +47,15 @@ var world: NetWorld
 
 func _ready() -> void:
 	add_child(door)
+	# A browser stops drawing a tab nobody looks at. While we play online the page keeps us going (web/shell.html).
+	players_changed.connect(_tell_page)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	var gate := multiplayer as SceneMultiplayer
 	gate.auth_callback = _on_auth_message
-	gate.auth_timeout = 5.0
+	gate.auth_timeout = 10.0  # a browser that is still warming up needs a moment
 	gate.server_relay = false  # friends only ever talk to the host, never to each other
 	gate.peer_authenticating.connect(_on_peer_authenticating)
 	gate.peer_authentication_failed.connect(_on_auth_failed)
@@ -142,6 +151,8 @@ static func clean_password(text: String) -> String:
 
 
 func _address_of(id: int) -> String:
+	if room != null:
+		return room.who(id)
 	var peer: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
 	return peer.get_remote_address() if peer != null else ""
 
@@ -162,7 +173,7 @@ func _on_auth_failed(id: int) -> void:
 
 ## Client: stop waiting for a host that does not answer.
 func give_up() -> void:
-	if mode == Mode.CLIENT and not is_online_ready():
+	if mode != Mode.LOCAL and not is_online_ready():
 		_on_connection_failed()
 
 
@@ -198,6 +209,10 @@ static func read_invite(text: String) -> PackedStringArray:
 
 
 func invite_text() -> String:
+	if room != null:
+		var page: String = play_page()
+		var with: String = "" if password.is_empty() else "  Password: %s" % password
+		return "Join my Project Party lobby!  Room code: %s%s" % [room.code, with] + ("" if page.is_empty() else "\n%s?room=%s" % [page, room.code])
 	var addresses: PackedStringArray = share_addresses()
 	var text: String = "Join my Project Party lobby!  Address: %s" % (addresses[0] if not addresses.is_empty() else "?")
 	return text + ("" if password.is_empty() else "  Password: %s" % password)
@@ -234,6 +249,82 @@ func host_game() -> Error:
 	return OK
 
 
+## Opens a room on the room server. `room_opened` tells when friends can come, `join_failed` that it did not work.
+func host_room() -> Error:
+	leave()
+	_wrong.clear()
+	_joining = ""
+	var peer := RoomPeer.new()
+	var error: Error = peer.start(room_server())
+	if error != OK:
+		return error
+	room = peer
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.HOST
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0]]}
+	_tell_page()
+	_tell_when_open(peer)
+	return OK
+
+
+func _tell_when_open(peer: RoomPeer) -> void:
+	while room == peer and peer.code.is_empty():
+		await get_tree().process_frame
+	if room == peer:
+		room_opened.emit()
+
+
+func join_room(code: String) -> Error:
+	leave()
+	_joining = code
+	var peer := RoomPeer.new()
+	var error: Error = peer.start(room_server(), code)
+	if error != OK:
+		return error
+	room = peer
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.CLIENT
+	_tell_page()  # from the first moment: a friend in a slow or covered tab has to answer the host in time
+	return OK
+
+
+## Where rooms are opened: the website we were loaded from, or the one this build was made for ("" = no rooms).
+static func room_server() -> String:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--room-server="):
+			return arg.substr(14)
+	var page: String = _own_site() if OS.has_feature("web") else ProjectSettings.get_setting("party/website", "")
+	return page.replace("http", "ws")  # https becomes wss
+
+
+## The page that plays the game in a browser, for the invite.
+static func play_page() -> String:
+	var page: String = _own_site() if OS.has_feature("web") else ProjectSettings.get_setting("party/website", "")
+	return "" if page.is_empty() else page + "/play/"
+
+
+static func _own_site() -> String:
+	return str(JavaScriptBridge.eval("location.origin", true))
+
+
+## The code in the address of the page, when a friend clicked on an invite.
+static func invited_room() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	return read_code(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('room') || ''", true)))
+
+
+## Finds a room code in whatever was typed or pasted: "bcdf", "Room code: BCDF" or a link. "" when there is none.
+static func read_code(text: String) -> String:
+	var found := RegEx.create_from_string("(?i)(?:room=|code:?\\s*|^\\s*)([%s]{%d})(?![a-z0-9])" % [CODE_LETTERS, CODE_LENGTH]).search(text)
+	return found.get_string(1).to_upper() if found != null else ""
+
+
+func _tell_page() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.partyOnline = %s" % ("true" if mode != Mode.LOCAL else "false"), true)
+
+
 func join_game(address: String) -> Error:
 	leave()
 	_joining = address.strip_edges()
@@ -252,7 +343,9 @@ func leave() -> void:
 	if peer != null:
 		peer.close()
 	multiplayer.multiplayer_peer = null
+	room = null
 	mode = Mode.LOCAL
+	_tell_page()
 	joinable = false
 	players.clear()
 	_questions.clear()
@@ -312,6 +405,8 @@ func change_scene_everywhere(path: String) -> void:
 
 ## Addresses a friend can type to join: the one that works from anywhere first, then the ones for the same Wi-Fi.
 func share_addresses() -> PackedStringArray:
+	if room != null:
+		return PackedStringArray([room.code])
 	var all := PackedStringArray()
 	if door.state == FrontDoor.State.OPEN:
 		all.append(door.address)
@@ -402,6 +497,8 @@ func _on_peer_connected(id: int) -> void:
 
 ## Somebody whose game or internet died says no goodbye. Not too short: a slow PC is silent while it loads a map.
 func _forget_after_silence(id: int) -> void:
+	if room != null:
+		return  # the room server notices
 	var peer: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
 	if peer != null:
 		peer.set_timeout(32, 6000, 18000)
@@ -415,13 +512,20 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 func _on_connection_failed() -> void:
+	var why: String = no_answer_text(_joining)
+	if room != null:
+		why = room.reason if not room.reason.is_empty() else "The room server does not answer. Is your internet working?"
 	leave()
-	last_message = no_answer_text(_joining)
+	last_message = why
 	join_failed.emit()
 
 
 func _on_server_disconnected() -> void:
-	_back_to_menu("The host left the game.")
+	if room != null and (mode == Mode.HOST or room.reason.is_empty()):
+		var why: String = room.reason if not room.reason.is_empty() else "The connection to the room was lost."
+		_back_to_menu(why)
+		return
+	_back_to_menu(room.reason if room != null else "The host left the game.")
 
 
 @rpc("authority", "call_remote", "reliable")

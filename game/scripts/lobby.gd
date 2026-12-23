@@ -457,7 +457,8 @@ func _build_invite(layer: CanvasLayer) -> void:
 	panel.add_child(column)
 	_invite_line(column, "INVITE YOUR FRIENDS", 20, Color("ffe08a"))
 	_invite_address = _invite_line(column, "", 26, Color.WHITE)
-	_invite_line(column, "Password   %s" % (Net.password if not Net.password.is_empty() else "(none)"), 26, Color.WHITE)
+	if Net.room == null or not Net.password.is_empty():
+		_invite_line(column, "Password   %s" % (Net.password if not Net.password.is_empty() else "(none)"), 26, Color.WHITE)
 	_invite_reach = _invite_line(column, "", 15, Color(1.0, 1.0, 1.0, 0.75))
 	_invite_note = _invite_line(column, "", 15, Color("ffe08a"))
 	layer.add_child(panel)
@@ -467,6 +468,11 @@ func _build_invite(layer: CanvasLayer) -> void:
 
 ## The router answers a few seconds after the lobby opened, so the card can change.
 func _refresh_invite() -> void:
+	if Net.room != null:
+		_invite_address.text = "Room code   %s" % Net.room.code
+		_invite_reach.text = "Works from anywhere. The invite has a\nlink, so friends only have to click."
+		_invite_note.text = "Press C to copy the invite"
+		return
 	var addresses: PackedStringArray = Net.share_addresses()
 	var best: String = addresses[0] if not addresses.is_empty() else ""
 	_invite_note.text = "Press C to copy the invite"

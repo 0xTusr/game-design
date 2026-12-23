@@ -13,10 +13,12 @@ var _tries: int = 0
 var _address: LineEdit
 var _password: LineEdit
 var _join_password: LineEdit
+var _code: LineEdit
 var _holder: VBoxContainer
 var _on_main_page: bool = true
 var _dancers: Array[AlienRig] = []
 var _clock: float = 0.0
+static var _invite_used: bool = false
 
 
 func _ready() -> void:
@@ -26,6 +28,7 @@ func _ready() -> void:
 	_build_ui()
 	Net.players_changed.connect(_on_players_changed)
 	Net.join_failed.connect(_on_join_failed)
+	Net.room_opened.connect(func() -> void: Net.change_scene(LOBBY_PATH))
 	if not Net.last_message.is_empty():
 		_status.text = Net.last_message
 		Net.last_message = ""
@@ -101,11 +104,13 @@ func _main_page(page: VBoxContainer) -> Control:
 	page.add_child(UiKit.button("Choose games", _open_picker, gold.darkened(0.22)))
 	page.add_child(UiKit.button("Lobby on this PC", _on_local_pressed, gold.darkened(0.22)))
 	page.add_child(GamePicker.players_row())
-	page.add_child(UiKit.button("Play online with friends", func() -> void: _show_page(_online_page), Color("3f9e6b")))
+	page.add_child(UiKit.button("Play online with friends", func() -> void: _show_page(_online_page if Net.room_server().is_empty() else _rooms_page), Color("3f9e6b")))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	for made: Button in [UiKit.button("Settings", func() -> void: _show_page(_settings_page), Color("4a3d86")),
-			UiKit.button("Quit", func() -> void: get_tree().quit(), Color("a8485a"))] as Array[Button]:
+	var small: Array[Button] = [UiKit.button("Settings", func() -> void: _show_page(_settings_page), Color("4a3d86"))]
+	if not OS.has_feature("web"):  # there you close the tab
+		small.append(UiKit.button("Quit", func() -> void: get_tree().quit(), Color("a8485a")))
+	for made: Button in small:
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(made)
 	page.add_child(row)
@@ -138,6 +143,24 @@ func _go(path: String) -> void:
 	Net.change_scene(path)
 
 
+## Online through our own server: a code of four letters, nothing else to know.
+func _rooms_page(page: VBoxContainer) -> Control:
+	page.add_child(_heading("Host a room"))
+	page.add_child(_note("You get a code of four letters. Friends join with it from anywhere."))
+	var host: Button = UiKit.button("Host", _on_host_room, Color("3f9e6b"))
+	page.add_child(host)
+	page.add_child(HSeparator.new())
+	page.add_child(_heading("Join a friend"))
+	_code = _field("Room code, or paste the invite", "")
+	_code.text_submitted.connect(func(_text: String) -> void: _on_join_room())
+	page.add_child(_row([_code, UiKit.button("Join", _on_join_room, Color("3f9e6b"))]))
+	if not OS.has_feature("web"):
+		page.add_child(UiKit.button("Without our server: by address", func() -> void: _show_page(_online_page), Color("4a3d86")))
+	page.add_child(UiKit.button("Back", func() -> void: _show_page(_main_page), Color("4a3d86")))
+	return host
+
+
+## Straight from PC to PC: works without any server, but the host's router has to help.
 func _online_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Host a lobby"))
 	if Options.host_password.is_empty():
@@ -248,6 +271,10 @@ func _process(delta: float) -> void:
 
 
 func _handle_cmdline() -> void:
+	if not _invite_used and not Net.invited_room().is_empty():
+		_invite_used = true  # only once, or leaving the lobby would bring us right back
+		_join_room(Net.invited_room())
+		return
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--password="):
 			Net.password = arg.substr(11)
@@ -261,7 +288,7 @@ func _handle_cmdline() -> void:
 		return
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--page=online":
-			_show_page(_online_page)
+			_show_page(_online_page if Net.room_server().is_empty() else _rooms_page)
 		elif arg == "--page=games":
 			_open_picker()
 		elif arg == "--local":
@@ -294,6 +321,34 @@ func _on_host_pressed() -> void:
 	Net.change_scene(LOBBY_PATH)
 
 
+func _on_host_room() -> void:
+	Session.reset_points()
+	Session.bot_count = 0
+	Net.password = ""  # the code is the secret
+	if Net.host_room() != OK:
+		_status.text = "Could not open a room."
+		return
+	_status.text = "Opening a room ..."
+	_wait_for_answer()
+
+
+func _on_join_room() -> void:
+	var code: String = Net.read_code(_code.text)
+	if code.is_empty():
+		_status.text = "A room code has four letters."
+		return
+	_join_room(code)
+
+
+func _join_room(code: String) -> void:
+	Net.password = ""
+	if Net.join_room(code) != OK:
+		_status.text = "Could not start joining."
+		return
+	_status.text = "Joining room %s ..." % code
+	_wait_for_answer()
+
+
 func _on_join_pressed() -> void:
 	if _address != null:
 		if _address.text.strip_edges().is_empty():
@@ -303,8 +358,6 @@ func _on_join_pressed() -> void:
 
 
 func _join(address: String, secret: String) -> void:
-	_tries += 1
-	var this_try: int = _tries
 	Net.password = secret
 	var error: Error = Net.join_game(address)
 	if error != OK:
@@ -314,6 +367,12 @@ func _join(address: String, secret: String) -> void:
 		Options.friend_address = address
 		Options.save()
 	_status.text = "Connecting to %s ..." % address
+	_wait_for_answer()
+
+
+func _wait_for_answer() -> void:
+	_tries += 1
+	var this_try: int = _tries
 	# Without this a friend stares at "Connecting" for half a minute and learns nothing.
 	await get_tree().create_timer(NO_ANSWER_SECONDS).timeout
 	if this_try == _tries:

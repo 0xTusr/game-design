@@ -9,3 +9,9 @@ Thumbs.db
 .vscode/
 logs/
 builds/
+
+# The built website (tools/web.sh) and what the local server remembers
+web/dist/
+web/dist-next/
+web/.wrangler/
+web/build.log

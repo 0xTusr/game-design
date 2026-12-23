@@ -2,19 +2,21 @@
 # The real way through an online evening, IN A RELEASE BUILD: lobby, game, lobby, next game, for all games.
 # A mistake that only prints an error in the editor crashes the game people play, so this one has to run in
 # the same kind of build. Three pairs of host and friend at a time, no windows, about a minute.
+# Through the room server: ROOMS=ws://127.0.0.1:8787 in front (start it with: sh tools/web.sh serve)
 GODOT="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
 OUT="${FLOW_OUT:-D:/ProjectParty/builds/flowtest}"
 PROJECT="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
 LOGS="$(mktemp -d)"
+[ -n "$ROOMS" ] && VIA="--room-server=$ROOMS --rooms=$(cygpath -m "$LOGS" 2>/dev/null || echo "$LOGS")" || VIA=""
 mkdir -p "$OUT"
 rm -f "$OUT/ready.txt"
 "$GODOT" --headless --path "$PROJECT" --import > /dev/null 2>&1
 "$GODOT" --headless --path "$PROJECT" --export-release FlowTest "$OUT/FlowTest.exe" > "$LOGS/build.txt" 2>&1
 date > "$OUT/ready.txt"  # run_net_chaos.sh release waits for this, so both can start together
 pair() { # number, how, games
-	timeout 100 "$OUT/FlowTest.exe" --headless -- --role=host --port=2510$1 --by=$2 --games=$3 > "$LOGS/$1-host.log" 2>&1 &
+	timeout 100 "$OUT/FlowTest.exe" --headless -- $VIA --role=host --port=2510$1 --by=$2 --games=$3 > "$LOGS/$1-host.log" 2>&1 &
 	A=$!
-	timeout 100 "$OUT/FlowTest.exe" --headless -- --role=friend --port=2510$1 --games=$3 > "$LOGS/$1-friend.log" 2>&1
+	timeout 100 "$OUT/FlowTest.exe" --headless -- $VIA --role=friend --port=2510$1 --games=$3 > "$LOGS/$1-friend.log" 2>&1
 	[ $? -eq 0 ] || echo "pair $1: FAIL, the friend stopped with an error or crashed" >> "$LOGS/end.txt"
 	wait $A || echo "pair $1: FAIL, the host stopped with an error or crashed" >> "$LOGS/end.txt"
 }

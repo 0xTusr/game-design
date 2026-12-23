@@ -1,0 +1,97 @@
+@font-face { font-family: Fredoka; src: url(fonts/fredoka.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+
+:root {
+  --ink: #2b2050;
+  --soft: #5a4f7d;
+  --wall: #7389c9;
+  --wall-dark: #6479b8;
+  --mat: #f6e7c1;
+  --paper: #fffaf0;
+  --gold: #ffc93c;
+  --red: #e4685c;
+  --green: #8dbd95;
+  --blue: #8fb1dc;
+  --purple: #8d6fcb;
+  --orange: #ea9a5e;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--mat); color: var(--ink); font: 400 1.125rem/1.55 Fredoka, "Trebuchet MS", sans-serif; }
+h1, h2, h3 { line-height: 1.08; margin: 0; font-weight: 700; text-wrap: balance; }
+h2 { font-size: clamp(1.9rem, 4.5vw, 2.8rem); margin-bottom: 1.6rem; }
+h3 { font-size: 1.22rem; font-weight: 600; }
+p { margin: 0; max-width: 62ch; text-wrap: pretty; }
+a { color: inherit; }
+:focus-visible { outline: 4px solid var(--red); outline-offset: 3px; border-radius: 8px; }
+.wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+section { padding-block: clamp(3.2rem, 8vw, 5.5rem); }
+
+/* The bedroom wall, with its stars */
+header {
+  color: #fff; padding-top: clamp(2.5rem, 6vw, 4.5rem); text-align: center;
+  background-color: var(--wall);
+  background-image: radial-gradient(circle, #ffe6a6 0 3px, transparent 3.6px), radial-gradient(circle, #ffe6a6 0 2px, transparent 2.6px);
+  background-size: 118px 118px, 118px 118px; background-position: 0 0, 59px 59px;
+}
+h1 { font-size: clamp(3.2rem, 11vw, 7rem); letter-spacing: -.01em; text-shadow: 0 5px 0 var(--ink); }
+header p { margin: 1.1rem auto 1.8rem; max-width: 34ch; text-wrap: balance; font-size: clamp(1.15rem, 2.4vw, 1.45rem); font-weight: 500; color: var(--ink); background: var(--wall); }
+.button {
+  display: inline-block; background: var(--gold); color: var(--ink); text-decoration: none; font-weight: 600; font-size: 1.35rem;
+  padding: .85em 1.5em; border-radius: 20px; box-shadow: 0 7px 0 #b97f14; transition: transform .12s, box-shadow .12s;
+}
+.button:hover { transform: translateY(2px); box-shadow: 0 5px 0 #b97f14; }
+.button:active { transform: translateY(7px); box-shadow: 0 0 0 #b97f14; }
+header .small { font-size: 1rem; margin: 1.3rem auto 0; max-width: 46ch; }
+header .small + .small { margin-top: .4rem; }
+#not-windows { font-weight: 600; }
+.scene { display: block; width: min(1120px, 100% - 2.5rem); height: auto; margin: 2.4rem auto 0; border-radius: 26px 26px 0 0; }
+
+/* The row of toy blocks that fences every arena */
+.blocks { height: 34px; background: var(--ink); display: flex; gap: 4px; padding: 4px 0; overflow: hidden; }
+.blocks i { flex: 1 0 70px; border-radius: 8px; background: var(--c); box-shadow: inset 0 4px 0 rgb(255 255 255 / .25); }
+
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem 2.6rem; list-style: none; counter-reset: step; margin: 0; padding: 0; }
+.steps li { counter-increment: step; }
+.steps li::before {
+  content: counter(step); display: grid; place-items: center; width: 3.1rem; height: 3.1rem; margin-bottom: .9rem;
+  border-radius: 14px; background: var(--c); color: var(--ink); font-weight: 700; font-size: 1.5rem; box-shadow: inset 0 5px 0 rgb(255 255 255 / .3);
+}
+.steps h3 { margin-bottom: .35rem; }
+.note { margin-top: 2.2rem; color: var(--soft); }
+
+.friends { background: var(--ink); color: #fff; }
+.friends .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.4rem 4rem; }
+.friends h3 { color: var(--gold); font-size: 1.5rem; margin-bottom: .7rem; }
+.friends ol { margin: 0; padding-left: 1.3em; }
+.friends li { margin-bottom: .45rem; }
+.friends .note { color: #cfc6ec; }
+
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2rem 1.6rem; list-style: none; margin: 0; padding: 0; }
+.games img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; margin-bottom: .7rem; }
+.games p { font-size: 1.02rem; line-height: 1.42; color: var(--soft); }
+
+.controls { background: var(--paper); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 480px; }
+th, td { text-align: left; padding: .6rem 1rem .6rem 0; border-bottom: 2px solid #eadfc6; }
+thead th { color: var(--soft); font-weight: 500; }
+tbody th { font-weight: 600; }
+kbd { font: 600 .98rem Fredoka, sans-serif; background: var(--ink); color: #fff; padding: .2em .6em; border-radius: 8px; white-space: nowrap; }
+
+details { border-bottom: 2px solid #dcc994; }
+summary { cursor: pointer; padding: .95rem 0; font-weight: 600; font-size: 1.15rem; }
+details p { padding-bottom: 1.2rem; }
+
+footer { background: var(--wall); color: var(--ink); text-align: center; padding: 3.4rem 0; }
+footer p { margin: 1.6rem auto 0; }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }
+
+/* Block colours */
+.purple { --c: var(--purple); }
+.orange { --c: var(--orange); }
+.gold { --c: var(--gold); }
+.green { --c: var(--green); }
+.blue { --c: var(--blue); }
+.red { --c: var(--red); }

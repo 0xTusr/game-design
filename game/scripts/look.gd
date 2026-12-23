@@ -8,6 +8,8 @@ const FLOOR_SHADER: Shader = preload("res://shaders/play_floor.gdshader")
 ## The bedroom floor lies a little lower, so the play mat has a visible thick edge.
 const BEDROOM_FLOOR: float = -0.4
 const CAMERA_FOV: float = 36.0
+const SIMPLE_WINDOW: float = 0.09
+const SIMPLE_SUN: float = 0.8
 
 
 static var _rounded_cache: Dictionary[String, ArrayMesh] = {}
@@ -42,6 +44,9 @@ static var quality: int = 1
 ## The colour far-away toys fade toward; set by the mood of the scene.
 static var haze_color: Color = Color("9fb0d0")
 static var _environment: Environment
+## In a browser: no fog, no soft corner shadows, no window pattern, and every lamp after the first with a
+## shadow is added on top much too bright. So there the window light is a plain, weaker lamp.
+static var simple: bool = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 static var _camera_attributes: CameraAttributesPractical
 
 
@@ -99,7 +104,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = recipe[4] as Vector3
 	sun.light_color = recipe[2] as Color
-	sun.light_energy = recipe[3] as float
+	sun.light_energy = (recipe[3] as float) * (SIMPLE_SUN if simple else 1.0)
 	sun.shadow_opacity = 0.8
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
@@ -126,14 +131,18 @@ static func _add_window(parent: Node3D, color: Color, energy: float) -> void:
 	window.spot_angle = 27.0
 	window.spot_attenuation = 0.4
 	window.spot_angle_attenuation = 0.2
-	window.shadow_enabled = true
+	window.shadow_enabled = not simple
 	window.shadow_blur = 1.5
 	window.shadow_normal_bias = 2.0
 	window.light_specular = 0.3
-	window.light_projector = _window_cookie()
+	if not simple:
+		window.light_projector = _window_cookie()
 	window.light_volumetric_fog_energy = 2.0
 	parent.add_child(window)
 	window.look_at_from_position(Vector3(15.0, 15.0, -9.0), Vector3(-0.5, 0.0, 0.6))
+	if simple:
+		window.light_energy = energy * SIMPLE_WINDOW
+		return
 	var air := FogVolume.new()
 	air.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 	air.size = Vector3(24.0, 11.0, 18.0)
@@ -200,7 +209,7 @@ static func motes(amount: int, extents: Vector3, size: float, color: Color) -> G
 
 ## Switches the costly extras on or off, for the scene that is running and the next ones.
 static func apply_quality(viewport: Viewport) -> void:
-	var high: bool = quality > 0
+	var high: bool = quality > 0 and not simple
 	if _environment != null:
 		_environment.ssao_enabled = high
 		_environment.volumetric_fog_enabled = high
@@ -209,8 +218,8 @@ static func apply_quality(viewport: Viewport) -> void:
 		_camera_attributes.dof_blur_near_enabled = high
 	if viewport != null:
 		viewport.msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_2X
-		viewport.scaling_3d_scale = (1.0 if high else 0.75) * minf(1.0, MOST_LINES / maxf(viewport.get_window().size.y, 1.0))
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		viewport.scaling_3d_scale = (1.0 if quality > 0 else 0.75) * minf(1.0, MOST_LINES / maxf(viewport.get_window().size.y, 1.0))
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if simple else Viewport.SCALING_3D_MODE_FSR
 
 
 static func _add_soft_light(parent: Node3D, degrees: Vector3, color: Color, energy: float) -> void:

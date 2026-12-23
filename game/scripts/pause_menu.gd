@@ -29,6 +29,8 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	var pad := event as InputEventJoypadButton
 	var asked: bool = key != null and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE
+	# In a browser Esc also ends fullscreen, so there Tab opens the menu too.
+	asked = asked or OS.has_feature("web") and _root == null and key != null and key.pressed and not key.echo and key.physical_keycode == KEY_TAB
 	asked = asked or pad != null and pad.pressed and pad.button_index == JOY_BUTTON_START
 	var back: bool = _root != null and pad != null and pad.pressed and pad.button_index == JOY_BUTTON_B
 	if asked or back:

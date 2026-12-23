@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Party: a party game for 2 to 8 friends</title>
+  <meta name="description" content="Small aliens, a giant bedroom and 17 silly minigames. Free for Windows, online with friends or alone against the computer.">
+  <meta name="theme-color" content="#7389c9">
+  <link rel="icon" href="icon.png">
+  <link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="download.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Project Party</h1>
+      <p>Small aliens shove each other around a giant bedroom. 17 minigames for 2 to 8 players.</p>
+      <a class="button download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a>
+      <p class="small" id="version">Free, straight from GitHub</p>
+      <p class="small" id="not-windows" hidden>The game runs on Windows 10 and 11 only. Open this page on a Windows PC to play.</p>
+    </div>
+    <img class="scene" src="img/lobby.jpg" width="1280" height="529" alt="Eight colourful aliens on a puzzle mat in a child's bedroom, in front of round pads that start the minigames">
+  </header>
+  <div class="blocks" aria-hidden="true"><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i></div>
+  <main>
+    <section>
+      <div class="wrap">
+        <h2>Start playing</h2>
+        <ol class="steps">
+          <li class="red"><h3>Unzip the whole folder</h3><p>Anywhere you like, for example your desktop.</p></li>
+          <li class="gold"><h3>Open ProjectParty.exe</h3><p>There is nothing to install and no account to make.</p></li>
+          <li class="green"><h3>Pick who plays</h3><p>Play alone against computer players, share one PC, or go online.</p></li>
+        </ol>
+        <p class="note">Windows may say "Windows protected your PC", because this home-made game is not signed. If you downloaded it from this page and trust it, choose More info, then Run anyway.</p>
+      </div>
+    </section>
+    <section class="friends">
+      <div class="wrap">
+        <h2>Play with friends online</h2>
+        <div class="two">
+          <div>
+            <h3>One of you hosts</h3>
+            <ol>
+              <li>Choose Play online with friends, then Host.</li>
+              <li>If Windows asks about the firewall, allow it.</li>
+              <li>Wait until the card says "Works from anywhere".</li>
+              <li>Press C to copy the invite and send it.</li>
+            </ol>
+          </div>
+          <div>
+            <h3>Everybody else joins</h3>
+            <ol>
+              <li>Choose Play online with friends.</li>
+              <li>Paste the invite into the address box.</li>
+              <li>Press Join.</li>
+            </ol>
+          </div>
+        </div>
+        <p class="note">Everybody needs the same version. The invite holds the host's internet address, so only send it to friends.</p>
+      </div>
+    </section>
+    <section>
+      <div class="wrap">
+        <h2>17 minigames</h2>
+        <ul class="games">
+        <li><img src="img/slick_rink.jpg" width="480" height="270" loading="lazy" alt=""><h3>Slick Rink Brawl</h3><p>Shove everyone off a slippery, tilting ice island.</p></li>
+        <li><img src="img/battery_thieves.jpg" width="480" height="270" loading="lazy" alt=""><h3>Battery Thieves</h3><p>Steal batteries from the other bases and guard your own.</p></li>
+        <li><img src="img/trace_race.jpg" width="480" height="270" loading="lazy" alt=""><h3>Trace Race</h3><p>Paint the floor. Close a ring and everything inside is yours.</p></li>
+        <li><img src="img/sock_bop.jpg" width="480" height="270" loading="lazy" alt=""><h3>Sock Bop</h3><p>Boxing with rolled-up socks. Dodge for a golden punch.</p></li>
+        <li><img src="img/lava_carpet.jpg" width="480" height="270" loading="lazy" alt=""><h3>Lava Carpet</h3><p>The floor is lava, and every cushion sinks under you.</p></li>
+        <li><img src="img/shelf_scramble.jpg" width="480" height="270" loading="lazy" alt=""><h3>Shelf Scramble</h3><p>Climb a giant bookcase before the view leaves you behind.</p></li>
+        <li><img src="img/slipper_derby.jpg" width="480" height="270" loading="lazy" alt=""><h3>Slipper Derby</h3><p>Three laps on a slipper, a duck, a rocket or a train.</p></li>
+        <li><img src="img/laser_hop.jpg" width="480" height="270" loading="lazy" alt=""><h3>Laser Hop</h3><p>Jump the red beam, stay down for the blue one.</p></li>
+        <li><img src="img/bedroom_dash.jpg" width="480" height="270" loading="lazy" alt=""><h3>Bedroom Dash</h3><p>An obstacle course in a new order every time.</p></li>
+        <li><img src="img/biscuit_tower.jpg" width="480" height="270" loading="lazy" alt=""><h3>Biscuit Tower</h3><p>Three floors of biscuits that crumble as you run.</p></li>
+        <li><img src="img/snack_stack.jpg" width="480" height="270" loading="lazy" alt=""><h3>Snack Stack</h3><p>Catch falling food on your head and don't brake too hard.</p></li>
+        <li><img src="img/card_flip.jpg" width="480" height="270" loading="lazy" alt=""><h3>Card Flip</h3><p>Find the twin, or snatch the card somebody else opened.</p></li>
+        <li><img src="img/hot_core.jpg" width="480" height="270" loading="lazy" alt=""><h3>Hot Core</h3><p>Get rid of the ticking core before it goes off.</p></li>
+        <li><img src="img/toy_traffic.jpg" width="480" height="270" loading="lazy" alt=""><h3>Toy Traffic</h3><p>Grab parcels between toy cars that keep turning round.</p></li>
+        <li><img src="img/brick_breach.jpg" width="480" height="270" loading="lazy" alt=""><h3>Brick Breach</h3><p>Guard your wall of bricks and smash the others.</p></li>
+        <li><img src="img/tumble_room.jpg" width="480" height="270" loading="lazy" alt=""><h3>Tumble Room</h3><p>The room picks a new way down. Find a pillar, fast.</p></li>
+        <li><img src="img/clone_audit.jpg" width="480" height="270" loading="lazy" alt=""><h3>Clone Audit</h3><p>Hide in a crowd of clones and spot the real players.</p></li>
+        </ul>
+      </div>
+    </section>
+    <section class="controls">
+      <div class="wrap">
+        <h2>Controls</h2>
+        <div class="scroll" tabindex="0" role="region" aria-label="Controls">
+        <table>
+          <thead><tr><th scope="col">What</th><th scope="col">Keyboard</th><th scope="col">PlayStation</th><th scope="col">Xbox</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Move</th><td><kbd>WASD</kbd></td><td>Left stick</td><td>Left stick</td></tr>
+            <tr><th scope="row">Jump</th><td><kbd>Space</kbd></td><td>Cross</td><td>A</td></tr>
+            <tr><th scope="row">Shove</th><td><kbd>F</kbd></td><td>Square</td><td>X</td></tr>
+            <tr><th scope="row">Dive</th><td><kbd>Shift</kbd></td><td>Circle</td><td>B</td></tr>
+            <tr><th scope="row">Pick up, throw</th><td><kbd>E</kbd></td><td>R2</td><td>RT</td></tr>
+            <tr><th scope="row">Block</th><td><kbd>R</kbd></td><td>L2</td><td>LT</td></tr>
+            <tr><th scope="row">Menu</th><td><kbd>Esc</kbd></td><td>Options</td><td>Menu</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="note">Block beats shove. Pick up beats block. Jumping and diving beat pick up. Some minigames switch a move off or give a button another job, and the bar at the bottom of the screen always shows what works.</p>
+      </div>
+    </section>
+    <section>
+      <div class="wrap">
+        <h2>If it does not work</h2>
+        <details><summary>"No answer from ..." when joining</summary><p>The host's lobby has to be open. Ask for a new invite, because the address can change.</p></details>
+        <details><summary>"Different versions of the game"</summary><p>Everybody downloads the newest zip from this page. The version is at the bottom right of the menu.</p></details>
+        <details><summary>The host's card says the router said no</summary><p>Switch on UPnP in the router's settings and host again, or let another friend host.</p></details>
+        <details><summary>The game does not open</summary><p>It needs 64-bit Windows 10 or 11 and a graphics card that supports Vulkan. Updating the graphics driver often helps.</p></details>
+      </div>
+    </section>
+  </main>
+  <div class="blocks" aria-hidden="true"><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i><i class="purple"></i><i class="orange"></i><i class="gold"></i><i class="green"></i><i class="blue"></i><i class="red"></i></div>
+  <footer>
+    <div class="wrap">
+      <a class="button download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a>
+      <p><a href="https://github.com/0xTusr/game-design/releases">All versions</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design">Source code</a></p>
+    </div>
+  </footer>
+</body>
+</html>

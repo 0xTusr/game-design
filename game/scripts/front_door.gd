@@ -26,6 +26,8 @@ var _closer: Thread
 
 
 func open(port: int) -> void:
+	if OS.has_feature("web"):
+		return  # a browser cannot let anybody in; it uses rooms
 	_wanted = true
 	if _opener != null:
 		return  # still asking; _answered looks at _wanted
