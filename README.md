@@ -9,11 +9,64 @@
   <a href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a>
 </p>
 
-![Eight colourful aliens on a puzzle mat in a child's bedroom](web/site/img/lobby.webp)
+<p align="center"><img src="docs/pictures/play.webp" width="640" alt="Aliens on ice, painting a floor, racing on slippers, jumping over lava, crossing a bath and catching food"></p>
 
 - Online with friends: one of you hosts and sends a link, the others click it. No account, nothing to install.
 - Alone or with fewer people on one computer: the computer plays the other aliens.
 - Keyboard, PlayStation and Xbox controllers.
+
+## The 22 minigames
+
+<table>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/slick_rink.webp" alt="Slick Rink Brawl"><br><b>Slick Rink Brawl</b><br>Shove everyone off a slippery, tilting ice island.</td>
+<td width="25%" valign="top"><img src="web/site/img/battery_thieves.webp" alt="Battery Thieves"><br><b>Battery Thieves</b><br>Steal batteries from the other bases and guard your own.</td>
+<td width="25%" valign="top"><img src="web/site/img/trace_race.webp" alt="Trace Race"><br><b>Trace Race</b><br>Paint the floor. Close a ring and everything inside is yours.</td>
+<td width="25%" valign="top"><img src="web/site/img/sock_bop.webp" alt="Sock Bop"><br><b>Sock Bop</b><br>Boxing with rolled-up socks. Dodge for a golden punch.</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/lava_carpet.webp" alt="Lava Carpet"><br><b>Lava Carpet</b><br>The floor is lava, and every cushion sinks under you.</td>
+<td width="25%" valign="top"><img src="web/site/img/shelf_scramble.webp" alt="Shelf Scramble"><br><b>Shelf Scramble</b><br>Climb a giant bookcase before the view leaves you behind.</td>
+<td width="25%" valign="top"><img src="web/site/img/slipper_derby.webp" alt="Slipper Derby"><br><b>Slipper Derby</b><br>Three laps on a slipper, a duck, a rocket or a train.</td>
+<td width="25%" valign="top"><img src="web/site/img/laser_hop.webp" alt="Laser Hop"><br><b>Laser Hop</b><br>Jump the red beam, stay down for the blue one.</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/bedroom_dash.webp" alt="Bedroom Dash"><br><b>Bedroom Dash</b><br>An obstacle course in a new order every time.</td>
+<td width="25%" valign="top"><img src="web/site/img/biscuit_tower.webp" alt="Biscuit Tower"><br><b>Biscuit Tower</b><br>Three floors of biscuits that crumble as you run.</td>
+<td width="25%" valign="top"><img src="web/site/img/snack_stack.webp" alt="Snack Stack"><br><b>Snack Stack</b><br>Catch falling food on your head and don't brake too hard.</td>
+<td width="25%" valign="top"><img src="web/site/img/card_flip.webp" alt="Card Flip"><br><b>Card Flip</b><br>Find the twin, or snatch the card somebody else opened.</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/hot_core.webp" alt="Hot Core"><br><b>Hot Core</b><br>Get rid of the ticking core before it goes off.</td>
+<td width="25%" valign="top"><img src="web/site/img/toy_traffic.webp" alt="Toy Traffic"><br><b>Toy Traffic</b><br>Grab parcels between toy cars that keep turning round.</td>
+<td width="25%" valign="top"><img src="web/site/img/brick_breach.webp" alt="Brick Breach"><br><b>Brick Breach</b><br>Guard your wall of bricks and smash the others.</td>
+<td width="25%" valign="top"><img src="web/site/img/tumble_room.webp" alt="Tumble Room"><br><b>Tumble Room</b><br>The room picks a new way down. Find a pillar, fast.</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/clone_audit.webp" alt="Clone Audit"><br><b>Clone Audit</b><br>Hide in a crowd of clones and spot the real players.</td>
+<td width="25%" valign="top"><img src="web/site/img/one_putt.webp" alt="One Putt"><br><b>One Putt</b><br>Mini golf where everybody putts at once and the balls collide.</td>
+<td width="25%" valign="top"><img src="web/site/img/big_catch.webp" alt="Big Catch"><br><b>Big Catch</b><br>Cast at a shadow, reel it in, and hope it is no boot.</td>
+<td width="25%" valign="top"><img src="web/site/img/lights_out.webp" alt="Lights Out"><br><b>Lights Out</b><br>Steal cookies while the giant sleeps. Lamp on? Freeze!</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/bath_crossing.webp" alt="Bathtime Crossing"><br><b>Bathtime Crossing</b><br>Hop over the bath on ducks, sponges and soap.</td>
+<td width="25%" valign="top"><img src="web/site/img/memory_maze.webp" alt="Memory Maze"><br><b>Memory Maze</b><br>See the path for five seconds, then walk it in the dark.</td>
+</tr>
+</table>
+
+## Controls
+
+| What | Keyboard | PlayStation | Xbox |
+| --- | --- | --- | --- |
+| Move | WASD | Left stick | Left stick |
+| Jump | Space | Cross | A |
+| Shove | F | Square | X |
+| Dive | Shift | Circle | B |
+| Pick up, throw | E | R2 | RT |
+| Block | R | L2 | LT |
+| Menu | Esc (Tab in the browser) | Options | Menu |
+
+The bar at the bottom of the screen always shows what works in a minigame.
 
 ## Where we are
 
