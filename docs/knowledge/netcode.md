@@ -20,6 +20,9 @@ Decision T2 (host authority, client predicts itself) is locked. See [[godot-engi
 - So `SCRIPT ERROR` in any test log is a crash for a player. The test scripts fail on it.
 - A signal of `Net` can reach a node that is leaving: start with `if not is_inside_tree(): return`.
 - Results are made only for seats that still have an alien.
+- **CPUs online** (`Net.add_cpu`) are entries in `Net.players` with an id below zero (`-1 - seat`), so every screen knows them without a new
+  message. Never send to such an id, count people with `Net.people()`, and only the host gives an alien a `Bot`. An alien whose seat goes
+  from a CPU to a friend is made new (`NetWorld._sync_aliens`), or it would keep its brain.
 - State goes out in parts: only changed keys (three times) and everything twice a second. `_on_state` puts it together.
 
 **Through the room server (browser, `RoomPeer`, see [the design](../design/09-web-version.md))**

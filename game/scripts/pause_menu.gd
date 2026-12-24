@@ -9,7 +9,8 @@ const MENU_PATH: String = "res://scenes/menu.tscn"
 
 ## Extra buttons above the settings: [[text, what to do], ...].
 var choices: Array = []
-## Asked each time the menu opens, for choices that come and go. Returns rows like `choices`.
+## Asked each time the menu opens, for choices that come and go. Returns rows like `choices`; a row can also be
+## a finished button that does not close the menu (a Stepper).
 var more_choices: Callable = Callable()
 
 var _root: Control
@@ -70,11 +71,13 @@ func open() -> void:
 	list.columns = 2 if rows.size() > 4 else 1
 	list.add_theme_constant_override("h_separation", 10)
 	list.add_theme_constant_override("v_separation", 8)
-	for choice: Array in rows:
-		var action: Callable = choice[1]
-		var made: Button = UiKit.button(choice[0] as String, func() -> void:
-			close()
-			action.call())
+	for row: Variant in rows:
+		var made := row as Button if row is Button else null
+		if made == null:
+			var action: Callable = (row as Array)[1]
+			made = UiKit.button((row as Array)[0] as String, func() -> void:
+				close()
+				action.call())
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if rows.size() > 4:
 			made.custom_minimum_size.y = 38.0

@@ -1,5 +1,6 @@
 extends Node
 ## A full lobby: one host and seven clients play every minigame for a moment, and a ninth is turned away.
+## It begins with seven computer players; each friend who comes in takes the place of one.
 ## tests/run_net_crowd.sh starts them all. Every copy prints PASS/FAIL lines.
 
 const TEST_PORT: int = 24997
@@ -48,7 +49,7 @@ func _run() -> void:
 		_check(await _wait_until(func() -> bool: return Net.last_message.contains("full"), 10.0), "a ninth player is told the lobby is full (%s)" % Net.last_message)
 	else:
 		RoomLink.join("127.0.0.1")
-		_check(await _wait_until(func() -> bool: return Net.players.size() == PLAYERS, 25.0), "sees all %d players" % PLAYERS)
+		_check(await _wait_until(func() -> bool: return Net.people() == PLAYERS, 25.0), "sees all %d players" % PLAYERS)
 		await _wait_until(func() -> bool: return _done, 80.0)
 		_check(_played == Lobby.GAME_PATHS.size() and _off == 0, "all %d minigames look the same as at the host's (%d off%s)" % [_played, _off, _worst_text])
 	print("[%s] RESULT: %s" % [_role, "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures])
@@ -59,7 +60,10 @@ func _run() -> void:
 func _run_host() -> void:
 	_check(RoomLink.host() == OK, "host starts listening")
 	Net.joinable = true
-	_check(await _wait_until(func() -> bool: return Net.players.size() == PLAYERS, 25.0), "%d players joined" % Net.players.size())
+	while Net.add_cpu():
+		pass
+	_check(Net.players.size() == PLAYERS and Net.cpu_seats().size() == PLAYERS - 1, "computer players fill the lobby")
+	_check(await _wait_until(func() -> bool: return Net.people() == PLAYERS, 25.0), "%d people joined, each took the place of a computer player" % Net.people())
 	var seats: Array[int] = []
 	var colors: Array[int] = []
 	for entry: Array in Net.players.values():
@@ -69,7 +73,7 @@ func _run_host() -> void:
 			colors.append(entry[1] as int)
 	_check(seats.size() == PLAYERS and colors.size() == PLAYERS, "everybody has an own seat and an own colour")
 	await get_tree().create_timer(2.5).timeout  # the ninth knocks now
-	_check(Net.players.size() == PLAYERS, "still %d after the ninth" % PLAYERS)
+	_check(Net.people() == PLAYERS and Net.players.size() == PLAYERS, "still %d after the ninth" % PLAYERS)
 	var direct := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	var messages: int = 0
 	var most: float = 0.0

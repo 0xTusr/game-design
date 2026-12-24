@@ -32,7 +32,7 @@ back at once. The Windows zip of every older version stays on GitHub.
 | `web-build` | Makes the website. No file may be over 25 MB, Cloudflare's limit |
 | `web-rooms` | The room server: codes, who hears what, limits, strangers kept out |
 | `web-crowd`, `web-friends`, `web-evening`, `web-trouble*` | The same evenings as above, but through room codes |
-| `web-browser` | A real Chrome with real clicks and keys: page on a computer and a phone, host, invite link, how-to-play, a game together, leaving, coming back, old links, and every minigame with eight aliens at 45 frames a second or more, without one error |
+| `web-browser` | A real Chrome with real clicks and keys: page on a computer and a phone, host, invite link, how-to-play, a game together, CPUs in a room, leaving, coming back, old links, and every minigame with eight aliens at 45 frames a second or more, without one error |
 | `web-late` | All minigames again, but every shader is built at the last moment, as if the list were empty |
 | `web-firefox` | Two visits in the installed Firefox (skipped when there is none) |
 

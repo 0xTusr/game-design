@@ -21,8 +21,8 @@ copy() { # log name, then the options
 	if [ $KIND = release ]; then timeout 100 "$RELEASE" --headless -- --chaos --seed=$SEED $VIA "$@" > "$LOGS/$NAME.log" 2>&1
 	else timeout 100 "$GODOT" --headless --path "$PROJECT" res://tests/net_chaos.tscn -- --seed=$SEED $VIA "$@" > "$LOGS/$NAME.log" 2>&1; fi
 }
-party() { # number, games: a host and three friends, one leaves all the time and one sends rubbish
-	for ROLE in host friend quitter nasty; do copy "party$1-$ROLE" --role=$ROLE --friends=3 --port=2511$1 --games=$2 & done; wait
+party() { # number, games: a host, three friends (one leaves all the time, one sends rubbish) and two computer players
+	for ROLE in host friend quitter nasty; do copy "party$1-$ROLE" --role=$ROLE --friends=3 --cpus=2 --port=2511$1 --games=$2 & done; wait
 }
 duel() { # number, games: a host and one friend who leaves, so the host is alone in the game
 	for ROLE in host quitter; do copy "duel$1-$ROLE" --role=$ROLE --friends=1 --port=2512$1 --games=$2 & done; wait

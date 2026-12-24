@@ -40,6 +40,7 @@ var _joining: String = ""  # the address we are trying to reach
 ## Set while we play through the room server instead of straight from PC to PC.
 var room: RoomPeer
 ## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
+## A computer player has no PC of its own: its id is below zero (see cpu_id). Never send anything to one.
 var players: Dictionary = {}
 var _look_told: bool = false  # client: the host knows what we want to look like
 ## The NetWorld of the scene we are in (it puts itself here). Everything for it goes through us, see below.
@@ -73,7 +74,7 @@ func _process(delta: float) -> void:
 		return
 	_rpc_alive.rpc()
 	for id: int in players.keys():
-		if id == multiplayer.get_unique_id() or mode == Mode.CLIENT and id != 1:
+		if id < 0 or id == multiplayer.get_unique_id() or mode == Mode.CLIENT and id != 1:
 			continue
 		if Time.get_ticks_msec() - (_heard.get_or_add(id, Time.get_ticks_msec()) as int) <= int(SILENCE_SECONDS * 1000.0):
 			continue
@@ -125,7 +126,7 @@ func _on_auth_message(id: int, data: PackedByteArray) -> void:
 	elif data.slice(0, FINGERPRINT_SIZE) != _fingerprint(question, password):
 		_wrong[address] = (_wrong.get(address, 0) as int) + 1
 		reason = "Wrong password. Ask the host for the one on their screen."
-	elif _free_seat() < 0:
+	elif people() >= MAX_PLAYERS:
 		reason = "That lobby is full (%d players)." % MAX_PLAYERS
 	elif not joinable:
 		reason = "They are in the middle of a minigame. Try again when they are back in the lobby."
@@ -180,12 +181,66 @@ func give_up() -> void:
 		_on_connection_failed()
 
 
+# ---- Computer players online. They are on the list like everybody else, so friends see them by themselves. ----
+# The host plays them (see Bot). They take the last seats, and one of them makes room when a friend needs it.
+
+static func cpu_id(seat: int) -> int:
+	return -1 - seat
+
+
+func is_cpu(seat: int) -> bool:
+	return players.has(cpu_id(seat))
+
+
+## The seats computers play online, in the order they came: the last seat first.
+func cpu_seats() -> Array[int]:
+	var found: Array[int] = []
+	for seat: int in range(MAX_PLAYERS - 1, -1, -1):
+		if is_cpu(seat):
+			found.append(seat)
+	return found
+
+
+## Everybody online who is not a computer player.
+func people() -> int:
+	return players.size() - cpu_seats().size()
+
+
+## Host, in the lobby: one more computer player. False when it is full.
+func add_cpu() -> bool:
+	if mode != Mode.HOST or not joinable:
+		return false
+	for seat: int in range(MAX_PLAYERS - 1, -1, -1):
+		if not _seat_taken(seat):
+			Session.points[seat] = 0
+			players[cpu_id(seat)] = [seat, _free_color(), seat % AlienRig.KINDS.size()]
+			_broadcast_players()
+			return true
+	return false
+
+
+## Host, in the lobby: the computer player who came last goes. False when there is none.
+func remove_cpu() -> bool:
+	if mode != Mode.HOST or not joinable or not _drop_cpu():
+		return false
+	_broadcast_players()
+	return true
+
+
+func _drop_cpu() -> bool:
+	var seats: Array[int] = cpu_seats()
+	if seats.is_empty():
+		return false
+	Session.points[seats[-1]] = 0
+	return players.erase(cpu_id(seats[-1]))
+
+
 ## Host: put a player out of the lobby.
 func remove_player(seat: int) -> void:
 	if mode != Mode.HOST:
 		return
 	for id: int in players:
-		if id != 1 and (players[id] as Array)[0] == seat:
+		if id > 1 and (players[id] as Array)[0] == seat:
 			_rpc_removed.rpc_id(id)
 			await get_tree().create_timer(0.3).timeout
 			if mode == Mode.HOST and players.has(id):
@@ -447,13 +502,14 @@ static func is_home_address(address: String) -> bool:
 
 
 func _free_seat() -> int:
-	var used: Array[int] = []
-	for id: int in players:
-		used.append((players[id] as Array)[0] as int)
 	for seat: int in MAX_PLAYERS:
-		if not used.has(seat):
+		if not _seat_taken(seat):
 			return seat
 	return -1
+
+
+func _seat_taken(seat: int) -> bool:
+	return players.values().any(func(entry: Array) -> bool: return entry[0] == seat)
 
 
 func _free_color() -> int:
@@ -507,6 +563,8 @@ func _on_peer_connected(id: int) -> void:
 	if mode != Mode.HOST:
 		_forget_after_silence(id)
 		return
+	if joinable and _free_seat() < 0:
+		_drop_cpu()  # a friend goes before a computer player
 	var seat: int = _free_seat()
 	if not joinable or seat < 0:
 		multiplayer.multiplayer_peer.disconnect_peer(id)
@@ -572,6 +630,8 @@ func _rpc_own_look(alien: int, color: int) -> void:
 		entry[2] = alien
 	var free: bool = color >= 0 and color < Session.PALETTE.size()
 	for other: int in players:
+		if other < 0 and free and (players[other] as Array)[1] == color:
+			(players[other] as Array)[1] = entry[1]  # a computer player does not mind
 		free = free and (other == id or (players[other] as Array)[1] != color)
 	if free:
 		entry[1] = color

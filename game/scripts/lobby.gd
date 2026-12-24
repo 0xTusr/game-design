@@ -4,7 +4,8 @@ extends Node3D
 ## Where friends meet online. The host opened it for minigames or for a board game, and can change that with one pad.
 ## Minigames: three games to stand on, a gold pad that plays all chosen games in a row (a party mix), one that
 ## deals three others and one that opens the list. Board game: one large pad.
-## When EVERYONE stands on the same game, mix or board pad for a few seconds, it starts.
+## Online the host has one more pad, for computer players in the empty seats.
+## When EVERYONE stands on the same game, mix or board pad for a few seconds, it starts. Nobody waits for a computer player.
 ## Online, the host decides when the countdown ends; clients just see the host's text.
 
 signal start_requested(scene_path: String)
@@ -54,12 +55,13 @@ const SHUFFLE_PAD: int = 4
 const CHOOSE_PAD: int = 5
 const BOARD_PAD: int = 6
 const SWAP_PAD: int = 7
+const CPU_PAD: int = 8
 const PAD_SPOTS: Array[Vector3] = [
 	Vector3(-4.55, 0.0, -4.5), Vector3(0.0, 0.0, -4.5), Vector3(4.55, 0.0, -4.5),
 	Vector3(0.0, 0.0, -0.1), Vector3(-4.75, 0.0, -0.4), Vector3(4.75, 0.0, -0.4),
-	Vector3(0.0, 0.0, -1.7), Vector3(5.7, 0.0, 2.35),
+	Vector3(0.0, 0.0, -1.7), Vector3(5.7, 0.0, 2.35), Vector3(-5.7, 0.0, 2.35),
 ]
-const PAD_RADIUS: Array[float] = [2.0, 2.0, 2.0, 2.0, 1.35, 1.35, 3.1, 1.05]
+const PAD_RADIUS: Array[float] = [2.0, 2.0, 2.0, 2.0, 1.35, 1.35, 3.1, 1.05, 1.05]
 ## Standing on the shuffle or choose pad this long is enough, and one player will do.
 const ONE_PLAYER_SECONDS: float = 0.8
 const SPAWNS: Array[Vector3] = [
@@ -155,7 +157,7 @@ func _physics_process(delta: float) -> void:
 	if _starting or Net.mode == Net.Mode.CLIENT or _picker != null:
 		return
 	_check_solo_pads(delta)
-	var total: int = get_aliens().size()
+	var total: int = _people().size()
 	var best_pad: int = -1
 	var best_count: int = 0
 	for index: int in _start_pads():
@@ -163,7 +165,7 @@ func _physics_process(delta: float) -> void:
 		if count > best_count:
 			best_count = count
 			best_pad = index
-	if total > (1 if board_mode else 0) and best_count == total:
+	if total > 0 and best_count == total and (not board_mode or get_aliens().size() > 1):
 		if _countdown_pad != best_pad:
 			_countdown_pad = best_pad
 			_countdown_left = COUNTDOWN_SECONDS
@@ -184,9 +186,16 @@ func _start_pads() -> Array[int]:
 	return [0, 1, 2, MIX_PAD]
 
 
+## Who has to stand on the pad: everybody but the computer players (all of them when nobody else is here).
+func _people() -> Array[Alien]:
+	var all: Array[Alien] = get_aliens()
+	var found: Array[Alien] = all.filter(func(alien: Alien) -> bool: return not Session.is_bot(alien.player_index))
+	return found if not found.is_empty() else all
+
+
 func _waiting_text(on_pad: int, total: int) -> String:
 	if board_mode:
-		return "Waiting for a friend: a board game needs 2 to 8 players" if total < 2 \
+		return "A board game needs 2 to 8 players: invite a friend or add a CPU" if get_aliens().size() < 2 \
 				else "Everybody stand on the board to start  (%d / %d)" % [on_pad, total]
 	var text: String = "Everybody stand on the SAME pad to pick a game  (%d / %d)\n" % [on_pad, total]
 	text += _points_text()
@@ -245,6 +254,7 @@ func show_offer(now: PackedInt32Array) -> void:
 func _show_pads() -> void:
 	for pad: int in _pads.size():
 		_pads[pad].visible = pad == SWAP_PAD or (pad == BOARD_PAD) == board_mode
+	_pads[CPU_PAD].visible = Net.mode != Net.Mode.LOCAL
 	_pad_names[SWAP_PAD].text = _pad_name(SWAP_PAD)
 
 
@@ -259,7 +269,7 @@ func swap_mode() -> void:
 	Sfx.play("whoosh", -2.0)
 
 
-## Shuffle, choose and swap need one player, not everybody.
+## Shuffle, choose, swap and add a CPU need one player, not everybody.
 func _check_solo_pads(delta: float) -> void:
 	var pad: int = -1
 	for alien: Alien in get_aliens():
@@ -269,7 +279,7 @@ func _check_solo_pads(delta: float) -> void:
 			pad = SHUFFLE_PAD
 		# Online the list and what we play belong to the host.
 		if Net.mode == Net.Mode.LOCAL or alien.player_index == Net.local_seat():
-			for own: int in [CHOOSE_PAD, SWAP_PAD]:
+			for own: int in [CHOOSE_PAD, SWAP_PAD, CPU_PAD]:
 				if _is_on_pad(alien, own):
 					pad = own
 	if pad < 0:
@@ -285,6 +295,12 @@ func _check_solo_pads(delta: float) -> void:
 		Sfx.play("whoosh", -2.0)
 	elif pad == SWAP_PAD:
 		swap_mode()
+	elif pad == CPU_PAD:
+		if Net.add_cpu():
+			Fx.ring(self, PAD_SPOTS[CPU_PAD], Color("6fb4e8"), 1.6, 0.4)
+			Sfx.play("score", -6.0)
+			_solo_done = false  # stay on it and another one comes
+			_solo_clock = 0.0
 	else:
 		open_picker()
 
@@ -330,29 +346,25 @@ func _freeze_mine(still: bool) -> void:
 			alien.frozen = still
 
 
-## Computer players walk to whichever pad the human is standing near, and wait there.
+## Computer players walk to the pad where most people are standing, and wait there.
 func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if _starting:
 		return
-	var human: Alien = null
-	for other: Alien in get_aliens():
-		if not Session.is_bot(other.player_index):
-			human = other
-			break
-	if human == null:
-		return
 	var best: int = -1
-	var best_distance: float = INF
+	var most: int = 0
 	for index: int in _start_pads():
-		var offset: Vector3 = human.global_position - _pads[index].global_position
-		offset.y = 0.0
-		if offset.length() < best_distance:
-			best_distance = offset.length()
+		var near: int = 0
+		for other: Alien in get_aliens():
+			var offset: Vector3 = other.global_position - _pads[index].global_position
+			if not Session.is_bot(other.player_index) and Vector2(offset.x, offset.z).length() < PAD_RADIUS[index] + 0.4:
+				near += 1
+		if near > most:
+			most = near
 			best = index
-	if best < 0 or best_distance > PAD_RADIUS[best] + 0.4:
+	if best < 0:
 		return
-	# Round the edge of the pad, the human's place is in the middle.
-	var angle: float = TAU * float(alien.player_index) / float(Session.player_count)
+	# Round the edge of the pad, the people's place is in the middle.
+	var angle: float = TAU * float(alien.player_index) / float(PlayerInput.MAX_PLAYERS)
 	bot.steer_to(_pads[best].global_position + Vector3(cos(angle), 0.0, sin(angle)) * 1.3, 0.15)
 
 
@@ -363,9 +375,10 @@ func _set_status(text: String) -> void:
 
 func _count_on_pad(index: int) -> int:
 	var count: int = 0
+	var counted: Array[Alien] = _people()
 	for body: Node3D in _pads[index].get_overlapping_bodies():
 		var alien := body as Alien
-		if alien != null and not alien.is_ghost():
+		if alien != null and not alien.is_ghost() and counted.has(alien):
 			count += 1
 	return count
 
@@ -394,7 +407,7 @@ func _start(path: String, fresh_points: bool) -> void:
 func _pad_name(index: int) -> String:
 	if index < GAME_PADS:
 		return GAME_NAMES[offer[index]] if offer.size() > index else ""
-	return ["PARTY MIX", "SHUFFLE", "CHOOSE\nGAMES", BOARD_NAMES[0], "MINI\nGAMES" if board_mode else "BOARD\nGAME"][index - GAME_PADS]
+	return ["PARTY MIX", "SHUFFLE", "CHOOSE\nGAMES", BOARD_NAMES[0], "MINI\nGAMES" if board_mode else "BOARD\nGAME", "ADD\nA CPU"][index - GAME_PADS]
 
 
 func _build_room() -> void:
@@ -417,7 +430,7 @@ func _build_pad(index: int) -> void:
 	shape.shape = cylinder
 	shape.position = Vector3(0.0, 0.5, 0.0)
 	area.add_child(shape)
-	var color: Color = [Color("efb040"), Color("8f7be0"), Color("58b98a"), Color("a884ec"), Color("f08a6a")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE
+	var color: Color = [Color("efb040"), Color("8f7be0"), Color("58b98a"), Color("a884ec"), Color("f08a6a"), Color("6fb4e8")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE
 	var paint: StandardMaterial3D = Look.glow_material(color, 0.06)
 	_pad_paints.append(paint)
 	for layer: Array in [[radius, 0.06, Look.toy_material(Color("fff6e6"), 0.8)], [radius - 0.12, 0.075, paint]]:
@@ -447,7 +460,7 @@ func _build_pad(index: int) -> void:
 		_pad_pictures.append(picture)
 	var label := Label3D.new()
 	label.text = _pad_name(index)
-	label.pixel_size = 0.0030 if index < GAME_PADS or index == SWAP_PAD else 0.0037
+	label.pixel_size = 0.0030 if index < GAME_PADS or index in [SWAP_PAD, CPU_PAD] else 0.0037
 	label.font_size = 128
 	label.outline_size = 0
 	label.line_spacing = -20.0
@@ -493,9 +506,15 @@ func _host_choices() -> Array:
 	if Net.mode != Net.Mode.HOST:
 		return rows
 	rows.append(["Copy the invite", _copy_invite])
+	if Net.people() < PlayerInput.MAX_PLAYERS:  # how many computer players sit in the empty seats
+		rows.append(Stepper.make(func() -> String: return "CPU players: %d" % Net.cpu_seats().size(), func(way: int) -> void:
+			if way > 0:
+				Net.add_cpu()
+			else:
+				Net.remove_cpu()))
 	for alien: Alien in get_aliens():
 		var seat: int = alien.player_index
-		if seat != Net.local_seat():
+		if seat != Net.local_seat() and not Session.is_bot(seat):
 			rows.append(["Remove %s" % Session.seat_name(seat), func() -> void: Net.remove_player(seat)])
 	return rows
 

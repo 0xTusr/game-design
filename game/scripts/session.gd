@@ -15,7 +15,7 @@ const SPAWNS: Array[Vector3] = [
 ]
 
 static var player_count: int = 2
-## How many of the local players are computer-controlled. They always take the LAST seats.
+## How many of the local players are computer-controlled. They always take the LAST seats. Online: Net.add_cpu().
 static var bot_count: int = 0
 ## `-- --demo`: computer players on every seat, to watch or measure a game.
 static var demo: bool = false
@@ -65,11 +65,13 @@ static func human_count() -> int:
 	return maxi(player_count - bot_count, 1)
 
 
-## True for a seat the computer plays. Only ever true in a local game.
+## True for a seat the computer plays. Online the host may add some, and then this is true on every screen.
 static func is_bot(seat: int) -> bool:
-	if demo and Net.mode == Net.Mode.LOCAL:
+	if Net.mode != Net.Mode.LOCAL:
+		return Net.is_cpu(seat)
+	if demo:
 		return true
-	return Net.mode == Net.Mode.LOCAL and bot_count > 0 and seat >= human_count() and seat < player_count
+	return bot_count > 0 and seat >= human_count() and seat < player_count
 
 
 ## 0 easy, 1 normal, 2 hard. Can change in the middle of a game (pause menu).
@@ -79,6 +81,9 @@ static func cpu_level(seat: int) -> int:
 
 ## "You", "Player 2", "CPU" ... or the short forms "P2" / "CPU" for tight spots.
 static func seat_name(seat: int, short: bool = false) -> String:
+	if is_bot(seat) and Net.mode != Net.Mode.LOCAL:
+		var cpus: Array[int] = Net.cpu_seats()
+		return "CPU" if cpus.size() == 1 else "CPU %d" % (cpus.size() - cpus.find(seat))
 	if is_bot(seat):
 		return "CPU" if bot_count == 1 else "CPU %d" % (seat - human_count() + 1)
 	if bot_count > 0 and human_count() == 1 and Net.mode == Net.Mode.LOCAL:

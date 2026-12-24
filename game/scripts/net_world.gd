@@ -146,6 +146,9 @@ func _sync_aliens() -> void:
 	var present: Array[int] = []
 	for entry: Seat in seats:
 		present.append(entry.seat)
+		if aliens.has(entry.seat) and aliens[entry.seat].peer_id != entry.peer_id:
+			aliens[entry.seat].queue_free()  # the seat changed hands: a friend sits where a computer player was
+			aliens.erase(entry.seat)
 		if aliens.has(entry.seat):
 			aliens[entry.seat].set_body_color(Session.PALETTE[entry.color_index])
 			aliens[entry.seat].set_character(entry.character)
@@ -172,7 +175,7 @@ func _spawn(entry: Seat) -> void:
 	alien.can_catch = _scene_root.has_method("allows_catch") and _scene_root.call("allows_catch")
 	_scene_root.add_child(alien)
 	aliens[entry.seat] = alien
-	if Session.is_bot(entry.seat):
+	if Session.is_bot(entry.seat) and Net.mode != Net.Mode.CLIENT:
 		var bot := Bot.new()
 		bot.name = "Bot"
 		alien.add_child(bot)

@@ -114,6 +114,8 @@ func _host() -> void:
 	_check(RoomLink.host() == OK, "hosting")
 	get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
 	_check(await _wait_until(_all_here), "everybody is in the lobby")
+	for cpu: int in _cpus:
+		Net.add_cpu()
 	_first_ids = Net.players.keys()
 	for index: int in _games.size():
 		var file: String = _games[index]
@@ -126,7 +128,7 @@ func _host() -> void:
 		_check(await _wait_until(_game_is.bind(file)), "%s starts" % file)
 		if file == BOARD:
 			await _hurry_through_board()
-			_check(await _wait_until(_all_here, 40.0), "the board: everybody is back in the lobby (%d of %d)" % [Net.players.size(), _friends + 1])
+			_check(await _wait_until(_all_here, 40.0), "the board: everybody is back in the lobby (%d of %d)" % [Net.people(), _friends + 1])
 			continue
 		var game := get_tree().current_scene as Minigame
 		if game == null:
@@ -150,7 +152,7 @@ func _host() -> void:
 			_check(await _wait_until(func() -> bool: return _all_here() and Net.players.keys().any(func(id: int) -> bool: return not before.has(id)), 40.0),
 					"whoever crashed is gone, and is let in again")
 			await get_tree().create_timer(1.0).timeout
-		_check(await _wait_until(_all_here), "%s: everybody is back in the lobby (%d of %d)" % [file, Net.players.size(), _friends + 1])
+		_check(await _wait_until(_all_here), "%s: everybody is back in the lobby (%d of %d)" % [file, Net.people(), _friends + 1])
 	# Everybody else sees the lobby a little later than we do. Whoever just came back must still hear that they are in.
 	await get_tree().create_timer(2.0).timeout
 
@@ -198,8 +200,8 @@ func _hurry_through_board() -> void:
 
 
 func _all_here() -> bool:
-	return get_tree().current_scene is Lobby and Net.players.size() == _friends + 1 \
-			and (get_tree().current_scene as Lobby).get_aliens().size() == _friends + 1
+	return get_tree().current_scene is Lobby and Net.people() == _friends + 1 \
+			and (get_tree().current_scene as Lobby).get_aliens().size() == _friends + 1 + Net.cpu_seats().size()
 
 
 func _game_is(file: String) -> bool:

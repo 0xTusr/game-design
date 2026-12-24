@@ -1,7 +1,7 @@
 extends Node
 ## The real way through an online evening, with real scene changes (the other network tests swap scenes by hand):
 ## lobby, a minigame, back to the lobby, the next one. Run by tests/run_net_flow.sh:
-##   --role=host | friend   --games=a,b,c   --by=pad | picker   --friends=N
+##   --role=host | friend   --games=a,b,c   --by=pad | picker | board   --friends=N   --cpus=N (computer players the host adds)
 ## It lives directly under the root, so it survives the changes.
 
 const PATIENCE: float = 25.0
@@ -10,6 +10,7 @@ var _port: int = 24997
 var _role: String = "host"
 var _games: PackedStringArray = []
 var _friends: int = 1
+var _cpus: int = 0
 var _by: String = "pad"
 var _failures: int = 0
 
@@ -24,6 +25,8 @@ func _ready() -> void:
 			_games = arg.substr(8).split(",")
 		elif arg.begins_with("--friends="):
 			_friends = int(arg.substr(10))
+		elif arg.begins_with("--cpus="):
+			_cpus = int(arg.substr(7))
 		elif arg.begins_with("--port="):
 			_port = int(arg.substr(7))
 		elif arg.begins_with("--by="):
@@ -72,15 +75,22 @@ func _in_lobby() -> bool:
 	return get_tree().current_scene is Lobby
 
 
+## Everybody is on the list: us, the friends and the computer players.
+func _complete() -> bool:
+	return Net.people() == _friends + 1 and Net.cpu_seats().size() == _cpus
+
+
 func _in_game(file: String) -> bool:
 	var game := get_tree().current_scene as Minigame
-	return game != null and game.scene_file_path.get_file().get_basename() == file and game.net_world.aliens.size() == _friends + 1
+	return game != null and game.scene_file_path.get_file().get_basename() == file and game.net_world.aliens.size() == _friends + 1 + _cpus
 
 
 func _host() -> void:
 	_check(RoomLink.host() == OK, "hosting")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
-	_check(await _wait_until(func() -> bool: return _in_lobby() and Net.players.size() == _friends + 1), "everybody is in the lobby")
+	_check(await _wait_until(func() -> bool: return _in_lobby() and Net.people() == _friends + 1), "everybody is in the lobby")
+	if _cpus > 0:
+		await _add_cpus(get_tree().current_scene as Lobby)
 	if _by == "board":
 		await _host_board()
 		return
@@ -105,8 +115,22 @@ func _host() -> void:
 		game.skip_intro()
 		await get_tree().create_timer(1.5).timeout
 		game._to_lobby()
-		_check(await _wait_until(func() -> bool: return _in_lobby() and Net.players.size() == _friends + 1), "%s goes back to the lobby, nobody lost" % file)
+		_check(await _wait_until(func() -> bool: return _in_lobby() and _complete()), "%s goes back to the lobby, nobody lost" % file)
 		await get_tree().create_timer(0.5).timeout
+
+
+## The host stands on the pad for computer players, gets one too many, and takes that one out again.
+func _add_cpus(lobby: Lobby) -> void:
+	var mine: Alien = lobby.net_world.alien_for_seat(Net.local_seat())
+	mine.global_position = Lobby.PAD_SPOTS[Lobby.CPU_PAD] + Vector3(0.0, 0.2, 0.0)
+	mine.reset_physics_interpolation()
+	_check(await _wait_until(func() -> bool: return Net.cpu_seats().size() > _cpus, 8.0), "the pad adds computer players")
+	mine.global_position = Lobby.SPAWNS[0]
+	mine.reset_physics_interpolation()
+	_check(Net.remove_cpu() and _complete(), "and the menu takes one out again")
+	await get_tree().create_timer(0.3).timeout
+	var cpu: Alien = lobby.net_world.alien_for_seat(PlayerInput.MAX_PLAYERS - 1)
+	_check(cpu != null and cpu.has_node("Bot") and Session.seat_name(7) == "CPU %d" % _cpus and Session.seat_name(1) == "Player 2", "a computer player has the last seat, the friend is still Player 2")
 
 
 ## The host turns the lobby into the one for the board; everybody on the big pad; a round, a minigame, the next round,
@@ -117,7 +141,7 @@ func _host_board() -> void:
 	lobby.swap_mode()
 	_check(Lobby.board_mode, "the host swaps to the board")
 	await get_tree().create_timer(0.5).timeout
-	for alien: Alien in lobby.get_aliens():
+	for alien: Alien in lobby._people():
 		alien.global_position = Lobby.PAD_SPOTS[Lobby.BOARD_PAD] + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
 		alien.reset_physics_interpolation()
 	Options.rounds = 2
@@ -146,7 +170,7 @@ func _host_board() -> void:
 		board._enter(BoardGame.Stage.NEXT)
 		_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "round %d: off to a minigame" % (turn + 1))
 		var game := get_tree().current_scene as Minigame
-		await _wait_until(func() -> bool: return game.net_world.aliens.size() == _friends + 1)
+		await _wait_until(func() -> bool: return game.net_world.aliens.size() == _friends + 1 + _cpus)
 		game.skip_intro()
 		await get_tree().create_timer(1.0).timeout
 		if turn == 0:
@@ -163,7 +187,7 @@ func _host_board() -> void:
 	await get_tree().create_timer(0.8).timeout
 	_check(last.stage == BoardGame.Stage.LAUNCH and last.launched >= 0, "the launch")
 	last.stage_left = 0.0
-	_check(await _wait_until(func() -> bool: return _in_lobby() and Net.players.size() == _friends + 1, 30.0), "after the results everybody is back in the lobby")
+	_check(await _wait_until(func() -> bool: return _in_lobby() and _complete(), 30.0), "after the results everybody is back in the lobby")
 	_check(not BoardMatch.running and Lobby.board_mode, "the match is over, the lobby is ready for another one")
 	await get_tree().create_timer(1.0).timeout
 
@@ -191,7 +215,7 @@ func _friend_board() -> void:
 func _walk_onto_pad(lobby: Lobby, game: int) -> void:
 	lobby.show_offer(PackedInt32Array([game, (game + 1) % Lobby.GAME_PATHS.size(), (game + 2) % Lobby.GAME_PATHS.size(), Lobby.GAME_PATHS.size()]))
 	lobby._countdown_left = -1.0
-	for alien: Alien in lobby.get_aliens():
+	for alien: Alien in lobby._people():
 		alien.global_position = Lobby.PAD_SPOTS[0] + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
 		alien.reset_physics_interpolation()
 
@@ -202,6 +226,11 @@ func _friend() -> void:
 	_check(await _wait_until(func() -> bool: return Net.players.has(multiplayer.get_unique_id())), "let in")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(_in_lobby), "in the lobby")
+	if _cpus > 0:
+		_check(await _wait_until(_complete), "the computer players are here too")
+		await get_tree().create_timer(0.3).timeout
+		var cpu: Alien = (get_tree().current_scene as Lobby).net_world.alien_for_seat(PlayerInput.MAX_PLAYERS - 1)
+		_check(cpu != null and not cpu.has_node("Bot") and Session.seat_name(7) == "CPU %d" % _cpus, "but only the host thinks for them")
 	if _by == "board":
 		await _friend_board()
 		_games = []

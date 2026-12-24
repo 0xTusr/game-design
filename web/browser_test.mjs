@@ -196,6 +196,34 @@ async function ready(tab, who) {
 	check(shop.known > 0 && shop.missed <= 3, `${who}: the page had the graphics ready (${shop.used} ready, ${shop.late} just in time, ${shop.missed} unknown)${shop.missed > 3 ? `. Run: sh tools/web.sh shaders. ${[...new Set(shop.names)].slice(0, 5).join(" | ")}` : ""}`);
 }
 
+/** Two people and the host's CPUs in one room, all the way onto the board. */
+async function cpus() {
+	const host = await Tab.open(`${SITE}/play/?args=--report`);
+	await host.see("Solo", 40);
+	await host.click("Online"); await host.click("Board game");
+	const lobby = await host.until((s) => s.scene === "lobby" && s.code, 20);
+	if (!check(lobby, "a room for the board opens")) return host.close();
+	await host.walk(-5.7, 2.35, 0.5);
+	check(await host.until((s) => s.players >= 3, 15), "standing on the pad adds CPUs, one after another");
+	await host.walk(-3, 4);
+	const { players } = await host.state();
+	const friend = await Tab.open(`${SITE}/play/?room=${lobby.code}&args=--report`);
+	const all = (s) => s.players === players + 1 && Object.keys(s.aliens).length === players + 1;
+	check(await friend.until((s) => s.scene === "lobby" && all(s), 40) && await host.until(all, 5), `a friend sees the same ${players + 1} aliens`);
+	await host.picture("cpus-1-lobby");
+	await host.press("Tab"); await sleep(500); await host.picture("cpus-2-menu"); await host.press("Tab");
+	await Promise.all([host.walk(-0.8, -1.7), friend.walk(0.8, -1.7)]);
+	const both = (test, seconds) => Promise.all([host, friend].map((t) => t.until(test, seconds)));
+	check((await both((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25)).every(Boolean), "two people on the pad are enough: the board starts");
+	await sleep(1000); await host.press(" "); await friend.press(" ");
+	check((await both((s) => s.phase === PLAYING && Object.keys(s.aliens).length === players + 1, 25)).every(Boolean), "two people ready are enough: everybody plays");
+	await sleep(4000);
+	await friend.picture("cpus-3-board");
+	await ready(host, "host with CPUs");
+	host.fine("host with CPUs"); friend.fine("friend with CPUs");
+	await friend.close(); await host.close();
+}
+
 /** A board game of two rounds with eight aliens, the minigames in between skipped. */
 async function board() {
 	const tab = await Tab.open(`${SITE}/play/?args=--board,--bots=7,--demo,--report,--rounds=2`);
@@ -250,8 +278,8 @@ async function games(lazy = false) {
 }
 
 try {
-	const parts = { page, found, online, screen, board, games, live, lazy: () => games(true) };
-	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "screen", "board", "games"] : ["page", "found", "live"];
+	const parts = { page, found, online, cpus, screen, board, games, live, lazy: () => games(true) };
+	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "cpus", "screen", "board", "games"] : ["page", "found", "live"];
 	for (const part of wanted) await parts[part]();
 } catch (error) { check(false, `the test itself: ${error.message}`); }
 const { failures, passed } = score();

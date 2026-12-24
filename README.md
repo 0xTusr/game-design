@@ -12,7 +12,7 @@
 <p align="center"><img src="docs/pictures/play.webp" width="640" alt="Aliens on ice, painting a floor, racing on slippers, jumping over lava, crossing a bath and catching food"></p>
 
 - Online with friends: one of you hosts and sends a link, the others click it. No account, nothing to install.
-- Alone against 1 to 7 computer players.
+- Alone against 1 to 7 computer players. Online the host can fill empty places with them.
 - Two ways to play: a board game with a minigame after every round, or just the minigames.
 - Keyboard, PlayStation and Xbox controllers.
 

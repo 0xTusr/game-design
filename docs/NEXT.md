@@ -11,6 +11,7 @@ browser, and a real evening with friends on their own internet.
 Version 0.5.1 hides the pointer while somebody plays and starts the browser version in full screen (both asked by the founder, 2026-12-23).
 Version 0.5.2 made the previews sharp and gave the website a logo, link previews and facts for search engines (`docs/knowledge/being-found.md`).
 Version 0.6.0 brought the whole first board, the Solo or Online start screen, and lives you can see in the browser.
+Version 0.6.1 brought CPUs in online lobbies: the host adds them with a pad or in the pause menu, up to 8 players together.
 Being found also needs the founder: Google Search Console and Bing Webmaster Tools, a link on the GitHub page, a page on itch.io, friends who share it.
 
 Noticed by the founder on 2026-12-23, still open:
@@ -20,6 +21,5 @@ First a playtest with friends (the browser link is the easiest way), then in thi
 
 1. **What the playtest says**: which of the 22 games are fun, which rules are unclear, how hard the CPUs feel.
 2. **The board, played by people.** Built on 2026-12-23 with everything (`design/02`, `03`, `06`), tested only by CPUs and online tests. Watch the length of a match, whether the cat is fair, whether a new player understands gadgets. Then the real look of the house, then a second board.
-3. CPUs in online lobbies.
-4. Hats and costumes, music.
-5. **Rename to Party Invaders**, the rest: exe, zip, build scripts, GitHub workflow (the founder pastes that one in) and the download button, in one go with the next version. Game, window, invites and website have the new name since 2026-12-23.
+3. Hats and costumes, music.
+4. **Rename to Party Invaders**, the rest: exe, zip, build scripts, GitHub workflow (the founder pastes that one in) and the download button, in one go with the next version. Game, window, invites and website have the new name since 2026-12-23.

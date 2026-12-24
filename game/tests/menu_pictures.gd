@@ -35,8 +35,17 @@ func _run() -> void:
 		var lobby := (load("res://scenes/lobby/lobby.tscn") as PackedScene).instantiate() as Lobby
 		lobby.auto_change_scene = false
 		get_tree().root.add_child(lobby)
+		for friend: int in 6 if board else 0:  # the longest menu there is
+			Net.players[100 + friend] = [friend + 1, friend + 1, friend % 4]
+		for cpu: int in 1 if board else 2:
+			Net.add_cpu()
 		await get_tree().create_timer(1.2).timeout
 		await _shoot("lobby_board" if board else "lobby_games")
+		var menu_of: PauseMenu = lobby.find_children("*", "PauseMenu", true, false)[0]
+		menu_of.open()
+		await get_tree().create_timer(0.3).timeout
+		await _shoot("lobby_menu_board" if board else "lobby_menu_games")
+		menu_of.close()
 		lobby.queue_free()
 		await get_tree().process_frame
 		Net.leave()

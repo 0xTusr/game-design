@@ -485,8 +485,10 @@ func _test_bots() -> void:
 	await _frames(120)
 	_check(not lobby.is_counting_down(), "bots: the CPU waits while the human is not on a pad")
 	lobby_aliens[0].global_position = Lobby.PAD_SPOTS[1] + Vector3(0.0, 0.1, 0.0)
-	await _frames(240)
-	_check(lobby.is_counting_down(), "bots: the CPU walks to the pad the human stands on")
+	await _frames(20)
+	_check(lobby.is_counting_down(), "bots: the start does not wait for a CPU")
+	await _frames(300)
+	_check(lobby_aliens[1].global_position.distance_to(Lobby.PAD_SPOTS[1]) < Lobby.PAD_RADIUS[1] + 0.3, "bots: the CPU walks to the pad the human stands on")
 	lobby.queue_free()
 	await _frames(2)
 
