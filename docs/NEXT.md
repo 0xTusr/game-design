@@ -28,7 +28,7 @@ Version 0.7.1: everybody types their own name (`scripts/name_box.gd`).
 
 New ideas to choose from (awards, taunts, twists, new games): `IDEAS.md`. The founder picks by number.
 
-Being found also needs the founder: Google Search Console and Bing Webmaster Tools, a link on the GitHub page, a page on itch.io, friends who share it.
+Being found also needs the founder: **links from other places** (their own website, friends who share it, collections on itch.io). Search Console, Bing, GitHub and itch.io are set up.
 
 Noticed by the founder on 2026-12-23, still open:
 - A blue "busy" circle at the pointer while playing. Not from the game's own pointer. Windows shows it when programs start; the cause is not proven.
@@ -44,7 +44,7 @@ Being found (`ideas-update-6.md`, `knowledge/being-found.md`): three new pages, 
 Version 0.13.0, online everywhere since 2026-12-25: hats that fit every alien, glasses, a calmer menu (`ideas-update-4.md`), and one palette for everything after an audit (`design/12-brand.md`).
 
 Version 0.14.0: smooth cameras, a new Slipper Derby, a tidier lobby, fixes in three games, finer models (`ideas-update-5.md`). The founder's text stopped at "a ramp"; ask for the rest.
-**Now, with priority: being found** (`ideas-update-6.md`).
+Being found (`ideas-update-6.md`): built and handed in at Google and Bing on 2026-12-25. Next look at the places around 2027-01-08.
 
 **Asked by the founder on 2026-12-25, right after 0.12.1:** a page for the game on itch.io, made the first time with Claude in Chrome (the founder is signed in there), and from then on updating itch.io is a fixed step of every release (`RELEASING.md`).
 **After that:** a friend's list (`ideas-update-4.md`): calmer aliens in the menu, hats that fit every head, and glasses.

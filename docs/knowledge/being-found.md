@@ -51,24 +51,29 @@ So "multiplayer" and "play with friends" stand in the titles, not only "party ga
 - The search box there matches **titles**. "party invaders" shows us first.
 - Browse pages work by tags. [Their rules](https://itch.io/docs/creators/quality-guidelines): only true tags, prefer suggested ones, none that repeats another field (multiplayer, controller), no two for the same
   thing. Breaking them can take the page out of the lists.
+- The page's own fields say "single-player" until somebody fills them in: Edit game, Metadata (inputs, players, kind of multiplayer, languages, links). Done on 2026-12-25.
 - New players come through devlogs, followers, collections, comments and visitors from outside. Publishing the page again for a boost is forbidden.
 
 ## Before and after
-| | 2026-12-25, before | After |
-| --- | --- | --- |
-| Lighthouse (start page) | 100 in all | |
-| GEO Optimizer | 68 | |
-| Pages in the sitemap | 1 | |
-| Google "party invaders" | not on page 1 (the film) | |
-| Google "party invaders game" | not on page 1 | |
-| Bing "party invaders game" | not on page 1 | |
-| itch.io "party invaders" | first | |
+| | 2026-12-25, before | 2026-12-25, evening | About 2027-01-08 |
+| --- | --- | --- | --- |
+| Lighthouse | 100 in all, one page | 100 in all, four pages | |
+| GEO Optimizer | 68 | 76 (start page), 69 to 70 (new pages) | |
+| Pages Google knows from the sitemap | 1 | 4 | |
+| New pages in Google | none | asked for all four, in its queue | |
+| Bing knows the site | no, never heard of it | sitemap read, 4 pages, all four submitted | |
+| Google "party invaders" | not on page 1 (the film) | the same | |
+| Google "party invaders game" | not on page 1 | the same | |
+| Google "party invaders itch.io" | not measured | 1st and 2nd | |
+| Bing "party invaders game" | not on page 1 | the same | |
+| itch.io "party invaders" | first | first | |
 
-Google needs days to weeks. Look again around 2027-01-08 and fill in.
+The search engines had not visited the new pages yet that evening: places move after days to weeks. Fill in the last column then.
 
 ## Rules
 - A new page: a folder in `web/site/`, its name in the list in `web/pack.mjs`, a line in `sitemap.xml`, a link from another page. `browser_test.mjs ... found` checks links and facts of all of them.
 - A deploy tells Bing and others by itself (`web/indexnow.mjs`; the key file in `web/site/` is public on purpose). Google: Search Console, "Request indexing", for new pages only.
+  Bing: Webmaster Tools, property of the whole domain, "URL Submission" takes several at once. Both read the sitemap by themselves from now on.
 - Our address stands in `web/domain.txt` (what the scripts use, not on GitHub) and, since the founder said yes on 2026-12-23, in `README.md`. Nowhere else. In the site's files write `%SITE%`, `%VERSION%`, `%TODAY%`; `web/pack.mjs` fills them in.
 - Facts in the hidden JSON-LD block must also be true on the visible page. The number of games stands in several texts: `node web/browser_test.mjs http://localhost:8787 found` counts them.
 - Chats keep a preview for days. Changed the picture? Give it a new file name.

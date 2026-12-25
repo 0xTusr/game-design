@@ -8,7 +8,7 @@ What stands on it, so it can be changed here first. Updating the game there is a
 - **Kind:** HTML (playable in the browser), plus the Windows and Mac downloads. **Price:** $0 or donate, $2 suggested (founder, 2026-12-25); the founder set up the payments. **Release status:** In development
 - **Frame:** click to launch in fullscreen
 - **Genre:** Action. **Tags:** party-game, minigames, board-game, competitive, family-friendly, funny, physics, aliens, 3d. Chosen on 2026-12-25 by itch.io's own rules (`docs/creators/quality-guidelines`): only what is true, nothing that another field says already (multiplayer, controller), no two words for the same thing
-- **Made with:** Godot. **Inputs:** keyboard, gamepad. **Multiplayer:** online, 2 to 8. **AI:** yes, for code, graphics, sounds and text, with a line that explains how
+- **Made with:** Godot. **Inputs:** keyboard, any gamepad, Xbox, PlayStation. **Players:** 1 to 8. **Multiplayer:** over a server and straight to each other. **Session:** a few minutes. **Language:** English. **Links:** website, source code. **AI:** yes, for code, graphics, sounds and text, with a line that explains how
 - **Pictures:** `cover.png` here; from `web/pictures/` (made by the browser test): the menu, Slick Rink Brawl, Paper Pilots, Lava Carpet, the Great Bedroom, Big Catch
 
 ## Text
