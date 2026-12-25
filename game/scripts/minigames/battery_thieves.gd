@@ -7,6 +7,7 @@ extends Minigame
 ## it home or THROW it (grab key). Shoving kicks loose ones about, and a shoved carrier spills
 ## the lot. So does a carrier who shoves or dashes: hands full means walk, throw, or let go.
 ## A robbed player gets a siren over their head, and the dash is ready at once.
+## The bench joins in, more and more: rolling tape, a magnet, sparks (bench_trouble.gd).
 ## Clients get positions from the host and draw the carrying themselves, so it never lags.
 
 const GAME_SECONDS: float = 60.0
@@ -57,6 +58,24 @@ const LOOSE: Array = [
 ]
 
 
+@export_group("The bench joins in")
+## Seconds into the game when each kind of trouble begins, and seconds from one to the next.
+@export_range(0.0, 60.0, 1.0) var tape_from: float = 12.0
+@export_range(2.0, 30.0, 0.5) var tape_every: float = 7.0
+@export_range(0.0, 60.0, 1.0) var magnet_from: float = 25.0
+@export_range(4.0, 40.0, 0.5) var magnet_every: float = 13.0
+@export_range(0.0, 60.0, 1.0) var sparks_from: float = 38.0
+@export_range(2.0, 30.0, 0.5) var sparks_every: float = 5.0
+## Everything shows itself this long before it does something.
+@export_range(0.4, 3.0, 0.1) var warning_seconds: float = 1.3
+@export_range(2.0, 15.0, 0.5) var tape_speed: float = 7.5
+@export_range(1.0, 8.0, 0.1) var magnet_reach: float = 4.0
+@export_range(1.0, 12.0, 0.5) var magnet_pull: float = 5.5
+@export_range(0.5, 6.0, 0.1) var magnet_seconds: float = 2.6
+@export_range(0.5, 3.0, 0.1) var spark_size: float = 1.15
+@export_group("")
+
+
 class Battery extends RefCounted:
 	var id: int = 0
 	var position: Vector3 = Vector3.ZERO
@@ -88,6 +107,8 @@ var _siren_nodes: Dictionary = {}
 var _beacons: Dictionary = {}
 var _count_labels: Dictionary = {}
 var _clock: float = 0.0
+var _elapsed: float = 0.0
+var _trouble: BenchTrouble
 
 
 func title() -> String:
@@ -95,7 +116,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Walk over batteries in other circles to snatch them. Carry or THROW them into yours!\nShoved, or shove or dash yourself, and you spill what you carry. Most batteries in your circle wins."
+	return "Walk over batteries in other circles to snatch them. Carry or THROW them into yours!\nShoved, or shove or dash yourself, and you spill it all. Look out: the bench joins in! Most batteries wins."
 
 
 func controls() -> Array:
@@ -166,6 +187,9 @@ func build_world() -> void:
 	RoomKit.fence(self, half.x, "blocks", [Color("7d8699"), Color("c9a77c")] as Array[Color], half.y)
 	RoomKit.workbench(self, half.x)
 	_build_guards(half)
+	_trouble = BenchTrouble.new()
+	add_child(_trouble)
+	_trouble.setup(self, half)
 	for seat: int in seats():
 		_build_base(seat)
 		for index: int in BATTERIES_PER_BASE:
@@ -199,7 +223,26 @@ func on_aliens_ready() -> void:
 		alien.safe_after_hit = SAFE_AFTER_HIT
 
 
+## A word for each new kind of trouble.
+func shout() -> String:
+	for entry: Array in [[tape_from, "ROLLING TAPE!"], [magnet_from, "MAGNET!"], [sparks_from, "SPARKS!"]]:
+		if _elapsed >= (entry[0] as float) and _elapsed < (entry[0] as float) + 1.5:
+			return entry[1] as String
+	return ""
+
+
+func free_batteries() -> Array[Battery]:
+	return _batteries.filter(func(battery: Battery) -> bool: return battery.holder < 0)
+
+
+func push_battery(battery: Battery, speed: Vector3) -> void:
+	_unlock(battery)
+	battery.body.linear_velocity = speed
+
+
 func tick_host(delta: float) -> void:
+	_elapsed += delta
+	_trouble.tick(_elapsed, delta)
 	for battery: Battery in _batteries:
 		battery.danger = maxf(battery.danger - delta, 0.0)
 		if battery.holder >= 0:
@@ -316,7 +359,7 @@ func collect_state() -> Dictionary:
 		turns.append_array([battery.turn.x, battery.turn.y, battery.turn.z, battery.turn.w])
 		holders.append(battery.holder)
 		bases.append(battery.base)
-	return {"p": places, "q": turns, "h": holders, "b": bases, "s": _siren_seats}
+	return {"p": places, "q": turns, "h": holders, "b": bases, "s": _siren_seats, "e": _elapsed, "t": _trouble.collect()}
 
 
 func apply_state(game_state: Dictionary) -> void:
@@ -333,6 +376,8 @@ func apply_state(game_state: Dictionary) -> void:
 		battery.holder = holders[index]
 		battery.base = bases[index]
 	_siren_seats = game_state.get("s", PackedInt32Array())
+	_elapsed = game_state.get("e", _elapsed) as float
+	_trouble.apply(game_state.get("t", PackedFloat32Array()) as PackedFloat32Array)
 
 
 ## Computer player: carrying -> go home. A thief nearby (or a siren on us) -> shove them.
@@ -344,6 +389,10 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	var seat: int = alien.player_index
 	var me: Vector3 = alien.global_position
 	bot.polite = is_carrying(seat)  # a shove would cost it the batteries
+	var out: Vector3 = _trouble.way_out(me)
+	if out != Vector3.ZERO and fmod(_elapsed * 0.37 + float(seat) * 0.31, 1.0) < bot.by_level(0.35, 0.65, 0.92):
+		bot.steer(Vector2(out.x, out.z))
+		return
 	if is_carrying(seat):
 		bot.steer_to(base_of(seat), 0.2)
 		# Someone on our heels and home straight ahead: throw it in.
@@ -586,6 +635,7 @@ func _slot_position(seat: int, index: int) -> Vector3:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_trouble.draw(delta)
 	var wanted: Battery = null
 	var mine: Alien = my_alien()
 	if mine != null and phase == Phase.PLAYING and carried_by(mine.player_index) < MAX_CARRY:

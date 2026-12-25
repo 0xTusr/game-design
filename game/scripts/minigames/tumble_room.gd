@@ -192,8 +192,8 @@ func _tumble(junk: Junk, pull: Vector3, delta: float) -> void:
 	for alien: Alien in alive():
 		var offset: Vector3 = (alien.global_position - junk.at) * Vector3(1.0, 0.0, 1.0)
 		if offset.length() < TOY + 0.4 and alien.global_position.y < 0.7:
-			if junk.speed.length() > 3.6 and alien.can_be_hit() and not is_safe(alien):
-				alien.receive_shove(junk.speed.limit_length(6.0))
+			if junk.speed.length() > 3.6 and not is_safe(alien):
+				alien.hit_by_world(junk.speed.limit_length(6.0))
 			elif junk.speed.length() < 3.0:
 				junk.speed -= offset.normalized() * 1.5  # just kick it aside
 

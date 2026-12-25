@@ -1,0 +1,106 @@
+# The plan: everything that is asked for, in order
+
+Founder, 2026-12-25: "a proper plan about it all together", then "do it all and release it properly, one by one, write it down, don't forget anything".
+It joins two lists: **the big update** (`ideas-big-update.md`, called U) and **the friend's board** (`ideas-friend-board-rework.md`, called F).
+**No new minigames for now**, only what stands in these two lists (founder, 2026-12-25). Claude's own ideas (`IDEAS.md`) stay on the side until the founder picks one.
+Tick a line only when it is built, tested and seen. A version is finished when it is on GitHub and on the website (`RELEASING.md`).
+
+## Order, and why
+
+| Version | What | Why now |
+| --- | --- | --- |
+| 0.8.0 | Shared moves, and 9 games that need changes, not a new idea | Quick to feel, every game gets better |
+| 0.8.1 | 8 more of those | Small versions are easier to try and to put right |
+| 0.9.0 | The 5 games that become a different game | Each is as much work as a new minigame |
+| 0.10.0 | New look, better aliens, lobby with rooms to walk into | All films and pictures are made again, so after the games |
+| 0.11.0 | The friend's big board, turn by turn | It uses the new look, the new lobby and all the games |
+
+## 0.8.0
+
+- [x] **After a hit:** back on your feet sooner, full movement while safe; safe only from players and what they set off. Go through every game: a hazard of the world always counts
+- [x] **Pick up and throw:** in every game where it makes sense; a short, clear throw the way you face
+- [x] **Paper Pilots:** roll the way you steer; up is up; no transition; no braking in corners; map 50% bigger
+- [x] **Battery Thieves:** surroundings that join in during the match, in steps
+- [x] **Trace Race:** speed to 1.5x over the match; fading trail
+- [x] **Sock Bop:** hitboxes; best of 3 rounds
+- [x] **Slipper Derby:** bigger map, wider track, bumpers, water and boosts move each lap
+- [x] **Laser Hop:** floor 25% larger; pillar turns; nicer lasers; charge before a new one
+- [x] **Bedroom Dash:** camera back; longer and wider; balls too big to jump
+- [x] **Biscuit Tower:** triangles; theme; 2 more layers; slower
+- [x] **Card Flip:** no swapping; shove flips too; no stealing
+
+## 0.8.1
+
+- [ ] **Hot Core:** round or eight-sided, solid walls; homing; dash sends it back; 3 s more
+- [ ] **Shelf Scramble:** boards back sooner; nobody through objects
+- [ ] **Toy Traffic:** smaller vehicles; 2 more lanes; camera out; fewer parcels and a big one
+- [ ] **Brick Breach:** own ball never breaks own wall
+- [ ] **Tumble Room:** clear circle, no jumps; random objects, half size; pillars change every 5 s
+- [ ] **Big Catch:** harder; 80% less shaking; no choosing; exact strength counts
+- [ ] **Bathtime Crossing:** clearer bubbles; bigger map
+- [ ] **Memory Maze:** own path only for your eyes; shorter pause; 1 wider, no doubled blocks; hitboxes
+
+## 0.9.0: five games that become something else
+
+| Game | Now | Becomes | Files |
+| --- | --- | --- | --- |
+| [ ] Snack Stack | Catch falling food, bring it to your plate | A sandwich race by recipe, best of 3 rounds, bombs, no shove | `snack_stack.gd` on `rounds.gd` |
+| [ ] Lava Carpet | Last one standing on islands | A race over a floor that falls away | `lava_carpet.gd`, new course |
+| [ ] Clone Audit | Reach targets without being seen | Hide and seek: find the players in the crowd | `clone_audit.gd` |
+| [ ] One Putt | One putt a hole on flat ground | Mini golf with slopes and curves, everybody from one tee, through each other | `one_putt.gd`, course pieces |
+| [ ] Lights Out | Fetch from the lamp and back | A longer obstacle course, a watcher you see turning, a cookie jar each | `lights_out.gd` |
+
+## 0.10.0: look and lobby
+
+- [ ] Bedroom for a teenager or young adult: posters, desk with a screen, console, guitar, LED strip, plants, skateboard instead of baby toys. Bright stays. `room_kit.gd` and the models
+- [ ] Aliens with better proportions and rounder joints, the same four characters. `alien_rig.gd` and the models
+- [ ] Main lobby bigger, the 3 recommended games gone
+- [ ] Buildings to walk into instead of round buttons: Board Games (largest, middle), Minigames Hub, Customization Hub, Lobby Settings, each with its own room
+- [ ] Minigames Hub: shuffle all games; choose games with a switch per game
+- [ ] Customization Hub: alien, colour, hat, name
+- [ ] Lobby Settings: CPUs, players, room for more
+- [ ] Controls bar restyled; Change Alien and Change Color gone from it
+- [ ] All films, pictures, the shader list and the website again
+
+## 0.11.0: the friend's board
+
+**Decision:** the board we have stays as it is, the quick one where everybody runs together. The friend's idea becomes a second, bigger board with turns.
+So the locked decision (nobody waits) still holds for the quick board, and the group can choose. Waiting is kept short by design: a turn has
+a time limit, everything is fast-forward for the others, and those who wait have something to do.
+
+- [ ] Data instead of code: `BoardData`, `TileNodeData`, `BoardThemeConfig`, `ItemDefinition`, `EventDefinition` as resources; `TurnManager`, `CameraDirector`, CPU players
+- [ ] A large bedroom map with forks, one-way shortcuts, a toll gate, a risky side path, the cat in the middle
+- [ ] The whole turn: start (item, look at the map), roll, walk with choices, what you pass, the tile, end; minigame after every round
+- [ ] Fast for 8: speed setting, quick dice, skip, short banners, turn clock
+- [ ] Coins; a rocket part for sale at a place that moves; prices balanced by playing CPU matches
+- [ ] 10 to 12 items with a price, a limit and an answer to them; shop
+- [ ] Tiles: gain, loss, shop, event, duel, goal, plain
+- [ ] 6 to 8 big events; a finale for the last 3 rounds; awards at the end
+- [ ] Small map, arrows at forks, sight lines
+- [ ] 4 and 8 players: a match in 25 minutes or less
+
+## Where the code differs from the list (found before starting)
+
+- Biscuit Tower has hexagons, not octagons. The wish is the same: another shape.
+- Paper Pilots' transition from the board was asked for on 2026-12-24 and goes again on 2026-12-25. The newest word counts.
+- "Brick Break" is called Brick Breach here, "Bath Time Crossing" Bathtime Crossing.
+- Slick Rink Brawl is on neither list and stays as it is.
+- Picking up and throwing players exists already, but not in every game.
+- `IDEAS.md` holds Claude's own suggestions. They are not part of this plan until the founder names numbers.
+
+## New `@export` numbers
+
+Added here per version, so they can be balanced in the editor.
+
+### 0.8.0
+
+- `alien.gd`: `stun_seconds` STUN_TIME, `world_immunity` 0.7, `throw_speed` 5.6, `throw_lift` 4.2
+- `battery_thieves.gd`: `tape_from` 12.0, `tape_every` 7.0, `magnet_from` 25.0, `magnet_every` 13.0, `sparks_from` 38.0, `sparks_every` 5.0, `warning_seconds` 1.3, `tape_speed` 7.5, `magnet_reach` 4.0, `magnet_pull` 5.5, `magnet_seconds` 2.6, `spark_size` 1.15
+- `biscuit_tower.gd`: `crumble_seconds` 0.95, `stand_seconds` 1.9, `patience_at_end` 0.55, `hurry_after` 70.0
+- `card_flip.gd`: `show_miss` 1.0, `open_for` 8.0
+- `laser_hop.gd`: `disc_sizes` Vector4(6.1, 6.9, 7.6, 9.7), `charge_seconds` 2.2, `tower_spin` 1.0
+- `paper_pilots.gd`: `map_size` 2.1 (changed), `cruise_speed` 12.4 (changed), `slowest_speed` 8.8 (changed), `fastest_speed` 31.0 (changed), `height_is_fuel` 16.0 (changed), `steer_speed` 14.5 (changed), `climb_speed` 12.0 (changed), `dash_boost` 10.0 (changed), `roll_push` 15.0 (changed)
+- `slipper_derby.gd`: `track_sizes` Vector4(1.08, 1.17, 1.26, 1.45), `half_widths` Vector4(2.0, 2.25, 2.45, 2.85), `bumper_bounce` 0.75, `bumper_least` 3.0, `top_speed` 9.2
+- `sock_bop.gd`: `punch_reach` 1.65, `punch_lane` 0.6
+- `trace_race.gd`: `speed_at_end` 1.5, `trail_seconds` 6.0, `trail_width` 0.36
+- `rounds.gd`: `best_of_three` false

@@ -373,7 +373,11 @@ func _boulder_hit_someone(boulder: Boulder) -> bool:
 		var offset: Vector3 = alien.global_position + Vector3(0.0, 0.6, 0.0) - boulder.position
 		if offset.length() < BOULDER_RADIUS + 0.5:
 			var flat := Vector3(offset.x, 0.0, offset.z).normalized()
-			alien.receive_shove.call_deferred((boulder.direction + flat * 0.6).normalized() * BOULDER_PUSH * clampf(boulder.speed / BOULDER_SPEED, 1.0, 1.25))
+			var push: Vector3 = (boulder.direction + flat * 0.6).normalized() * BOULDER_PUSH * clampf(boulder.speed / BOULDER_SPEED, 1.0, 1.25)
+			if boulder.sender >= 0:  # somebody sent it: that is a player's hit
+				alien.receive_shove.call_deferred(push)
+			else:
+				alien.hit_by_world.call_deferred(push)
 			return true
 	return false
 

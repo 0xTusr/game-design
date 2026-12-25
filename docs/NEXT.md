@@ -1,5 +1,7 @@
 # What is next
 
+**Everything that is asked for now stands in `PLAN-1.0.md`**: the founder's big update and the friend's board, in order, with boxes to tick.
+
 Version 0.4.0 finished the whole parked list of 2026-12-22: One Putt, Big Catch, Lights Out, Bathtime Crossing, Memory Maze,
 and the how-to-play screen before every minigame. Nothing from the founder's list is waiting.
 

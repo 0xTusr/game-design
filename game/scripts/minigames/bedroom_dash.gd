@@ -1,22 +1,23 @@
 class_name BedroomDash
 extends Minigame
-## Bedroom Dash: an obstacle course across the whole bedroom. Six parts in a new order every
-## time, a checkpoint flag at the start of each. Fall off and you are back at your last flag.
+## Bedroom Dash: an obstacle course across the whole bedroom. Six parts, five of them in a new order every
+## time and the giant balls always last, a checkpoint flag at the start of each. Fall off and you are back at your last flag.
 ## Everything that moves follows one clock, so every screen shows the same without sending it.
 
 enum Part { SWEEPERS, HURDLES, PILLOWS, RULERS, BALLS, STONES }
 
-const GAME_SECONDS: float = 80.0
+const GAME_SECONDS: float = 95.0
 const LAST_CALL: float = 12.0
-const PART: float = 14.0  # length of one part
+const PART: float = 17.0  # length of one part
 const START: float = 5.0  # where the first part begins
-const COLUMN: float = 1.6  # the course is four to six of these wide
-const COLUMNS: Array[int] = [4, 4, 4, 5, 5, 6, 6]  # for 2 to 8 players
+const COLUMN: float = 1.6  # the course is five to seven of these wide
+const COLUMNS: Array[int] = [5, 5, 5, 6, 6, 7, 7]  # for 2 to 8 players
 const FLOOR_LIP: float = 2.0  # solid floor at both ends of a part with a hole in it
 const ARM_CLEAR: float = 0.42
 const PILLOW: float = 0.95
-const BALL: float = 0.55
-const BALL_SPEED: float = 4.6
+## Taller than anybody can jump (1.84 m): go round.
+const BALL: float = 1.15
+const BALL_SPEED: float = 4.2
 const FELL: float = -2.5
 const COLORS: Array[Color] = [Color("7fb7d9"), Color("e8a86a"), Color("c79ad6"), Color("8cc48f"), Color("e58f8f"), Color("e6c667")]
 
@@ -69,7 +70,7 @@ func mood() -> String:
 
 
 func camera_from() -> Vector3:
-	return Vector3(2.0, 10.0, 15.4) * by_crowd(1.0, 1.0, 1.0, 1.16)
+	return Vector3(2.0, 12.6, 19.0) * by_crowd(1.0, 1.0, 1.0, 1.14)
 
 
 func camera_target() -> Vector3:
@@ -141,11 +142,13 @@ func _build_course(course_seed: int) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = course_seed
 	order.assign(range(Part.size()))
+	order.erase(Part.BALLS)
 	for index: int in range(order.size() - 1, 0, -1):
 		var other: int = dice.randi_range(0, index)
 		var kept: int = order[index]
 		order[index] = order[other]
 		order[other] = kept
+	order.append(Part.BALLS)
 	_floor(-4.0, START, Color("f0e2c4"))
 	for index: int in order.size():
 		var x: float = START + PART * float(index)
@@ -165,20 +168,18 @@ func _build_part(part: Part, x: float, color: Color, dice: RandomNumberGenerator
 	match part:
 		Part.SWEEPERS:
 			for index: int in 2:
-				var mover: Mover = _mover(part, x + 4.2 + 5.6 * float(index), 0.0, dice.randf() * TAU)
+				# Long arms overlap, so they mesh like an egg beater and never touch.
+				var mover: Mover = _mover(part, x + PART / 2.0, 0.0, 0.6 if index == 0 else PI / 2.0 - 0.6)
 				mover.reach = half_z() - 0.25
-				mover.speed = (1.55 + 0.35 * float(index)) * (1.0 if index == 0 else -1.0)
-				if columns() > 4:  # long arms overlap, so they mesh like an egg beater and never touch
-					mover.x = x + 7.0 + 2.6 * (1.0 if index == 1 else -1.0) * minf(mover.reach / 4.4, 1.0)
-					mover.speed = 1.3 * (1.0 if index == 0 else -1.0)
-					mover.phase = 0.6 if index == 0 else PI / 2.0 - 0.6
+				mover.x += 2.6 * (1.0 if index == 1 else -1.0) * mover.reach / 4.4
+				mover.speed = 1.3 * (1.0 if index == 0 else -1.0)
 				_post(Vector3(mover.x, 0.5, 0.0))
 				_bar(mover.picture, Vector3(mover.reach * 2.0, 0.3, 0.3), Vector3(0.0, 0.42, 0.0), Color("e4574f"))
 				for tip: float in [-1.0, 1.0]:
 					_bar(mover.picture, Vector3(0.5, 0.5, 0.5), Vector3(mover.reach * tip, 0.42, 0.0), Color("ffe08a"))
 		Part.HURDLES:
-			for row: int in 3:
-				var at: float = x + 3.6 + 3.5 * float(row)
+			for row: int in 4:
+				var at: float = x + 3.4 + 3.5 * float(row)
 				_rows.append(at)
 				var low: int = dice.randi_range(0, columns() - 1)
 				for column: int in columns():
@@ -189,26 +190,28 @@ func _build_part(part: Part, x: float, color: Color, dice: RandomNumberGenerator
 					if tall:
 						_tall.append(Rect2(at - 0.4, z - 0.8, 0.8, 1.6))
 		Part.PILLOWS:
-			for index: int in 3:
+			for index: int in 4:
 				var phase_of_row: float = float(index) * 2.1 + dice.randf()
 				for z: float in _side_by_side():
-					var mover: Mover = _mover(part, x + 3.4 + 3.6 * float(index), z, phase_of_row)
-					mover.reach = 2.7 if columns() == 4 else half_z() / 2.0 - 0.45
+					var mover: Mover = _mover(part, x + 3.2 + 3.6 * float(index), z, phase_of_row)
+					mover.reach = half_z() / 2.0 - 0.45
 					mover.speed = 1.75 + 0.2 * float(index)
-					_bar(mover.picture, Vector3(0.8, 1.5, 1.7), Vector3(0.0, 0.95, 0.0), [Color("f4b8c4"), Color("b9d8f2"), Color("f7dd9a")][index] as Color, 0.38)
+					_bar(mover.picture, Vector3(0.8, 1.5, 1.7), Vector3(0.0, 0.95, 0.0), [Color("f4b8c4"), Color("b9d8f2"), Color("f7dd9a"), Color("c4e6c0")][index] as Color, 0.38)
 					_bar(mover.picture, Vector3(0.08, 6.0, 0.08), Vector3(0.0, 4.6, 0.0), Color("f7efdd"))
 		Part.RULERS:
-			for index: int in 2:
+			for index: int in 3:
 				var phase_of_pair: float = PI * float(index) + dice.randf()
 				for z: float in _side_by_side():
-					var mover: Mover = _mover(part, x + 4.9 + 4.2 * float(index), z, phase_of_pair)
-					mover.reach = 1.9 if columns() == 4 else half_z() / 2.0 - 1.3
+					var mover: Mover = _mover(part, x + 4.9 + 4.1 * float(index), z, phase_of_pair)
+					mover.reach = half_z() / 2.0 - 1.3
 					mover.speed = 0.95 + 0.15 * float(index)
 					_platform(mover, Vector3(3.0, 0.4, 2.5), Color("f2cf5b"))
 		Part.BALLS:
-			var many: int = 5 if columns() == 4 else 7
-			for index: int in many:
-				var z: float = [-2.4, 0.9, -0.9, 2.3, 0.0][index] if many == 5 else (float(index * 3 % 7) / 3.0 - 1.0) * (half_z() - 0.8)
+			var many: int = columns()
+			for index: int in many:  # one after the other, each in another lane than the last
+				var z: float = (float(index * 2 % many) / float(many - 1) * 2.0 - 1.0) * (half_z() - BALL - 0.1)
+				if many % 2 == 0:
+					z = (float([0, 3, 5, 1, 4, 2][index] as int) / 5.0 * 2.0 - 1.0) * (half_z() - BALL - 0.1)
 				var mover: Mover = _mover(part, x, z, float(index) * PART / float(many))
 				mover.picture.position.y = BALL
 				var ball := SphereMesh.new()
@@ -218,19 +221,18 @@ func _build_part(part: Part, x: float, color: Color, dice: RandomNumberGenerator
 				node.mesh = ball
 				node.material_override = Look.toy_material([Color("e4574f"), Color("4f9fe4"), Color("f2b84b"), Color("5fbf7a"), Color("b07ad8")][index % 5] as Color, 0.35)
 				mover.picture.add_child(node)
-				_bar(node, Vector3(0.3, 0.3, 0.3), Vector3(0.0, BALL - 0.08, 0.0), Color("fff6e0"))
+				for cap: float in [-1.0, 1.0]:
+					_bar(node, Vector3(0.62, 0.62, 0.62), Vector3(0.0, cap * (BALL - 0.2), 0.0), Color("fff6e0"))
 		Part.STONES:
-			for column: int in 3:
-				var middle: float = dice.randf_range(-0.7, 0.7) if columns() == 4 else dice.randf_range(-0.5, 0.5)
-				for side: float in ([-1.45, 1.45] if columns() == 4 else [1.0 - half_z() + 0.5, 0.0, half_z() - 1.5]):
-					var mover: Mover = _mover(part, x + 4.4 + 2.6 * float(column), middle + side, dice.randf() * TAU)
+			for column: int in 4:
+				var middle: float = dice.randf_range(-0.5, 0.5)
+				for side: float in [1.5 - half_z(), 0.0, half_z() - 1.5]:
+					var mover: Mover = _mover(part, x + 4.4 + 2.75 * float(column), middle + side, dice.randf() * TAU)
 					_platform(mover, Vector3(1.75, 0.5, 1.75), Color("e98aa0") if column % 2 == 0 else Color("8fc7e8"))
 
 
-## Where the swinging things of one row hang: one in the middle, or two on a wide course.
+## Where the two swinging things of one row hang.
 func _side_by_side() -> Array[float]:
-	if columns() == 4:
-		return [0.0]
 	return [-half_z() / 2.0, half_z() / 2.0]
 
 
@@ -315,7 +317,7 @@ func _hit_by(mover: Mover, at: Vector3) -> Vector3:
 			if absf(at.x - mover.x) < 0.75 and absf(at.z - place.z) < 1.15 and at.y < 1.4:
 				return Vector3(-1.0, 0.0, signf(cos(clock * mover.speed + mover.phase)) * 7.5)
 		Part.BALLS:
-			if Vector2(at.x - place.x, at.z - place.z).length() < BALL + 0.36 and at.y < BALL * 1.3:
+			if Vector2(at.x - place.x, at.z - place.z).length() < BALL + 0.36 and at.y < BALL * 2.0:
 				return Vector3(-7.0, 0.0, (at.z - place.z) * 3.0)
 	return Vector3.ZERO
 
@@ -401,15 +403,13 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 						continue
 					var ball: Vector3 = place_of(mover, clock)
 					var gap: float = ball.x - at.x
-					if absf(ball.z - at.z) > BALL + 0.45 or gap < -0.3 or gap > 1.0 + ahead * 9.0:
+					if absf(ball.z - at.z) > BALL + 0.55 or gap < -0.6 or gap > 2.4 + ahead * 14.0:
 						continue
-					# Step out of its way, or over it when it is already here.
+					# Step out of its way.
 					var side: float = signf(at.z - ball.z) if absf(at.z - ball.z) > 0.1 else -signf(at.z + 0.01)
-					if absf(at.z) > half_z() - 0.8:
-						side = -signf(at.z)
-					if gap < 1.7 and gap > 1.0:
-						bot.press("jump", 0.3)
-					bot.steer(Vector2(0.45, side))
+					if absf(ball.z + side * (BALL + 0.5)) > half_z() - 0.3:
+						side = -side
+					bot.steer(Vector2(-0.1 if gap < 1.8 else 0.35, side))
 					return
 			Part.STONES:
 				if _bot_cross(bot, alien, x):

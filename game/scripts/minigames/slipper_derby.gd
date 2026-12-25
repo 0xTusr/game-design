@@ -2,15 +2,15 @@ class_name SlipperDerby
 extends Minigame
 ## Slipper Derby: three laps round the bedroom floor on goofy rides. Push the stick where
 ## you want to go; the ride turns after it and slides in corners. Turbo on the dive button,
-## zig-zag strips give a free boost, spilled milk is slippery (hop over it), and shoving works.
+## zig-zag strips give a free boost, spilled milk is slippery (hop over it), and shoving works. Soft bumpers along both
+## sides throw you back onto the track, and strips and milk lie somewhere else in every lap.
 
 const LAPS: int = 3
-const GAME_SECONDS: float = 80.0
+const GAME_SECONDS: float = 100.0
 const LAST_CALL: float = 10.0  # seconds the others get after the first one is in
 const SPACING: float = 0.5
 const LOST_AT: float = 5.0  # further than this from our stretch of track is lost
 const LOST_SECONDS: float = 0.9
-const OFF_ROAD: float = 0.55
 const EDGE := Vector2(17.5, 10.2)
 const POINTS: Array[Vector2] = [
 	Vector2(-5.0, 7.2), Vector2(2.0, 7.2), Vector2(9.0, 7.0), Vector2(13.2, 3.4), Vector2(11.6, -0.6), Vector2(7.4, -2.6),
@@ -18,14 +18,36 @@ const POINTS: Array[Vector2] = [
 	Vector2(-10.6, -6.8), Vector2(-14.0, -5.6), Vector2(-14.8, -0.6), Vector2(-13.0, 4.6), Vector2(-9.6, 6.8),
 ]
 const RIDES: Array[String] = ["slipper", "duck", "rocket", "train"]
-## Where along the lap (0 to 1) and how far to the side.
-const STRIPS: Array[Vector2] = [Vector2(0.17, 0.0), Vector2(0.45, 0.6), Vector2(0.88, -0.5)]
-const PUDDLES: Array[Vector2] = [Vector2(0.27, 0.9), Vector2(0.385, -0.8), Vector2(0.60, 0.7), Vector2(0.73, -0.9),
-	Vector2(0.52, -0.9), Vector2(0.80, 0.8), Vector2(0.33, 0.9), Vector2(0.665, -0.7)]
+## For every lap: where along it (0 to 1) and how far to the side. The leader starts the next set.
+const STRIPS: Array[Array] = [
+	[Vector2(0.17, 0.0), Vector2(0.45, 0.6), Vector2(0.88, -0.5)],
+	[Vector2(0.08, -0.7), Vector2(0.36, 0.6), Vector2(0.68, 0.0)],
+	[Vector2(0.24, 0.7), Vector2(0.55, -0.6), Vector2(0.80, 0.2)],
+]
+const PUDDLES: Array[Array] = [
+	[Vector2(0.27, 0.9), Vector2(0.385, -0.8), Vector2(0.60, 0.7), Vector2(0.73, -0.9), Vector2(0.52, -0.9), Vector2(0.80, 0.8), Vector2(0.33, 0.9), Vector2(0.665, -0.7)],
+	[Vector2(0.15, 0.8), Vector2(0.47, 0.2), Vector2(0.77, 0.9), Vector2(0.23, -0.9), Vector2(0.56, -0.8), Vector2(0.86, -0.6), Vector2(0.93, 0.8), Vector2(0.41, -0.9)],
+	[Vector2(0.12, -0.8), Vector2(0.31, 0.0), Vector2(0.64, 0.4), Vector2(0.90, -0.1), Vector2(0.44, 0.9), Vector2(0.71, -0.9), Vector2(0.05, 0.8), Vector2(0.49, -0.9)],
+]
 const PUDDLE_RADIUS: float = 0.95
 
 
+@export_group("Track")
+## How large the whole track is for 2, 3, 4 and 8 players, and half its width.
+@export var track_sizes: Vector4 = Vector4(1.08, 1.17, 1.26, 1.45)
+@export var half_widths: Vector4 = Vector4(2.0, 2.25, 2.45, 2.85)
+@export_group("Bumpers")
+## How much of the speed into a bumper comes back, and the least it throws you back with.
+@export_range(0.0, 2.0, 0.05) var bumper_bounce: float = 0.75
+@export_range(0.0, 10.0, 0.25) var bumper_least: float = 3.0
+@export_group("Rides")
+@export_range(4.0, 16.0, 0.1) var top_speed: float = 9.2
+@export_group("")
+
+
 class Racer extends RefCounted:
+	var bumps: int = 0
+	var seen_bumps: int = 0
 	var progress: float = 0.0  # metres since the start line, all laps together
 	var index: int = 0  # nearest point of the track
 	var side: float = 0.0  # metres right of the middle
@@ -38,6 +60,10 @@ class Racer extends RefCounted:
 var length: float = 0.0
 var half_width: float = 2.1
 var size: float = 1.0
+## Which set of strips and milk lies there now.
+var layout: int = 0
+var _layouts: Array[Node3D] = []
+var _shown_layout: int = -1
 var _line: PackedVector2Array = []
 var _elapsed: float = 0.0
 var _racers: Dictionary[int, Racer] = {}
@@ -55,7 +81,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Three laps! Hold the way you want to go.\nTurbo recharges, zig-zags boost, hop over the milk."
+	return "Three laps! Hold the way you want to go.\nZig-zags boost, hop over the milk: both move every lap."
 
 
 func controls() -> Array:
@@ -70,8 +96,12 @@ func mood() -> String:
 	return "race"
 
 
+func room_size() -> float:
+	return by_crowd(track_sizes.x, track_sizes.y, track_sizes.z, track_sizes.w) * 1.08
+
+
 func camera_from() -> Vector3:
-	return camera_target() + Vector3(0.0, 15.0, 15.0) * by_crowd(0.88, 0.94, 1.0, 1.12)
+	return camera_target() + Vector3(0.0, 15.0, 15.0) * by_crowd(0.96, 1.02, 1.08, 1.2)
 
 
 func camera_target() -> Vector3:
@@ -81,8 +111,8 @@ func camera_target() -> Vector3:
 func spawn_points() -> Array[Vector3]:
 	if _line.is_empty():
 		# The whole track grows with them.
-		half_width = by_crowd(1.7, 1.9, 2.1, 2.45)
-		size = by_crowd(0.84, 0.92, 1.0, 1.16)
+		half_width = by_crowd(half_widths.x, half_widths.y, half_widths.z, half_widths.w)
+		size = by_crowd(track_sizes.x, track_sizes.y, track_sizes.z, track_sizes.w)
 		_line = make_line(size)
 		length = float(_line.size()) * SPACING
 	var spots: Array[Vector3] = []
@@ -144,6 +174,7 @@ func build_world() -> void:
 	RoomKit.race_floor(self)
 	_build_track()
 	_build_walls()
+	_build_roadside()
 	# Toys on the grass-green rug inside the bends.
 	var room := Node3D.new()
 	room.scale = Vector3.ONE * size
@@ -170,7 +201,7 @@ func on_aliens_ready() -> void:
 		_seen_laps[seat] = 1
 		alien.hit_scale = 0.75
 		alien.safe_after_hit = 1.4
-		alien.ride_speed = 8.4
+		alien.ride_speed = top_speed
 		alien.ride_turn = 4.2
 		alien.ride_grip = 5.0
 		var way: Vector2 = way_at(racer.progress)
@@ -190,6 +221,8 @@ func tick_host(delta: float) -> void:
 		if racer.finish < 0.0:
 			_follow(alien, racer, delta)
 	_rank_racers()
+	for seat: int in _racers:
+		layout = maxi(layout, clampi(floori(_racers[seat].progress / length), 0, LAPS - 1))
 
 
 ## Where is this racer along the track? Only the stretch near where it was counts, so
@@ -217,11 +250,12 @@ func _follow(alien: Alien, racer: Racer, delta: float) -> void:
 		alien.reset_physics_interpolation()
 		alien.velocity = Vector3.ZERO
 		alien.set_facing(Vector3(way.x, 0.0, way.y))
-	var on_road: bool = best_distance < half_width + 0.25
+	elif best_distance < half_width + 2.0:
+		_bounce_back(alien, racer, way)
 	racer.milk = maxf(racer.milk - delta, 0.0)
 	if alien.is_on_floor() and not alien.is_stunned():
 		var along: float = float(best) * SPACING
-		for strip: Vector2 in STRIPS:
+		for strip: Vector2 in STRIPS[layout]:
 			if absf(along - strip.x * length) < 0.9 and absf(racer.side - strip.y) < 0.95 and not alien.is_boosting():
 				alien.boost(0.8)
 		for puddle: Vector2 in _puddles():
@@ -231,12 +265,29 @@ func _follow(alien: Alien, racer: Racer, delta: float) -> void:
 	alien.ride_turn = 1.2 if racer.milk > 0.0 else 4.2
 	# Whoever is behind rolls a little faster, so the pack stays together.
 	var catch_up: float = 1.0 + 0.035 * float(racer.place - 1)
-	alien.speed_scale = catch_up * (1.0 if on_road else OFF_ROAD) * (0.8 if racer.milk > 0.0 else 1.0)
+	alien.speed_scale = catch_up * (0.8 if racer.milk > 0.0 else 1.0)
 	if racer.progress >= length * float(LAPS):
 		racer.finish = _elapsed
 		alien.frozen = true
 		if _last_call < 0.0:
 			_last_call = LAST_CALL
+
+
+## The bumpers: past them there is no way, whoever drives, hops or is shoved into one flies back.
+func _bounce_back(alien: Alien, racer: Racer, way: Vector2) -> void:
+	var limit: float = half_width - 0.35
+	if absf(racer.side) <= limit:
+		return
+	var flat: Vector2 = Vector2(-way.y, way.x) * signf(racer.side)
+	var out := Vector3(flat.x, 0.0, flat.y)
+	alien.global_position -= out * (absf(racer.side) - limit)
+	var into: float = alien.velocity.dot(out)
+	if into > 0.3:
+		alien.velocity -= out * (into + maxf(into * bumper_bounce, bumper_least))
+		if into > 1.5:
+			racer.bumps = (racer.bumps + 1) & 255
+	if alien.facing().dot(out) > 0.2 and not alien.is_stunned():  # and the nose turns along the track
+		alien.set_facing(alien.facing().lerp(Vector3(way.x, 0.0, way.y) * signf(alien.facing().dot(Vector3(way.x, 0.0, way.y)) + 0.3), 0.22))
 
 
 func _rank_racers() -> void:
@@ -266,18 +317,20 @@ func collect_state() -> Dictionary:
 	var rows := PackedFloat32Array()
 	for seat: int in _racers:
 		var racer: Racer = _racers[seat]
-		rows.append_array([float(seat), racer.progress, racer.finish, float(racer.place)])
-	return {"r": rows}
+		rows.append_array([float(seat), racer.progress, racer.finish, float(racer.place), float(racer.bumps)])
+	return {"r": rows, "l": layout}
 
 
 func apply_state(game_state: Dictionary) -> void:
 	var rows: PackedFloat32Array = game_state.get("r", PackedFloat32Array())
-	for at: int in range(0, rows.size() - 3, 4):
+	layout = clampi(game_state.get("l", layout) as int, 0, LAPS - 1)
+	for at: int in range(0, rows.size() - 4, 5):
 		var racer: Racer = _racers.get(int(rows[at]))
 		if racer != null:
 			racer.progress = rows[at + 1]
 			racer.finish = rows[at + 2]
 			racer.place = int(rows[at + 3])
+			racer.bumps = int(rows[at + 4])
 
 
 ## Computer player: aim a little ahead in its own lane, turbo on the straights, hop the milk.
@@ -288,7 +341,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	var racer: Racer = _racers[seat]
 	bot.effort = bot.by_level(0.76, 0.86, 0.92) + 0.025 * float(seat)
 	var speed: float = Vector2(alien.velocity.x, alien.velocity.z).length()
-	var lane: float = (float(seat) - 1.5) * 0.65
+	var lane: float = (float(slot_of(seat)) / float(crowd - 1) - 0.5) * 2.0 * (half_width - 0.95)
 	var along: float = float(racer.index) * SPACING
 	var goal: Vector2 = point_at(along + 2.2 + speed * 0.22, lane)
 	bot.steer(goal - Vector2(alien.global_position.x, alien.global_position.z))
@@ -312,6 +365,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_move_camera(delta)
+	_show_layout(delta)
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
 		var racer: Racer = _racers.get(seat)
@@ -329,12 +383,31 @@ func _process(delta: float) -> void:
 			if alien.is_mine():
 				Sfx.play("score", -3.0)
 				Fx.popup(self, alien.picture_position() + Vector3(0.0, 2.6, 0.0), "LAST LAP!" if lap == LAPS else "LAP %d" % lap, Color("ffe08a"), 120)
+		if racer.bumps != racer.seen_bumps:
+			racer.seen_bumps = racer.bumps
+			Sfx.play("pop", -3.0 if alien.is_mine() else -14.0, 0.75)
+			Fx.dust(self, alien.picture_position())
+			alien.rumble(0.5, 0.2, 0.12)
+			if alien.is_mine():
+				add_shake(0.2)
 		var boosting: bool = alien.is_boosting()
 		if boosting and not (_seen_boost.get(seat, false) as bool):
 			Sfx.play("dive", -3.0 if alien.is_mine() else -14.0, 0.8)
 			Fx.burst(self, alien.picture_position() + Vector3(0.0, 0.3, 0.0), Color("ffb03a"), 16, 6.0, -alien.facing())
 			alien.rumble(0.5, 0.3, 0.2)
 		_seen_boost[seat] = boosting
+
+
+## New lap for the leader: the old strips and milk sink away, the new ones come up.
+func _show_layout(delta: float) -> void:
+	if layout != _shown_layout:
+		if _shown_layout >= 0:
+			Sfx.play("whoosh", -5.0, 0.9)
+		_shown_layout = layout
+	for index: int in _layouts.size():
+		var group: Node3D = _layouts[index]
+		group.position.y = move_toward(group.position.y, 0.0 if index == layout else -0.2, delta * 0.4)
+		group.visible = group.position.y > -0.12
 
 
 ## Follows whoever plays on this screen. With several people here it looks at all of them.
@@ -390,8 +463,8 @@ func _make_ride(toy: String, color: Color) -> Node3D:
 
 func _build_track() -> void:
 	_strip_mesh(-half_width, half_width, 0.03, [Color("e9d9b6")] as Array[Color], 1)
-	_strip_mesh(-half_width - 0.3, -half_width, 0.05, [Color("e2574c"), Color("fbf4e6")] as Array[Color], 3)
-	_strip_mesh(half_width, half_width + 0.3, 0.05, [Color("e2574c"), Color("fbf4e6")] as Array[Color], 3)
+	for side: float in [-1.0, 1.0]:
+		_bumper_mesh(side * (half_width + 0.18), 0.36, [Color("e2574c"), Color("fbf4e6")] as Array[Color], 3)
 	for step: int in range(0, _line.size(), 6):
 		_decal(float(step) * SPACING, 0.0, Vector3(0.09, 0.02, 1.1), Look.toy_material(Color("cbb68b"), 0.9), 0.035)
 	# Checkered start line.
@@ -399,17 +472,26 @@ func _build_track() -> void:
 		for row: int in 2:
 			var dark: bool = (column + row) % 2 == 0
 			_decal((float(row) - 0.5) * 0.5, (float(column) - 3.5) * half_width * 0.25, Vector3(half_width * 0.25, 0.02, 0.5), Look.toy_material(Color("3a3350") if dark else Color("ffffff"), 0.7), 0.045)
-	for strip: Vector2 in STRIPS:
+	for index: int in LAPS:
+		var group := Node3D.new()
+		group.position.y = 0.0 if index == 0 else -0.2
+		add_child(group)
+		_layouts.append(group)
+		_build_layout(group, index)
+
+
+func _build_layout(group: Node3D, number: int) -> void:
+	for strip: Vector2 in STRIPS[number]:
 		var glow: StandardMaterial3D = Look.glow_material(Color("ff9d2e"), 0.9)
 		for index: int in 3:
 			for side: float in [-1.0, 1.0]:
-				var arrow: MeshInstance3D = _decal(strip.x * length + (float(index) - 1.0) * 0.6, strip.y + side * 0.36, Vector3(0.22, 0.03, 0.95), glow, 0.05)
+				var arrow: MeshInstance3D = _decal(strip.x * length + (float(index) - 1.0) * 0.6, strip.y + side * 0.36, Vector3(0.22, 0.03, 0.95), glow, 0.05, group)
 				arrow.rotate_object_local(Vector3.UP, side * 0.9)
 		var pulse: Tween = create_tween().set_loops()
 		pulse.tween_property(glow, "emission_energy_multiplier", 0.3, 0.35)
 		pulse.tween_property(glow, "emission_energy_multiplier", 1.2, 0.35)
 	var milk: StandardMaterial3D = Look.toy_material(Color("fdfcff"), 0.12)
-	for puddle: Vector2 in _puddles():
+	for puddle: Vector2 in PUDDLES[number].slice(0, crowd):
 		for blob: Vector3 in [Vector3(0.0, 0.0, 0.85), Vector3(0.6, 0.35, 0.5), Vector3(-0.5, 0.5, 0.42), Vector3(-0.35, -0.6, 0.38)]:
 			var disc := CylinderMesh.new()
 			disc.top_radius = blob.z
@@ -420,10 +502,11 @@ func _build_track() -> void:
 			node.material_override = milk
 			var at: Vector2 = point_at(puddle.x * length, puddle.y)
 			node.position = Vector3(at.x + blob.x, 0.055, at.y + blob.y)
-			add_child(node)
+			node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			group.add_child(node)
 
 
-func _decal(along: float, side: float, size: Vector3, paint: Material, height: float) -> MeshInstance3D:
+func _decal(along: float, side: float, size: Vector3, paint: Material, height: float, parent: Node3D = self) -> MeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = size
 	var node := MeshInstance3D.new()
@@ -434,8 +517,64 @@ func _decal(along: float, side: float, size: Vector3, paint: Material, height: f
 	var way: Vector2 = way_at(along)
 	node.position = Vector3(at.x, height, at.y)
 	node.rotation.y = atan2(-way.x, -way.y)
-	add_child(node)
+	parent.add_child(node)
 	return node
+
+
+## An air-filled tube along one side of the track.
+func _bumper_mesh(side: float, thick: float, colors: Array[Color], every: int) -> void:
+	const AROUND: int = 8
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index: int in _line.size():
+		var here: float = float(index) * SPACING
+		tool.set_color(colors[floori(float(index) / float(every)) % colors.size()])
+		for step: int in AROUND:
+			for pair: Array in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]:
+				var angle: float = PI * 1.1 * float(step + (pair[1] as int)) / float(AROUND) - PI * 0.05
+				var along: float = here + SPACING * float(pair[0] as int)
+				var middle: Vector2 = point_at(along, side)
+				var way: Vector2 = way_at(along)
+				var out := Vector3(-way.y * cos(angle), sin(angle), way.x * cos(angle))
+				tool.set_normal(out)
+				tool.add_vertex(Vector3(middle.x, 0.16, middle.y) + out * thick)
+	var paint: StandardMaterial3D = Look.toy_material(Color.WHITE, 0.35)
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = paint
+	add_child(node)
+
+
+## Toys close to the track that you race past, and an arch over the start.
+func _build_roadside() -> void:
+	const TOYS: Array[String] = ["block_star", "crayon", "duck", "block_dot", "die", "rocket", "block_moon", "button", "robot", "block_plus"]
+	var number: int = 0
+	var along: float = 5.0
+	while along < length - 4.0:
+		for side: float in [-1.0, 1.0]:
+			var out: float = half_width + 1.9 + 0.5 * float(number % 3)
+			var at: Vector2 = point_at(along, side * out)
+			var free: bool = absf(at.x) < EDGE.x * size and absf(at.y) < EDGE.y * size and at.distance_to(Vector2(4.0, 1.6) * size) > 3.0 and at.distance_to(Vector2(-8.6, 2.0) * size) > 2.6
+			for point: Vector2 in _line:
+				free = free and at.distance_to(point) > half_width + 1.45
+			if free:
+				RoomKit.prop(self, TOYS[number % TOYS.size()], Vector3(at.x, 0.0, at.y), float(number * 67 % 360), 0.62 + 0.14 * float(number % 3), 0.05)
+			number += 1
+		along += 6.5
+	var way: Vector2 = way_at(0.0)
+	var arch := Node3D.new()
+	arch.position = Vector3(point_at(0.0).x, 0.0, point_at(0.0).y)
+	arch.rotation.y = atan2(-way.x, -way.y)
+	add_child(arch)
+	for side: float in [-1.0, 1.0]:
+		for level: int in 2:
+			RoomKit.prop(arch, ["block_dot", "block_star"][level] as String, Vector3(side * (half_width + 1.15), 1.2 * float(level), 0.0), 0.0, 0.72)
+	for index: int in 9:
+		var wide: float = (half_width * 2.0 + 3.4) / 9.0
+		Look.add_box(arch, Vector3(wide * 0.98, 0.5, 0.18), Vector3((float(index) - 4.0) * wide, 2.62, 0.0), Color("fbf4e6") if index % 2 == 0 else Color("3a3350"), false)
 
 
 ## A flat ribbon along the track; the colours take turns every `every` points.
@@ -460,15 +599,15 @@ func _strip_mesh(from: float, to: float, height: float, colors: Array[Color], ev
 	add_child(node)
 
 
-## A small field needs fewer things to slip on.
-func _puddles() -> Array[Vector2]:
-	return PUDDLES.slice(0, crowd)
+## The milk that lies there now. A small field needs less of it.
+func _puddles() -> Array:
+	return PUDDLES[layout].slice(0, crowd)
 
 
 func _build_walls() -> void:
 	var edge: Vector2 = EDGE * maxf(size, 1.0)
 	var boxes: Array = [
-		[Vector3(60.0, 1.0, 60.0), Vector3(0.0, -0.5, 0.0)],
+		[Vector3(80.0, 1.0, 80.0), Vector3(0.0, -0.5, 0.0)],
 		[Vector3(1.0, 6.0, 50.0), Vector3(-edge.x - 0.5, 3.0, 0.0)], [Vector3(1.0, 6.0, 50.0), Vector3(edge.x + 0.5, 3.0, 0.0)],
 		[Vector3(60.0, 6.0, 1.0), Vector3(0.0, 3.0, -edge.y - 0.5)], [Vector3(60.0, 6.0, 1.0), Vector3(0.0, 3.0, edge.y + 0.5)],
 		# The toys on the infield are solid.

@@ -44,6 +44,10 @@ var _seen_siren: bool = false
 var _arrows: Array[Node3D] = []
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "TOY TRAFFIC"
 

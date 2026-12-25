@@ -4,3 +4,4 @@
 
 [node name="SockBop" type="Node3D"]
 script = ExtResource("1_game")
+best_of_three = true

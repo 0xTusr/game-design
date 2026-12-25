@@ -4,7 +4,7 @@ extends Rounds
 ##
 ## A punch winds up for a moment (the glove pulls back and swells), so it can be seen coming.
 ## Diving out of the way in time trips the puncher and turns your next punch golden (double).
-## Out of hearts means out of the round. Two rounds for everybody, then a final (scripts/rounds.gd).
+## Out of hearts means out of the round. Whoever wins two of three rounds wins (scripts/rounds.gd).
 
 const WINDUP: float = 0.26
 const GOLD_SECONDS: float = 5.0
@@ -12,7 +12,11 @@ const GOLD_COLOR := Color("ffc93a")
 
 @export_group("Knockout")
 @export_range(1, 8) var hearts_each: int = 4
-@export_range(1, 8) var hearts_in_final: int = 4
+@export_group("Punch")
+## From the middle of the puncher to the middle of who is hit: exactly as far as the glove flies.
+@export_range(0.8, 3.0, 0.05) var punch_reach: float = 1.65
+## How far beside the straight line in front a punch still hits: half a glove and half an alien.
+@export_range(0.2, 1.5, 0.05) var punch_lane: float = 0.6
 @export_group("")
 
 
@@ -47,7 +51,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Punch the others! Dodge just before a punch lands\nand your next one is GOLDEN: double damage. No hearts left: out!"
+	return "Punch the others! Dodge just before a punch lands\nand your next one is GOLDEN: double damage. Win 2 of 3 rounds!"
 
 
 func controls() -> Array:
@@ -59,12 +63,12 @@ func spawn_points() -> Array[Vector3]:
 
 
 func start_ring() -> float:
-	return ring_half() * (0.6 if crowd == 2 or is_final() else 0.76)
+	return ring_half() * (0.6 if crowd == 2 else 0.76)
 
 
 func begin_round() -> void:
 	for seat: int in seats():
-		hearts[seat] = hearts_in_final if is_final() else hearts_each
+		hearts[seat] = hearts_each
 		gold_left[seat] = 0.0
 
 
@@ -102,6 +106,8 @@ func on_aliens_ready() -> void:
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
 		alien.windup = WINDUP
+		alien.shove_reach = punch_reach
+		alien.shove_lane = punch_lane
 		alien.stun_scale = 0.7
 		alien.hit_landed.connect(_on_hit)
 		alien.dodged.connect(_on_dodged)
@@ -186,12 +192,12 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	if target.is_stunned():
 		bot.steer(Vector2(-toward.x, -toward.z) * (0.5 if offset.length() < 2.2 else 0.0))
-	elif offset.length() > 1.35:
+	elif offset.length() > punch_reach - 0.4:
 		var side: Vector3 = toward.cross(Vector3.UP) * (0.5 if seat % 2 == 0 else -0.5)
 		bot.steer(Vector2(toward.x + side.x, toward.z + side.z))
 	else:
 		bot.steer(Vector2(toward.x, toward.z) * 0.4)
-		if alien.facing().dot(toward) > 0.6:
+		if alien.facing().dot(toward) > 0.9:
 			bot.press("shove", 0.9)
 
 
@@ -234,9 +240,9 @@ func _draw_gloves(alien: Alien, gloves: Gloves, delta: float) -> void:
 	if alien.swing_count() != gloves.seen_swings:
 		gloves.seen_swings = alien.swing_count()
 		gloves.out_time = 0.0
-		gloves.reach.v = 26.0
+		gloves.reach.v = 20.0
 	gloves.out_time += delta
-	var goal: float = 1.25 if gloves.out_time < 0.09 else (-0.55 if winding else 0.0)
+	var goal: float = 0.72 if gloves.out_time < 0.09 else (-0.55 if winding else 0.0)
 	gloves.reach.wobble(goal, 6.0 if gloves.out_time < 0.3 else 5.0, 0.55, delta)
 	gloves.size.wobble(1.5 if winding or gloves.out_time < 0.12 else (1.2 if golden else 1.0), 5.0, 0.45, delta)
 	var bob: float = sin(Time.get_ticks_msec() * 0.009 + float(alien.player_index)) * 0.04
@@ -266,7 +272,8 @@ func _show_changes(alien: Alien, seat: int) -> void:
 		Sfx.play("score", -5.0 if alien.is_mine() else -12.0)
 		alien.rumble(0.4, 0.1, 0.10)
 	var left: int = hearts[seat]
-	alien.set_tag("" if alien.is_ghost() else ("♥" if _has_heart() else "●").repeat(left), seat_color(seat).lightened(0.35), 2.0)
+	var stars: String = stars_of(seat) + ("\n" if (wins.get(seat, 0) as int) > 0 else "")
+	alien.set_tag(stars if alien.is_ghost() else stars + ("♥" if _has_heart() else "●").repeat(left), seat_color(seat).lightened(0.35), 2.0)
 
 
 static var _heart_known: int = -1

@@ -1,24 +1,39 @@
 class_name BiscuitTower
 extends Minigame
-## Biscuit Tower: three floors of biscuits, one above the other. The first visit cracks a
+## Biscuit Tower: five floors of iced triangles, one above the other, each floor another flavour. The first visit cracks a
 ## biscuit, the second one (or standing still) breaks it, and you drop to the floor below. Out of the last floor and you are out.
 ## A sugar star makes a whole patch crumble under the rival you are looking at.
 
-const GAME_SECONDS: float = 75.0
-const FLOORS: int = 3
-const DROP: float = 3.4  # height between floors
-const SIZE: float = 0.98  # middle to corner of a biscuit
-const THICK: float = 0.34
-const CRUMBLE: float = 0.5  # from the second visit until it falls
-const STAND: float = 1.1  # standing still this long breaks a whole one
+const GAME_SECONDS: float = 100.0
+const FLOORS: int = 5
+const DROP: float = 3.2  # height between floors
+const SIDE: float = 2.2  # length of one side of a triangle
+const TALL: float = SIDE * 0.8660254  # from a side to the corner across
+const INSIDE: float = TALL / 3.0  # from the middle to a side
+const THICK: float = 0.36
 const STAR_EVERY: float = 7.0
 const PATCH_WARNING: float = 1.0
 const PATCH: float = 1.8  # how far the patch reaches
-const COLORS: Array[Color] = [Color("f0b877"), Color("e58fa6"), Color("8fc7a2")]
+## Icing and dots of every floor: blueberry, strawberry, lemon, mint, chocolate.
+const ICING: Array[Color] = [Color("7f8fe8"), Color("f0719a"), Color("f7c948"), Color("4fc3a5"), Color("8a5a44")]
+const DOTS: Array[Color] = [Color("ffe27a"), Color("fff4e6"), Color("ff7f6e"), Color("fff3b0"), Color("ffc4d6")]
+const DOUGH := Color("f0c287")
+
+@export_group("Breaking")
+## Seconds from the second visit until a biscuit falls.
+@export_range(0.1, 3.0, 0.05) var crumble_seconds: float = 0.95
+## Standing still on a whole one breaks it after this long.
+@export_range(0.3, 5.0, 0.05) var stand_seconds: float = 1.9
+## At the end of the game both take only this share of the time, so it always comes to an end.
+@export_range(0.2, 1.0, 0.05) var patience_at_end: float = 0.55
+## Seconds until that is reached.
+@export_range(10.0, 100.0, 5.0) var hurry_after: float = 70.0
+@export_group("")
 
 
 class Biscuit extends RefCounted:
 	var home: Vector3
+	var points_back: bool = true  # the corner of the triangle points away from the camera
 	var storey: int = 0
 	var cracked: bool = false
 	var stood: float = 0.0
@@ -28,7 +43,7 @@ class Biscuit extends RefCounted:
 	var star: bool = false
 	var body: StaticBody3D
 	var picture: Node3D
-	var star_picture: Node3D
+	var face: MeshInstance3D
 	var seen: int = 0
 	var fall: float = 0.0
 
@@ -39,6 +54,9 @@ var _star_clock: float = 4.0
 var _out_at: Dictionary = {}
 var _paints: Array[StandardMaterial3D] = []
 var _hot: StandardMaterial3D
+var _whole: Array[ArrayMesh] = []
+var _broken: Array[ArrayMesh] = []
+var _star_pictures: Dictionary = {}  # biscuit -> the star over it
 var _look_storey: int = 0
 var _bot_goal: Dictionary = {}
 var _under: Dictionary = {}  # seat -> the biscuit it stood on last
@@ -53,7 +71,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Keep moving! A cracked biscuit breaks under your feet.\nThree floors down and you're out. Stars break a rival's floor."
+	return "Keep moving! A cracked biscuit breaks under your feet.\nFive floors down and you're out. Stars break a rival's floor."
 
 
 func controls() -> Array:
@@ -71,13 +89,13 @@ func mood() -> String:
 	return "day"
 
 
-## Rows of biscuits: rings round the middle one.
+## Triangles along one side of the floor, which is a hexagon.
 func rings() -> int:
-	return [3, 3, 4, 4, 5, 5, 5][crowd - 2]
+	return [3, 3, 3, 4, 4, 4, 4][crowd - 2]
 
 
 func camera_from() -> Vector3:
-	return Vector3(0.0, 13.4, 14.2) * (0.38 + 0.18 * float(rings()))
+	return Vector3(0.0, 13.6, 13.4) * (0.44 + 0.20 * float(rings()))
 
 
 func camera_target() -> Vector3:
@@ -85,26 +103,34 @@ func camera_target() -> Vector3:
 
 
 func spawn_points() -> Array[Vector3]:
-	return ring_of_spots(SIZE * 1.732 * (float(rings()) - 1.0))
+	return ring_of_spots(SIDE * (float(rings()) - 0.95))
 
 
 func build_world() -> void:
-	RoomKit.corner(self, -DROP * 3.0, -20.0, [Color("7a9ccc"), Color("86a8d6"), Color("f3dfae")], [
+	RoomKit.corner(self, -DROP * float(FLOORS), -20.0, [Color("7a9ccc"), Color("86a8d6"), Color("f3dfae")], [
 			["bed", Vector3(-7.0, 0.0, -14.0), 0.0, 2.2, 0.3], ["bunny", Vector3(9.0, 0.0, -13.0), -14.0, 2.6, 0.25],
 			["mushroom_lamp", Vector3(16.0, 0.0, -10.0), 0.0, 2.6, 0.0], ["toy_box", Vector3(-16.0, 0.0, -8.0), 30.0, 2.2, 0.25],
 			["ball", Vector3(-13.0, 0.0, 2.0), 0.0, 2.0, 0.25], ["robot", Vector3(14.0, 0.0, 1.0), -40.0, 1.9, 0.25]])
-	for index: int in FLOORS * 2:
-		var paint: StandardMaterial3D = Look.toy_material(COLORS[index % FLOORS] if index < FLOORS else COLORS[index % FLOORS].darkened(0.22), 0.75)
+	for storey: int in FLOORS:
+		var paint: StandardMaterial3D = Look.toy_material(Color.WHITE, 0.5)
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
 		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 		_paints.append(paint)
+		_whole.append(_biscuit_mesh(ICING[storey], DOTS[storey], false))
+		_broken.append(_biscuit_mesh(ICING[storey].darkened(0.12), DOTS[storey], true))
 	_hot = Look.toy_material(Color("ff6a4a"), 0.7)
 	_hot.emission_enabled = true
 	_hot.emission = Color("ff3a10")
 	for storey: int in FLOORS:
+		# Rows of triangles, taking turns which way they point, as far as they lie inside the hexagon.
 		var many: int = rings()
-		for q: int in range(-many, many + 1):
-			for r: int in range(maxi(-many, -q - many), mini(many, -q + many) + 1):
-				_build_biscuit(Vector3(SIZE * 1.732 * (float(q) + float(r) / 2.0), -DROP * float(storey), SIZE * 1.5 * float(r)), storey)
+		for row: int in range(-many, many):
+			for column: int in range(-many * 2, many * 2 + 1):
+				var back: bool = posmod(row + column, 2) == 0
+				var middle := Vector2(float(column) * SIDE / 2.0, float(row) * TALL + (TALL - INSIDE if back else INSIDE))
+				if _in_hexagon(middle, SIDE * float(many)):
+					_build_biscuit(Vector3(middle.x, -DROP * float(storey), middle.y), storey, back)
 
 
 func on_aliens_ready() -> void:
@@ -136,8 +162,7 @@ func tick_host(delta: float) -> void:
 				below.star = false
 				_strike(alien)
 			_step_on(alien, below, delta)
-	# Less patience as the game goes on, so it always comes to an end.
-	var patience: float = lerpf(CRUMBLE, CRUMBLE * 0.62, clampf(_elapsed / 45.0, 0.0, 1.0))
+	var patience: float = crumble_seconds * _patience()
 	for biscuit: Biscuit in _biscuits:
 		if biscuit.gone:
 			continue
@@ -150,6 +175,18 @@ func tick_host(delta: float) -> void:
 			biscuit.body.process_mode = Node.PROCESS_MODE_DISABLED
 
 
+## Less patience as the game goes on, so it always comes to an end.
+func _patience() -> float:
+	return lerpf(1.0, patience_at_end, clampf(_elapsed / hurry_after, 0.0, 1.0))
+
+
+static func _in_hexagon(at: Vector2, side: float) -> bool:
+	for turn: int in 3:
+		if absf(at.dot(Vector2.from_angle(PI / 2.0 + PI / 3.0 * float(turn)))) > side * 0.8660254:
+			return false
+	return true
+
+
 func _step_on(alien: Alien, below: Biscuit, delta: float) -> void:
 	if _under.get(alien.player_index) != below:
 		_under[alien.player_index] = below
@@ -157,22 +194,28 @@ func _step_on(alien: Alien, below: Biscuit, delta: float) -> void:
 			below.touched = 0.0
 		below.cracked = true
 	below.stood += delta
-	if below.stood > lerpf(STAND, STAND * 0.6, clampf(_elapsed / 45.0, 0.0, 1.0)) and below.touched < 0.0:
+	if below.stood > stand_seconds * _patience() and below.touched < 0.0:
 		below.touched = 0.0
 
 
 ## The biscuit someone stands on (or hangs just above).
 func biscuit_under(at: Vector3) -> Biscuit:
 	var best: Biscuit = null
-	var best_away: float = SIZE * 1.15
+	var best_away: float = 0.3  # a little past the side still counts: feet are wide
 	for biscuit: Biscuit in _biscuits:
 		if biscuit.gone or absf(at.y - biscuit.home.y) > 0.6:
 			continue
-		var away: float = Vector2(at.x - biscuit.home.x, at.z - biscuit.home.z).length()
+		var away: float = past_side(biscuit, at)
 		if away < best_away:
 			best_away = away
 			best = biscuit
 	return best
+
+
+## Metres outside the nearest side of the triangle, below zero when inside.
+static func past_side(biscuit: Biscuit, at: Vector3) -> float:
+	var off := Vector2(at.x - biscuit.home.x, at.z - biscuit.home.z) * (1.0 if biscuit.points_back else -1.0)
+	return maxf(off.y, maxf(off.dot(Vector2(-0.8660254, -0.5)), off.dot(Vector2(0.8660254, -0.5)))) - INSIDE
 
 
 static func storey_of(at: Vector3) -> int:
@@ -278,7 +321,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	bot.steer_to(goal.home, 0.1)
 	var gap: float = Vector2(goal.home.x - alien.global_position.x, goal.home.z - alien.global_position.z).length()
-	if gap > SIZE * 1.732 + 0.2 and _nothing_ahead(alien, goal):
+	if gap > INSIDE * 2.0 + 0.2 and _nothing_ahead(alien, goal):
 		bot.press("jump", 0.4)
 
 
@@ -295,12 +338,12 @@ func _bot_pick(alien: Alien, luck: float, bot_care: float) -> Biscuit:
 		if biscuit.gone or biscuit.touched >= 0.0 or biscuit.doom >= 0.0 or biscuit.storey != storey:
 			continue
 		var away: float = Vector2(biscuit.home.x - alien.global_position.x, biscuit.home.z - alien.global_position.z).length()
-		if away < 0.8 or away > SIZE * 3.7:
+		if away < 0.8 or away > SIDE * 1.7:
 			continue
 		var score: float = -away * 2.2 + randf() * luck + (3.0 if biscuit.star else 0.0) - (1.5 if biscuit.cracked else 0.0)
 		for other: Biscuit in _biscuits:
-			if other != biscuit and other.storey == storey and not other.gone and other.touched < 0.0 and other.home.distance_to(biscuit.home) < SIZE * 1.9:
-				score += bot_care
+			if other != biscuit and other.storey == storey and not other.gone and other.touched < 0.0 and other.home.distance_to(biscuit.home) < SIDE * 1.02:
+				score += bot_care * 0.6
 		if score > best_score:
 			best_score = score
 			best = biscuit
@@ -318,7 +361,7 @@ func _process(delta: float) -> void:
 		var mark: int = _mark(biscuit)
 		if mark == 3:
 			if biscuit.seen != 3:
-				Fx.burst(self, biscuit.home, COLORS[biscuit.storey], 7, 3.0)
+				Fx.burst(self, biscuit.home, DOUGH, 7, 3.0)
 				Sfx.play("smash", -15.0, 1.7)
 			biscuit.fall += delta
 			biscuit.picture.position.y = biscuit.home.y - 9.0 * biscuit.fall * biscuit.fall
@@ -329,16 +372,30 @@ func _process(delta: float) -> void:
 			biscuit.picture.position = biscuit.home + Vector3(sin(time * 50.0 + float(index)) * 0.035, -0.05, 0.0)
 		if mark != biscuit.seen:
 			biscuit.seen = mark
-			var paint: Material = _hot if mark == 2 else _paints[biscuit.storey + (FLOORS if mark == 1 or mark == 4 else 0)]
-			(biscuit.picture.get_child(0) as MeshInstance3D).material_override = paint
+			biscuit.face.material_override = _hot if mark == 2 else _paints[biscuit.storey]
+			biscuit.face.mesh = _broken[biscuit.storey] if mark == 1 or mark == 4 else _whole[biscuit.storey]
 			if mark == 1:
 				Sfx.play("tick", -16.0, 1.5)
 			if mark == 2:
 				Sfx.play("tick", -4.0, 0.6)
-		biscuit.star_picture.visible = biscuit.star
-		if biscuit.star:
-			biscuit.star_picture.rotation.y = time * 2.0
-			biscuit.star_picture.position.y = 0.75 + sin(time * 3.0) * 0.12
+		if biscuit.star or _star_pictures.has(biscuit):
+			_draw_star(biscuit, time)
+
+
+func _draw_star(biscuit: Biscuit, time: float) -> void:
+	if not biscuit.star or biscuit.gone:
+		(_star_pictures[biscuit] as Node3D).queue_free()
+		_star_pictures.erase(biscuit)
+		return
+	if not _star_pictures.has(biscuit):
+		var holder := Node3D.new()
+		holder.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(holder)
+		RoomKit.prop(holder, "star_light", Vector3(0.0, -0.4, 0.0), 0.0, 0.5, 0.0, Vector3.ZERO, 0.9)
+		_star_pictures[biscuit] = holder
+	var star: Node3D = _star_pictures[biscuit]
+	star.rotation.y = time * 2.0
+	star.position = biscuit.home + Vector3(0.0, 0.75 + sin(time * 3.0) * 0.12, 0.0)
 
 
 ## The camera goes down with you. Floors above the lowest watched player turn see-through.
@@ -362,45 +419,112 @@ func _follow(delta: float) -> void:
 	_confetti.position.y = _camera_home.y - 5.0
 	for storey: int in FLOORS:
 		var solid: float = 1.0 if storey >= lowest else (0.0 if storey < highest else 0.35)
-		for index: int in 2:
-			var paint: StandardMaterial3D = _paints[storey + FLOORS * index]
-			paint.albedo_color.a = move_toward(paint.albedo_color.a, solid, delta * 2.5)
+		var paint: StandardMaterial3D = _paints[storey]
+		paint.albedo_color.a = move_toward(paint.albedo_color.a, solid, delta * 2.5)
+	# Far below nobody sees much, and a slow computer does not have to draw it.
+	for biscuit: Biscuit in _biscuits:
+		biscuit.face.visible = biscuit.storey <= lowest + 2 and _paints[biscuit.storey].albedo_color.a > 0.01
 
 
-func _build_biscuit(home: Vector3, storey: int) -> void:
+## An iced biscuit: dough with rounded corners, icing on top, three dots. `cracked`: in three pieces that have slipped apart.
+static func _biscuit_mesh(icing: Color, dots: Color, cracked: bool) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners: Array[Vector2] = [Vector2(0.0, -INSIDE * 2.0), Vector2(SIDE / 2.0, INSIDE), Vector2(-SIDE / 2.0, INSIDE)]
+	var pieces: Array = []
+	if cracked:
+		for index: int in 3:  # from the middle to two sides, with a corner in between
+			var corner: Vector2 = corners[index]
+			var left: Vector2 = (corner + corners[(index + 2) % 3]) / 2.0
+			var right: Vector2 = (corner + corners[(index + 1) % 3]) / 2.0
+			pieces.append([PackedVector2Array([corner, right, Vector2.ZERO, left]), corner.normalized() * 0.03, [-0.05, -0.02, -0.075][index]])
+	else:
+		pieces.append([PackedVector2Array(corners), Vector2.ZERO, 0.0])
+	for piece: Array in pieces:
+		var shape: PackedVector2Array = piece[0]
+		var off := Vector3((piece[1] as Vector2).x, piece[2] as float, (piece[1] as Vector2).y)
+		_slab(tool, _rounded(shape, 0.02 if cracked else 0.045, 0.09 if cracked else 0.2), off, -THICK, -0.07, DOUGH.darkened(0.18), DOUGH)
+		_slab(tool, _rounded(shape, 0.075 if cracked else 0.15, 0.09 if cracked else 0.17), off, -0.08, 0.0, icing.darkened(0.1), icing)
+	for corner: Vector2 in corners:
+		var dot := PackedVector2Array()
+		for step: int in 8:
+			dot.append(corner * 0.47 + Vector2.from_angle(TAU * float(step) / 8.0) * 0.12)
+		_slab(tool, dot, Vector3(0.0, -0.05 if cracked else 0.0, 0.0), -0.02, 0.045, dots.darkened(0.1), dots)
+	return tool.commit()
+
+
+## The outline moved in by `inset`, every corner rounded off. The points go round clockwise, seen from above.
+static func _rounded(shape: PackedVector2Array, inset: float, bend: float) -> PackedVector2Array:
+	const STEPS: int = 4
+	var result := PackedVector2Array()
+	var count: int = shape.size()
+	for index: int in count:
+		var here: Vector2 = shape[index]
+		var in_way: Vector2 = (here - shape[index - 1]).normalized()
+		var out_way: Vector2 = (shape[(index + 1) % count] - here).normalized()
+		var from := Vector2(in_way.y, -in_way.x)  # outward, for a shape that goes round clockwise
+		var to := Vector2(out_way.y, -out_way.x)
+		var middle: Vector2 = here - (from + to).normalized() * (inset + bend) / cos(from.angle_to(to) / 2.0)
+		for step: int in STEPS + 1:
+			result.append(middle + from.rotated(from.angle_to(to) * float(step) / float(STEPS)) * bend)
+	return result
+
+
+## A flat shape with a height: its top, a bevel and its sides.
+static func _slab(tool: SurfaceTool, shape: PackedVector2Array, off: Vector3, bottom: float, top: float, side_color: Color, top_color: Color) -> void:
+	var middle := Vector2.ZERO
+	for point: Vector2 in shape:
+		middle += point / float(shape.size())
+	var count: int = shape.size()
+	var bevel: float = minf(0.05, (top - bottom) * 0.5)
+	for index: int in count:
+		var a: Vector2 = shape[index]
+		var b: Vector2 = shape[(index + 1) % count]
+		var a_in: Vector2 = a.move_toward(middle, bevel)
+		var b_in: Vector2 = b.move_toward(middle, bevel)
+		var out_a: Vector3 = Vector3(a.x - middle.x, 0.0, a.y - middle.y).normalized()
+		var out_b: Vector3 = Vector3(b.x - middle.x, 0.0, b.y - middle.y).normalized()
+		var rows: Array = [
+			[Vector3(a.x, bottom, a.y), Vector3(b.x, bottom, b.y), Vector3(a.x, top - bevel, a.y), Vector3(b.x, top - bevel, b.y), out_a, out_b, out_a, out_b, side_color],
+			[Vector3(a.x, top - bevel, a.y), Vector3(b.x, top - bevel, b.y), Vector3(a_in.x, top, a_in.y), Vector3(b_in.x, top, b_in.y), out_a, out_b, Vector3.UP, Vector3.UP, top_color]]
+		for row: Array in rows:
+			for corner: int in [0, 1, 2, 2, 1, 3]:
+				_point(tool, (row[corner] as Vector3) + off, row[4 + corner] as Vector3, row[8] as Color)
+		for spot: Vector2 in [middle, a_in, b_in]:
+			_point(tool, Vector3(spot.x, top, spot.y) + off, Vector3.UP, top_color)
+
+
+static func _point(tool: SurfaceTool, at: Vector3, normal: Vector3, color: Color) -> void:
+	tool.set_color(color)
+	tool.set_normal(normal)
+	tool.add_vertex(at)
+
+
+func _build_biscuit(home: Vector3, storey: int, points_back: bool) -> void:
 	var biscuit := Biscuit.new()
 	biscuit.home = home
+	biscuit.points_back = points_back
 	biscuit.storey = storey
 	biscuit.picture = Node3D.new()
 	biscuit.picture.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	biscuit.picture.position = home
 	add_child(biscuit.picture)
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = SIZE * 0.95
-	mesh.bottom_radius = SIZE * 0.88
-	mesh.height = THICK
-	mesh.radial_segments = 6
-	mesh.rings = 1
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = _paints[storey]
-	node.position.y = -THICK / 2.0
-	biscuit.picture.add_child(node)
-	biscuit.star_picture = Node3D.new()
-	biscuit.star_picture.visible = false
-	biscuit.picture.add_child(biscuit.star_picture)
-	RoomKit.prop(biscuit.star_picture, "star_light", Vector3(0.0, -0.4, 0.0), 0.0, 0.5, 0.0, Vector3.ZERO, 0.9)
+	biscuit.face = MeshInstance3D.new()
+	biscuit.face.mesh = _whole[storey]
+	biscuit.face.material_override = _paints[storey]
+	biscuit.face.rotation.y = 0.0 if points_back else PI
+	biscuit.picture.add_child(biscuit.face)
 	if is_authority():
 		biscuit.body = StaticBody3D.new()
 		var shape := CollisionShape3D.new()
-		var hexagon := ConvexPolygonShape3D.new()
+		var solid := ConvexPolygonShape3D.new()
 		var points := PackedVector3Array()
-		for corner: int in 6:
-			var turn: float = TAU * (float(corner) + 0.5) / 6.0
+		for corner: Vector2 in [Vector2(0.0, -INSIDE * 2.0), Vector2(SIDE / 2.0, INSIDE), Vector2(-SIDE / 2.0, INSIDE)] as Array[Vector2]:
+			var at: Vector2 = corner * (1.02 if points_back else -1.02)
 			for height: float in [0.0, -THICK]:
-				points.append(Vector3(cos(turn) * SIZE * 1.02, height, sin(turn) * SIZE * 1.02))
-		hexagon.points = points
-		shape.shape = hexagon
+				points.append(Vector3(at.x, height, at.y))
+		solid.points = points
+		shape.shape = solid
 		biscuit.body.add_child(shape)
 		biscuit.body.position = home
 		add_child(biscuit.body)

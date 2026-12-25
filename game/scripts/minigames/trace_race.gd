@@ -12,9 +12,19 @@ const NOBODY: int = 255
 const RING_CHECK: float = 0.25  # a ring that was blocked closes this soon after the rival leaves
 const BUCKET_FIRST: float = 6.0
 const BUCKET_EVERY: float = 8.0
+const START_PACE: float = 0.92
 const SPLASH: float = 2.1  # radius in cubes
 const BARE := Color("77727c")  # no player is grey
 const STEPS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+
+@export_group("Speed")
+## Everybody gets faster until the end, up to this many times the speed of the start.
+@export_range(1.0, 2.5, 0.05) var speed_at_end: float = 1.5
+@export_group("Trail")
+## Seconds until the ribbon behind you has faded away.
+@export_range(1.0, 15.0, 0.5) var trail_seconds: float = 6.0
+@export_range(0.1, 1.0, 0.02) var trail_width: float = 0.36
+@export_group("")
 
 var grid: Vector2i = GRIDS[2]
 ## Whose every cube is, row by row (NOBODY = still bare).
@@ -22,6 +32,8 @@ var owners: PackedByteArray = []
 ## The cube the paint bucket stands on, -1 = none.
 var bucket: int = -1
 
+var _elapsed: float = 0.0
+var _trails: Dictionary = {}  # seat -> its ribbon on the floor
 var _ring_clock: float = 0.0
 var _bucket_clock: float = BUCKET_FIRST
 var _cubes: MultiMesh
@@ -43,7 +55,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Run over cubes to paint them, steal everybody else's!\nTrace a closed ring and all inside turns yours, if no rival stands in it."
+	return "Run over cubes to paint them, steal everybody else's!\nClose a ring and all inside is yours, if no rival stands in it. You get faster and faster!"
 
 
 func duration() -> float:
@@ -110,7 +122,10 @@ func build_world() -> void:
 
 func on_aliens_ready() -> void:
 	for alien: Alien in net_world.alien_list():
-		alien.speed_scale = 0.92
+		alien.speed_scale = START_PACE
+		var trail: FloorTrail = FloorTrail.make(Color(seat_color(alien.player_index).lightened(0.34), 0.95), trail_seconds, trail_width)
+		add_child(trail)
+		_trails[alien.player_index] = trail
 
 
 func place_of(index: int) -> Vector3:
@@ -142,7 +157,10 @@ func count_of(seat: int) -> int:
 # ---- Rules (host) -------------------------------------------------------------------------
 
 func tick_host(delta: float) -> void:
+	_elapsed += delta
 	var painted: Array[int] = []
+	for alien: Alien in net_world.alien_list():
+		alien.speed_scale = START_PACE * lerpf(1.0, speed_at_end, clampf(_elapsed / GAME_SECONDS, 0.0, 1.0))
 	for alien: Alien in net_world.alien_list():
 		if _paint_under(alien):
 			painted.append(alien.player_index)
@@ -362,6 +380,10 @@ func _process(delta: float) -> void:
 	for seat: int in gained:
 		_celebrate(seat, gained[seat] as Array)
 	_show_bucket(delta)
+	for seat: int in _trails:
+		var runner: Alien = alien_of(seat)
+		if runner != null and phase == Phase.PLAYING:
+			(_trails[seat] as FloorTrail).add(runner.picture_position() * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.07 + 0.004 * float(seat), 0.0), delta)
 	for seat: int in _bar:
 		var piece: Label = _bar[seat]
 		var share: float = float(count_of(seat)) / float(owners.size())

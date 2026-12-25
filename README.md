@@ -43,7 +43,7 @@ Every second round the cat wakes up and goes for whoever is winning. After every
 </tr>
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/bedroom_dash.webp" alt="Bedroom Dash"><br><b>Bedroom Dash</b><br>An obstacle course in a new order every time.</td>
-<td width="25%" valign="top"><img src="web/site/img/biscuit_tower.webp" alt="Biscuit Tower"><br><b>Biscuit Tower</b><br>Three floors of biscuits that crumble as you run.</td>
+<td width="25%" valign="top"><img src="web/site/img/biscuit_tower.webp" alt="Biscuit Tower"><br><b>Biscuit Tower</b><br>Five floors of iced biscuits that crumble as you run.</td>
 <td width="25%" valign="top"><img src="web/site/img/snack_stack.webp" alt="Snack Stack"><br><b>Snack Stack</b><br>Catch falling food on your head and don't brake too hard.</td>
 <td width="25%" valign="top"><img src="web/site/img/card_flip.webp" alt="Card Flip"><br><b>Card Flip</b><br>Find the twin, or snatch the card somebody else opened.</td>
 </tr>

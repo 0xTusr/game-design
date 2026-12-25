@@ -174,9 +174,9 @@ a card memory game, and everything still left from the first idea list.
 | --- | --- | --- | --- | --- |
 | **Laser Hop** | Laser jump rope | Jump the red beam, stay down for the blue one. 3 lives | The tower slows, stops and turns round | Last one in |
 | **Bedroom Dash** | Obstacle course | Six parts in a new order every time: hurdles, gaps, sweepers, moving stones, pillows, balls | Checkpoints, and a 12 s last call after the first finisher | First to finish, then distance |
-| **Biscuit Tower** | Falling floors, Floor Is Malware (8) | Three floors of biscuits. First visit cracks one, the second breaks it | A star breaks the floor under a rival | Last one on the tower |
+| **Biscuit Tower** | Falling floors, Floor Is Malware (8) | Five floors of three-cornered biscuits. First visit cracks one, the second breaks it | A star breaks the floor under a rival | Last one on the tower |
 | **Snack Stack** | Sandwich stacker | Catch falling food on your head, bring it to your plate | The stack leans when you brake or turn; tall ones are worth far more; a sock knocks three off | Most points |
-| **Card Flip** | Card memory | Run onto a card and flip it, find the twin | Snatch a rival's open card with its twin; later two cards swap places | Most pairs |
+| **Card Flip** | Card memory | Run onto a card and flip it, find the twin | Turn over the twin of a rival's open card and both turn back, for nobody | Most pairs |
 | **Hot Core** | Hot Core Potato (5) | Shove or throw the ticking core on. 2 or 3 lives | A loose core bounces and then goes looking for somebody | Last one in |
 | **Toy Traffic** | Space Traffic Control (6) | Grab parcels between toy cars, no jumping | Every 10 s all traffic turns round; shove a rival under a duck to steal a parcel | Most parcels |
 | **Brick Breach** | Breach & Break (1) | Guard your wall of bricks, shove the balls away | Smashed balls carry your colour and knock people over | Last wall, then bricks left |
@@ -282,3 +282,16 @@ You sit on the board on your tile. The board gets small, the bedroom around it g
 - **Slick Rink Brawl:** snowballs come twice as often, the ice tilts twice as fast and a little steeper, two rounds of 35 seconds, then a final on smaller ice.
 - **Sock Bop:** hearts, no way back from zero, two rounds and a final.
 - **Battery Thieves:** whoever shoves or dashes while carrying drops everything, and the dash of the robbed one is ready at once.
+
+### Changed on 2026-12-25 for 0.8.0 (founder's big update, first part)
+
+- **Everywhere:** after a hit you are up again after 0.4 s and walk at full speed while no player can hit you; tape, cars, boulders and other things of the world still do. A thrown alien flies a short, clear arc the way you look. Pick up and throw now also in Shelf Scramble, Toy Traffic, Memory Maze and Brick Breach.
+- **Battery Thieves:** the bench joins in: rolling tape after 12 s, a magnet that pulls batteries away from the leader after 25 s, sparks after 38 s. Each shows itself 1.3 s before.
+- **Trace Race:** from normal to 1.5 times the speed over the match, and a fading ribbon shows where everybody ran.
+- **Sock Bop:** best of three rounds. A punch hits what is in front of the glove, not beside it.
+- **Slipper Derby:** a quarter bigger, wider, soft bumpers instead of a slow edge, and strips and milk lie elsewhere in every lap (the leader starts the new set).
+- **Laser Hop:** disc a quarter larger, the tower turns, a new beam charges for 2.2 s before it burns.
+- **Bedroom Dash:** a fifth longer, one lane wider, camera further back, and always ends with balls taller than anybody can jump.
+- **Biscuit Tower:** iced triangles, five floors in five flavours, more time before a piece breaks.
+- **Card Flip:** only memory. No swapping and no stealing, and the shove button turns a card too.
+- **Paper Pilots:** starts in the room at once, half as big again, a roll goes the way you steer, no slower on the outside of a bend.

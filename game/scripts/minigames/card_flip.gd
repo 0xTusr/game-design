@@ -1,8 +1,8 @@
 class_name CardFlip
 extends Minigame
 ## Card Flip: a memory game you run on. All cards show their toy for a moment, then turn over.
-## Stand on a card and flip it; find its twin to keep the pair. A shove closes your open card,
-## flipping the twin of a rival's open card snatches the pair, and later two cards swap places.
+## Stand on a card and flip it (the shove button does it too); find its twin to keep the pair. Nobody can take a pair from
+## you: whoever flips the twin of a rival's open card turns both of them back.
 
 const GAME_SECONDS: float = 75.0
 ## For 2 to 8 players: about five cards each. 7 x 5 has an empty place in the middle, or one card would have no twin.
@@ -10,14 +10,18 @@ const GRIDS: Array[Vector2i] = [Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), 
 const STEP := Vector2(2.15, 2.2)
 const CARD := Vector3(1.75, 0.12, 1.85)
 const PEEK: float = 3.0  # everything face up after GO
-const SHOW_MISS: float = 0.9
-const OPEN_FOR: float = 7.0
-const SWAP_FROM: float = 22.0
-const SWAP_EVERY: float = 8.0
 const TOYS: Array[String] = ["duck", "robot", "rocket", "ball", "star_light", "bunny", "train", "snow_globe", "rings", "mushroom_lamp", "gear", "slipper",
 	"books", "pillow", "crayon", "tape", "die", "flashlight", "button", "bed"]
 ## Most toys are about the size of a card. These are not.
 const SIZES: Dictionary[String, float] = {"button": 2.1, "die": 1.8, "bed": 0.34}
+
+
+@export_group("Cards")
+## Seconds two cards that do not match stay open, so everybody can remember them.
+@export_range(0.3, 3.0, 0.1) var show_miss: float = 1.0
+## Seconds your first card stays open while you look for its twin.
+@export_range(2.0, 20.0, 0.5) var open_for: float = 8.0
+@export_group("")
 
 
 class Card extends RefCounted:
@@ -38,10 +42,7 @@ var pairs: Dictionary = {}
 var _cards: Array[Card] = []
 var _elapsed: float = 0.0
 var _wait: Dictionary = {}  # seat -> seconds until it may flip again
-var _swap_clock: float = SWAP_FROM
-var _swaps: int = 0
-var _seen_swaps: int = 0
-var _news: String = ""  # "seat:word" of the last snatch, so every screen can shout it
+var _news: String = ""  # "seat:time" of the last time a rival's twin was flipped, so every screen can show it
 var _seen_news: String = ""
 var _bot_knows: Dictionary = {}
 var _bot_goal: Dictionary = {}
@@ -53,11 +54,11 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Remember the cards! Flip two of the same to keep them.\nShove a rival to close their card, or flip its twin to snatch it."
+	return "Remember the cards! Flip two of the same to keep them.\nFlip the twin of a rival's open card and both turn back."
 
 
 func controls() -> Array:
-	return [["move", "Move"], ["grab", "Flip the card"], ["shove", "Shove"], ["lunge", "Dive"], ["jump", "Jump"]]
+	return [["move", "Move"], ["grab", "Flip the card"], ["shove", "Flip and shove"], ["lunge", "Dive"], ["jump", "Jump"]]
 
 
 func duration() -> float:
@@ -126,7 +127,7 @@ func on_aliens_ready() -> void:
 		alien.safe_after_hit = 0.9
 		alien.hit_scale = 0.8
 		alien.grab_pressed.connect(_on_flip)
-		alien.was_shoved.connect(_on_shoved)
+		alien.swung.connect(_on_flip)
 
 
 func tick_host(delta: float) -> void:
@@ -138,25 +139,6 @@ func tick_host(delta: float) -> void:
 			card.close_in -= delta
 			if card.close_in < 0.0:
 				card.opened_by = -1
-	_swap_clock -= delta
-	if _swap_clock <= 0.0:
-		_swap_clock = SWAP_EVERY
-		_swap_two()
-
-
-func _swap_two() -> void:
-	var closed: Array[Card] = _cards.filter(func(card: Card) -> bool: return card.owner < 0 and card.opened_by < 0)
-	if closed.size() < 5:
-		return
-	closed.shuffle()
-	var kept: int = closed[0].slot
-	closed[0].slot = closed[1].slot
-	closed[1].slot = kept
-	_swaps += 1
-	for seat: int in _bot_knows:  # CPUs lose track of them too, unless they are good
-		if randf() > [0.1, 0.4, 0.75][Session.cpu_level(seat)]:
-			(_bot_knows[seat] as Dictionary).erase(_cards.find(closed[0]))
-			(_bot_knows[seat] as Dictionary).erase(_cards.find(closed[1]))
 
 
 func card_under(at: Vector3) -> Card:
@@ -184,32 +166,33 @@ func _on_flip(alien: Alien) -> void:
 	_bots_see(card)
 	var mine: Card = open_card_of(seat)
 	for twin: Card in _cards:
-		if twin != card and twin.symbol == card.symbol and twin.owner < 0 and twin.opened_by >= 0:
-			# Our own open card, or a rival's: either way the pair is ours now.
-			if twin.opened_by != seat:
-				_news = "%d:%d" % [seat, _elapsed * 10.0]
-			if mine != null and mine != twin:
-				mine.close_in = 0.3
+		if twin == card or twin.symbol != card.symbol or twin.owner >= 0 or twin.opened_by < 0:
+			continue
+		if twin == mine:
 			for taken: Card in [card, twin] as Array[Card]:
 				taken.owner = seat
 				taken.opened_by = seat
 				taken.close_in = -1.0
 			pairs[seat] = (pairs[seat] as int) + 1
 			return
-	card.opened_by = seat
-	card.close_in = OPEN_FOR
-	if mine != null:
-		card.close_in = SHOW_MISS
-		mine.close_in = SHOW_MISS
-		_wait[seat] = SHOW_MISS + 0.05
-
-
-func _on_shoved(alien: Alien) -> void:
-	if not is_authority():
+		# The twin is a rival's: nobody gets the pair, both turn back.
+		twin.close_in = show_miss
+		_news = "%d:%d" % [seat, _elapsed * 10.0]
+		_miss(card, mine, seat)
 		return
-	var mine: Card = open_card_of(alien.player_index)
+	card.opened_by = seat
+	card.close_in = open_for
 	if mine != null:
-		mine.close_in = 0.0
+		_miss(card, mine, seat)
+
+
+## Everything this player has open turns back after a moment, and until then they wait.
+func _miss(card: Card, mine: Card, seat: int) -> void:
+	card.opened_by = seat
+	card.close_in = show_miss
+	if mine != null:
+		mine.close_in = minf(mine.close_in, show_miss)
+	_wait[seat] = show_miss + 0.05
 
 
 func scores() -> Dictionary:
@@ -231,13 +214,12 @@ func collect_state() -> Dictionary:
 		symbols.append(card.symbol)
 		slots.append(card.slot)
 		marks.append(20 + card.owner if card.owner >= 0 else (1 + card.opened_by if card.opened_by >= 0 else 0))
-	return {"y": symbols, "s": slots, "m": marks, "p": pairs, "t": _elapsed, "w": _swaps, "n": _news}
+	return {"y": symbols, "s": slots, "m": marks, "p": pairs, "t": _elapsed, "n": _news}
 
 
 func apply_state(game_state: Dictionary) -> void:
 	_elapsed = game_state.get("t", _elapsed) as float
 	pairs = game_state.get("p", pairs) as Dictionary
-	_swaps = game_state.get("w", _swaps) as int
 	_news = game_state.get("n", _news) as String
 	var symbols: PackedByteArray = game_state.get("y", PackedByteArray())
 	var slots: PackedByteArray = game_state.get("s", PackedByteArray())
@@ -294,10 +276,6 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 		if bot.press("grab", bot.by_level(0.9, 0.55, 0.35)):
 			_bot_goal.erase(seat)
 		return
-	for other: Alien in net_world.alien_list():
-		var offset: Vector3 = (other.global_position - alien.global_position) * Vector3(1.0, 0.0, 1.0)
-		if other != alien and offset.length() < 1.4 and open_card_of(other.player_index) != null and alien.facing().dot(offset.normalized()) > 0.5:
-			bot.press("shove", 2.5)
 
 
 func _bot_pick(alien: Alien) -> Card:
@@ -309,11 +287,15 @@ func _bot_pick(alien: Alien) -> Card:
 			free.append(index)
 	if free.is_empty():
 		return null
-	# The twin of an open card (ours first, then a rival's), then a pair we know, then a guess.
-	for open: Card in ([mine] if mine != null else _cards.filter(func(card: Card) -> bool: return card.opened_by >= 0 and card.owner < 0)):
+	# The twin of our open card, then a pair we know, then a guess (never the twin of a rival's card, that only turns both back).
+	if mine != null:
 		for index: int in free:
-			if known.get(index, -1) == open.symbol:
+			if known.get(index, -1) == mine.symbol:
 				return _cards[index]
+	var theirs: Array = _cards.filter(func(card: Card) -> bool: return card.opened_by >= 0 and card != mine).map(func(card: Card) -> int: return card.symbol)
+	var fair: Array[int] = free.filter(func(index: int) -> bool: return not theirs.has(known.get(index, -1)))
+	if not fair.is_empty():
+		free = fair
 	if mine == null:
 		for index: int in free:
 			for other: int in free:
@@ -358,23 +340,18 @@ func _process(delta: float) -> void:
 			Fx.burst(self, home + Vector3(0.0, 0.4, 0.0), seat_color(card.owner), 14, 6.0)
 			Fx.ring(self, home, seat_color(card.owner).lightened(0.3), 1.5, 0.45)
 			Sfx.play("score", -4.0, 1.1)
-	if _swaps != _seen_swaps:
-		_seen_swaps = _swaps
-		Sfx.play("whoosh", -2.0, 0.8)
 	if _news != _seen_news:
 		_seen_news = _news
 		var thief: Alien = alien_of(_news.get_slice(":", 0).to_int())
 		if thief != null:
-			Fx.popup(self, thief.picture_position() + Vector3(0.0, 1.7, 0.0), "SNATCH!", Color("ffd07a"), 110)
-			Sfx.play("steal", -2.0)
+			Fx.popup(self, thief.picture_position() + Vector3(0.0, 1.7, 0.0), "BOTH BACK!", Color("ffd07a"), 90)
+			Sfx.play("whoosh", -2.0, 0.8)
 	for alien: Alien in net_world.alien_list():
 		alien.set_tag(str(pairs.get(alien.player_index, 0)), seat_color(alien.player_index).lightened(0.35))
 
 
 func shout() -> String:
-	if _elapsed < PEEK:
-		return "LOOK!"
-	return "SWAP!" if _swaps > 0 and _swap_clock > SWAP_EVERY - 0.9 else ""
+	return "LOOK!" if _elapsed < PEEK else ""
 
 
 func _build_card(slot: int, symbol: int) -> void:

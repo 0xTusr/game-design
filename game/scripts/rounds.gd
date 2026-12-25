@@ -9,6 +9,9 @@ extends Minigame
 enum Rest { NONE, WINNER, READY }
 
 @export_group("Rounds")
+## Best of three instead of a final: everybody plays every round, and whoever wins two of them wins. Nobody did after
+## three? Then the points of all rounds count.
+@export var best_of_three: bool = false
 ## How many rounds everybody plays before the final.
 @export_range(1, 5) var rounds_before_final: int = 2
 @export_range(10.0, 90.0, 1.0) var round_seconds: float = 35.0
@@ -28,6 +31,8 @@ var rest_left: float = 0.0
 ## Points from the rounds before the final.
 var standing: Dictionary = {}
 var finalists: Array[int] = []
+## Best of three: rounds won so far.
+var wins: Dictionary = {}
 var _alive: Array[int] = []
 var _out_at: Dictionary = {}  # this round only
 var _held: Dictionary = {}  # all rounds: breaks a tie for the final
@@ -62,7 +67,7 @@ func edge_of(_seat: int) -> float:
 # ---- For the games ----------------------------------------------------------------------
 
 func is_final() -> bool:
-	return round_now > rounds_before_final
+	return not best_of_three and round_now > rounds_before_final
 
 
 func round_length() -> float:
@@ -90,10 +95,13 @@ func on_aliens_ready() -> void:
 	for seat: int in _alive:
 		standing[seat] = 0
 		_held[seat] = 0.0
+		wins[seat] = 0
 
 
 ## More than it can ever take: the rounds have clocks of their own.
 func duration() -> float:
+	if best_of_three:
+		return 3.0 * (round_seconds + winner_seconds + ready_seconds) + 3.0
 	return float(rounds_before_final) * (round_seconds + winner_seconds + ready_seconds) + final_seconds + 3.0
 
 
@@ -110,7 +118,10 @@ func tick_host(delta: float) -> void:
 		Rest.WINNER:
 			rest_left -= delta
 			if rest_left <= 0.0:
-				_next_round()
+				if best_of_three and (round_now >= 3 or wins.values().max() >= 2):
+					_over = true
+				else:
+					_next_round()
 		Rest.READY:
 			rest_left -= delta
 			if rest_left <= 0.0:
@@ -137,6 +148,7 @@ func _end_round() -> void:
 		_held[seat] = (_held.get(seat, 0.0) as float) + minf(row[1] as float, round_length())
 		if (row[2] as int) == 1:
 			_winners.append(seat)
+			wins[seat] = (wins.get(seat, 0) as int) + 1
 	rest = Rest.WINNER
 	rest_left = winner_seconds
 	_set_all_frozen(true)
@@ -175,6 +187,9 @@ func _rating(seat: int) -> float:
 func scores() -> Dictionary:
 	var result: Dictionary = {}
 	for seat: int in seats():
+		if best_of_three:
+			result[seat] = 1000.0 * float(wins.get(seat, 0) as int) + _rating(seat)
+			continue
 		result[seat] = 5000.0 + (_final_score[seat] as float) if _final_score.has(seat) else _rating(seat)
 	return result
 
@@ -186,7 +201,7 @@ func is_over() -> bool:
 func collect_state() -> Dictionary:
 	var rows := PackedInt32Array()
 	for seat: int in seats():
-		rows.append_array([seat, standing.get(seat, 0) as int, int(_alive.has(seat)) + 2 * int(finalists.has(seat))])
+		rows.append_array([seat, standing.get(seat, 0) as int, int(_alive.has(seat)) + 2 * int(finalists.has(seat)) + 4 * (wins.get(seat, 0) as int)])
 	return {"rn": round_now, "rt": round_time, "rr": rest, "rl": rest_left, "rs": rows, "rw": _winners}
 
 
@@ -205,6 +220,12 @@ func apply_state(game_state: Dictionary) -> void:
 			_alive.append(rows[at])
 		if rows[at + 2] & 2 == 2:
 			finalists.append(rows[at])
+		wins[rows[at]] = rows[at + 2] >> 2
+
+
+## A star for every round won, to put over a head.
+func stars_of(seat: int) -> String:
+	return "★".repeat(wins.get(seat, 0) as int) if best_of_three else ""
 
 
 func round_name() -> String:
@@ -221,6 +242,8 @@ func shout() -> String:
 			if _winners.size() != 1:
 				return "Nobody wins %s!" % round_name().to_lower() if _winners.is_empty() else "It's a tie!"
 			var who: String = Session.seat_name(_winners[0])
+			if best_of_three and (wins.get(_winners[0], 0) as int) >= 2:
+				return "%s %s two rounds!" % [who, "win" if who == "You" else "wins"]
 			return "%s %s %s!" % [who, "win" if who == "You" else "wins", round_name().to_lower()]
 		Rest.READY:
 			return round_name()

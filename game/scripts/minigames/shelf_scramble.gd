@@ -62,6 +62,10 @@ var _bot_goal: Dictionary = {}
 var _bot_wait: Dictionary = {}
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "SHELF SCRAMBLE"
 

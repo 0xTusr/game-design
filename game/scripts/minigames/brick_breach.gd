@@ -37,6 +37,10 @@ var _hits: int = 0
 var _seen_hits: int = 0
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "BRICK BREACH"
 

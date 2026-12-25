@@ -66,7 +66,8 @@ const WALL_BOUNCE: float = 0.5
 const ACTION_BUFFER: float = 0.12
 const SHOVE_COOLDOWN: float = 0.45
 const SHOVE_CONE_DOT: float = 0.3
-const STUN_TIME: float = 0.6
+## Lying there after a hit. After it you run at full speed again, long before the safe time is over (0.6 until 0.8.0).
+const STUN_TIME: float = 0.42
 const STUN_POP: float = 3.0
 ## Block beats shove and dive. Catch beats block. Jump and dive beat catch.
 const BLOCK_TIME: float = 0.5
@@ -118,10 +119,19 @@ const PUPPET_SNAP_DISTANCE: float = 4.0
 @export_range(0.0, 6.0, 0.1) var dash_cooldown: float = 2.0
 @export_group("After a hit")
 ## Seconds nobody can hit you again, counted from the hit. A minigame can make it longer (safe_after_hit), never shorter.
+## Only other players and what they throw or push are kept off: the world (cars, beams, boulders) still hits, see hit_by_world.
 @export_range(0.0, 4.0, 0.1) var hit_immunity: float = 1.0
+## Seconds you lie there after a hit. The rest of the safe time you move freely.
+@export_range(0.1, 1.0, 0.02) var stun_seconds: float = STUN_TIME
+## Seconds until the world can hit you a second time, or a car would run you over every tick.
+@export_range(0.1, 2.0, 0.05) var world_immunity: float = 0.7
 ## Flashes per second meanwhile, and how white they are.
 @export_range(0.0, 12.0, 0.5) var flash_rate: float = 5.0
 @export_range(0.0, 1.0, 0.05) var flash_strength: float = 0.55
+@export_group("Throw")
+## How fast somebody you carried flies off, the way you face, and how fast up. About three metres.
+@export_range(2.0, 12.0, 0.1) var throw_speed: float = 5.6
+@export_range(1.0, 9.0, 0.1) var throw_lift: float = 4.2
 @export_group("Ghost")
 ## Size of a ghost, so it never hides those who still play.
 @export_range(0.2, 1.0, 0.05) var ghost_scale: float = 0.45
@@ -148,6 +158,10 @@ var hit_scale: float = 1.0
 var stun_scale: float = 1.0
 var safe_after_hit: float = 0.0
 var shove_scale: float = 1.0
+## How far a shove reaches, from middle to middle.
+var shove_reach: float = SHOVE_RANGE
+## Above 0 a shove only hits what is this close to the straight line in front (a fist). 0 = a wide cone (both arms).
+var shove_lane: float = 0.0
 ## Seconds between pressing shove and the hit. Above 0 it can be seen coming, and dodged.
 var windup: float = 0.0
 var can_block: bool = false
@@ -195,6 +209,7 @@ var _shove_buffer: float = 0.0
 var _lunge_buffer: float = 0.0
 var _pause: float = 0.0
 var _safe_left: float = 0.0
+var _world_safe: float = 0.0
 var _bump_quiet: float = 0.0
 var _windup_left: float = 0.0
 var _dodge_left: float = 0.0
@@ -595,7 +610,7 @@ func shove() -> void:
 func _swing() -> void:
 	_shove_count = (_shove_count + 1) & 15
 	rig.play_shove()
-	var hits: Array[Alien] = _nearby_aliens(SHOVE_RANGE, true)
+	var hits: Array[Alien] = _nearby_aliens(shove_reach, true)
 	for other: Alien in hits:
 		if other.is_dodging():
 			other.dodged.emit(other, self)
@@ -702,7 +717,10 @@ func _let_go(throw: bool) -> void:
 	if throw:
 		_shove_count = (_shove_count + 1) & 15
 		rig.play_shove()
-		other.receive_shove(_facing * SHOVE_IMPULSE * 1.1 * shove_scale)
+		other.receive_shove(_facing * throw_speed)
+		if other._state == State.STUNNED:
+			other.velocity = _facing * throw_speed * shove_scale * maxf(other.hit_scale, 0.75) \
+					+ Vector3(velocity.x, 0.0, velocity.z) * 0.35 + Vector3.UP * throw_lift
 
 
 func _get_free(from: Alien) -> void:
@@ -750,11 +768,22 @@ func receive_shove(impulse: Vector3) -> void:
 	_windup_left = 0.0
 	_boost_left = 0.0
 	_state = State.STUNNED
-	_stun_left = STUN_TIME * stun_scale
+	_stun_left = stun_seconds * stun_scale
 	_safe_left = maxf(hit_immunity, _stun_left + safe_after_hit)
 	_pause = HIT_PAUSE
 	velocity = Vector3(impulse.x * hit_scale, STUN_POP, impulse.z * hit_scale)
 	was_shoved.emit(self)
+
+
+## Host only. The world hits us: a car, a boulder, a sweeping arm. Being safe from the other players does not help here,
+## diving out of the way does. False when nothing happened.
+func hit_by_world(push: Vector3) -> bool:
+	if _state == State.GHOST or _world_safe > 0.0 or is_dodging():
+		return false
+	_safe_left = 0.0
+	receive_shove(push)
+	_world_safe = world_immunity
+	return true
 
 
 ## Knocked by another body, but still on our feet.
@@ -814,6 +843,7 @@ func _physics_process(delta: float) -> void:
 	_lunge_buffer = ACTION_BUFFER if _want_lunge else maxf(_lunge_buffer - delta, 0.0)
 	_bump_quiet = maxf(_bump_quiet - delta, 0.0)
 	_safe_left = maxf(_safe_left - delta, 0.0)
+	_world_safe = maxf(_world_safe - delta, 0.0)
 	_dodge_left = maxf(_dodge_left - delta, 0.0)
 	_boost_left = maxf(_boost_left - delta, 0.0)
 	_boost_wait = maxf(_boost_wait - delta, 0.0)
@@ -1043,7 +1073,10 @@ func _nearby_aliens(range_limit: float, need_in_front: bool) -> Array[Alien]:
 		var offset: Vector3 = _flat_offset_to(other)
 		if offset.length() > range_limit:
 			continue
-		if need_in_front and offset.normalized().dot(_facing) < SHOVE_CONE_DOT:
+		if need_in_front and shove_lane > 0.0 and range_limit == shove_reach:
+			if offset.dot(_facing) < 0.0 or absf(offset.cross(_facing).y) > shove_lane:
+				continue
+		elif need_in_front and offset.normalized().dot(_facing) < SHOVE_CONE_DOT:
 			continue
 		found.append(other)
 	return found

@@ -44,6 +44,10 @@ var _seen_points: Dictionary = {}
 var _bot_mind: Dictionary = {}
 
 
+func allows_catch() -> bool:
+	return true
+
+
 func title() -> String:
 	return "MEMORY MAZE"
 

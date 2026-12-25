@@ -1,7 +1,6 @@
 class_name PaperPilots
 extends Minigame
-## Paper Pilots: the bedroom of the doll's house on the board grows round you until it is a giant hall, and everybody
-## races three laps through it on a folded paper plane.
+## Paper Pilots: three laps through a giant bedroom on a folded paper plane.
 ##
 ## Height is fuel: a plane always flies on by itself, diving makes it faster and climbing slower. Rings add 1% of speed
 ## each, for the rest of the race. Hit something and you are a ball of paper for a moment; nobody is ever out.
@@ -12,7 +11,7 @@ extends Minigame
 
 const LAPS: int = 3
 const SPACING: float = 0.5
-const HALL := Vector2(38.0, 24.0)  # half the room, once it has grown
+const HALL := Vector2(38.0, 24.0)  # half the room
 const WALL: float = 27.0
 const POINTS: Array[Vector2] = [
 	Vector2(-31.0, 1.0), Vector2(-31.0, -8.0), Vector2(-26.5, -14.5), Vector2(-17.0, -16.2), Vector2(-5.0, -15.4), Vector2(6.0, -16.2),
@@ -57,26 +56,26 @@ const FONT: String = "res://assets/fonts/fredoka_bold.tres"
 
 @export_group("Map")
 ## How large the room and everything in it is, next to the pilots. Speeds stay the same, so a larger map is a longer lap.
-@export_range(0.8, 2.5, 0.05) var map_size: float = 1.4
+@export_range(0.8, 2.5, 0.05) var map_size: float = 2.1
 @export_group("Flying")
 ## Metres per second of a plane that flies level.
-@export_range(5.0, 20.0, 0.1) var cruise_speed: float = 9.4
-@export_range(3.0, 12.0, 0.5) var slowest_speed: float = 6.5
-@export_range(12.0, 35.0, 0.5) var fastest_speed: float = 24.0
+@export_range(5.0, 20.0, 0.1) var cruise_speed: float = 12.4
+@export_range(3.0, 12.0, 0.5) var slowest_speed: float = 8.8
+@export_range(12.0, 35.0, 0.5) var fastest_speed: float = 31.0
 ## How much speed height is worth. 0 = diving gives nothing.
-@export_range(0.0, 20.0, 0.5) var height_is_fuel: float = 11.0
-@export_range(3.0, 16.0, 0.5) var steer_speed: float = 11.5
-@export_range(3.0, 16.0, 0.5) var climb_speed: float = 9.5
+@export_range(0.0, 20.0, 0.5) var height_is_fuel: float = 16.0
+@export_range(3.0, 24.0, 0.5) var steer_speed: float = 14.5
+@export_range(3.0, 24.0, 0.5) var climb_speed: float = 12.0
 @export_group("Dash")
 @export_range(0.5, 8.0, 0.1) var dash_every: float = 3.0
 @export_range(0.1, 2.0, 0.05) var dash_seconds: float = 0.6
 ## Metres per second on top while it lasts.
-@export_range(1.0, 15.0, 0.5) var dash_boost: float = 8.0
+@export_range(1.0, 15.0, 0.5) var dash_boost: float = 10.0
 @export_group("Barrel roll")
 @export_range(0.2, 6.0, 0.1) var roll_every: float = 1.6
 @export_range(0.2, 1.5, 0.05) var roll_seconds: float = 0.65
-## Metres per second to the side.
-@export_range(0.0, 20.0, 0.5) var roll_push: float = 12.0
+## Metres per second on top, the way you steer: left, right, up or down. Without the stick you roll on the spot.
+@export_range(0.0, 30.0, 0.5) var roll_push: float = 15.0
 @export_group("Rings")
 ## Speed for every ring: 0.01 = 1%. They add up until ring_bonus_most, and stay for the whole race.
 @export_range(0.0, 0.1, 0.005) var ring_bonus: float = 0.01
@@ -136,22 +135,12 @@ var _line: PackedVector2Array = []
 var _bends: PackedFloat32Array = []
 var _guide_line: Array[Vector3] = []  # along, side, high: a good way round, for the CPUs and after the finish
 var _last_call: float = -1.0
-var _tiles: Dictionary = {}  # seat -> its tile on the board
-var _flags: PackedInt32Array = []
-var _flags_shown: bool = false
 # The picture.
-var _path: BoardPath
-var _grow: float = 14.0  # the bedroom on the board becomes this many times as large
-var _middle: Vector3  # of the bedroom, on the board
 var _world: Node3D
-var _house: Node3D
 var _walls_up: Node3D
-var _grown: Array[ShaderMaterial] = []
-var _arrived: float = -1.0
 var _hoops: Array[MeshInstance3D] = []
 var _hoop_paints: Array[StandardMaterial3D] = []
 var _hanging: Array[Node3D] = []
-var _lights: Array[OmniLight3D] = []
 var _paw: Node3D
 var _paw_mark: MeshInstance3D
 var _seen_paw: bool = false
@@ -176,11 +165,11 @@ func controls() -> Array:
 
 
 func duration() -> float:
-	return 120.0
+	return 150.0
 
 
 func mood() -> String:
-	return "day"  # the light of the board, that is where we come from
+	return "day"
 
 
 func allows_block() -> bool:
@@ -191,28 +180,20 @@ func marks_you() -> bool:
 	return false  # no ring under a plane; the camera flies behind yours
 
 
-func intro_seconds(_after_guide: bool) -> float:
-	return 7.0
-
-
-func intro_text() -> String:
-	return str(maxi(ceili(time_left), 1)) if time_left <= 3.0 else ""
-
-
 func clock_text() -> String:
 	return "%d" % ceili(maxf(_last_call, 0.0)) if _last_call >= 0.0 else ""
 
 
 func camera_from() -> Vector3:
-	return BoardGame.view_of(BoardGame.size_for(crowd).x)[0]
+	return Vector3(0.0, 12.0, 20.0) * map_size
 
 
 func camera_target() -> Vector3:
-	return BoardGame.view_of(BoardGame.size_for(crowd).x)[1]
+	return Vector3(-10.0, 4.0, 0.0) * map_size
 
 
 func room_size() -> float:
-	return BoardGame.room_for(BoardGame.size_for(crowd).x)
+	return 1.0
 
 
 # ---- The course -------------------------------------------------------------------------
@@ -342,9 +323,11 @@ func _steer(flyer: Flyer, delta: float) -> void:
 	if in_tube(flyer.along):
 		flyer.speed += 4.0 * delta
 	flyer.speed = clampf(flyer.speed, slowest, fastest_speed / map_size)
-	var push: float = flyer.stick.x * steer_speed * (1.0 if flyer.roll <= 0.0 else 0.35) + (flyer.roll_way * roll_push if flyer.roll > 0.0 else 0.0)
+	# A roll throws you further the way you are steering.
+	var thrown: Vector2 = flyer.stick.normalized() * roll_push if flyer.roll > 0.0 and flyer.stick.length() > 0.2 else Vector2.ZERO
+	var push: float = flyer.stick.x * steer_speed + thrown.x
 	flyer.side_speed += (push / map_size - flyer.side_speed) * (1.0 - exp(-7.0 * delta))
-	var lift: float = -flyer.stick.y * climb_speed / map_size
+	var lift: float = -(flyer.stick.y * climb_speed + thrown.y * 0.7) / map_size  # stick up = up
 	if flyer.speed < slowest + 0.6:
 		lift = minf(lift, 1.5)  # too slow to climb
 	var share: float = fposmod(flyer.along, length) / length
@@ -372,9 +355,10 @@ func _steer(flyer: Flyer, delta: float) -> void:
 		flyer.high = maxf(off.y + TUBE_HIGH, LOW)
 
 
-## In a bend the outside is the longer way, so a plane there gets less far along the course.
+## Cutting a bend on the inside is shorter, so you get further along the course. The outside is no slower than the middle:
+## nobody has to brake for a corner.
 func _along_speed(flyer: Flyer) -> float:
-	return flyer.speed / clampf(1.0 - flyer.side * bend_at(flyer.along), 0.6, 1.5)
+	return flyer.speed / clampf(1.0 - flyer.side * bend_at(flyer.along), 0.6, 1.0)
 
 
 func _first_along() -> float:
@@ -396,7 +380,11 @@ func _roll(flyer: Flyer) -> void:
 		return
 	flyer.roll = roll_seconds
 	flyer.roll_wait = roll_every
-	flyer.roll_way = signf(flyer.stick.x) if absf(flyer.stick.x) > 0.2 else (-1.0 if flyer.side > 0.0 else 1.0)
+	# It turns the way we are going, also when only the last bit of a turn is left.
+	if absf(flyer.stick.x) > 0.1:
+		flyer.roll_way = signf(flyer.stick.x)
+	elif absf(flyer.side_speed) > 0.3:
+		flyer.roll_way = signf(flyer.side_speed)
 
 
 # ---- Rules (host) ----------------------------------------------------------------------------
@@ -412,18 +400,12 @@ func on_aliens_ready() -> void:
 		flyer.side = (float(slot % 4) - float(in_row - 1) / 2.0) * 2.2
 		flyer.high = BOOKS.z + LOW
 		flyers[seat] = flyer
-		_tiles[seat] = BoardGame.start_tile(_path, slot)
 		alien.steered = true
 		alien.led = true
 		alien.respawn_on_fall = false
 		alien.riding = true
 		alien.pressed.connect(_on_pressed)
 		_make_plane(alien, flyer)
-	if is_authority() and BoardMatch.running and BoardMatch.size == Vector2i(_path.columns, _path.rows):
-		var home: Dictionary = BoardMatch.saved.get("tile_of", {})
-		for seat: int in flyers:
-			_tiles[seat] = home.get(seat, _tiles[seat])
-		_flags = BoardMatch.saved.get("flags", PackedInt32Array())
 	_place_everything()
 
 
@@ -584,10 +566,7 @@ func collect_state() -> Dictionary:
 			bytes.encode_s16(at + (pair[0] as int), clampi(roundi((pair[1] as float) * 500.0), -32000, 32000))
 		bytes.encode_u16(at + 18, clampi(roundi((flyer.finish + 1.0) * 100.0), 0, 65535))
 		at += 20
-	var homes := PackedInt32Array()
-	for seat: int in _tiles:
-		homes.append_array([seat, _tiles[seat] as int])
-	return {"p": bytes, "e": elapsed, "sw": swing_since, "ct": cat_since, "lc": _last_call, "h": homes, "f": _flags}
+	return {"p": bytes, "e": elapsed, "sw": swing_since, "ct": cat_since, "lc": _last_call}
 
 
 func apply_state(game_state: Dictionary) -> void:
@@ -595,10 +574,6 @@ func apply_state(game_state: Dictionary) -> void:
 	swing_since = game_state.get("sw", swing_since) as float
 	cat_since = game_state.get("ct", cat_since) as float
 	_last_call = game_state.get("lc", _last_call) as float
-	_flags = game_state.get("f", _flags) as PackedInt32Array
-	var homes: PackedInt32Array = game_state.get("h", PackedInt32Array())
-	for at: int in range(0, homes.size() - 1, 2):
-		_tiles[homes[at]] = homes[at + 1]
 	var bytes: PackedByteArray = game_state.get("p", PackedByteArray())
 	var known: Array[int] = []
 	for at: int in range(0, bytes.size() - 19, 20):
@@ -699,80 +674,18 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 		bot.press("lunge", bot.by_level(5.0, 1.8, 0.4))
 
 
-# ---- The way in: from the board into its bedroom ---------------------------------------------------
-
-## 0 = still on the board, 1 = on the start line.
-func _way_in() -> float:
-	if phase == Phase.GUIDE:
-		return 0.0
-	if phase != Phase.INTRO:
-		return 1.0
-	var whole: float = intro_seconds(false)
-	return clampf((whole - 0.7 - time_left) / (whole - 0.7 - 2.3), 0.0, 1.0)
-
-
 func _ease(part: float) -> float:
 	return smoothstep(0.0, 1.0, clampf(part, 0.0, 1.0))
 
 
-## From the course to where it is now: the room is small and in its place on the board, or large round the middle.
-func _now(at: Vector3, part: float) -> Vector3:
-	return at * _scale_of(part) + _place_of(part)
-
-
-func _scale_of(part: float) -> float:
-	return map_size * pow(_grow * map_size, _ease(part) - 1.0)
-
-
-func _place_of(part: float) -> Vector3:
-	return _middle * (1.0 - _ease(part))
-
-
 func _place_everything() -> void:
-	var part: float = _way_in()
-	if not is_equal_approx(part, _arrived):
-		_arrived = part
-		var size: float = _scale_of(part)
-		_world.scale = Vector3.ONE * size
-		_world.position = _place_of(part)
-		_walls_up.scale.y = maxf(_ease((part - 0.25) / 0.6), 0.01)
-		_walls_up.visible = part > 0.25
-		_house.visible = part < 0.98
-		for light: OmniLight3D in _lights:
-			light.omni_range = 18.0 * size
-			light.light_energy = 5.0 * size
-		for paint: ShaderMaterial in _grown:
-			var of_house: bool = paint.get_meta("house", false) as bool
-			paint.set_shader_parameter("grown", size * (_grow if of_house else 1.0))
-			paint.set_shader_parameter("grown_at", _now(-_grow * _middle if of_house else Vector3.ZERO, part))
-		var far: float = _ease(part)
-		if Look._environment != null:
-			Look._environment.fog_depth_begin = lerpf(16.0, 45.0 * map_size, far)
-			Look._environment.fog_depth_end = lerpf(60.0, 230.0 * map_size, far)
-		var attributes: CameraAttributesPractical = Look._camera_attributes
-		if attributes != null:
-			var focus: float = camera_from().distance_to(camera_target())
-			attributes.dof_blur_far_distance = lerpf(focus + 9.0, 160.0 * map_size, far)
-			attributes.dof_blur_far_transition = lerpf(9.0, 60.0, far)
-			attributes.dof_blur_near_distance = lerpf(focus - 8.0, 0.4, far)
-			attributes.dof_blur_near_transition = lerpf(4.0, 0.3, far)
 	for seat: int in flyers:
 		var alien: Alien = alien_of(seat)
 		if alien == null:
 			continue
 		var flyer: Flyer = flyers[seat]
-		var spot: Vector3 = spot_at(flyer.along, flyer.side, flyer.high)
-		var way: Vector3 = ahead_at(flyer.along)
-		if part >= 1.0:
-			spot *= map_size
-		else:
-			var fly: float = _ease((part - 0.12) / 0.8)
-			var tile: Vector3 = _path.middle(_tiles[seat] as int) + Vector3(0.0, 0.06, 0.0)
-			spot = _now((tile - _middle) * _grow, part).lerp(_now(spot, part), fly)
-			spot.y += sin(fly * PI) * 1.6
-			way = Vector3.BACK.slerp(way, _ease((part - 0.1) / 0.5))
-		alien.global_position = spot
-		alien.set_facing(way)
+		alien.global_position = spot_at(flyer.along, flyer.side, flyer.high) * map_size
+		alien.set_facing(ahead_at(flyer.along))
 
 
 func _physics_process(delta: float) -> void:
@@ -802,40 +715,37 @@ func _physics_process(delta: float) -> void:
 
 func build_world() -> void:
 	_measure()
-	var size: Vector2i = BoardGame.size_for(crowd)
-	_path = BoardPath.new(size.x, size.y)
-	var bedroom: Rect2 = BigLittleHouse.rooms_of(_path)[0]
-	_middle = Vector3(bedroom.get_center().x, -0.04, bedroom.get_center().y)
-	_grow = maxf(HALL.x * 2.0 / bedroom.size.x, HALL.y * 2.0 / bedroom.size.y)
 	_world = Node3D.new()
 	_world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_world.scale = Vector3.ONE * map_size
 	add_child(_world)
-	_house = Node3D.new()
-	_house.scale = Vector3.ONE * _grow
-	_house.position = -_middle * _grow
-	_world.add_child(_house)
-	BigLittleHouse.build_house(_house, _path, false)
-	for tile: int in _path.size():
-		BoardShow.build_tile(_house, _path, tile)
-	RoomKit.room_size = 1.0
 	_build_hall()
 	_build_course()
 	_build_moving()
 	for node: Node in _world.find_children("*", "MeshInstance3D", true, false):
 		var paint := (node as MeshInstance3D).material_override as ShaderMaterial
-		if paint != null and paint.shader in [Look.FLOOR_SHADER, RoomKit.WALL_SHADER] and not _grown.has(paint):
-			paint.set_meta("house", _house.is_ancestor_of(node))
-			_grown.append(paint)
+		if paint != null and paint.shader in [Look.FLOOR_SHADER, RoomKit.WALL_SHADER]:
+			paint.set_shader_parameter("grown", map_size)
+			paint.set_shader_parameter("grown_at", Vector3.ZERO)
 	for node: Node in _world.find_children("*", "OmniLight3D", true, false):
-		if not _house.is_ancestor_of(node):
-			_lights.append(node as OmniLight3D)
+		(node as OmniLight3D).omni_range = 18.0 * map_size
+		(node as OmniLight3D).light_energy = 5.0 * map_size
+	if Look._environment != null:
+		Look._environment.fog_depth_begin = 45.0 * map_size
+		Look._environment.fog_depth_end = 230.0 * map_size
+	var attributes: CameraAttributesPractical = Look._camera_attributes
+	if attributes != null:
+		attributes.dof_blur_far_distance = 160.0 * map_size
+		attributes.dof_blur_far_transition = 60.0
+		attributes.dof_blur_near_distance = 0.4
+		attributes.dof_blur_near_transition = 0.3
 	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_from = camera_from()
 	_look_at = camera_target()
 	_build_meter()
 
 
-## Floor, four walls that grow up round you, a ceiling (planes you only see from inside), and the furniture.
+## Floor, four walls, a ceiling (planes you only see from inside), and the furniture.
 func _build_hall() -> void:
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = HALL * 2.0
@@ -1266,25 +1176,19 @@ func _watched() -> Alien:
 
 
 func _process(delta: float) -> void:
-	if not _flags_shown and _flags.size() == _path.size():
-		_flags_shown = true
-		for tile: int in _flags.size():
-			if _flags[tile] >= 0:
-				BoardShow.build_flag(_house, _path, tile, seat_color(_flags[tile]))
-	var part: float = _way_in()
 	for seat: int in flyers:
 		var alien: Alien = alien_of(seat)
 		if alien != null:
-			_draw_flyer(alien, flyers[seat], part, delta)
+			_draw_flyer(alien, flyers[seat], delta)
 	_draw_moving(delta)
 	_draw_hoops(delta)
-	_move_camera(part, delta)
+	_move_camera(delta)
 	_meter.visible = phase == Phase.PLAYING
 	_meter_joy = maxf(_meter_joy - 1.4 * delta, 0.0)
 	_meter.queue_redraw()
 
 
-func _draw_flyer(alien: Alien, flyer: Flyer, part: float, delta: float) -> void:
+func _draw_flyer(alien: Alien, flyer: Flyer, delta: float) -> void:
 	var mine: bool = alien == _watched()
 	var at: Vector3 = alien.picture_position() + Vector3(0.0, 0.5, 0.0)
 	var crashed: bool = flyer.crash > 0.0
@@ -1323,26 +1227,24 @@ func _draw_flyer(alien: Alien, flyer: Flyer, part: float, delta: float) -> void:
 	# Nose up or down, lean into the turn, and once round for a roll.
 	if rolling:
 		flyer.spin = minf(flyer.spin + delta / roll_seconds, 1.0)
-	var lean: float = clampf(-flyer.side_speed * 0.075, -0.75, 0.75) if part >= 1.0 else 0.0
+	var lean: float = clampf(-flyer.side_speed * 0.075, -0.75, 0.75)
 	flyer.bank = lerpf(flyer.bank, lean, 1.0 - exp(-10.0 * delta))
-	var nose: float = clampf(flyer.climb / maxf(flyer.speed, 6.0), -0.7, 0.7) if part >= 1.0 and not crashed else 0.0
+	var nose: float = clampf(flyer.climb / maxf(flyer.speed, 6.0), -0.7, 0.7) if not crashed else 0.0
 	if crashed:
 		flyer.pivot.rotation.x -= 11.0 * delta
 	else:
 		flyer.pivot.rotation = Vector3(lerp_angle(flyer.pivot.rotation.x, nose, 1.0 - exp(-9.0 * delta)), 0.0,
 				flyer.bank - (TAU * _ease(flyer.spin) * flyer.roll_way if rolling else 0.0))
-	flyer.plane.visible = not crashed and part > 0.06
-	flyer.plane.scale = Vector3.ONE * (_ease((part - 0.06) / 0.14) if part < 1.0 else 1.0)
+	flyer.plane.visible = not crashed
 	flyer.ball.visible = crashed
-	alien.rig.position.y = lerpf(-0.45, -0.3, _ease((part - 0.06) / 0.14))
 	alien.rig.set_flash(0.5 if flyer.safe > 0.0 and fmod(elapsed * 5.0, 1.0) < 0.5 else 0.0)
-	flyer.trail.emitting = part >= 1.0 and not crashed and (flyer.dash > 0.0 or flyer.speed * map_size > cruise_speed * 1.12)
+	flyer.trail.emitting = not crashed and (flyer.dash > 0.0 or flyer.speed * map_size > cruise_speed * 1.12)
 	var place: String = ORDINALS[clampi(flyer.place - 1, 0, 7)]
 	var text: String = ""
 	if phase == Phase.PLAYING or phase == Phase.FINISHED:
 		text = "%s  %.1f s" % [place, flyer.finish] if flyer.finish >= 0.0 else "%s   lap %d/%d" % [place, lap, LAPS] if mine else place
 	# Somebody right behind us, next to the camera: no giant letters across the screen.
-	var close: bool = part >= 1.0 and not mine and _camera.global_position.distance_to(at) < 5.5
+	var close: bool = not mine and _camera.global_position.distance_to(at) < 5.5
 	alien.nameless = close
 	alien.set_tag("" if close else text, seat_color(alien.player_index).lightened(0.4), 1.95)
 
@@ -1356,7 +1258,7 @@ func _draw_moving(_delta: float) -> void:
 		# One we have just passed would hang right in front of the camera behind us.
 		var own: Flyer = _own_flyer()
 		var passed: float = fposmod(own.along - toy.x, length) if own != null else length
-		_hanging[index].visible = _arrived > 0.6 and (passed < 0.4 or passed > 9.0)
+		_hanging[index].visible = passed < 0.4 or passed > 9.0
 	var awake: bool = cat_since >= 0.0 and elapsed >= cat_since - 0.6
 	if awake and _cat_asleep.visible:
 		_cat_asleep.visible = false
@@ -1396,8 +1298,8 @@ func _draw_hoops(delta: float) -> void:
 		_hoops[index].scale = Vector3.ONE * lerpf(1.35, 1.0, paint.albedo_color.a)
 
 
-## On the board first, then down with everybody, then behind your own plane.
-func _move_camera(part: float, delta: float) -> void:
+## Behind your own plane.
+func _move_camera(delta: float) -> void:
 	var alien: Alien = _watched()
 	if alien == null:
 		return
@@ -1415,15 +1317,9 @@ func _move_camera(part: float, delta: float) -> void:
 	from.x = clampf(from.x, (-HALL.x + 1.0) * map_size, (HALL.x - 1.0) * map_size)
 	from.z = clampf(from.z, (-HALL.y + 1.0) * map_size, (HALL.y - 1.0) * map_size)
 	var fov: float = 62.0 + clampf(fast * 0.8, -2.0, 12.0)
-	if part < 1.0:
-		var go: float = _ease(part)
-		_look_from = camera_from().lerp(from, go)
-		_look_at = camera_target().lerp(at, _ease(part / 0.35)).lerp(to, go)
-		_camera.fov = lerpf(Look.CAMERA_FOV, 62.0, go)
-	else:
-		_look_from = _look_from.lerp(from, 1.0 - exp(-9.0 * delta)) if _look_from.distance_to(from) < 14.0 else from
-		_look_at = _look_at.lerp(to, 1.0 - exp(-12.0 * delta)) if _look_at.distance_to(to) < 20.0 else to
-		_camera.fov = lerpf(_camera.fov, fov, 1.0 - exp(-4.0 * delta))
+	_look_from = _look_from.lerp(from, 1.0 - exp(-10.0 * delta)) if _look_from.distance_to(from) < 14.0 else from
+	_look_at = _look_at.lerp(to, 1.0 - exp(-13.0 * delta)) if _look_at.distance_to(to) < 20.0 else to
+	_camera.fov = lerpf(_camera.fov, fov, 1.0 - exp(-4.0 * delta))
 	var strength: float = _trauma * _trauma * Options.shake * 0.35
 	var t: float = Time.get_ticks_msec() * 0.06
 	_camera_home = _look_from
