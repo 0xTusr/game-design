@@ -62,6 +62,7 @@ So "multiplayer" and "play with friends" stand in the titles, not only "party ga
 | Pages Google knows from the sitemap | 1 | 4 | |
 | New pages in Google | none | asked for all four, in its queue | |
 | Bing knows the site | no, never heard of it | sitemap read, 4 pages, all four submitted | |
+| Bing's own site scan | not measured | 5 pages, 0 errors, 0 warnings; live test "can be indexed", "no SEO/GEO issues" | |
 | Google "party invaders" | not on page 1 (the film) | the same | |
 | Google "party invaders game" | not on page 1 | the same | |
 | Google "party invaders itch.io" | not measured | 1st and 2nd | |
