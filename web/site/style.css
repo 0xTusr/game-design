@@ -96,6 +96,19 @@ details p { padding-bottom: 1.2rem; }
 footer { background: var(--wall); color: var(--deep); text-align: center; padding: 3.4rem 0; }
 footer p { margin: 1.6rem auto 0; }
 
+/* The pages behind the start page */
+.page header { padding-bottom: 2.6rem; }
+.page h1 { font-size: clamp(2.1rem, 5.5vw, 3.4rem); max-width: 20ch; margin-inline: auto; color: var(--deep); background: var(--wall); border-radius: 12px; }
+.home img { display: block; margin: 0 auto 1.4rem; width: 240px; height: auto; }
+.page header .buttons { margin-top: 0; }
+.intro { font-size: 1.3rem; line-height: 1.5; margin-bottom: 2.8rem; }
+.page .games + h2, h2.next { margin-top: 3.4rem; }
+.lead { margin: -.8rem 0 1.8rem; font-weight: 600; }
+.steps, .plain { max-width: 62ch; margin: 0; padding-left: 1.3em; }
+.steps li, .plain li { margin-bottom: .8rem; }
+.friends .more a { color: var(--gold); }
+.made { font-size: 1rem; }
+
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }
 
 /* Block colours */

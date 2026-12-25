@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- %SITE% is our address: web/pack.mjs fills it in from web/domain.txt -->
-  <title>Party Invaders: free browser party game for 2 to 8 friends</title>
-  <meta name="description" content="Small aliens, a giant bedroom and 23 silly minigames. Play free in your browser, online with friends or against the computer. Nothing to install.">
+  <title>Party Invaders: free online party game for 2 to 8 friends</title>
+  <meta name="description" content="Play a free online party game with friends in your browser: a board game and 23 silly minigames for 2 to 8 players. No download, no account.">
   <link rel="canonical" href="%SITE%/">
   <meta name="theme-color" content="#7389c9">
   <meta property="og:type" content="website">
@@ -29,7 +29,8 @@
   {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "WebSite", "@id": "%SITE%/#site", "url": "%SITE%/", "name": "Party Invaders", "inLanguage": "en" },
+      { "@type": "WebSite", "@id": "%SITE%/#site", "url": "%SITE%/", "name": "Party Invaders", "alternateName": "Party Invaders game", "inLanguage": "en", "publisher": { "@id": "%SITE%/#maker" } },
+      { "@type": "Organization", "@id": "%SITE%/#maker", "name": "tushardev", "url": "https://tushardev.itch.io/", "logo": "%SITE%/icon-512.png", "sameAs": ["https://tushardev.itch.io/", "https://github.com/0xTusr"] },
       {
         "@type": ["VideoGame", "WebApplication"],
         "@id": "%SITE%/#game",
@@ -47,7 +48,10 @@
         "inLanguage": "en",
         "isAccessibleForFree": true,
         "dateModified": "%TODAY%",
-        "sameAs": "https://github.com/0xTusr/game-design",
+        "author": { "@id": "%SITE%/#maker" },
+        "publisher": { "@id": "%SITE%/#maker" },
+        "disambiguatingDescription": "A video game, not the 2013 film +1 that is called Party Invaders in German",
+        "sameAs": ["https://tushardev.itch.io/party-invaders", "https://github.com/0xTusr/game-design"],
         "softwareVersion": "%VERSION%",
         "downloadUrl": "https://github.com/0xTusr/game-design/releases/latest",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -60,7 +64,7 @@
   <header>
     <div class="wrap">
       <h1><img src="img/logo-small.webp" srcset="img/logo-small.webp 760w, img/logo.webp 1520w" sizes="(max-width: 800px) 92vw, 760px" width="760" height="378" fetchpriority="high" alt="Party Invaders"></h1>
-      <p>A free party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 23&nbsp;minigames.</p>
+      <p>A free online party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 23&nbsp;minigames.</p>
       <p class="buttons"><a class="button" href="play/">Play in your browser</a> <a class="button second download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a> <a class="button second download-mac" href="https://github.com/0xTusr/game-design/releases/latest">Download for Mac</a></p>
       <p class="small">The browser version starts after about 12&nbsp;MB. The Windows version looks best. The Mac version is new and still a test.</p>
       <p class="small" id="phone" hidden>You need a keyboard or a controller, so open this page on a computer to play.</p>
@@ -114,12 +118,13 @@
             </ol>
           </div>
         </div>
+        <p class="more"><a href="play-with-friends/">More about playing with friends: how many, what you need, ideas for an evening</a></p>
         <p class="note">Play all in the browser or all with the download, not mixed. The invite of the download holds the host's internet address, so only send it to friends.</p>
       </div>
     </section>
     <section>
       <div class="wrap">
-        <h2>The board game</h2>
+        <h2 id="board">The board game</h2>
         <div class="two">
           <div><img class="board" src="img/great_bedroom.webp" width="800" height="450" loading="lazy" alt="A red alien on a board of coloured tiles in front of a toy shop called Toy Box"></div>
           <div>
@@ -140,6 +145,7 @@
     <section>
       <div class="wrap">
         <h2>23 minigames</h2>
+        <p class="lead"><a href="minigames/">Read the rules of all 23</a></p>
         <ul class="games">
         <li><img src="img/slick_rink.webp" width="800" height="450" loading="lazy" alt="Four aliens on a round sheet of ice on a purple rug"><h3>Slick Rink Brawl</h3><p>Shove everyone off a tilting ice island. Two rounds, then a final.</p></li>
         <li><img src="img/battery_thieves.webp" width="800" height="450" loading="lazy" alt="Aliens carry yellow batteries to their coloured bases on a cutting mat"><h3>Battery Thieves</h3><p>Steal batteries for your base, while tape, a magnet and sparks join in.</p></li>
@@ -196,6 +202,8 @@
           <div><h3>Do my friends have to install something?</h3><p>No. You host in the browser and send a link. They click it and stand in your lobby.</p></div>
           <div><h3>Does it work on a Mac?</h3><p>Yes, in the browser. There is also a download for Macs, but it is new and still a test.</p></div>
           <div><h3>Can I use a controller?</h3><p>Yes, PlayStation and Xbox controllers both work.</p></div>
+          <div><h3>Is it like Mario Party?</h3><p>In the best way: a board, items, minigames and revenge. But free, in the browser, for up to 8, and with its own aliens, boards and games. <a href="games-like-mario-party/">See how it compares</a>.</p></div>
+          <div><h3>Is this the film?</h3><p>No. The 2013 film "+1" is called Party Invaders in German. This is a home-made video game.</p></div>
           <div><h3>How long does a game take?</h3><p>A board game of six rounds is made for 15 to 25 minutes. Most minigames last about a minute. Play all 23 in a row, or choose only the ones you like.</p></div>
         </div>
       </div>
@@ -219,6 +227,8 @@
     <div class="wrap">
       <a class="button" href="play/">Play in your browser</a>
       <p><a class="download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a> &nbsp;·&nbsp; <a class="download-mac" href="https://github.com/0xTusr/game-design/releases/latest">Download for Mac</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design/releases">All versions</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design">Source code</a></p>
+      <p><a href="minigames/">All 23 minigames</a> &nbsp;·&nbsp; <a href="play-with-friends/">Play with friends</a> &nbsp;·&nbsp; <a href="games-like-mario-party/">Games like Mario Party</a> &nbsp;·&nbsp; <a href="https://tushardev.itch.io/party-invaders">Party Invaders on itch.io</a></p>
+      <p class="made">Made by <a href="https://tushardev.itch.io/">tushardev</a> with Godot. Version %VERSION%, page updated %TODAY%.</p>
     </div>
   </footer>
 </body>

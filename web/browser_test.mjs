@@ -52,8 +52,16 @@ async function found() {
 			`${name} has a preview for chats, with a picture under 300 KB (${Math.round(bytes.length / 1024)} KB)`);
 	}
 	const facts = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(home)[1]);
-	check(facts["@graph"].length === 2, "the facts for search engines can be read");
-	const numbers = [...(home + play).matchAll(/(\d+)(?:&nbsp;| )(?:\w+ )?minigames/g)].map((m) => +m[1]);
+	check(facts["@graph"].length === 3, "the facts for search engines can be read");
+	const pages = [...map.matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]).filter((path) => path !== "/");
+	const more = await Promise.all(pages.map(text));
+	check(pages.length >= 3 && more.every((html, i) => html.includes(`rel="canonical" href="`) && html.includes(`${pages[i]}">`) && !/%[A-Z]+%/.test(html) && JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1])["@graph"].length),
+		`the ${pages.length} pages behind it are there, with their facts`);
+	const links = new Set([home, ...more].flatMap((html, i) => [...html.matchAll(/(?:href|src)="(?!https?:|#)([^"#]+)/g)].map((m) => new URL(m[1], `${SITE}${["/", ...pages][i]}`).pathname)));
+	const dead = (await Promise.all([...links].map(async (path) => ((await fetch(SITE + path)).ok ? "" : path)))).filter(Boolean);
+	check(!dead.length, `no link or picture of ours leads nowhere (${links.size} looked at) ${dead.join(" ")}`);
+	check((home + more[0]).match(/<h3>/g).length > 0 && (more[0].match(/<li id=/g) || []).length === GAMES, `the page with the rules has all ${GAMES} minigames`);
+	const numbers = [...(home + play + more.join("")).matchAll(/(\d+)(?:&nbsp;| )(?:\w+ )?minigames/g)].map((m) => +m[1]);
 	check(numbers.length > 4 && numbers.every((n) => n === GAMES), `every text says ${GAMES} minigames`);
 	check((await fetch(`${SITE}/not-here`)).status === 404, "a wrong address says so");
 	const kept = async (path) => (await fetch(SITE + path)).headers.get("cache-control") || "";

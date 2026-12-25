@@ -59,7 +59,7 @@ for (const file of ["index.wasm", "index.pck", "index.js", "index.png"]) rmSync(
 const domain = new URL("web/domain.txt", ROOT);
 const site = existsSync(domain) ? `https://${readFileSync(domain, "utf8").trim()}` : "";
 const version = /^config\/version="([^"]*)"/m.exec(readFileSync(new URL("game/project.godot", ROOT), "utf8"))[1];
-for (const file of ["index.html", "robots.txt", "sitemap.xml", "play/index.html"]) {
+for (const file of ["index.html", "minigames/index.html", "play-with-friends/index.html", "games-like-mario-party/index.html", "robots.txt", "sitemap.xml", "play/index.html"]) {
 	const path = join(PLAY, "..", file);
 	writeFileSync(path, readFileSync(path, "utf8").replaceAll("%SITE%", site).replaceAll("%VERSION%", version).replaceAll("%TODAY%", new Date().toISOString().slice(0, 10)));
 }

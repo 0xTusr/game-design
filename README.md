@@ -2,11 +2,14 @@
   <a href="https://party.tushardev.com/"><img src="web/site/img/logo.webp" width="560" alt="Party Invaders"></a>
 </p>
 
+<h1 align="center">Party Invaders: a free online party game for 2 to 8 friends</h1>
+
 <p align="center">
-  A free party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 23 minigames.<br>
+  Small aliens shove each other around a giant bedroom in 23 multiplayer minigames and a board game. In your browser, no download, made with Godot 4.<br>
   <b><a href="https://party.tushardev.com/play/">Play in your browser</a></b> &nbsp;·&nbsp;
   <a href="https://party.tushardev.com/">Website</a> &nbsp;·&nbsp;
-  <a href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows or Mac</a>
+  <a href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows or Mac</a> &nbsp;·&nbsp;
+  <a href="https://tushardev.itch.io/party-invaders">itch.io</a>
 </p>
 
 <p align="center"><img src="docs/pictures/play.webp" width="640" alt="Aliens on ice, painting a floor, racing on slippers, jumping over lava, crossing a bath and catching food"></p>
@@ -33,6 +36,8 @@ the others, or on rocket parts at a light that moves. Yellow tiles turn cards: t
 <br clear="right">
 
 ## The 23 minigames
+
+[The rules of every minigame](https://party.tushardev.com/minigames/) &nbsp;·&nbsp; [How to play online with friends](https://party.tushardev.com/play-with-friends/) &nbsp;·&nbsp; [How it compares with other games like Mario Party](https://party.tushardev.com/games-like-mario-party/)
 
 <table>
 <tr>

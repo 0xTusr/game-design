@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>%SITE%/</loc><lastmod>%TODAY%</lastmod></url>
+  <url><loc>%SITE%/minigames/</loc><lastmod>%TODAY%</lastmod></url>
+  <url><loc>%SITE%/play-with-friends/</loc><lastmod>%TODAY%</lastmod></url>
+  <url><loc>%SITE%/games-like-mario-party/</loc><lastmod>%TODAY%</lastmod></url>
 </urlset>

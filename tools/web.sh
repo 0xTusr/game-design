@@ -63,6 +63,7 @@ deploy() {
 	# For a few seconds some of Cloudflare's computers still hand out the old page, which asks for files that are gone.
 	node settled.mjs "$URL"
 	live "$URL"
+	node "$ROOT/web/indexnow.mjs" "$URL" || true  # Bing and others; Google reads the sitemap by itself
 	echo "Online: $URL (version $VERSION)"
 }
 
