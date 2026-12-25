@@ -14,15 +14,22 @@
 - Online with friends: one of you hosts and sends a link, the others click it. No account, nothing to install.
 - Alone against 1 to 7 computer players. Online the host can fill empty places with them.
 - Four aliens, ten colours and twelve silly hats.
-- Two ways to play: a board game with a minigame after every round, or just the minigames.
+- Two boards with a minigame after every round, or just the minigames.
 - Keyboard, PlayStation and Xbox controllers.
 
-## The board game
+## Two boards
 
 <img src="web/site/img/big_little_house.webp" width="480" align="right" alt="Four aliens on the board, a cat's paw comes down on one of them">
 
-Everybody rolls, then everybody runs over the board at the same time. Shove a rival onto a red tile, plant your flags, buy rocket parts.
+**Big Little House**, the quick one. Everybody rolls, then everybody runs over the board at the same time. Shove a rival onto a red tile, plant your flags, buy rocket parts.
 Every second round the cat wakes up and goes for whoever is winning. After every round comes a minigame. Most rocket parts flies home.
+
+<br clear="right">
+
+<img src="web/site/img/great_bedroom.webp" width="480" align="right" alt="An alien on a big board of coloured tiles that forks between a bed and a desk">
+
+**The Great Bedroom**, the big one. One after the other over a map full of forks: buy rocket parts at a light that moves, fill your pockets with
+items, and ruin the plans of the others. While somebody rolls, everybody else guesses: high or low?
 
 <br clear="right">
 
@@ -82,7 +89,7 @@ The bar at the bottom of the screen always shows what works in a minigame.
 
 ## Where we are
 
-All 23 minigames, the first board, online rooms and the browser version work.
+All 23 minigames, both boards, online rooms and the browser version work.
 Party Invaders is a working title; many files still say ProjectParty.
 
 ## For developers

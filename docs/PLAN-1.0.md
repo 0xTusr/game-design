@@ -107,16 +107,16 @@ Tests in `game/tests/smoke_test.gd`, texts in `web/site/index.html`, `README.md`
 So the locked decision (nobody waits) still holds for the quick board, and the group can choose. Waiting is kept short by design: a turn has
 a time limit, everything is fast-forward for the others, and those who wait have something to do.
 
-- [ ] Data instead of code: `BoardData`, `TileNodeData`, `BoardThemeConfig`, `ItemDefinition`, `EventDefinition` as resources; `TurnManager`, `CameraDirector`, CPU players
-- [ ] A large bedroom map with forks, one-way shortcuts, a toll gate, a risky side path, the cat in the middle
-- [ ] The whole turn: start (item, look at the map), roll, walk with choices, what you pass, the tile, end; minigame after every round
-- [ ] Fast for 8: speed setting, quick dice, skip, short banners, turn clock
-- [ ] Coins; a rocket part for sale at a place that moves; prices balanced by playing CPU matches
-- [ ] 10 to 12 items with a price, a limit and an answer to them; shop
-- [ ] Tiles: gain, loss, shop, event, duel, goal, plain
-- [ ] 6 to 8 big events; a finale for the last 3 rounds; awards at the end
-- [ ] Small map, arrows at forks, sight lines
-- [ ] 4 and 8 players: a match in 25 minutes or less
+- [x] Data instead of code: `BoardData`, `TileNodeData`, `BoardThemeConfig`, `ItemDefinition`, `EventDefinition` as resources; `TurnManager`, `CameraDirector`, CPU players
+- [x] A large bedroom map with forks, one-way shortcuts, a toll gate, a risky side path, the cat in the middle
+- [x] The whole turn: start (item, look at the map), roll, walk with choices, what you pass, the tile, end; minigame after every round
+- [x] Fast for 8: speed setting, quick dice, skip, short banners, turn clock
+- [x] Coins; a rocket part for sale at a place that moves; prices balanced by playing CPU matches
+- [x] 10 to 12 items with a price, a limit and an answer to them; shop
+- [x] Tiles: gain, loss, shop, event, duel, goal, plain
+- [x] 6 to 8 big events; a finale for the last 3 rounds; awards at the end
+- [x] Small map, arrows at forks, sight lines
+- [x] 4 and 8 players: a match in 25 minutes or less
 
 ## Where the code differs from the list (found before starting)
 
@@ -166,3 +166,12 @@ Added here per version, so they can be balanced in the editor.
 ### 0.10.0
 
 - `lobby.gd`: `countdown_seconds` 3.0, `press_seconds` 0.8, `camera_follow` 0.55, `door_seconds` 0.22
+
+### 0.11.0
+
+All numbers of the big board stand in `game/boards/great_bedroom.tres` (open it in the editor) or on the scene:
+
+- `board_data.gd`: `start_coins` 10, `goal_price` 20, `last_sale` 2, `goals_for` Vector4(1, 2, 2, 4) (lights for 2, 3, 4 and 8 players), `gain` 3, `loss` 3, `duel_stake` 8, `hazard_bite` 8, `good_guess` 1, `award` 8, `die` 10, `pockets` 3, `think_seconds` 10.0, `step_seconds` 0.21, `hot_rounds` 3, `goal_apart` 9
+- `item_definition.gd` and `event_definition.gd`: price, strength and how often, for each of the 12 items and 8 events
+- `trek_board.gd`: `round_seconds` 2.4, `spin_seconds` 1.5, `number_seconds` 1.0, `buy_seconds` 2.2, `land_seconds` 1.25, `event_seconds` 3.0, `use_seconds` 1.5, `done_seconds` 0.45, `award_seconds` 2.0, `launch_seconds` 7.0, `cpu_pace` 1.35, `cpu_thinks` 0.8
+- `camera_director.gd`: `close` 11.5, `normal` 15.0, `at_fork` 19.0, `everything` 36.0, `follow` 3.6
