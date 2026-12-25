@@ -40,6 +40,18 @@ func _run() -> void:
 		card.queue_free()
 	await get_tree().create_timer(0.1).timeout
 	await _shoot("lobby_0")
+	# For the website: without texts, everybody at the buildings.
+	var layers: Array[Node] = lobby.find_children("*", "CanvasLayer", true, false)
+	for layer: Node in layers:
+		(layer as CanvasLayer).visible = false
+	for alien: Alien in lobby.get_aliens():
+		alien.global_position = [Vector3(-1.4, 0.1, 0.6), Vector3(1.8, 0.1, 1.4), Vector3(-5.4, 0.1, 0.2), Vector3(5.2, 0.1, 0.4), Vector3(-3.4, 0.1, 3.0),
+				Vector3(8.2, 0.1, 0.4), Vector3(-8.6, 0.1, 1.6), Vector3(4.0, 0.1, 3.4)][alien.player_index] as Vector3
+		alien.reset_physics_interpolation()
+	await get_tree().create_timer(0.35).timeout
+	await _shoot("lobby_poster")
+	for layer: Node in layers:
+		(layer as CanvasLayer).visible = true
 	for room: int in range(1, LobbyRooms.PLACES.size()):
 		lobby.call_everybody(room as LobbyRooms.Room)
 		await get_tree().create_timer(1.3).timeout

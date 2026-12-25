@@ -282,9 +282,15 @@ const GROWN_UP: Dictionary[String, Array] = {
 }
 
 
+## A box of toys stood in nearly every map: here it is something else each time, by where it stands.
+const INSTEAD_OF_TOY_BOX: Array[Array] = [["backpack", 0.95, 0.0], ["speaker", 1.7, 0.0], ["monitor", 0.72, 0.0], ["crate", 1.7, 0.0]]
+
+
 ## Something that only stands there.
 static func deco(parent: Node3D, toy: String, at: Vector3, yaw: float = 0.0, size: float = 1.0, quiet: float = 0.0, lean: Vector3 = Vector3.ZERO, glow: float = 0.0) -> MeshInstance3D:
 	var now: Array = GROWN_UP.get(toy, [toy, 1.0, 0.0])
+	if toy == "toy_box":
+		now = INSTEAD_OF_TOY_BOX[int(absf(at.x) * 10.0 + absf(at.z) * 7.0) % INSTEAD_OF_TOY_BOX.size()]
 	return prop(parent, now[0] as String, at, yaw + (now[2] as float), size * (now[1] as float), quiet, lean, glow)
 
 
