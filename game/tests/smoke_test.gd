@@ -1213,6 +1213,15 @@ func _test_shelf_scramble() -> void:
 	_check(lower != null, "shelf: there are boards to climb")
 	if lower == null:
 		return
+	var through: int = 0  # boards that would go through each other, or through the side of the bookcase
+	for board: ShelfScramble.Board in game._boards:
+		var room: float = ShelfScramble.SLIDE_WIDTH if board.kind == ShelfScramble.Kind.RULER else 0.0
+		through += int(absf(board.home.x) + board.half + room > 9.15)
+		for other: ShelfScramble.Board in game._boards:
+			if other != board and absf(other.home.y - board.home.y) < 0.5:
+				through += int(absf(other.home.x - board.home.x) < board.half + other.half + room)
+	_check(through == 0, "shelf: no board ever slides through another one (%d)" % through)
+	_check(ShelfScramble.ROW - ShelfScramble.THICK > 1.4, "shelf: you fit under the next board, hat and all")
 	var climber: Alien = game.alien_of(0)
 	var faller: Alien = game.alien_of(1)
 	var x: float = clampf(upper.home.x, lower.home.x - lower.half + 0.3, lower.home.x + lower.half - 0.3)
@@ -1565,6 +1574,34 @@ func _test_hot_core() -> void:
 	game.fuse = 0.01
 	await _frames(3)
 	_check(game.lives[0] == 2 and game.lives[1] == 3, "core: when it blows, the holder loses a life")
+	game._rest = 60.0
+	game._safe.clear()
+	await _frames(60)
+	# A throw a little off bends toward the one it was aimed at.
+	_put(first, Vector3(-3.0, 0.05, 0.0), Vector3(1.0, 0.0, 0.12))
+	_put(second, Vector3(3.2, 0.05, 1.6), Vector3.LEFT)
+	game._give(first)
+	game.fuse = 20.0
+	await _frames(2)
+	game._on_throw(first)
+	_check(game._target == second, "core: a throw knows whom it was meant for")
+	var straight: Vector3 = game._core_speed
+	await _frames(12)
+	_check(straight.signed_angle_to(game._core_speed, Vector3.UP) < -0.1, "core: and bends a little toward them")
+	# A dive at the right moment sends it back.
+	game._core_at = Vector3(1.9, 0.7, 1.6)
+	game._core_speed = Vector3.RIGHT * HotCore.THROW
+	second.queue_action("lunge")
+	await _frames(6)
+	_check(game._backs == 1 and game.loose and game._core_speed.x < -5.0, "core: a dive just in time sends it back")
+	await _frames(45)
+	_check(game.holder == 0, "core: straight to whoever threw it")
+	# The wall: solid all round and too high to jump.
+	game.fuse = 20.0
+	_put(second, HotCore.out_of(1) * (game.half() - 0.8), HotCore.out_of(1))
+	second.velocity = HotCore.out_of(1) * 12.0 + Vector3(0.0, 9.0, 0.0)
+	await _frames(20)
+	_check(second.global_position.dot(HotCore.out_of(1)) < game.half(), "core: nobody jumps over the wall")
 	await _close(game)
 
 
@@ -1575,13 +1612,14 @@ func _test_toy_traffic() -> void:
 	game._cars.clear()
 	game._box_clock = 99.0
 	game._boxes.clear()
-	game._boxes[500] = Vector3(1.0, 0.0, 1.05)
-	_put(first, Vector3(1.0, 0.05, 1.05), Vector3.RIGHT)
+	game._big_clock = 99.0
+	game._boxes[500] = Vector3(1.0, 0.0, game.lane_z(3))
+	_put(first, Vector3(1.0, 0.05, game.lane_z(3)), Vector3.RIGHT)
 	await _frames(3)
 	_check(game.parcels[0] == 1 and game._boxes.is_empty(), "traffic: walking over a parcel takes it")
 	var car := ToyTraffic.Car.new()
 	car.id = 700
-	car.lane = 2
+	car.lane = 3
 	car.x = -4.0
 	car.speed = 8.0
 	game._cars.append(car)
@@ -1596,6 +1634,19 @@ func _test_toy_traffic() -> void:
 	first.queue_action("jump")
 	await _frames(6)
 	_check(first.global_position.y < 0.3, "traffic: no jumping over the cars")
+	_check(game.lane_count() == 6 and ToyTraffic.LANE_COUNTS[6] == 8, "traffic: six lanes, eight for eight players")
+	_put(first, Vector3(0.0, 0.05, game.kerb()), Vector3.RIGHT)
+	await _frames(70)  # back on its feet
+	game._big_clock = 0.0
+	await _frames(3)
+	_check(game._big.is_finite() and game.big_worth() == game.big_from, "traffic: a big parcel lands in the middle of the road")
+	game._big_age = game.big_grows * 2.0 + 0.1
+	_check(game.big_worth() == game.big_from + 2, "traffic: the longer it lies there, the more it is worth")
+	var had: int = game.parcels[0]
+	first.velocity = Vector3.ZERO
+	_put(first, game._big + Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _frames(3)
+	_check(game.parcels[0] == had + game.big_from + 2 and not game._big.is_finite(), "traffic: and whoever gets there first has it")
 	await _close(game)
 
 
@@ -1616,6 +1667,15 @@ func _test_brick_breach() -> void:
 	first.queue_action("shove")
 	await _frames(4)
 	_check(ball.owner == 0 and ball.speed.dot(-side) > 9.0, "bricks: a shove smashes the ball away (%.1f m/s)" % ball.speed.length())
+	var before: int = (game.bricks[0] as PackedByteArray).count(1)
+	_put(first, Vector3(0.0, 0.05, 4.5), Vector3.BACK)
+	ball.at = side * 4.0 + Vector3(0.0, 0.42, 0.0)
+	ball.speed = side * 8.0
+	ball.quiet = 1.0
+	await _frames(20)
+	_check((game.bricks[0] as PackedByteArray).count(1) == before and game._soft == 1 and ball.speed.dot(side) < 0.0, "bricks: a ball in your own colour just bounces off your wall")
+	ball.at = -side * 1.0 + Vector3(0.0, 0.42, 0.0)
+	ball.speed = -side * 8.0
 	var last := PackedByteArray()
 	last.resize(game.brick_count())
 	last[0] = 1
@@ -1634,6 +1694,8 @@ func _test_tumble_room() -> void:
 	for junk: TumbleRoom.Junk in game._junk:
 		junk.at = Vector3(-5.0, 0.0, -5.0)
 	game.side = 1
+	game._pillars = [Vector3.ZERO] as Array[Vector3]
+	await _frames(40)
 	game.step = TumbleRoom.Step.PULL
 	game._step_left = 5.0
 	_put(first, Vector3(1.5, 0.05, 3.0), Vector3.BACK)
@@ -1641,6 +1703,29 @@ func _test_tumble_room() -> void:
 	await _frames(100)
 	_check(game.lives[0] == 2, "tumble: standing still, you slide into the pins")
 	_check(game.lives[1] == 3 and second.global_position.x < 0.0, "tumble: behind the pillar you are safe")
+	_check(absf(game.spin_seconds + game.aim_seconds + game.pull_seconds + game.calm_seconds - 5.0) < 0.01, "tumble: a round takes five seconds")
+	var stood: Array[Vector3] = game._pillars.duplicate()
+	var toys: Vector3 = game._junk[0].at
+	game._step_left = 0.0
+	await _frames(2)
+	_check(game.step == TumbleRoom.Step.CALM and game._pillars != stood and game._pillars.size() == 1, "tumble: then the pillars stand somewhere else")
+	_check(game._junk[0].at.distance_to(toys) > 0.01, "tumble: and the toys drop in new places")
+	var clear: bool = true
+	for attempt: int in 30:
+		for spot: Vector3 in game._new_pillars():
+			clear = clear and spot.length() > TumbleRoom.DIAL + 0.3 and maxf(absf(spot.x), absf(spot.z)) < game.half() - 1.5
+	_check(clear, "tumble: a pillar never comes up on the dial or against a wall")
+	game.step = TumbleRoom.Step.SPIN
+	game._step_left = game.spin_seconds
+	var last_turn: float = game._arrow.rotation.y
+	var jump: float = 0.0
+	for frame: int in int((game.spin_seconds + 0.3) * 60.0):
+		await _frames(1)
+		if frame > 0:
+			jump = maxf(jump, absf(angle_difference(last_turn, game._arrow.rotation.y)))
+		last_turn = game._arrow.rotation.y
+	_check(jump < 0.7 and game.step == TumbleRoom.Step.AIM, "tumble: the arrow slows down and never jumps (%.2f rad at most)" % jump)
+	_check(absf(angle_difference(game._arrow.rotation.y, atan2(-TumbleRoom.way_of(game.side).z, TumbleRoom.way_of(game.side).x))) < 0.05, "tumble: and lies still on the right wall before anything slides")
 	await _close(game)
 
 
@@ -1780,18 +1865,32 @@ func _test_big_catch() -> void:
 	var fish: BigCatch.Swimmer = game._fish[0]
 	fish.away = 0.0
 	fish.kind = BigCatch.Fish.MINNOW
-	rod.ring = fish.at
-	game.alien_of(0).queue_action("jump")
+	game._judge(0, clampf(rod.middle - 0.4, 0.0, 1.0))
 	await _frames(40)
-	_check(rod.fish == 0, "catch: a cast on a shadow hooks it")
+	_check(rod.fish == -1 and rod.wait > 0.0, "catch: the wrong strength and the line falls into empty water")
+	rod.wait = 0.0
+	game._new_cast(rod, 0.0)
+	game.big_chance = 1.0
+	game._judge(0, rod.middle)
+	await _frames(40)
+	_check(rod.fish == 0 and fish.kind == BigCatch.Fish.BIG and game._rods[1].shaken > 0.0, "catch: exactly right hooks a big one and shakes the lines next to you")
+	_check(game.shake_strength < 0.03, "catch: but only a little")
+	game._new_cast(rod, 0.0)
+	fish.kind = BigCatch.Fish.MINNOW
+	game.boot_chance = 0.0
+	game._judge(0, rod.middle + game.cast_zone * 0.45)
+	await _frames(40)
+	_check(rod.fish == 0 and fish.kind == BigCatch.Fish.MINNOW, "catch: only just right hooks a small one")
 	var zone: Vector2 = game.zone_of(0)
 	game._judge(0, zone.y + 0.02)
 	_check(rod.fish == -1, "catch: a miss at the start and it slips away")
 	rod.wait = 0.0
 	rod.fish = 0
+	fish.kind = BigCatch.Fish.FISH
 	game._new_bar(rod)
 	game._judge(0, rod.middle)
-	_check(rod.hits == 1 and game._rods[1].shaken > 0.0, "catch: a perfect hit shakes the lines next to you")
+	_check(rod.hits == 1 and rod.fish == 0, "catch: a bigger one needs more than one hit")
+	fish.kind = BigCatch.Fish.MINNOW
 	rod.wait = 0.0
 	game.alien_of(0).answered.emit(game.alien_of(0), rod.middle)
 	_check((game.points[0] as int) == 1 and rod.fish == -1, "catch: enough hits land the fish")
@@ -2056,7 +2155,19 @@ func _test_memory_maze() -> void:
 	walker.global_position = game.middle_of(path[2] as Vector2i) + Vector3(0.0, 0.1, 0.0)
 	walker.velocity = Vector3.ZERO
 	await _frames(40)
-	_check(walker.global_position.y > -0.1 and game._lit[game._index_of(path[2] as Vector2i)] > 0.0, "maze: a right tile holds and glows")
+	_check(walker.global_position.y > -0.1 and game.knows(0, game._index_of(path[2] as Vector2i)), "maze: a right tile holds and you remember it")
+	_check(not game.knows(1, game._index_of(path[2] as Vector2i)), "maze: nobody else sees what you found")
+	var doubles: int = 0
+	var seed_was: int = game._seed
+	for attempt: int in 60:
+		game.round_now = attempt % 3
+		game._seed = 1000 + attempt
+		game._lay_paths()
+		doubles += int(game.doubled())
+	game.round_now = 0
+	game._seed = seed_was
+	game._lay_paths()
+	_check(doubles == 0 and MemoryMaze.COLUMNS == 9, "maze: four right tiles never lie in a square (%d of 60)" % doubles)
 	var from: int = 2  # in some mazes every tile next to this one is a right one
 	while game._wrong_tile(path, from) == path[from]:
 		from += 1
@@ -2067,7 +2178,7 @@ func _test_memory_maze() -> void:
 	await _frames(5)
 	_check((game.points[0] as int) == 5 and game._call > 0.0, "maze: the first one across gets 5, the others a last call")
 	game._call = 0.0
-	await _frames(int(MemoryMaze.REST_SECONDS * 60.0) + 8)
+	await _frames(int(game.rest_seconds * 60.0) + 8)
 	_check(game.round_now == 1 and walker.global_position.x < -game.half_x() and game.step == MemoryMaze.Step.SHOW, "maze: next round, everybody back at the start")
 	await _close(game)
 

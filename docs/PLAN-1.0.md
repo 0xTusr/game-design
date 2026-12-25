@@ -31,14 +31,14 @@ Tick a line only when it is built, tested and seen. A version is finished when i
 
 ## 0.8.1
 
-- [ ] **Hot Core:** round or eight-sided, solid walls; homing; dash sends it back; 3 s more
-- [ ] **Shelf Scramble:** boards back sooner; nobody through objects
-- [ ] **Toy Traffic:** smaller vehicles; 2 more lanes; camera out; fewer parcels and a big one
-- [ ] **Brick Breach:** own ball never breaks own wall
-- [ ] **Tumble Room:** clear circle, no jumps; random objects, half size; pillars change every 5 s
-- [ ] **Big Catch:** harder; 80% less shaking; no choosing; exact strength counts
-- [ ] **Bathtime Crossing:** clearer bubbles; bigger map
-- [ ] **Memory Maze:** own path only for your eyes; shorter pause; 1 wider, no doubled blocks; hitboxes
+- [x] **Hot Core:** round or eight-sided, solid walls; homing; dash sends it back; 3 s more
+- [x] **Shelf Scramble:** boards back sooner; nobody through objects
+- [x] **Toy Traffic:** smaller vehicles; 2 more lanes; camera out; fewer parcels and a big one
+- [x] **Brick Breach:** own ball never breaks own wall
+- [x] **Tumble Room:** clear circle, no jumps; random objects, half size; pillars change every 5 s
+- [x] **Big Catch:** harder; 80% less shaking; no choosing; exact strength counts
+- [x] **Bathtime Crossing:** clearer bubbles; bigger map
+- [x] **Memory Maze:** own path only for your eyes; shorter pause; 1 wider, no doubled blocks; hitboxes
 
 ## 0.9.0: five games that become something else
 
@@ -104,3 +104,13 @@ Added here per version, so they can be balanced in the editor.
 - `sock_bop.gd`: `punch_reach` 1.65, `punch_lane` 0.6
 - `trace_race.gd`: `speed_at_end` 1.5, `trail_seconds` 6.0, `trail_width` 0.36
 - `rounds.gd`: `best_of_three` false
+
+### 0.8.1
+
+- `hot_core.gd`: `extra_fuse` 3.0, `homing` 1.1, `reflect_speed` 15.0
+- `shelf_scramble.gd`: `crumble_after` 0.75, `grow_back` 1.3
+- `toy_traffic.gd`: `parcel_every` 1.7, `big_every` 11.0, `big_grows` 1.6, `big_from` 2, `big_most` 6
+- `brick_breach.gd`: `own_ball_is_safe` true
+- `tumble_room.gd`: `spin_seconds` 1.3, `aim_seconds` 0.9, `pull_seconds` 2.4, `calm_seconds` 0.4 (together 5 s), `pull_from` 4.3, `pull_to` 7.4
+- `big_catch.gd`: `cast_zone` 0.26, `cast_speed` 0.68, `perfect` 0.32, `big_chance` 0.55, `boot_chance` 0.3, `miss_wait` 1.1, `shake_strength` 0.026
+- `memory_maze.gd`: `rest_seconds` 1.2, `forgive` 0.16

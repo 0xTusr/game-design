@@ -1,25 +1,26 @@
 class_name MemoryMaze
 extends Minigame
 ## Memory Maze: a path lights up on a dark tray of jelly tiles, for five seconds. Then it goes dark and everybody
-## has to walk it from memory. A wrong tile wobbles and drops you: back to the start. Tiles somebody walked glow for
-## a moment, so you can follow, but then you are within reach of a shove. Three rounds, each path longer.
+## has to walk it from memory. A wrong tile wobbles and drops you: back to the start. The tiles you found stay lit
+## for you alone: on everybody else's screen they are dark. Three rounds, each path longer.
 
 enum Step { SHOW, RUN, REST }
 
 const ROUNDS: int = 3
-const COLUMNS: int = 8
+const COLUMNS: int = 9  # times seven rows: just fits in the 63 bits of `_walked`
 const TILE: float = 1.7
 const SHOW_SECONDS: float = 5.0
 const RUN_SECONDS: float = 24.0
 const LAST_CALL: float = 6.0
-const REST_SECONDS: float = 2.4
 const SHELF: float = 3.1
-const GLOW_SECONDS: float = 2.0
 const WOBBLE: float = 0.28
 const GONE: float = 1.6
 const TURNS: Array[int] = [2, 4, 7]  # steps sideways, per round
 const PIECE: float = 4.5  # last round: so many tiles of the path are visible at once
 const PRIZES: Array[int] = [5, 3, 2, 1]
+
+@export var rest_seconds: float = 1.2  ## between two rounds
+@export_range(0.0, 0.5, 0.01) var forgive: float = 0.16  ## a wrong tile only counts this far in from its edge
 
 var points: Dictionary = {}
 var round_now: int = 0
@@ -30,7 +31,7 @@ var _seed: int = 0
 var _built_for: int = -1
 var _paths: Array[Array] = []  # each a list of Vector2i(column, row)
 var _right: Dictionary = {}  # cell -> true
-var _lit: PackedFloat32Array = []
+var _walked: Dictionary = {}  # seat -> one bit for every tile it found this round
 var _loose: PackedFloat32Array = []  # seconds since somebody stepped on a wrong tile, -1 = firm
 var _across: Array[int] = []  # seats, in order
 var _tiles: Array[MeshInstance3D] = []
@@ -53,7 +54,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "The path lights up for five seconds: remember it, then walk it in the dark.\nOne wrong tile and you drop back to the start. Three rounds."
+	return "The path lights up for five seconds: remember it, then walk it in the dark.\nOne wrong tile and you start again. The tiles you found light up for you alone."
 
 
 func controls() -> Array:
@@ -61,7 +62,7 @@ func controls() -> Array:
 
 
 func duration() -> float:
-	return float(ROUNDS) * (SHOW_SECONDS + RUN_SECONDS + REST_SECONDS) + 3.0
+	return float(ROUNDS) * (SHOW_SECONDS + RUN_SECONDS + rest_seconds) + 3.0
 
 
 func clock_text() -> String:
@@ -99,7 +100,7 @@ func half_z() -> float:
 
 
 func camera_from() -> Vector3:
-	return Vector3(0.0, 14.2, 11.4) * by_crowd(1.0, 1.02, 1.04, 1.18)
+	return Vector3(0.0, 14.2, 11.4) * by_crowd(1.08, 1.09, 1.1, 1.22)
 
 
 func camera_target() -> Vector3:
@@ -179,12 +180,31 @@ func _index_of(cell: Vector2i) -> int:
 
 
 ## The same number lays the same path on every machine. From five players on there are two.
+## It keeps trying until no four right tiles lie in a square: there the path would be a guess.
 func _lay_paths() -> void:
 	_built_for = _seed
-	_paths.clear()
-	_right.clear()
+	_walked.clear()
+	_loose.resize(COLUMNS * rows())
+	_loose.fill(-1.0)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = _seed
+	for attempt: int in 400:
+		_try_paths(dice)
+		if not doubled():
+			return
+
+
+## Do four right tiles lie in a square somewhere?
+func doubled() -> bool:
+	for cell: Vector2i in _right:
+		if _right.has(cell + Vector2i(1, 0)) and _right.has(cell + Vector2i(0, 1)) and _right.has(cell + Vector2i(1, 1)):
+			return true
+	return false
+
+
+func _try_paths(dice: RandomNumberGenerator) -> void:
+	_paths.clear()
+	_right.clear()
 	for number: int in (1 if crowd <= 4 else 2):
 		var path: Array[Vector2i] = []
 		var row: int = dice.randi_range(0, rows() - 1) if crowd <= 4 else dice.randi_range(0, rows() / 2 - 1) + number * (rows() - rows() / 2)
@@ -207,10 +227,11 @@ func _lay_paths() -> void:
 		_paths.append(path)
 		for cell: Vector2i in path:
 			_right[cell] = true
-	_lit.resize(COLUMNS * rows())
-	_lit.fill(0.0)
-	_loose.resize(COLUMNS * rows())
-	_loose.fill(-1.0)
+
+
+## Did this seat find that tile already?
+func knows(seat: int, index: int) -> bool:
+	return index >= 0 and (_walked.get(seat, 0) as int) >> index & 1 == 1
 
 
 ## Is this tile lit by the show right now?
@@ -245,8 +266,7 @@ func _new_round(new_seed: int) -> void:
 
 func tick_host(delta: float) -> void:
 	_step_age += delta
-	for index: int in _lit.size():
-		_lit[index] = maxf(_lit[index] - delta, 0.0)
+	for index: int in _loose.size():
 		if _loose[index] >= 0.0:
 			_loose[index] += delta
 			if _loose[index] > GONE:
@@ -266,12 +286,13 @@ func tick_host(delta: float) -> void:
 				_step_age = 0.0
 				_call = -1.0
 		Step.REST:
-			if _step_age > REST_SECONDS and round_now < ROUNDS - 1:
+			if _step_age > rest_seconds and round_now < ROUNDS - 1:
 				round_now += 1
 				_new_round(randi() % 1000000 + 1)
 				for alien: Alien in net_world.alien_list():
 					_to_start(alien)
 	for alien: Alien in net_world.alien_list():
+		_into_the_hole(alien)
 		if alien.global_position.y < -2.2:
 			_falls[alien.player_index] = (_falls[alien.player_index] as int) + 1
 			_to_start(alien)
@@ -296,9 +317,22 @@ func _walk(alien: Alien) -> void:
 	if index < 0:
 		return
 	if _right.has(cell):
-		_lit[index] = GLOW_SECONDS
-	elif _loose[index] < 0.0:
+		_walked[seat] = (_walked.get(seat, 0) as int) | (1 << index)
+		return
+	var in_from_edge: Vector3 = (at - middle_of(cell)).abs()
+	if _loose[index] < 0.0 and maxf(in_from_edge.x, in_from_edge.z) < TILE / 2.0 - forgive:
 		_loose[index] = 0.0
+
+
+## Over a hole you fall. Without this the shoulders of an alien would rest on the tile next to it.
+func _into_the_hole(alien: Alien) -> void:
+	var cell: Vector2i = cell_at(alien.global_position)
+	var index: int = _index_of(cell)
+	if index < 0 or _loose[index] <= WOBBLE or alien.global_position.y > 0.3:
+		return
+	var way: Vector3 = (middle_of(cell) - alien.global_position) * Vector3(1.0, 0.0, 1.0)
+	alien.velocity.x = way.x * 6.0
+	alien.velocity.z = way.z * 6.0
 
 
 func _to_start(alien: Alien) -> void:
@@ -318,7 +352,7 @@ func _physics_process(delta: float) -> void:
 
 
 func is_over() -> bool:
-	return round_now == ROUNDS - 1 and step == Step.REST and _step_age > REST_SECONDS * 0.6
+	return round_now == ROUNDS - 1 and step == Step.REST and _step_age > rest_seconds * 0.6
 
 
 func scores() -> Dictionary:
@@ -329,10 +363,10 @@ func scores() -> Dictionary:
 
 
 func collect_state() -> Dictionary:
-	var tiles := PackedByteArray()  # 0 dark, 1 lit, 2 wobbling, 3 gone
-	for index: int in _lit.size():
-		tiles.append(3 if _loose[index] > WOBBLE else (2 if _loose[index] >= 0.0 else int(_lit[index] > 0.0)))
-	return {"s": _seed, "r": round_now, "e": step, "a": _step_age, "l": _call, "p": points, "f": _falls, "t": tiles}
+	var tiles := PackedByteArray()  # 0 firm, 2 wobbling, 3 gone
+	for index: int in _loose.size():
+		tiles.append(3 if _loose[index] > WOBBLE else (2 if _loose[index] >= 0.0 else 0))
+	return {"s": _seed, "r": round_now, "e": step, "a": _step_age, "l": _call, "p": points, "f": _falls, "t": tiles, "w": _walked}
 
 
 func apply_state(game_state: Dictionary) -> void:
@@ -346,8 +380,8 @@ func apply_state(game_state: Dictionary) -> void:
 	if _seed != _built_for:
 		_lay_paths()
 	var tiles: PackedByteArray = game_state.get("t", PackedByteArray())
-	for index: int in mini(tiles.size(), _lit.size()):
-		_lit[index] = 1.0 if tiles[index] == 1 else 0.0
+	_walked = game_state.get("w", _walked) as Dictionary
+	for index: int in mini(tiles.size(), _loose.size()):
 		_loose[index] = -1.0 if tiles[index] < 2 else (WOBBLE / 2.0 if tiles[index] == 2 else WOBBLE + 0.1)
 
 
@@ -366,7 +400,7 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 		var path: Array = _paths[slot_of(seat) % _paths.size()]
 		var wrong: Dictionary = {}
 		for index: int in path.size():
-			if randf() < bot.by_level(0.25, 0.12, 0.05):
+			if randf() < bot.by_level(0.17, 0.08, 0.03):
 				wrong[index] = _wrong_tile(path, index)
 		_bot_mind[seat] = {"path": path, "at": 0, "wrong": wrong, "wait": randf() * bot.by_level(3.5, 2.0, 1.0), "falls": _falls[seat]}
 	var mind: Dictionary = _bot_mind[seat]
@@ -391,7 +425,9 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 		mind["at"] = index
 	var next: Vector2i = way[index]
 	var goal: Vector3 = middle_of(next)
-	var lit: bool = _lit[_index_of(next)] > 0.0  # somebody just showed that it is right
+	var lit: bool = knows(seat, _index_of(next))
+	for other: Alien in net_world.alien_list():  # somebody stands there: then it must be right
+		lit = lit or other != alien and other.is_on_floor() and cell_at(other.global_position) == next and _loose[_index_of(next)] < 0.0
 	if (mind["wrong"] as Dictionary).has(index) and not lit:
 		goal = middle_of((mind["wrong"] as Dictionary)[index] as Vector2i)
 	if ((goal - at) * Vector3(1.0, 0.0, 1.0)).length() < 0.42:
@@ -423,10 +459,14 @@ func _process(delta: float) -> void:
 		return
 	_gate_picture.position.y = lerpf(_gate_picture.position.y, 0.3 if step == Step.SHOW or phase != Phase.PLAYING else -0.8, 1.0 - exp(-9.0 * delta))
 	var time: float = Time.get_ticks_msec() * 0.001
+	var mine: int = 0  # what the people at this screen found themselves
+	for alien: Alien in net_world.alien_list():
+		if is_me(alien):
+			mine |= _walked.get(alien.player_index, 0) as int
 	for index: int in _tiles.size():
 		var cell := Vector2i(index / rows(), index % rows())
 		var show_now: bool = _shown(cell) or (step == Step.REST and _right.has(cell))
-		var bright: float = 1.0 if show_now else (0.75 if _lit[index] > 0.0 else 0.0)
+		var bright: float = 1.0 if show_now else (0.7 if mine >> index & 1 == 1 else 0.0)
 		var paint: StandardMaterial3D = _paint[index]
 		var loose: bool = _loose[index] >= 0.0
 		var color: Color = Color("ff6a5a") if loose else (Color("7dffc0") if show_now else Color("ffe08a"))

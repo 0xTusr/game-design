@@ -1,8 +1,9 @@
 class_name BigCatch
 extends Minigame
-## Big Catch: everybody fishes in the same paddling pool. Move your ring over a shadow and cast. Then a bar
-## appears over your head: press while the marker is in the lit zone. A few hits land the catch; a miss lets it slip.
-## Big shadows are worth more and harder, and some of them are an old boot. At the end a golden whale swims by.
+## Big Catch: everybody fishes in the same paddling pool. There is one thing to get right: the strength on the bar
+## over your head. Stop it exactly in the bright middle and something big bites, just in the green gives a small one
+## or an old boot, and next to it the line falls into empty water. Then a hit or more lands it, each in a small zone;
+## one miss and it is gone. Nobody picks a fish: the cast does. At the end a golden whale swims by.
 ## The press is judged on the player's own PC (Alien.answered), so a slow connection never makes you miss.
 
 enum Fish { MINNOW, FISH, BIG, BOOT, WHALE }
@@ -11,15 +12,11 @@ const GAME_SECONDS: float = 70.0
 const WHALE_FROM: float = 18.0  # seconds before the end
 const WHALE_HITS: int = 10
 const WHALE_BONUS: int = 5
-const REACH: float = 1.35  # how close to a shadow the cast has to land
-const RING_SPEED: float = 7.5
 const CAST_TIME: float = 0.45
-const MISS_WAIT: float = 0.7
 const SHAKE_TIME: float = 1.4
-const PERFECT: float = 0.34
 ## Per kind: points, hits needed, width of the zone, sweeps a second, size of the shadow, swimming speed.
 const KINDS: Array[Array] = [
-	[1, 2, 0.36, 0.55, 0.42, 1.5], [2, 3, 0.27, 0.68, 0.62, 1.2], [4, 4, 0.20, 0.82, 0.95, 0.9], [0, 4, 0.20, 0.82, 0.95, 0.9], [1, 10, 0.24, 0.75, 1.9, 1.7],
+	[1, 1, 0.24, 0.62, 0.42, 1.5], [2, 2, 0.21, 0.72, 0.62, 1.2], [4, 3, 0.17, 0.82, 0.95, 0.9], [0, 3, 0.17, 0.82, 0.95, 0.9], [1, 10, 0.20, 0.78, 1.9, 1.7],
 ]
 const WATER_Y: float = 0.28
 
@@ -38,17 +35,26 @@ class Swimmer extends RefCounted:
 
 ## One player's rod. `fish` is -1 while nothing bites.
 class Rod extends RefCounted:
-	var ring: Vector2 = Vector2.ZERO
+	var ring: Vector2 = Vector2.ZERO  # where the float is, or will come down
 	var fish: int = -1
 	var hits: int = 0
 	var since: float = 0.0  # when this bar appeared: the marker starts at the left
 	var middle: float = 0.5  # of the zone
+	var bite: int = -1  # the fish the cast is flying to, -1 = empty water
 	var cast: float = 0.0  # seconds until the float lands
 	var wait: float = 0.0
 	var shaken: float = 0.0
 	var whale: int = 0
 	var bot_wait: float = 0.0
 
+
+@export_range(0.05, 0.6, 0.01) var cast_zone: float = 0.26  ## how wide the green part of the casting bar is
+@export_range(0.2, 2.0, 0.05) var cast_speed: float = 0.68  ## sweeps of the marker in a second
+@export_range(0.05, 1.0, 0.01) var perfect: float = 0.32  ## the share of a zone that counts as exact
+@export var big_chance: float = 0.55  ## an exact cast hooks a big one this often, otherwise a middle one
+@export var boot_chance: float = 0.3  ## a cast that is only just good hooks an old boot this often
+@export var miss_wait: float = 1.1  ## seconds before you may cast again
+@export var shake_strength: float = 0.026  ## how far the marker trembles after a neighbour's exact hit
 
 var points: Dictionary = {}
 var _elapsed: float = 0.0
@@ -58,11 +64,8 @@ var _news: Array = []  # the last things that happened: [number, seat, word, goo
 var _news_count: int = 0
 var _seen_news: int = 0
 var _bars: Dictionary = {}
-var _rings: Dictionary = {}
 var _floats: Dictionary = {}
 var _lines: Dictionary = {}
-var _bot_goal: Dictionary = {}
-var _answered_for: Dictionary = {}  # so one press is one answer
 
 
 func allows_block() -> bool:
@@ -74,14 +77,14 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Put your ring on a shadow and cast. Then press while the marker is in\nthe green zone. Big shadows are worth more, unless it is a boot!"
+	return "Stop the marker in the bright middle of the bar: the more exact your cast,\nthe bigger the fish. Then hit the zone again to land it. One miss and it is gone!"
 
 
 func controls() -> Array:
 	var rod: Rod = _rods.get(Net.local_seat())
 	if rod != null and rod.fish >= 0:
 		return [["jump", "Now! In the green zone"], ["lunge", "Let go"]]
-	return [["move", "Move the ring"], ["jump", "Cast, then hit the zone"], ["lunge", "Let go"]]
+	return [["jump", "Cast at the right strength"], ["lunge", "Let go"]]
 
 
 func duration() -> float:
@@ -164,6 +167,7 @@ func on_aliens_ready() -> void:
 		var at := Vector2(alien.global_position.x, alien.global_position.z)
 		rod.ring = at * 0.55
 		_rods[seat] = rod
+		_new_cast(rod, 0.0)
 		_build_rod(alien)
 
 
@@ -187,10 +191,10 @@ func tick_host(delta: float) -> void:
 				rod.ring = _fish[rod.fish].at
 		elif rod.cast > 0.0:
 			rod.cast -= delta
+			if rod.bite >= 0:
+				rod.ring = _fish[rod.bite].at
 			if rod.cast <= 0.0:
 				_land(seat)
-		else:
-			rod.ring = _in_water(rod.ring + alien.stick() * RING_SPEED * delta, 0.3)
 		alien.set_facing(Vector3(rod.ring.x, 0.0, rod.ring.y) - alien.global_position)
 
 
@@ -239,12 +243,7 @@ func _on_press(alien: Alien, action: String) -> void:
 	var rod: Rod = _rods[seat]
 	if action == "lunge" and rod.fish >= 0:
 		_lose(seat, "")
-	elif action != "jump":
-		return
-	elif rod.fish < 0:
-		if rod.cast <= 0.0 and rod.wait <= 0.0:
-			rod.cast = CAST_TIME
-	elif alien.controller == Alien.Controller.LOCAL:
+	elif action == "jump" and alien.controller == Alien.Controller.LOCAL:
 		_judge(seat, marker_of(seat))
 
 
@@ -254,25 +253,72 @@ func _on_answer(alien: Alien, value: float) -> void:
 		_judge(alien.player_index, value)
 
 
+## How well the marker was stopped decides what bites.
+func _cast(seat: int, marker: float) -> void:
+	var rod: Rod = _rods[seat]
+	var off: float = absf(marker - rod.middle) / (cast_zone / 2.0)  # 0 = dead centre, 1 = the edge of the green
+	rod.cast = CAST_TIME
+	rod.bite = -1
+	if off > 1.0:
+		# Too soft falls short, too hard flies past everything.
+		var home := Vector2(alien_of(seat).global_position.x, alien_of(seat).global_position.z)
+		rod.ring = _in_water(home * (0.8 if marker < rod.middle else -0.85), 0.3)
+		return
+	if off <= perfect:
+		_tell(seat, "PERFECT!", true)
+		_shake_neighbours(seat)
+	var whale: Swimmer = _fish[-1]
+	if whale.away <= 0.0:
+		rod.bite = _fish.size() - 1
+	elif off <= perfect:
+		rod.bite = _find_fish(rod, Fish.BIG if randf() < big_chance else Fish.FISH)
+	elif randf() < boot_chance:
+		rod.bite = _find_fish(rod, Fish.BOOT)
+	else:
+		rod.bite = _find_fish(rod, Fish.FISH if off < 0.6 and randf() < 0.3 else Fish.MINNOW)
+	if rod.bite >= 0:
+		rod.ring = _fish[rod.bite].at
+
+
+## The nearest free one of that kind. When there is none, the nearest one turns out to be it.
+func _find_fish(rod: Rod, kind: Fish) -> int:
+	var best: int = -1
+	var best_away: float = INF
+	for index: int in _fish.size() - 1:
+		var fish: Swimmer = _fish[index]
+		if fish.away > 0.0 or _rods.values().any(func(other: Rod) -> bool: return other.fish == index or other.cast > 0.0 and other.bite == index):
+			continue
+		var away: float = fish.at.distance_to(rod.ring) + (0.0 if fish.kind == kind else 50.0)
+		if away < best_away:
+			best_away = away
+			best = index
+	if best >= 0:
+		_fish[best].kind = kind
+	return best
+
+
 func _land(seat: int) -> void:
 	var rod: Rod = _rods[seat]
-	var best: int = -1
-	var nearest: float = REACH
-	for index: int in _fish.size():
-		var fish: Swimmer = _fish[index]
-		var gap: float = fish.at.distance_to(rod.ring) - (KINDS[fish.kind][4] as float) * 0.5
-		if fish.away <= 0.0 and gap < nearest:
-			nearest = gap
-			best = index
-	if best < 0:
-		rod.wait = MISS_WAIT
+	if rod.bite < 0 or _fish[rod.bite].away > 0.0:
+		_new_cast(rod, miss_wait)
 		_tell(seat, "NOTHING", false)
 		return
-	rod.fish = best
+	rod.fish = rod.bite
+	rod.bite = -1
 	rod.hits = 0
 	_new_bar(rod)
 
 
+## The bar with which you cast.
+func _new_cast(rod: Rod, wait: float) -> void:
+	rod.fish = -1
+	rod.hits = 0
+	rod.wait = wait
+	rod.since = _elapsed + wait
+	rod.middle = randf_range(0.55, 0.85)
+
+
+## The bar with which you land it.
 func _new_bar(rod: Rod) -> void:
 	rod.since = _elapsed
 	rod.middle = randf_range(0.35, 0.85)
@@ -281,37 +327,37 @@ func _new_bar(rod: Rod) -> void:
 ## 0 to 1 and back. While shaken it trembles.
 func marker_of(seat: int) -> float:
 	var rod: Rod = _rods[seat]
-	if rod.fish < 0:
-		return 0.0
-	var time: float = _elapsed - rod.since
-	var at: float = pingpong(time * (KINDS[_fish[rod.fish].kind][3] as float) * (1.0 + 0.08 * float(mini(rod.hits, 5))) * 2.0, 1.0)
-	return clampf(at + (0.13 * sin(_elapsed * 27.0) if rod.shaken > 0.0 else 0.0), 0.0, 1.0)
+	var time: float = maxf(_elapsed - rod.since, 0.0)
+	var sweeps: float = cast_speed if rod.fish < 0 else (KINDS[_fish[rod.fish].kind][3] as float) * (1.0 + 0.08 * float(mini(rod.hits, 5)))
+	return clampf(pingpong(time * sweeps * 2.0, 1.0) + (shake_strength * sin(_elapsed * 27.0) if rod.shaken > 0.0 else 0.0), 0.0, 1.0)
 
 
 func zone_of(seat: int) -> Vector2:
 	var rod: Rod = _rods[seat]
-	var wide: float = (KINDS[_fish[rod.fish].kind][2] as float) * pow(0.92, float(mini(rod.hits, 4)))
+	var wide: float = cast_zone if rod.fish < 0 else (KINDS[_fish[rod.fish].kind][2] as float) * pow(0.92, float(mini(rod.hits, 4)))
 	return Vector2(rod.middle - wide / 2.0, rod.middle + wide / 2.0)
 
 
 func _judge(seat: int, marker: float) -> void:
 	var rod: Rod = _rods[seat]
-	if rod.fish < 0 or rod.wait > 0.0:
+	if rod.cast > 0.0 or rod.wait > 0.0:
+		return
+	if rod.fish < 0:
+		_cast(seat, marker)
 		return
 	var fish: Swimmer = _fish[rod.fish]
 	var zone: Vector2 = zone_of(seat)
 	rod.wait = 0.12
 	if marker < zone.x or marker > zone.y:
-		rod.hits -= 1
-		if rod.hits < 0 and fish.kind != Fish.WHALE:
+		if fish.kind != Fish.WHALE:
 			_lose(seat, "SLIPPED!")
-		else:
-			rod.hits = maxi(rod.hits, 0)
+		else:  # the whale is too fat to slip away
 			_tell(seat, "MISS", false)
 			_new_bar(rod)
+			rod.wait = 0.4
 		return
 	rod.hits += 1
-	if absf(marker - rod.middle) < (zone.y - zone.x) / 2.0 * PERFECT:
+	if absf(marker - rod.middle) < (zone.y - zone.x) / 2.0 * perfect:
 		_tell(seat, "PERFECT!", true)
 		_shake_neighbours(seat)
 	else:
@@ -325,8 +371,7 @@ func _judge(seat: int, marker: float) -> void:
 		var worth: int = KINDS[fish.kind][0]
 		points[seat] = (points[seat] as int) + worth
 		fish.away = randf_range(1.0, 2.5)
-		rod.fish = -1
-		rod.wait = 0.35
+		_new_cast(rod, 0.6)
 		_tell(seat, "+%d" % worth, true)
 	else:
 		_new_bar(rod)
@@ -353,10 +398,7 @@ func _pull_whale(seat: int, whale: Swimmer) -> void:
 
 
 func _lose(seat: int, word: String) -> void:
-	var rod: Rod = _rods[seat]
-	rod.fish = -1
-	rod.hits = 0
-	rod.wait = MISS_WAIT
+	_new_cast(_rods[seat], miss_wait)
 	if not word.is_empty():
 		_tell(seat, word, false)
 
@@ -429,7 +471,7 @@ func apply_state(game_state: Dictionary) -> void:
 		# A new bar starts on this screen now, not when the host made it.
 		if rod.get_meta("bar", -1.0) != row[3]:
 			rod.set_meta("bar", row[3])
-			rod.since = _elapsed
+			rod.since = _elapsed + maxf((row[3] as float) - now, 0.0)
 		rod.middle = row[4]
 		rod.cast = 1.0 if row[5] else 0.0
 		rod.shaken = 1.0 if row[6] else 0.0
@@ -443,45 +485,14 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 	var seat: int = alien.player_index
 	var rod: Rod = _rods[seat]
 	bot.effort = bot.by_level(0.6, 0.85, 1.0)
-	if rod.fish >= 0:
+	if rod.cast <= 0.0 and rod.wait <= 0.0:
 		# Watches the marker and presses when it looks right, with a hand that is never quite steady.
 		rod.bot_wait -= delta
 		var zone: Vector2 = zone_of(seat)
 		var marker: float = marker_of(seat)
-		if rod.bot_wait <= 0.0 and marker > zone.x and marker < zone.y:
+		if rod.bot_wait <= 0.0 and absf(marker - rod.middle) < (zone.y - zone.x) * 0.2:
 			rod.bot_wait = bot.by_level(1.1, 0.75, 0.5) * randf_range(0.8, 1.4)
-			alien.answered.emit(alien, clampf(marker + randfn(0.0, bot.by_level(0.13, 0.085, 0.05)), 0.0, 1.0))
-		return
-	if rod.cast > 0.0 or rod.wait > 0.0:
-		return
-	var goal: int = _bot_goal.get(seat, -1)
-	if goal < 0 or _fish[goal].away > 0.0 or _elapsed > (rod.get_meta("give_up", 0.0) as float):
-		goal = _bot_pick(bot, alien)
-		_bot_goal[seat] = goal
-		rod.set_meta("give_up", _elapsed + 4.0)
-		rod.bot_wait = bot.by_level(0.9, 0.5, 0.25)
-	if goal < 0:
-		return
-	var way: Vector2 = _fish[goal].at + _fish[goal].speed * 0.4 - rod.ring
-	if way.length() > 0.5:
-		bot.steer(way.limit_length(1.0))
-	elif bot.press("jump", 0.8):
-		_bot_goal.erase(seat)
-
-
-func _bot_pick(bot: Bot, alien: Alien) -> int:
-	var best: int = -1
-	var best_worth: float = -INF
-	for index: int in _fish.size():
-		var fish: Swimmer = _fish[index]
-		if fish.away > 0.0:
-			continue
-		var looks: int = 4 if fish.kind in [Fish.BIG, Fish.BOOT] else (6 if fish.kind == Fish.WHALE else (KINDS[fish.kind][0] as int))
-		var worth: float = float(looks) * bot.by_level(0.2, 0.6, 0.9) - fish.at.distance_to(_rods[alien.player_index].ring) * 0.35 + randf() * 1.5
-		if worth > best_worth:
-			best_worth = worth
-			best = index
-	return best
+			alien.answered.emit(alien, clampf(rod.middle + randfn(0.0, bot.by_level(0.12, 0.075, 0.045)), 0.0, 1.0))
 
 
 # ---- The picture ---------------------------------------------------------------------------
@@ -492,8 +503,13 @@ func _input(event: InputEvent) -> void:
 		return
 	var seat: int = Net.local_seat()
 	var rod: Rod = _rods.get(seat)
-	if rod != null and rod.fish >= 0:
+	if rod != null and _bar_is_up(rod):
 		net_world.send_answer(marker_of(seat))
+
+
+## There is something to press for.
+func _bar_is_up(rod: Rod) -> bool:
+	return rod.cast <= 0.0 and _elapsed >= rod.since and phase == Phase.PLAYING
 
 
 func _process(delta: float) -> void:
@@ -577,11 +593,7 @@ func _draw_rod(alien: Alien, delta: float) -> void:
 	var time: float = Time.get_ticks_msec() * 0.001
 	var out: bool = rod.fish >= 0 or rod.cast > 0.0
 	var mine: bool = is_me(alien)
-	var ring: MeshInstance3D = _rings[seat]
-	ring.visible = phase == Phase.PLAYING and not out
 	var place := Vector3(rod.ring.x, WATER_Y + 0.05, rod.ring.y)
-	ring.position = ring.position.lerp(place, 1.0 - exp(-25.0 * delta))
-	ring.scale = Vector3(1.0, 0.25, 1.0) * ((1.0 if mine else 0.62) + 0.06 * sin(time * 6.0))
 	var tip: Vector3 = alien.picture().to_global(Vector3(0.32, 1.75, -0.85))
 	var bob: Node3D = _floats[seat]
 	var goal: Vector3 = place + Vector3(0.0, 0.05 + 0.05 * sin(time * 9.0) if rod.fish >= 0 else 0.05, 0.0) if out else tip + Vector3(0.0, -0.45, 0.0)
@@ -594,17 +606,24 @@ func _draw_rod(alien: Alien, delta: float) -> void:
 	if way.length() > 0.05:
 		line.global_basis = Basis(Quaternion(Vector3.UP, way.normalized())).scaled_local(Vector3(1.0, way.length(), 1.0))
 	var bar: TimingBar = _bars[seat]
-	bar.visible = rod.fish >= 0 and phase == Phase.PLAYING
-	if bar.visible:
+	bar.visible = _bar_is_up(rod)
+	if bar.visible and rod.fish < 0:
+		_place_bar(bar, alien, mine)
+		bar.show_zone(marker_of(seat), zone_of(seat), perfect, "CAST!" if mine else "")
+	elif bar.visible:
 		var kind: Fish = _fish[rod.fish].kind
 		var needed: int = KINDS[kind][1]
 		var text: String = "●".repeat(rod.hits) + "○".repeat(maxi(needed - rod.hits, 0))
 		if kind == Fish.WHALE:
 			text = "WHALE %d" % maxi(WHALE_HITS + 2 * maxi(crowd - 2, 0) - _fish[rod.fish].pulls, 0)
-		bar.global_basis = _camera.global_basis.scaled_local(Vector3.ONE * (1.25 if mine else 0.6))
-		bar.global_position = alien.picture_position() + Vector3(0.0, 2.25 if mine else 1.9, 0.0)
-		bar.show_zone(marker_of(seat), zone_of(seat), PERFECT, text)
+		_place_bar(bar, alien, mine)
+		bar.show_zone(marker_of(seat), zone_of(seat), perfect, text)
 	alien.set_tag("" if bar.visible else str(points.get(seat, 0)), seat_color(seat).lightened(0.35))
+
+
+func _place_bar(bar: TimingBar, alien: Alien, mine: bool) -> void:
+	bar.global_basis = _camera.global_basis.scaled_local(Vector3.ONE * (1.5 if mine else 0.55))
+	bar.global_position = alien.picture_position() + Vector3(0.0, 2.35 if mine else 1.9, 0.0)
 
 
 func _build_rod(alien: Alien) -> void:
@@ -620,16 +639,6 @@ func _build_rod(alien: Alien) -> void:
 	pole.position = Vector3(0.32, 1.1, -0.45)
 	pole.rotation_degrees.x = -32.0
 	alien.picture().add_child(pole)
-	var hoop := TorusMesh.new()
-	hoop.inner_radius = 0.62
-	hoop.outer_radius = 0.78
-	var ring := MeshInstance3D.new()
-	ring.mesh = hoop
-	ring.material_override = Look.glow_material(color.lightened(0.2), 0.8)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(ring)
-	_rings[seat] = ring
 	var bob := Node3D.new()
 	bob.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	bob.position = alien.global_position + Vector3.UP

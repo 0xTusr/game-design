@@ -48,20 +48,20 @@ Every second round the cat wakes up and goes for whoever is winning. After every
 <td width="25%" valign="top"><img src="web/site/img/card_flip.webp" alt="Card Flip"><br><b>Card Flip</b><br>Find the twin, or snatch the card somebody else opened.</td>
 </tr>
 <tr>
-<td width="25%" valign="top"><img src="web/site/img/hot_core.webp" alt="Hot Core"><br><b>Hot Core</b><br>Get rid of the ticking core before it goes off.</td>
-<td width="25%" valign="top"><img src="web/site/img/toy_traffic.webp" alt="Toy Traffic"><br><b>Toy Traffic</b><br>Grab parcels between toy cars that keep turning round.</td>
-<td width="25%" valign="top"><img src="web/site/img/brick_breach.webp" alt="Brick Breach"><br><b>Brick Breach</b><br>Guard your wall of bricks and smash the others.</td>
-<td width="25%" valign="top"><img src="web/site/img/tumble_room.webp" alt="Tumble Room"><br><b>Tumble Room</b><br>The room picks a new way down. Find a pillar, fast.</td>
+<td width="25%" valign="top"><img src="web/site/img/hot_core.webp" alt="Hot Core"><br><b>Hot Core</b><br>Pass on the ticking core, or dive to send it straight back.</td>
+<td width="25%" valign="top"><img src="web/site/img/toy_traffic.webp" alt="Toy Traffic"><br><b>Toy Traffic</b><br>Grab parcels between toy cars. The big one is worth waiting for.</td>
+<td width="25%" valign="top"><img src="web/site/img/brick_breach.webp" alt="Brick Breach"><br><b>Brick Breach</b><br>Guard your wall and smash the others. Your own ball cannot hurt you.</td>
+<td width="25%" valign="top"><img src="web/site/img/tumble_room.webp" alt="Tumble Room"><br><b>Tumble Room</b><br>The arrow picks a new way down. Find a pillar, they keep moving.</td>
 </tr>
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/clone_audit.webp" alt="Clone Audit"><br><b>Clone Audit</b><br>Hide in a crowd of clones and spot the real players.</td>
 <td width="25%" valign="top"><img src="web/site/img/one_putt.webp" alt="One Putt"><br><b>One Putt</b><br>Mini golf where everybody putts at once and the balls collide.</td>
-<td width="25%" valign="top"><img src="web/site/img/big_catch.webp" alt="Big Catch"><br><b>Big Catch</b><br>Cast at a shadow, reel it in, and hope it is no boot.</td>
+<td width="25%" valign="top"><img src="web/site/img/big_catch.webp" alt="Big Catch"><br><b>Big Catch</b><br>Stop the marker exactly right and something big bites.</td>
 <td width="25%" valign="top"><img src="web/site/img/lights_out.webp" alt="Lights Out"><br><b>Lights Out</b><br>Steal cookies while the giant sleeps. Lamp on? Freeze!</td>
 </tr>
 <tr>
-<td width="25%" valign="top"><img src="web/site/img/bath_crossing.webp" alt="Bathtime Crossing"><br><b>Bathtime Crossing</b><br>Hop over the bath on ducks, sponges and soap.</td>
-<td width="25%" valign="top"><img src="web/site/img/memory_maze.webp" alt="Memory Maze"><br><b>Memory Maze</b><br>See the path for five seconds, then walk it in the dark.</td>
+<td width="25%" valign="top"><img src="web/site/img/bath_crossing.webp" alt="Bathtime Crossing"><br><b>Bathtime Crossing</b><br>Hop over a big bath on ducks, sponges, soap and pink bubbles.</td>
+<td width="25%" valign="top"><img src="web/site/img/memory_maze.webp" alt="Memory Maze"><br><b>Memory Maze</b><br>See the path once, then walk it in the dark. What you find, only you see.</td>
 <td width="25%" valign="top"><img src="web/site/img/paper_pilots.webp" alt="Paper Pilots"><br><b>Paper Pilots</b><br>Three laps through a giant bedroom on a paper plane.</td>
 </tr>
 </table>

@@ -296,6 +296,55 @@ static func fence(parent: Node3D, half: float, style: String, colors: Array[Colo
 			_post(parent, Vector3(x * (half + thick / 2.0), 0.0, z * (deep + thick / 2.0)), height, style, colors)
 
 
+## A room with as many sides as you like (eight: nearly round): the floor and a wall nobody can jump over.
+## `middle` = from the middle of the floor to a wall. The sides near the camera are drawn low, but are just as solid.
+static func many_sided(parent: Node3D, sides: int, middle: float, floor_colors: Array[Color], colors: Array[Color]) -> void:
+	Look.add_box(parent, Vector3(middle * 2.0 + 4.0, 1.0, middle * 2.0 + 4.0), Vector3(0.0, -0.5, 0.0), Color.WHITE).get_child(1).free()
+	var turn: float = TAU / float(sides)
+	var mesh := CylinderMesh.new()
+	mesh.radial_segments = sides
+	mesh.rings = 1
+	mesh.top_radius = (middle + 0.5) / cos(turn / 2.0)
+	mesh.bottom_radius = mesh.top_radius
+	mesh.height = 1.0
+	var paint: ShaderMaterial = Look.floor_material(floor_colors[0], floor_colors[1], middle / 4.0, 0)
+	paint.set_shader_parameter("arena", middle)
+	paint.set_shader_parameter("groove_color", floor_colors[2])
+	var ground := MeshInstance3D.new()
+	ground.mesh = mesh
+	ground.material_override = paint
+	ground.position.y = -0.5
+	ground.rotation.y = turn / 2.0  # a flat side toward the camera
+	parent.add_child(ground)
+	var long: float = 2.0 * middle * tan(turn / 2.0)
+	for side: int in sides:
+		var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, turn * float(side))
+		var height: float = 0.4 if out.z > 0.5 else 1.3
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(long + 1.0, 9.0, 0.6)
+		shape.shape = box
+		body.add_child(shape)
+		body.position = out * (middle + 0.3) + Vector3(0.0, 4.5, 0.0)
+		body.rotation.y = turn * float(side)
+		parent.add_child(body)
+		var count: int = maxi(roundi(long / 1.2), 2)
+		for index: int in count:
+			var block := MeshInstance3D.new()
+			block.mesh = Look.rounded_box(Vector3(long / float(count) - 0.05, height, 0.55), 0.12)
+			block.material_override = Look.toy_material(colors[(index + side) % colors.size()], 0.45)
+			block.position = Vector3((float(index) + 0.5) * long / float(count) - long / 2.0, height / 2.0 - 4.5, 0.0)
+			body.add_child(block)
+		var corner: Vector3 = out.rotated(Vector3.UP, turn / 2.0) * (middle + 0.3) / cos(turn / 2.0)
+		var post := MeshInstance3D.new()
+		post.mesh = Look.rounded_box(Vector3(0.72, height * 1.25, 0.72), 0.2)
+		post.material_override = Look.toy_material(colors[0], 0.4)
+		post.position = corner + Vector3(0.0, height * 0.6, 0.0)
+		post.rotation.y = turn * (float(side) + 0.5)
+		parent.add_child(post)
+
+
 static func _fence_side(body: Node3D, half: float, height: float, thick: float, style: String, colors: Array[Color]) -> void:
 	var count: int = maxi(roundi(half * (1.15 if style != "cushions" else 0.57)), 2)  # same size of block on every map
 	var length: float = (half * 2.0 - 0.3) / float(count)
