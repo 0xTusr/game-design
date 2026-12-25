@@ -106,3 +106,4 @@ Locked decisions only. Newest at the bottom.
 | 2026-12-25 | 8 | On itch.io the game costs nothing or what you want to give | The founder |
 | 2026-12-25 | 7 | One palette, taken from the logo, with one job per colour: gold starts, blue is friends, green agrees, red leaves, purple is chosen, dusk is every other button. Written down in `design/12-brand.md`, in the code in `brand.gd`. Player colours stay | The founder felt that colours and buttons did not go together. The audit: hundreds of loose colour codes, five button colours without a meaning, white on orange at a contrast of 2.8 |
 | 2026-12-25 | 7 | The game itself keeps its look: only menus, pads, words and the lobby fences changed | The founder likes the game and wants few corrections |
+| 2026-12-25 | 2 | Green and red tiles on the big board stay without a + or − sign | Asked after the colour audit, which named it as hard for colour-blind players. The founder: leave it |
