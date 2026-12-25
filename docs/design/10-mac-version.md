@@ -1,6 +1,6 @@
 # Mac version
 
-Status: **built, never opened on a Mac yet** (2026-12-24). Steps 1 and 2 are done; 3 and 6 are written and wait for the sign-in that lets this PC change GitHub's release job. The founder asked for it before new features. Until then Macs play in the browser, which works today.
+Status: **plays on GitHub's Mac with an M1** (2026-12-24): start screen, board and minigames look right. Steps 1, 2, 3 and 6 are done. Open: a Mac and a Windows PC in one lobby (4) and a real MacBook (5). The founder asked for it before new features. Until then Macs play in the browser, which works today.
 
 ## Can we? Yes
 
@@ -46,6 +46,10 @@ Needed from the founder: a yes to the download (step 1), one sign-in so this PC 
 - Godot's Mac file: `D:/tools/godot-4.7.2/mac/macos.zip`, taken out of the official 4.7.2 export templates, checksum checked.
 - Mac only: always 60 frames a second, 3D picture at most 900 lines, own symbols font, no question for the NVIDIA temperature, no F11 in the menu.
 
+- **Never use volumetric fog on a Mac**: the first build crashed at its first picture (`R32_Uint does not support usage as atomic storage image`, chip family Apple5). `Look.beams` switches it off there.
+- The first start takes 40 to 90 seconds on GitHub's slow Mac, with a black window: the graphics are prepared once. Not measured on a real one.
+- GitHub's Intel Mac cannot draw at all (the engine stops while starting its graphics), so Intel is not proven.
+- A test that only asks "is it still open?" is not enough: the first one passed while the window showed nothing but the engine's logo. Now the log must show that a game was loaded, and somebody looks at the pictures.
 - GitHub's release job builds both zips, then `tools/build/try_mac.sh` checks the signature and plays on an M-series and an Intel Mac, before anything is published. Try it without a release: push to the branch `try`.
 
 ## What we cannot know yet

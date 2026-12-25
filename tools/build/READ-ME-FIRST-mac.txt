@@ -5,7 +5,7 @@ START, only the first time
 2. Open it. Your Mac says it cannot check this game, because it is home-made and not registered with Apple.
    Only go on if you got it straight from your friend or from our own page. Click Done.
 3. Open System Settings, then Privacy & Security. Scroll down to "Party Invaders was blocked" and click Open Anyway.
-4. Open it again and confirm. From now on a double-click is enough.
+4. Open it again and confirm. The first start can take a minute, with a black window. From now on a double-click is enough.
 
 PLAY ONLINE
 Paste the invite your friend sent you into the address box, Join. Mac and Windows play together.
@@ -15,4 +15,4 @@ Asks your Mac about the network? Allow it, or nobody can reach you.
 KEYS   WASD move, F shove, Shift dive, Space jump, E grab or pick up, R block, Esc menu.
        Fullscreen is in the menu. Controllers work too.
 
-Needs macOS 13 or newer (M1 and later) or macOS 11 (Intel). The game runs at 60 pictures a second to keep your Mac cool.
+Needs macOS 13 or newer and an M1 or later. On older Intel Macs (macOS 11 or newer) it is not tested. The game runs at 60 pictures a second to keep your Mac cool.

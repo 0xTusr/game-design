@@ -24,7 +24,7 @@ T="$ROOT/game/tests"
 "$GODOT" --headless --path "$ROOT/game" --import > "$LOGS/import.txt" 2>&1
 if [ "$WHAT" != web ]; then
 	run smoke "sh '$T/run_smoke.sh'"
-	run friends-crowd "sh '$T/run_net_crowd.sh'" & run friends-test "sleep 2; sh '$T/run_net_test.sh'" & wait
+	run friends-crowd "sh '$T/run_net_crowd.sh'" & A=$!; run friends-test "sleep 2; sh '$T/run_net_test.sh'" & wait $A $!
 	run friends-evening "sh '$T/run_net_flow.sh'"
 	run friends-trouble "sh '$T/run_net_chaos.sh'"
 	run friends-trouble-release "sh '$T/run_net_chaos.sh' release"
@@ -38,7 +38,8 @@ if [ "$WHAT" != game ]; then
 	fi
 	WEB_OUT="D:/ProjectParty/builds/flowtest-web"
 	run web-rooms "node '$ROOT/web/test.mjs' $ROOMS_AT"
-	run web-crowd "ROOMS=$ROOMS_AT sh '$T/run_net_crowd.sh'" & run web-friends "ROOMS=$ROOMS_AT sh '$T/run_net_test.sh'" & wait
+	# Not a bare "wait": that also waits for the server above, for ever.
+	run web-crowd "ROOMS=$ROOMS_AT sh '$T/run_net_crowd.sh'" & A=$!; run web-friends "ROOMS=$ROOMS_AT sh '$T/run_net_test.sh'" & wait $A $!
 	run web-evening "FLOW_OUT=$WEB_OUT ROOMS=$ROOMS_AT sh '$T/run_net_flow.sh'"
 	run web-trouble "ROOMS=$ROOMS_AT sh '$T/run_net_chaos.sh'"
 	run web-trouble-release "FLOW_OUT=$WEB_OUT ROOMS=$ROOMS_AT sh '$T/run_net_chaos.sh' release"
