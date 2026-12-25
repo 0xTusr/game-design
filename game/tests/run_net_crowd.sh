@@ -13,7 +13,7 @@ done
 sleep 5
 "$GODOT" --headless --path "$PROJECT" res://tests/net_crowd.tscn -- --role=ninth $VIA > "$LOGS/9.log" 2>&1 &
 wait
-cat "$LOGS"/*.log | grep -E "PASS|FAIL|RESULT|most data|planes|SCRIPT ERROR"
+cat "$LOGS"/*.log | grep -E "PASS|FAIL|RESULT|most data|planes|rides|SCRIPT ERROR"
 [ "$(cat "$LOGS"/*.log | grep -c 'RESULT: ALL PASSED')" -eq 9 ] && CODE=0 || CODE=1
 rm -r "${LOGS:?}"
 exit $CODE

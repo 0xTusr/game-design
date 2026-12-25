@@ -137,7 +137,15 @@ func _rpc_compare(places: PackedVector3Array) -> void:
 	var worst: float = 0.0
 	for seat: int in PLAYERS:
 		var alien: Alien = _game.alien_of(seat)
-		worst = maxf(worst, 99.0 if alien == null else alien.global_position.distance_to(places[seat]))
+		var off: float = 99.0 if alien == null else alien.global_position.distance_to(places[seat])
+		# Our own ride never stops and is drawn one trip ahead of the host, on purpose. All others must be where they are.
+		if _game is SlipperDerby and alien != null and alien.is_mine():
+			off -= Vector2(alien.velocity.x, alien.velocity.z).length() * minf(float(Net.stats.trip_ms()) / 1000.0, 0.2)
+		worst = maxf(worst, off)
+	if _game is SlipperDerby:
+		var own: Alien = _game.alien_of(Net.local_seat())
+		var fast: float = Vector2(own.velocity.x, own.velocity.z).length()
+		print("[%s] rides %.2f m off, own ride %.2f m at %.1f m a second, trip %d ms" % [_role, worst, own.global_position.distance_to(places[Net.local_seat()]), fast, Net.stats.trip_ms()])
 	if _game is PaperPilots:
 		print("[%s] planes %.2f m off, drawn %.2f m ahead, trip %d ms" % [_role, worst, (_game as PaperPilots).drawn_ahead(), Net.stats.trip_ms()])
 	_played += 1

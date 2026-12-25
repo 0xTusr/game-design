@@ -345,7 +345,8 @@ async function games(lazy = false) {
 		await tab.click("Skip this minigame");
 		before = await tab.until((s) => s.phase >= 0 && s.scene !== now.scene, 20);
 	}
-	check(seen.join() === NAMES.join(), `all ${GAMES} games start and run (${seen.length})`);
+	// In any order: Shuffle All shuffles.
+	check([...seen].sort().join() === [...NAMES].sort().join(), `all ${GAMES} games start and run (${seen.length})`);
 	if (lazy) { // one or two that only chance shows are no reason to stop; more means the list is old
 		const [late, missed] = await tab.run("[partyShop.count.late, partyShop.missed]");
 		check(late > 60 && missed.length <= 3, `every shader was built at the last moment (${late}, not on the list: ${missed.join(" | ") || "none"})`);
