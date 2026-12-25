@@ -464,10 +464,10 @@ func _to_lobby() -> void:
 	_skip()
 
 
-## Where you go when there is nothing more to play: online the lobby, alone the menu.
+## Where you go when there is nothing more to play: the lobby, or the menu when you started from there.
 static func home() -> String:
 	var testing_lobby: bool = OS.get_cmdline_user_args().has("--local")
-	return LOBBY_PATH if Net.mode != Net.Mode.LOCAL or testing_lobby else MENU_PATH
+	return LOBBY_PATH if Net.mode != Net.Mode.LOCAL or testing_lobby or Lobby.walked_in else MENU_PATH
 
 
 func _next_scene() -> String:

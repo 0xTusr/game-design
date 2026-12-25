@@ -1,8 +1,8 @@
 class_name ControlsBar
 extends VBoxContainer
 ## The strip of buttons at the bottom of the screen: what each one does right now.
-## While playing it shows the keyboard or the controller, whichever was touched last.
-## With `show_everything` (lobby, countdown) it shows both. Two people on one keyboard get a row each.
+## Every move has a chip of its own. It shows the keyboard or the controller, whichever was touched last (before that:
+## the controller, when there is one). With `show_everything` (countdown) it shows both. Two people on one keyboard get a row each.
 
 const MOVE: String = "move"
 
@@ -13,7 +13,7 @@ var show_everything: bool = false:
 			_rebuild()
 
 var _moves: Array = []
-var _pad: bool = false
+var _pad: bool = not Input.get_connected_joypads().is_empty()
 
 
 func _init() -> void:
@@ -67,23 +67,39 @@ func _rebuild() -> void:
 ## One strip. No `keys` means: draw controller buttons.
 func _add_row(keys: Dictionary[String, Key], who: String) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	var back := PanelContainer.new()
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	back.add_theme_stylebox_override("panel", _box(Color(0.22, 0.16, 0.40, 0.80), 16, 13.0, 5.0))
-	back.add_child(row)
-	add_child(back)
-	if not who.is_empty():
-		row.add_child(_text(who, Color("ffd98a")))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	add_child(row)
 	if show_everything and who.is_empty():
-		row.add_child(_text("Keyboard" if not keys.is_empty() else ("PS5" if Options.ps5_buttons else "Xbox"), Color("ffd98a")))
+		who = "Keyboard" if not keys.is_empty() else ("PS5" if Options.ps5_buttons else "Xbox")
+	if not who.is_empty():
+		var name_chip: PanelContainer = _chip_of([_text(who, Color("ffd98a"))])
+		row.add_child(name_chip)
 	for move: Array in _moves:
 		var action: String = move[0]
-		if keys.is_empty():
-			row.add_child(PadGlyph.new(action))
-		else:
-			row.add_child(key_cap(action, keys))
-		row.add_child(_text((move[1] as String) + "  ", Color.WHITE))
+		var button: Control = PadGlyph.new(action) if keys.is_empty() else key_cap(action, keys)
+		row.add_child(_chip_of([button, _text(move[1] as String, Color.WHITE)]))
+
+
+func _chip_of(parts: Array[Control]) -> PanelContainer:
+	var back := PanelContainer.new()
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.add_theme_stylebox_override("panel", chip())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	for part: Control in parts:
+		row.add_child(part)
+	back.add_child(row)
+	return back
+
+
+## The dark glass every small thing on the screen stands on.
+static func chip() -> StyleBoxFlat:
+	var box: StyleBoxFlat = _box(Color(0.075, 0.07, 0.15, 0.72), 11, 10.0, 4.0)
+	box.border_color = Color(1.0, 1.0, 1.0, 0.14)
+	box.set_border_width_all(1)
+	return box
 
 
 ## One key of the keyboard, drawn as a key.

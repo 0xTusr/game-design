@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cs5l3ggaid1j0"
-path="res://.godot/imported/button.glb-054370f35c12229888ccb182e4872411.scn"
+uid="uid://cm8ntn618i3bf"
+path="res://.godot/imported/crate.glb-3f6ceaeb05803e086e1af04f2a9eb82b.scn"
 
 [deps]
 
-source_file="res://assets/props/button.glb"
-dest_files=["res://.godot/imported/button.glb-054370f35c12229888ccb182e4872411.scn"]
+source_file="res://assets/props/crate.glb"
+dest_files=["res://.godot/imported/crate.glb-3f6ceaeb05803e086e1af04f2a9eb82b.scn"]
 
 [params]
 

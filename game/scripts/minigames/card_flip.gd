@@ -10,10 +10,10 @@ const GRIDS: Array[Vector2i] = [Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), 
 const STEP := Vector2(2.15, 2.2)
 const CARD := Vector3(1.75, 0.12, 1.85)
 const PEEK: float = 3.0  # everything face up after GO
-const TOYS: Array[String] = ["duck", "robot", "rocket", "ball", "star_light", "bunny", "train", "snow_globe", "rings", "mushroom_lamp", "gear", "slipper",
-	"books", "pillow", "crayon", "tape", "die", "flashlight", "button", "bed"]
+const TOYS: Array[String] = ["duck", "robot", "guitar", "basketball", "star_light", "chair", "skateboard", "mug", "plant", "lava_lamp", "gear", "sneaker",
+	"books", "pillow", "gamepad", "tape", "die", "speaker", "cap", "soda"]
 ## Most toys are about the size of a card. These are not.
-const SIZES: Dictionary[String, float] = {"button": 2.1, "die": 1.8, "bed": 0.34}
+const SIZES: Dictionary[String, float] = {"die": 1.8, "chair": 0.5, "guitar": 0.5, "skateboard": 0.58, "plant": 0.68, "lava_lamp": 0.68, "sneaker": 0.62, "speaker": 1.1, "cap": 1.7}
 
 
 @export_group("Cards")

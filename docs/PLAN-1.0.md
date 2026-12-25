@@ -79,6 +79,28 @@ Tests in `game/tests/smoke_test.gd`, texts in `web/site/index.html`, `README.md`
 - [ ] Controls bar restyled; Change Alien and Change Color gone from it
 - [ ] All films, pictures, the shader list and the website again
 
+### Outline of 0.10.0, before the work (files, and where the list left room)
+
+| Part | Files |
+| --- | --- |
+| Rooms and doors | new `lobby_rooms.gd` (where everything is, what stands in it) |
+| Buttons on the floor | new `lobby_pad.gd` |
+| Panels at the side | new `lobby_panel.gd` |
+| The rules of the lobby | `lobby.gd`, written again |
+| The bedroom | `room_kit.gd`, `poster.gdshader`, `wall.gdshader`, 21 new models in `tools/props/toybox.py` |
+| Aliens | `tools/characters/aliens.py`, resting face in `alien_rig.gd` |
+| Controls bar | `controls_bar.gd` |
+| Around it | `menu.gd`, `net.gd` (`request_look`), `minigame.gd` (`home`), `player_input.gd` (`in_menu`), tests |
+
+- **Rooms are in the same scene, 60 m apart**, not scenes of their own: friends may be in different rooms at the same moment, and online a new
+  scene would take everybody along. Each screen shows only the room its own player is in, with that room's own light.
+- **"Round buttons gone":** in the big lobby they are. Inside a room a button on the floor stays, because everybody standing together is how a game
+  starts without a menu. The host can also call everybody into a room.
+- **The bedroom also dresses the minigames.** The change from small child to teenager is made in one place, so all maps change together. Things that are
+  part of a game (the bricks, the slippers you race in, the balls) keep their shape: changing those would change the games.
+- **Aliens keep their height, bones and collision body**, so nothing in the games shifts. What changes is the shape: long legs, slim body, small hands, sneakers.
+- **Alone against CPUs** the menu still starts a game in two clicks; the lobby is a third way ("Walk into the lobby").
+
 ## 0.11.0: the friend's board
 
 **Decision:** the board we have stays as it is, the quick one where everybody runs together. The friend's idea becomes a second, bigger board with turns.

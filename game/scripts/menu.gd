@@ -1,6 +1,7 @@
 class_name Menu
 extends Control
-## The home screen. Two ways to play, Solo and Online, and each of them asks the same second question: board game or minigames.
+## The home screen. Two ways to play. Solo: a board game or minigames right away, or a walk through the lobby first.
+## Online: open a room (the lobby has everything) or type a code.
 ## Every page is a list of buttons that a controller, a keyboard and a mouse can all use.
 ## Shortcuts for testing: `-- --local`, `-- --host`, `-- --join=ADDRESS`, `-- --board`, `-- --mix`, `-- --page=solo|online|games`.
 
@@ -38,6 +39,8 @@ func _ready() -> void:
 	Session.stop_mix()
 	BoardMatch.stop()
 	Session.wear_own_look()
+	Lobby.walked_in = false
+	Lobby.come_back_to = LobbyRooms.Room.HALL
 	PlayerInput.register_all()
 	_build_ui()
 	Net.players_changed.connect(_on_players_changed)
@@ -190,7 +193,7 @@ func _home_page(page: VBoxContainer) -> Control:
 	return solo
 
 
-## The second question, the same alone and online.
+## The short way, past the lobby.
 func _two_cards(on_board: Callable, on_games: Callable) -> Array[Control]:
 	return [
 		UiKit.card("Board game", "Dice, rocket parts and minigames", GamePicker.picture_of(Lobby.BOARD_PATHS[0]), on_board, PURPLE),
@@ -202,6 +205,7 @@ func _solo_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Solo"))
 	var cards: Array[Control] = _two_cards(_play_board, _open_picker)
 	page.add_child(_row(cards))
+	page.add_child(UiKit.button("Walk into the lobby", _walk_in, GREEN))
 	page.add_child(_row([
 		Stepper.make(func() -> String: return "%d CPU%s" % [Options.cpus, "" if Options.cpus == 1 else "s"], func(way: int) -> void:
 			Options.set_players(1, wrapi(Options.cpus + way, 1, PlayerInput.MAX_PLAYERS))),
@@ -226,6 +230,12 @@ func _play_games(paths: PackedStringArray) -> void:
 	_go(paths[0] if paths.size() == 1 else Session.start_mix(paths))
 
 
+## The lobby, alone with the CPUs: choose a game, a hat, how many CPUs.
+func _walk_in() -> void:
+	Session.reset_points()
+	_go(LOBBY_PATH)
+
+
 func _play_board() -> void:
 	come_back_to = "solo"
 	Session.reset_points()
@@ -246,9 +256,9 @@ func _online() -> Callable:
 
 func _online_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Play with friends"))
-	var cards: Array[Control] = _two_cards(_on_host_room.bind(true), _on_host_room.bind(false))
-	page.add_child(_row(cards))
-	page.add_child(_note("Pick one to open a room. You get a code of four letters for your friends."))
+	var open: Button = UiKit.choice("Open a room", "You get a code of four letters for your friends", _on_host_room, PURPLE)
+	page.add_child(open)
+	page.add_child(_note("In the lobby you walk to what you want to play: board games or minigames."))
 	_code = _field("Got a code? Type it here", "")
 	_code.text_submitted.connect(func(_text: String) -> void: _on_join_room())
 	var join: Button = UiKit.button("Join", _on_join_room, GREEN)
@@ -260,7 +270,7 @@ func _online_page(page: VBoxContainer) -> Control:
 	for made: Control in last:
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(_row(last))
-	return cards[0]
+	return open
 
 
 ## Straight from PC to PC: works without any server, but the host's router has to help.
@@ -280,11 +290,8 @@ func _address_page(page: VBoxContainer) -> Control:
 		Options.open_door = on
 		Options.save())
 	page.add_child(anywhere)
-	var hosts: Array[Control] = [
-		UiKit.button("Host a board game", _on_host_pressed.bind(true), PURPLE), UiKit.button("Host minigames", _on_host_pressed.bind(false), ORANGE)]
-	for made: Control in hosts:
-		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.add_child(_row(hosts))
+	var host: Button = UiKit.button("Open my lobby", _on_host_pressed, PURPLE)
+	page.add_child(host)
 	page.add_child(HSeparator.new())
 	_address = _field("Host's address, or paste the invite", Options.friend_address)
 	_address.text_changed.connect(_on_address_typed)
@@ -294,7 +301,7 @@ func _address_page(page: VBoxContainer) -> Control:
 	page.add_child(_address)
 	page.add_child(_row([_join_password, UiKit.button("Join", _on_join_pressed, GREEN)]))
 	page.add_child(_back_button())
-	return hosts[0]
+	return host
 
 
 func _settings_page(page: VBoxContainer) -> Control:
@@ -414,20 +421,18 @@ func _handle_cmdline() -> void:
 		elif arg == "--local":
 			_on_local_pressed()
 		elif arg == "--host":
-			_on_host_pressed(OS.get_cmdline_user_args().has("--board"))
+			_on_host_pressed()
 		elif arg.begins_with("--join="):
 			_join(arg.substr(7), Net.password)
 
 
 ## Only from the command line: the lobby with computer players, for testing it.
 func _on_local_pressed() -> void:
-	Session.reset_points()
-	_go(LOBBY_PATH)
+	_walk_in()
 
 
-func _on_host_pressed(board: bool) -> void:
+func _on_host_pressed() -> void:
 	Session.reset_points()
-	Lobby.board_mode = board
 	Session.bot_count = 0
 	var by_hand: bool = is_instance_valid(_password)
 	if by_hand:  # typed on the online page, so remember it
@@ -443,9 +448,8 @@ func _on_host_pressed(board: bool) -> void:
 	Net.change_scene(LOBBY_PATH)
 
 
-func _on_host_room(board: bool) -> void:
+func _on_host_room() -> void:
 	Session.reset_points()
-	Lobby.board_mode = board
 	Session.bot_count = 0
 	Net.password = ""  # the code is the secret
 	if Net.host_room() != OK:

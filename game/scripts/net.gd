@@ -474,6 +474,35 @@ func wear_hat(id: int, hat: int) -> void:
 		_broadcast_players()
 
 
+## From the wardrobe in the lobby: alien, colour and hat at once.
+func request_look(kind: int, color: int, hat: int) -> void:
+	match mode:
+		Mode.HOST:
+			wear_look(1, kind, color, hat)
+		Mode.CLIENT:
+			_rpc_wear_look.rpc_id(1, kind, color, hat)
+
+
+## Host, in the lobby. A colour that another person wears stays theirs; a computer player swaps with you.
+func wear_look(id: int, kind: int, color: int, hat: int) -> void:
+	if mode != Mode.HOST or not joinable or not players.has(id):
+		return
+	if kind < 0 or kind >= AlienRig.KINDS.size() or color < 0 or color >= Session.PALETTE.size() or hat < 0 or hat >= AlienHat.FILES.size():
+		return
+	var entry: Array = players[id]
+	for other: int in players:
+		var theirs: Array = players[other]
+		if other != id and theirs[1] == color:
+			if is_cpu(theirs[0] as int):
+				theirs[1] = entry[1]
+			else:
+				color = entry[1]
+	entry[1] = color
+	entry[2] = kind
+	entry[3] = hat
+	_broadcast_players()
+
+
 ## You typed another name.
 func request_name(text: String) -> void:
 	Options.nick = Session.clean_name(text)
@@ -731,6 +760,11 @@ func _rpc_cycle_character() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_wear_hat(hat: int) -> void:
 	wear_hat(multiplayer.get_remote_sender_id(), hat)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_wear_look(kind: int, color: int, hat: int) -> void:
+	wear_look(multiplayer.get_remote_sender_id(), kind, color, hat)
 
 
 @rpc("any_peer", "call_remote", "reliable")

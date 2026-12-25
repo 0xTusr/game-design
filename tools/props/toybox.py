@@ -312,12 +312,11 @@ def mushroom_lamp():
 
 
 def star_light():
-    t = Toy("star_light", (-1.2, -.05, -.4), (1.2, 2.3, .4), .024)
-    t.put(star((0, 1.12, 0), 1.18, .24, .2, inner=.6), "ffd97a", .02)
-    for s in (1, -1):
-        t.put(ellipsoid((s * .25, 1.22, .24), (.075, .10, .04)), DARK)
-        t.coat(ellipsoid((s * .44, 1.02, .24), (.12, .08, .08)), PINK, .05)
-    t.put(curve([(-.14, 1.0, .245), (0, .93, .25), (.14, 1.0, .245)], [.026, .03, .026]), DARK)
+    """A neon sign: a star of light in a dark frame."""
+    t = Toy("star_light", (-1.3, -.05, -.4), (1.3, 2.45, .4), .024)
+    t.put(star((0, 1.2, -.12), 1.2, .10, .08, inner=.6), INK)
+    t.put(lambda p: np.hypot(star((0, 1.2, 0), .95, 9., .05, inner=.6)(p), p[..., 2] - .06) - .07, "ffd97a", .005)
+    t.put(lambda p: np.hypot(star((0, 1.2, 0), .55, 9., .05, inner=.6)(p), p[..., 2] - .06) - .06, "ff8fb0", .005)
     return t
 
 
@@ -333,14 +332,14 @@ def bed():
         drop = np.clip((2.6 - p[..., 1]) / 1.6, 0, 1)
         q = p.copy(); q[..., 2] = q[..., 2] - wave * drop; q[..., 1] = q[..., 1] - .12 * np.sin(p[..., 0] * .9) * np.cos(p[..., 2] * 1.2)
         return box((0, 1.95, -.5), (4.15, .95, 2.05), .5)(q) * .85
-    t.put(fold, "7fa8d8", .02)
-    t.coat(lambda p: np.abs(p[..., 1] - 1.32) - .14, CREAM, .06)
-    for i in range(-4, 5):
-        for j in range(3):
-            c = (i * 1.02 + (j % 2) * .5, 2.92, -1.9 + j * 1.05)
-            t.coat(star(c, .26, .6, .03, axis=1), "f7dc9a", .05)
+    t.put(fold, "46537f", .02)
+    t.coat(lambda p: np.abs(p[..., 1] - 1.32) - .10, CORAL, .06)
+    for i in range(-5, 6):  # a big check
+        t.coat(lambda p, i=i: np.maximum(np.abs(p[..., 0] - i * .95) - .05, 2.0 - p[..., 1]), "5f6fa3", .04)
+    for z in (-1.6, -.65, .3, 1.2):
+        t.coat(lambda p, z=z: np.maximum(np.abs(p[..., 2] - z) - .05, 2.4 - p[..., 1]), "5f6fa3", .04)
     t.put(ellipsoid((-1.7, 3.1, -1.7), (1.55, .55, .8), rot(yaw=6, pitch=16)), WHITE, .04)
-    t.put(ellipsoid((1.7, 3.1, -1.7), (1.55, .55, .8), rot(yaw=-8, pitch=16)), PINK, .04)
+    t.put(ellipsoid((1.7, 3.1, -1.7), (1.55, .55, .8), rot(yaw=-8, pitch=16)), CORAL, .04)
     return t
 
 
@@ -578,13 +577,370 @@ def banana():
     return t
 
 
+def monitor():
+    """A wide screen on a foot, 5 m wide, 3.6 m high. The picture is a plane the game puts on it (4.5 x 2.3 at height 2.2, z .16)."""
+    t = Toy("monitor", (-2.65, -.05, -1.0), (2.65, 3.75, 1.0), .034)
+    t.put(box((0, 2.2, 0), (2.5, 1.38, .13), .10), INK)
+    t.cut(box((0, 2.2, .18), (2.30, 1.18, .06), .03), .01)
+    t.put(limb((0, 1.5, -.25), (0, .15, -.35), .20, .22), INK, .05).put(can((0, .08, -.1), .85, .08, .06), INK, .05)
+    t.coat(box((0, .93, .14), (.35, .03, .05), .02), SKY, .02)
+    return t
+
+
+def pawn():
+    t = Toy("pawn", (-.95, -.05, -.95), (.95, 3.0, .95), .026)
+    t.put(can((0, .22, 0), .85, .22, .12), CORAL).put(can((0, 1.05, 0), .62, .85, .1, top=.26), CORAL, .10)
+    t.put(ring((0, 1.88, 0), .30, .12), CORAL, .05).put(ellipsoid((0, 2.35, 0), (.56, .56, .56)), CORAL, .05)
+    return t
+
+
+# ---- the four buildings in the lobby. A door is 2.4 wide and 2.6 high, in the middle of the front (+Z). ----
+
+def _door(t, z, deep=1.2, wide=1.2, high=2.6):
+    t.cut(lambda p: smax(np.minimum(box((0, high / 2 - .6, z), (wide, high / 2, deep), .05)(p), can((0, high - wide, z), wide, deep, .05, axis=2)(p)), -p[..., 1] - .2, .02), .04)
+
+
+def house_board():
+    """The box of a board game, standing up: 9 m wide, 7 m high."""
+    t = Toy("house_board", (-4.9, -.05, -1.75), (4.9, 7.9, 2.15), .058)
+    t.put(box((0, 3.1, 0), (4.2, 3.1, 1.25), .16), NAVY)
+    t.put(box((0, 3.1, -.75), (4.42, 3.3, .75), .16), CORAL, .02)
+    tiles = [(-3.35, .75), (-3.45, 1.75), (-3.2, 2.75), (-3.45, 3.75), (-2.9, 4.65), (-1.95, 5.15), (-.95, 5.45), (.1, 5.3), (1.1, 5.5), (2.1, 5.2), (3.0, 4.7), (3.45, 3.8), (3.2, 2.8), (3.45, 1.8), (3.3, .8)]
+    for i, (x, y) in enumerate(tiles):
+        t.put(box((x, y, 1.24), (.40, .40, .10), .10, rot(roll=14 * math.sin(i * 2.4))), (YELLOW, SKY, CREAM, LIME, CORAL)[i % 5], .01)
+    t.put(box((0, 4.02, 1.42), (2.75, .62, .30), .16), INK, .02)
+    t.coat(lambda p: np.maximum(np.abs(box((0, 4.02, 1.42), (2.62, .49, .30), .1)(p)) - .05, 1.6 - p[..., 2]), YELLOW, .03)
+    t.put(lambda p: np.maximum(np.minimum(box((0, .75, 1.2), (1.45, 1.3, .32), .1)(p), can((0, 1.65, 1.2), 1.45, .32, .1, axis=2)(p)), -p[..., 1]), YELLOW, .02)
+    _door(t, 1.2)
+    for x, y, a, c in ((-1.9, 6.95, 18, WHITE), (.1, 7.0, -12, CORAL)):
+        r = rot(yaw=a, roll=a * .5)
+        t.put(box((x, y, -.1), (.62, .62, .62), .18, r), c)
+        dot = INK if c == WHITE else WHITE
+        for u, v in ((-.3, -.3), (.3, .3), (0, 0), (-.3, .3), (.3, -.3)):
+            t.coat(ellipsoid(tuple(V(x, y, -.1) + r @ V(u, v, .62)), (.12, .12, .12)), dot, .02)
+        t.coat(ellipsoid(tuple(V(x, y, -.1) + r @ V(0, .62, 0)), (.16, .16, .16)), dot, .02)
+    t.put(can((2.3, 6.55, -.1), .55, .2, .1), LIME).put(can((2.3, 7.0, -.1), .42, .5, .1, top=.2), LIME, .06).put(ellipsoid((2.3, 7.5, -.1), (.36, .36, .36)), LIME, .04)
+    return t
+
+
+def house_games():
+    """An arcade machine you can walk into: 5.6 m wide, 7 m high. Its picture is a plane of 3.9 x 2.2."""
+    t = Toy("house_games", (-3.05, -.05, -1.85), (3.05, 7.2, 2.65), .05)
+    for s in (1, -1):
+        t.put(box((s * 2.55, 3.5, -.15), (.26, 3.5, 1.6), .14), CORAL)
+    t.put(box((0, 3.3, -.55), (2.4, 3.3, 1.15), .1), INK)
+    t.put(box((0, 1.4, .3), (2.4, 1.4, 1.0), .1), PLUM)
+    t.put(box((0, 3.0, .95), (2.42, .20, 1.05), .12, rot(pitch=10)), NAVY, .02)
+    t.put(box((0, 6.35, .35), (2.42, .55, 1.0), .14), INK, .02)
+    t.coat(lambda p: np.maximum(np.abs(box((0, 6.35, .35), (2.28, .42, 1.0), .1)(p)) - .05, 1.2 - p[..., 2]), LIME, .03)
+    t.put(limb((-1.4, 3.1, 1.2), (-1.45, 3.75, 1.3), .08, .08), STEEL).put(ellipsoid((-1.46, 3.85, 1.32), (.26, .26, .26)), CORAL)
+    for x, z, c in ((.25, 1.15, YELLOW), (.85, .95, SKY), (1.45, 1.15, LIME), (.85, 1.45, CORAL)):
+        t.put(ellipsoid((x, 3.16 + (1.2 - z) * .16, z), (.22, .13, .22)), c)
+    _door(t, 1.1, 1.0)
+    t.put(ring((0, 1.4, 1.31), 1.33, .06, 2), INK, .01).cut(box((0, .7, 1.31), (1.6, .72, .3), .01), .01)
+    return t
+
+
+def house_looks():
+    """A wardrobe with its doors open and a pile of hat boxes on top: 7 m wide, 7 m high."""
+    t = Toy("house_looks", (-3.95, -.05, -1.7), (3.95, 7.7, 2.35), .054)
+    t.put(box((0, 3.05, -.2), (2.45, 3.05, 1.25), .14), MINT)
+    t.put(box((0, 6.1, -.1), (2.7, .20, 1.45), .12), CREAM).put(box((0, .16, -.1), (2.6, .16, 1.4), .08), CREAM)
+    t.cut(box((0, 3.1, .5), (2.12, 2.72, 1.2), .06), .02)
+    t.put(can((0, 5.25, .1), .07, 2.2, .03, axis=0), STEEL)
+    for x, c, w, h in ((-1.65, CORAL, .40, .80), (-.9, NAVY, .36, .9), (-.15, YELLOW, .38, .72), (.6, PLUM, .36, .86), (1.4, SKY, .42, .76)):
+        t.put(box((x, 5.15 - h, .15), (w * .72, h * .92, .24), .14), c, .02).put(limb((x - w * .6, 4.98, .15), (x + w * .6, 4.98, .15), .17, .17), c, .08)
+        t.put(limb((x, 5.0, .15), (x, 5.28, .15), .03, .03), STEEL)
+    for s in (1, -1):
+        r = rot(yaw=s * 32)
+        t.put(box((s * 3.05, 3.1, 1.35), (.75, 2.75, .10), .07, r), MINT)
+        t.put(box((s * 3.05 - s * .02, 3.15, 1.44), (.56, 2.45, .06), .04, r), "cfeaf5", .01)
+        t.put(ellipsoid((s * 3.52, 3.0, 1.22), (.13, .13, .13)), YELLOW)
+    t.put(can((-1.35, 6.75, -.1), .85, .48, .08), CORAL).put(can((-1.35, 7.18, -.1), .92, .10, .05), CREAM)
+    t.put(can((.75, 6.62, -.1), .72, .36, .08), PLUM).put(can((.75, 6.95, -.1), .79, .09, .05), YELLOW)
+    t.put(lambda p: smax(ellipsoid((.75, 7.02, -.1), (.55, .5, .55))(p), 7.02 - p[..., 1], .03), INK).put(box((.75, 7.06, .5), (.36, .035, .30), .03), INK, .04)
+    return t
+
+
+def house_setup():
+    """A PC with its lights on: 4.4 m wide, 6 m high. Two fans over the door; the lit rings are the game's."""
+    t = Toy("house_setup", (-2.3, -.05, -2.0), (2.3, 6.3, 1.85), .046)
+    t.put(box((0, 3.1, -.1), (2.1, 2.95, 1.7), .16), INK)
+    t.put(box((0, 3.15, 1.52), (1.86, 2.72, .16), .10), "433f5c", .01)
+    for x in (-.95, .95):
+        t.cut(can((x, 4.65, 1.75), .78, .22, .04, axis=2), .02)
+        for a in range(7):
+            r = rot(roll=a * 360 / 7)
+            c = V(x, 4.65, 1.58) + r @ V(.40, 0, 0)
+            t.put(ellipsoid(tuple(c), (.34, .15, .05), r @ rot(pitch=28)), STEEL, .01)
+        t.put(can((x, 4.65, 1.60), .16, .09, .04, axis=2), CREAM, .01)
+    t.put(box((0, 3.32, 1.62), (1.62, .30, .16), .10), NAVY, .02)
+    _door(t, 1.5, .9)
+    for x in (-1.4, 1.4):
+        t.put(can((x, .1, -.1), .3, .12, .04), STEEL)
+    t.put(can((-1.3, 6.08, .9), .24, .09, .05), CORAL)
+    for x in (-.4, .1, .6):
+        t.cut(box((x, 6.05, .9), (.16, .10, .07), .02), .01)
+    return t
+
+
 ALL = ["bed", "bunny", "robot", "rocket", "toy_box", "mushroom_lamp", "train", "books", "rings", "ball", "slipper", "duck", "snow_globe",
        "pillow", "flashlight", "star_light", "block_star", "block_moon", "block_dot", "block_plus", "crayon", "pencil", "screwdriver",
-       "tape", "gear", "die", "button", "cat_sleep", "cat_awake", "cat_paw", "vacuum", "banana"]
+       "tape", "gear", "die", "button", "cat_sleep", "cat_awake", "cat_paw", "vacuum", "banana",
+       "chair", "guitar", "speaker", "crate", "mug", "plant", "sneaker", "basketball", "skateboard", "gamepad", "lava_lamp", "backpack", "soda",
+       "cap", "headphones", "monitor", "pawn", "house_board", "house_games", "house_looks", "house_setup"]
 
 
 def build(name):
     globals()[name]().bake()
+
+
+# ---- the room of somebody of seventeen (0.10.0) -----------------------------------------------
+
+INK, STEEL, SAND, CORAL, LIME = "2d2a3e", "8d95a8", "e3c49a", "ff6f61", "b6e04a"
+NAVY, SKY, MINT, PLUM = "34406f", "5cc3ea", "6fd3b5", "6a4a9c"
+
+
+def chair():
+    """A racing chair for playing games, 3.8 m: the big soft shape at the back of many rooms."""
+    t = Toy("chair", (-1.75, -.05, -1.75), (1.75, 3.9, 1.75), .036)
+    for a in range(5):
+        d = rot(yaw=a * 72) @ V(0, 0, 1)
+        t.put(limb((0, .42, 0), (d[0] * 1.3, .30, d[2] * 1.3), .16, .11), INK, .05)
+        t.put(ellipsoid((d[0] * 1.35, .16, d[2] * 1.35), (.18, .17, .18)), STEEL)
+    t.put(can((0, .85, 0), .15, .42, .04), STEEL)
+    t.put(box((0, 1.38, .15), (1.02, .24, 1.02), .2), INK).put(box((0, 1.52, .22), (.62, .18, .86), .16), CORAL, .04)
+    for s in (1, -1):
+        t.put(ellipsoid((s * .88, 1.56, .2), (.24, .24, .95)), INK, .06)
+        t.put(limb((s * 1.15, 1.45, -.15), (s * 1.28, 2.0, -.1), .11, .11), STEEL, .03)
+        t.put(box((s * 1.28, 2.1, .1), (.18, .12, .62), .1), INK)
+    lean = rot(pitch=-9)
+    t.put(box((0, 2.62, -.86), (.84, 1.18, .22), .2, lean), INK, .05)
+    for s in (1, -1):
+        t.put(ellipsoid((s * .80, 2.45, -.70), (.26, .85, .26), lean), INK, .10)
+        t.put(ellipsoid((s * .62, 3.30, -.86), (.30, .40, .24), lean), INK, .12)
+        t.coat(box((s * .38, 2.62, -.62), (.075, 1.3, .3), .03, lean), CORAL, .03)
+    t.put(ellipsoid((0, 3.18, -.70), (.44, .26, .17), lean), CORAL, .02)
+    t.put(ellipsoid((0, 2.02, -.52), (.56, .27, .18), lean), CORAL, .02)
+    return t
+
+
+def guitar():
+    """An electric guitar on its stand, 3.9 m."""
+    t = Toy("guitar", (-1.35, -.05, -.95), (1.35, 3.95, .75), .03)
+    r = rot(pitch=-8)
+    on = lambda shape: (lambda p: shape((p - V(0, .35, 0)) @ r))
+    body = lambda p: smax(smin(smin(ellipsoid((0, .55, 0), (.92, .62, 1.0))(p), ellipsoid((.05, 1.25, 0), (.70, .52, 1.0))(p), .18),
+                               np.minimum(limb((-.5, 1.3, 0), (-.62, 1.78, 0), .22, .12)(p), limb((.52, 1.3, 0), (.62, 1.62, 0), .20, .12)(p)), .16), np.abs(p[..., 2]) - .15, .08)
+    t.put(on(body), CORAL)
+    t.put(on(lambda p: smax(smin(ellipsoid((.12, .62, .1), (.62, .40, 1.))(p), ellipsoid((.28, 1.1, .1), (.32, .42, 1.))(p), .15), np.abs(p[..., 2] - .155) - .025, .02)), CREAM, .005)
+    t.put(on(box((0, 2.1, .16), (.125, 1.12, .07), .04)), "a8693f", .01)
+    t.coat(on(box((0, 2.1, .24), (.125, 1.12, .05), .01)), INK, .015)
+    for y in (1.35, 1.62, 1.88, 2.13, 2.37, 2.60, 2.82, 3.02):
+        t.coat(on(box((0, y, .24), (.14, .016, .06), .005)), STEEL, .012)
+    t.put(on(box((.03, 3.35, .12), (.20, .24, .06), .06, rot(roll=-8))), CORAL, .04)
+    for k in range(3):
+        for s in (1, -1):
+            t.put(on(ellipsoid((s * .27 + .03, 3.2 + k * .15, .12), (.07, .045, .045))), CREAM)
+    for y in (.72, 1.08):
+        t.put(on(box((0, y, .19), (.24, .07, .04), .03)), INK)
+    t.put(on(box((0, .42, .19), (.26, .05, .05), .03)), STEEL)
+    for x, y in ((.42, .45), (.58, .62)):
+        t.put(on(can((x, y, .20), .07, .05, .02, axis=2)), INK)
+    for x in (-.06, 0, .06):
+        t.put(on(limb((x, .42, .25), (x, 3.2, .235), .011, .011)), WHITE, .002)
+    for s in (1, -1):
+        t.put(curve([(s * .25, .55, -.25), (s * .55, .25, .0), (s * .75, .06, .42)], [.07, .07, .07]), INK, .03)
+        t.put(limb((s * .4, .42, -.12), (s * .4, .40, .38), .07, .07), INK, .03)
+    t.put(limb((0, 1.3, -.42), (0, .08, -.80), .07, .07), INK, .03).put(limb((-.3, .5, -.3), (.3, .5, -.3), .07, .07), INK, .03).put(limb((0, .5, -.3), (0, 1.3, -.42), .07, .07), INK, .03)
+    return t
+
+
+def speaker():
+    """A box as big as an alien with two cones. Stacks."""
+    t = Toy("speaker", (-.85, -.05, -.85), (.85, 1.65, .92), .02)
+    t.put(box((0, .8, 0), (.8, .8, .78), .10), INK)
+    t.coat(lambda p: np.abs(p[..., 1] - 1.52) - .035, SKY, .02)
+    for y, r, color in ((.60, .46, CORAL), (1.24, .20, SKY)):
+        t.cut(can((0, y, .82), r, .10, .03, axis=2), .02)
+        t.put(ring((0, y, .77), r, .055, 2), STEEL, .01)
+        t.put(can((0, y, .72), r * .92, .05, .03, axis=2), PLUM)
+        t.put(ellipsoid((0, y, .74), (r * .48, r * .48, .09)), color, .01)
+    return t
+
+
+def crate():
+    """A crate of records. Stacks under a speaker, but not on top of anything soft."""
+    t = Toy("crate", (-.85, -.05, -.85), (.85, 1.75, .85), .03)
+    t.put(box((0, .62, 0), (.8, .62, .8), .08), MINT)
+    t.cut(box((0, .78, 0), (.68, .66, .68), .05), .02)
+    for axis, side in ((0, 1), (0, -1), (2, 1), (2, -1)):
+        for x in (-.36, .36):
+            for y in (.36, .74):
+                c, h = [x, y, x], [.26, .10, .26]
+                c[axis] = side * .78; h[axis] = .2
+                t.cut(box(c, h, .06), .015)
+        c, h = [0, 1.06, 0], [.30, .07, .30]
+        c[axis] = side * .78; h[axis] = .2
+        t.cut(box(c, h, .06), .015)
+    for i, color in enumerate((CORAL, CREAM, NAVY, YELLOW, SKY, PLUM, ORANGE)):
+        z = -.54 + i * .18
+        t.put(box((0, .82 + .03 * math.sin(i * 2.1), z), (.60, .72, .075), .02, rot(pitch=-5)), color, .002)
+    return t
+
+
+def mug():
+    t = Toy("mug", (-.75, -.05, -.65), (1.05, 1.5, .65), .018)
+    t.put(can((0, .68, 0), .58, .68, .08, top=.62), NAVY)
+    t.cut(can((0, 1.0, 0), .50, .52, .05), .03)
+    t.put(can((0, 1.02, 0), .50, .04, .02), "7a4a34")
+    t.put(ring((.66, .72, 0), .30, .085, 2), NAVY, .04)
+    t.coat(lambda p: np.maximum(np.abs(p[..., 1] - .68) - .16, .4 - np.linalg.norm(p[..., [0, 2]], axis=-1)), CORAL, .02)
+    return t
+
+
+def plant():
+    """A tall green plant in a pot, 2.9 m."""
+    t = Toy("plant", (-1.45, -.05, -1.45), (1.45, 3.05, 1.45), .03)
+    t.put(can((0, .48, 0), .46, .48, .08, top=.62), CREAM)
+    t.coat(lambda p: np.abs(p[..., 1] - .42 - .10 * (np.abs((np.arctan2(p[..., 0], p[..., 2]) * 8 / (2 * math.pi)) % 1 - .5) * 4 - 1)) - .05, CORAL, .02)
+    t.put(can((0, .90, 0), .50, .05, .03), "6b4636")
+    for a, high, out, size in ((0, 2.35, .55, 1.0), (62, 1.95, .75, .9), (128, 2.5, .35, .95), (190, 1.75, .85, .95), (250, 2.2, .60, .9), (310, 1.5, .85, .8), (95, 1.35, .8, .7)):
+        r = rot(yaw=a)
+        tip = lambda x, y, z: tuple(r @ V(x, y, z))
+        t.put(curve([(0, .85, 0), tip(0, high * .62, out * .35), tip(0, high, out)], [.05, .045, .04]), "4f9a5a", .02)
+        leaf = r @ rot(pitch=38)
+        c = r @ V(0, high + .05, out + .25 * size)
+        t.put(ellipsoid(tuple(c), (.36 * size, .055, .50 * size), leaf), "57b56a", .02)
+        t.coat(ellipsoid(tuple(c), (.03, .3, .46 * size), leaf), "8fdc8c", .02)
+    return t
+
+
+def sneaker():
+    """A high sneaker, toe toward +Z, 3 m long. Never tied."""
+    t = Toy("sneaker", (-.95, -.05, -1.7), (.95, 1.95, 1.75), .026)
+    sole = lambda p: smax(smin(ellipsoid((0, .2, .85), (.72, 1.0, .85))(p), ellipsoid((0, .2, -.75), (.60, 1.0, .85))(p), .5), np.abs(p[..., 1] - .17) - .17, .05)
+    t.put(sole, WHITE)
+    t.coat(lambda p: np.abs(p[..., 1] - .20) - .035, CORAL, .02)
+    upper = lambda p: smax(smin(ellipsoid((0, .30, .72), (.66, .62, .86))(p), smin(ellipsoid((0, .45, -.55), (.57, .85, .85))(p), can((0, 1.15, -.72), .50, .62, .12)(p), .25), .35), .30 - p[..., 1], .04)
+    t.put(upper, NAVY, .02)
+    t.cut(can((0, 1.62, -.72), .38, .55, .08), .05)
+    t.coat(ellipsoid((0, .40, 1.22), (.60, .42, .42)), WHITE, .03)
+    t.put(limb((0, .98, .30), (0, 1.80, -.22), .22, .24), CREAM, .04)
+    for k in range(4):
+        y, z = .92 + k * .20, .36 - k * .13
+        t.put(limb((-.34, y - .02, z - .04), (.34, y - .02, z - .04), .05, .05), WHITE, .01)
+    t.put(curve([(.3, 1.5, -.02), (.62, 1.25, .25), (.72, .75, .3)], [.045, .045, .045]), WHITE, .01)
+    for s in (1, -1):
+        t.coat(star((s * .52, .98, -.72), .24, .3, .02, axis=0), CORAL, .02)
+    return t
+
+
+def basketball():
+    t = Toy("basketball", (-1.25, -.05, -1.25), (1.25, 2.45, 1.25), .026)
+    r = rot(pitch=24, roll=18)
+
+    def ball_of(p):
+        q = (p - V(0, 1.2, 0)) @ r
+        seams = np.minimum(np.minimum(np.abs(q[..., 0]), np.abs(q[..., 1])), np.minimum(np.abs(np.hypot(q[..., 0] - 1.05, q[..., 1] * .9) - .72), np.abs(np.hypot(q[..., 0] + 1.05, q[..., 1] * .9) - .72)))
+        return np.linalg.norm(q, axis=-1) - 1.2 + .03 * np.exp(-(seams / .035) ** 2), seams
+    t.put(lambda p: ball_of(p)[0], ORANGE)
+    t.coat(lambda p: ball_of(p)[1] - .035, INK, .02)
+    return t
+
+
+def skateboard():
+    """Lies along X, 3.3 m long."""
+    t = Toy("skateboard", (-1.85, -.05, -.55), (1.85, 1.0, .55), .02)
+
+    def deck(p):
+        q = p.copy()
+        q[..., 1] = p[..., 1] - .52 - .55 * np.clip(np.abs(p[..., 0]) - 1.1, 0, None) ** 1.35
+        d = np.hypot(np.clip(np.abs(q[..., 0]) - 1.32, 0, None), q[..., 2]) - .44
+        return smax(d, np.abs(q[..., 1]) - .045, .03) * .85
+    t.put(deck, SAND)
+    t.coat(lambda p: np.where(p[..., 1] > .52 + .55 * np.clip(np.abs(p[..., 0]) - 1.1, 0, None) ** 1.35, -1., 1.) * .03, INK, .02)
+    t.coat(star((0, .60, 0), .34, .12, .02, axis=1), LIME, .02)
+    for x in (-.95, .95):
+        t.put(box((x, .38, 0), (.14, .10, .16), .04), STEEL).put(can((x, .25, 0), .06, .42, .02, axis=2), STEEL, .02)
+        for z in (-.36, .36):
+            t.put(can((x, .20, z), .20, .11, .06, axis=2), CORAL).put(can((x, .20, z * 1.33), .07, .02, .01, axis=2), WHITE)
+    return t
+
+
+def gamepad():
+    """A controller lying on its back, 3 m wide."""
+    t = Toy("gamepad", (-1.75, -.05, -1.2), (1.75, 1.15, 1.35), .026)
+    t.put(lambda p: smax(ellipsoid((0, .42, -.15), (1.35, .42, .85))(p), ellipsoid((0, .42, -.15), (3, .40, .70))(p), .1), WHITE)
+    for s in (1, -1):
+        t.put(limb((s * 1.0, .42, -.05), (s * 1.28, .34, .88), .44, .30), WHITE, .14)
+        t.put(can((s * .46, .78, .28), .24, .12, .04), INK).put(can((s * .46, .93, .28), .20, .06, .05), PLUM)
+        t.put(box((s * .92, .56, -.88), (.36, .15, .12), .08), INK, .02)
+    t.put(box((-.95, .84, -.22), (.27, .07, .085), .03), INK).put(box((-.95, .84, -.22), (.085, .07, .27), .03), INK)
+    for x, z, color in ((0, .22, MINT), (.22, 0, CORAL), (0, -.22, YELLOW), (-.22, 0, SKY)):
+        t.put(ellipsoid((.95 + x, .84, -.22 + z), (.105, .08, .105)), color)
+    t.put(box((0, .82, -.32), (.34, .04, .20), .04), INK).coat(box((0, .86, -.32), (.36, .05, .02), .01), SKY, .02)
+    return t
+
+
+def lava_lamp():
+    """Glows. 2.8 m."""
+    t = Toy("lava_lamp", (-.95, -.05, -.95), (.95, 2.9, .95), .026)
+    t.put(can((0, .42, 0), .72, .42, .08, top=.42), INK)
+    t.put(can((0, 1.55, 0), .50, .78, .10, top=.33), "ff8f7a")
+    for x, y, r in ((.10, 1.12, .30), (-.12, 1.62, .24), (.08, 2.02, .19)):
+        t.coat(lambda p, x=x, y=y, r=r: np.hypot(p[..., 0] - x, p[..., 1] - y) - r, "ffe08a", .05)
+        t.coat(lambda p, x=x, y=y, r=r: np.hypot(p[..., 2] + x, p[..., 1] - y - .1) - r, "ffe08a", .05)
+    t.put(can((0, 2.52, 0), .36, .24, .08, top=.20), INK)
+    return t
+
+
+def backpack():
+    """Open at the top, full of things. 3 m, as wide as a chest."""
+    t = Toy("backpack", (-1.85, -.05, -1.25), (1.85, 3.2, 1.45), .036)
+    t.put(lambda p: smax(ellipsoid((0, 1.15, 0), (1.55, 1.5, 1.05))(p), -p[..., 1] + .02, .15), PLUM)
+    t.cut(ellipsoid((0, 2.55, 0), (1.15, .55, .75)), .08)
+    t.put(ring((0, 2.10, 0), 1.02, .10, 1, rot(pitch=6)), INK, .05)
+    t.put(lambda p: smax(ellipsoid((0, .85, .85), (1.05, .75, .48))(p), -p[..., 1] + .12, .1), "8763c2", .03)
+    t.coat(curve([(-.92, 1.05, 1.0), (0, 1.35, 1.35), (.92, 1.05, 1.0)], [.05, .05, .05]), LIME, .03)
+    t.put(limb((.55, 1.22, 1.24), (.58, .92, 1.36), .055, .07), LIME)
+    for s in (1, -1):
+        t.put(lambda p, s=s: ellipsoid((s * 1.42, .75, .1), (.30, .62, .52))(p), "8763c2", .04)
+        t.put(curve([(s * .55, 2.2, -.7), (s * .75, 1.6, -1.05), (s * .7, .6, -.85)], [.14, .15, .12]), INK, .05)
+    t.put(curve([(-.3, 2.45, -.85), (0, 2.75, -.9), (.3, 2.45, -.85)], [.08, .08, .08]), INK, .04)
+    t.put(box((-.55, 2.25, -.05), (.10, .72, .52), .05, rot(roll=10)), CORAL).put(box((-.30, 2.3, .0), (.10, .78, .48), .05, rot(roll=4)), CREAM).put(box((-.05, 2.2, -.05), (.09, .7, .5), .05, rot(roll=-3)), SKY)
+    t.put(can((.62, 2.2, .1), .24, .75, .08), MINT).put(can((.62, 2.95, .1), .15, .12, .05), INK)
+    return t
+
+
+def soda():
+    """A can, 2.3 m."""
+    t = Toy("soda", (-.75, -.05, -.75), (.75, 2.35, .75), .022)
+    t.put(can((0, 1.12, 0), .68, 1.05, .16), INK).put(can((0, 2.18, 0), .56, .06, .03), STEEL, .02).put(can((0, .06, 0), .56, .06, .03), STEEL, .02)
+    t.cut(can((0, 2.27, 0), .48, .06, .02), .02).put(ellipsoid((0, 2.22, .14), (.13, .03, .20)), STEEL)
+    zig = lambda p: np.abs(p[..., 1] - 1.12 - .42 * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 2)) - .17
+    t.coat(lambda p: np.maximum(zig(p), .5 - np.hypot(p[..., 0], p[..., 2])), LIME, .02)
+    return t
+
+
+def cap():
+    """A bottle cap for the floor, 1.2 m across."""
+    t = Toy("cap", (-.65, -.05, -.65), (.65, .4, .65), .014)
+    t.put(lambda p: smax(np.hypot(p[..., 0], p[..., 2]) - .54 - .03 * np.cos(np.arctan2(p[..., 0], p[..., 2]) * 18), np.abs(p[..., 1] - .15) - .15, .05) * .8, CORAL)
+    t.coat(star((0, .3, 0), .34, .06, .02, axis=1), CREAM, .02)
+    return t
+
+
+def headphones():
+    """Big ones, lying down. 2.6 m."""
+    t = Toy("headphones", (-1.45, -.05, -1.45), (1.45, .95, 1.35), .024)
+    t.put(lambda p: smax(ring((0, .42, .05), 1.12, .13)(p), p[..., 2] - .55, .05), INK)
+    t.put(lambda p: smax(ring((0, .42, .05), 1.02, .12)(p), p[..., 2] + .25, .05), SKY, .03)
+    for s in (1, -1):
+        r = rot(yaw=s * 12)
+        t.put(can((s * 1.12, .46, .75), .44, .16, .08, axis=0, turn=r), INK, .03).put(can((s * .93, .46, .72), .40, .13, .10, axis=0, turn=r), PLUM, .02)
+        t.put(can((s * 1.29, .46, .79), .26, .04, .02, axis=0, turn=r), SKY)
+    return t
 
 
 if __name__ == "__main__":

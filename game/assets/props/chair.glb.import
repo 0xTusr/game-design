@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bdhnpks21boyq"
-path="res://.godot/imported/crayon.glb-edc08d1afae581331ec5ac52953f90db.scn"
+uid="uid://b4mhab853j6kn"
+path="res://.godot/imported/chair.glb-82984efe23a24f97a6f3e6c417dc425a.scn"
 
 [deps]
 
-source_file="res://assets/props/crayon.glb"
-dest_files=["res://.godot/imported/crayon.glb-edc08d1afae581331ec5ac52953f90db.scn"]
+source_file="res://assets/props/chair.glb"
+dest_files=["res://.godot/imported/chair.glb-82984efe23a24f97a6f3e6c417dc425a.scn"]
 
 [params]
 

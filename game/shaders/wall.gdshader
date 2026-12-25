@@ -1,6 +1,6 @@
 shader_type spatial;
 #include "noise.gdshaderinc"
-// Room walls (facing +Z). style 0 = striped wallpaper with stars, 1 = pegboard, 2 = hanging blanket with folds.
+// Room walls (facing +Z). style 0 = paint: a dark band below, big mountains above it, a thin line between; 1 = pegboard, 2 = hanging blanket with folds.
 uniform vec4 color_a : source_color = vec4(0.42, 0.55, 0.74, 1.0);
 uniform vec4 color_b : source_color = vec4(0.47, 0.61, 0.79, 1.0);
 uniform vec4 mark_color : source_color = vec4(0.94, 0.86, 0.66, 1.0);
@@ -41,6 +41,15 @@ void fragment() {
 		color = mix(color_a.rgb, color_b.rgb, vnoise(w * vec2(0.6, 5.0)));
 		color = mix(color, mark_color.rgb, hole);
 		ROUGHNESS = 0.8;
+	} else if (style == 0) {
+		// The darker colour stands on the floor, its upper edge goes up and down like a row of hills.
+		float hills = 5.4 + 1.5 * (abs(fract(w.x / 15.0 + 0.2) - 0.5) * 2.0 - 0.5) + 0.8 * (abs(fract(w.x / 6.3) - 0.5) * 2.0 - 0.5);
+		float d = w.y - hills;
+		color = mix(color_a.rgb * 0.80, color_b.rgb, smoothstep(-px, px, d));
+		color = mix(color, mix(color_a.rgb, color_b.rgb, 0.35), smoothstep(-px, px, d) * (1.0 - smoothstep(1.3 - px, 1.3 + px, d)));
+		color = mix(color, mark_color.rgb, (1.0 - smoothstep(0.045 - px, 0.045 + px, abs(d - 1.75))) * 0.75);
+		color *= 0.985 + 0.03 * vnoise(w * 9.0);
+		ROUGHNESS = 0.9;
 	} else {
 		float stripe = smoothstep(0.25 - px, 0.25 + px, abs(fract(w.x / 2.4) - 0.5));
 		color = mix(color_a.rgb, color_b.rgb, stripe);

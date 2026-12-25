@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d132hfqod7hy8"
-path="res://.godot/imported/bunny.glb-a6a38be2688be51e012c43083e011e26.scn"
+uid="uid://basfhxyxdlcjg"
+path="res://.godot/imported/pawn.glb-23457715d332a848b68da7b75c92d803.scn"
 
 [deps]
 
-source_file="res://assets/props/bunny.glb"
-dest_files=["res://.godot/imported/bunny.glb-a6a38be2688be51e012c43083e011e26.scn"]
+source_file="res://assets/props/pawn.glb"
+dest_files=["res://.godot/imported/pawn.glb-23457715d332a848b68da7b75c92d803.scn"]
 
 [params]
 

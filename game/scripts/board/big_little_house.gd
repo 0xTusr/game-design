@@ -57,7 +57,7 @@ static func _rooms(parent: Node3D, path: BoardPath, with_toys: bool) -> void:
 	for toy: Array in toys:
 		if (toy[1] as int) < spots.size():
 			var at: Vector2 = spots[toy[1]].get_center()
-			RoomKit.prop(parent, toy[0] as String, Vector3(at.x + (toy[2] as float) * small, -0.04, at.y + 0.25), 12.0 * (toy[2] as float), (toy[3] as float) * small, 0.1)
+			RoomKit.deco(parent, toy[0] as String, Vector3(at.x + (toy[2] as float) * small, -0.04, at.y + 0.25), 12.0 * (toy[2] as float), (toy[3] as float) * small, 0.1)
 
 
 ## Low walls all round, a doll's house with its front open. They stand on the bedroom floor.

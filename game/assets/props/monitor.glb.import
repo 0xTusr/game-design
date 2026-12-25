@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cxhrefs03nyjv"
-path="res://.godot/imported/toy_box.glb-4c9c7fce547921a42bb2ed63ea1ea1fa.scn"
+uid="uid://b0rw2eyr33umo"
+path="res://.godot/imported/monitor.glb-068026a12e87b95da8e00bfc286c55ec.scn"
 
 [deps]
 
-source_file="res://assets/props/toy_box.glb"
-dest_files=["res://.godot/imported/toy_box.glb-4c9c7fce547921a42bb2ed63ea1ea1fa.scn"]
+source_file="res://assets/props/monitor.glb"
+dest_files=["res://.godot/imported/monitor.glb-068026a12e87b95da8e00bfc286c55ec.scn"]
 
 [params]
 

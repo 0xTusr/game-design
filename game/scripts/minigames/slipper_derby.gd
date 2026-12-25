@@ -182,13 +182,13 @@ func build_world() -> void:
 	RoomKit.rug(room, Vector3(3.6, 0.0, 2.0), 3.3, Color("5f9a6a"), Color("8fc28a"))
 	RoomKit.rug(room, Vector3(-8.6, 0.0, 2.2), 2.7, Color("d98f86"), Color("f3dfc6"))
 	RoomKit.stack(room, Vector3(4.6, 0.1, 1.2), 20.0, ["block_star", "block_dot"], 0.8, 0.1)
-	RoomKit.prop(room, "block_moon", Vector3(3.0, 0.1, 2.0), -14.0, 0.8, 0.1)
-	RoomKit.prop(room, "rings", Vector3(-8.6, 0.1, 2.0), 0.0, 0.9, 0.1)
-	RoomKit.prop(room, "crayon", Vector3(9.0, 0.0, 1.8), 40.0, 0.7, 0.1)
+	RoomKit.deco(room, "block_moon", Vector3(3.0, 0.1, 2.0), -14.0, 0.8, 0.1)
+	RoomKit.deco(room, "rings", Vector3(-8.6, 0.1, 2.0), 0.0, 0.9, 0.1)
+	RoomKit.deco(room, "crayon", Vector3(9.0, 0.0, 1.8), 40.0, 0.7, 0.1)
 	RoomKit.scatter(room, Vector3(0.6, 0.0, 0.6), ["die", "button"], 0.6)
-	RoomKit.prop(room, "ball", Vector3(11.4, 0.0, -7.2), 10.0, 1.0, 0.1)
-	RoomKit.prop(room, "tape", Vector3(-5.4, 0.0, -7.6), 0.0, 1.0, 0.1)
-	RoomKit.prop(room, "gear", Vector3(-10.6, 0.0, -2.4), 0.0, 0.7, 0.1)
+	RoomKit.deco(room, "ball", Vector3(11.4, 0.0, -7.2), 10.0, 1.0, 0.1)
+	RoomKit.deco(room, "tape", Vector3(-5.4, 0.0, -7.6), 0.0, 1.0, 0.1)
+	RoomKit.deco(room, "gear", Vector3(-10.6, 0.0, -2.4), 0.0, 0.7, 0.1)
 
 
 func on_aliens_ready() -> void:
@@ -561,7 +561,7 @@ func _build_roadside() -> void:
 			for point: Vector2 in _line:
 				free = free and at.distance_to(point) > half_width + 1.45
 			if free:
-				RoomKit.prop(self, TOYS[number % TOYS.size()], Vector3(at.x, 0.0, at.y), float(number * 67 % 360), 0.62 + 0.14 * float(number % 3), 0.05)
+				RoomKit.deco(self, TOYS[number % TOYS.size()], Vector3(at.x, 0.0, at.y), float(number * 67 % 360), 0.62 + 0.14 * float(number % 3), 0.05)
 			number += 1
 		along += 6.5
 	var way: Vector2 = way_at(0.0)
@@ -571,7 +571,7 @@ func _build_roadside() -> void:
 	add_child(arch)
 	for side: float in [-1.0, 1.0]:
 		for level: int in 2:
-			RoomKit.prop(arch, ["block_dot", "block_star"][level] as String, Vector3(side * (half_width + 1.15), 1.2 * float(level), 0.0), 0.0, 0.72)
+			RoomKit.deco(arch, ["block_dot", "block_star"][level] as String, Vector3(side * (half_width + 1.15), 1.2 * float(level), 0.0), 0.0, 0.72)
 	for index: int in 9:
 		var wide: float = (half_width * 2.0 + 3.4) / 9.0
 		Look.add_box(arch, Vector3(wide * 0.98, 0.5, 0.18), Vector3((float(index) - 4.0) * wide, 2.62, 0.0), Color("fbf4e6") if index % 2 == 0 else Color("3a3350"), false)

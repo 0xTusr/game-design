@@ -65,8 +65,8 @@ func _ready() -> void:
 	_scene_root = get_parent() as Node3D
 	tag = tag_of(_scene_root.scene_file_path)
 	Net.world = self
-	Net.players_changed.connect(_sync_aliens)
-	_sync_aliens()
+	Net.players_changed.connect(sync_aliens)
+	sync_aliens()
 
 
 func _exit_tree() -> void:
@@ -147,7 +147,7 @@ func _make_seat(seat: int, color_index: int, character: int, hat: int, controlle
 	return result
 
 
-func _sync_aliens() -> void:
+func sync_aliens() -> void:
 	if not is_inside_tree():
 		return
 	var seats: Array[Seat] = _seats()

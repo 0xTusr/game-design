@@ -63,6 +63,7 @@ static var web_level: int = 4
 ## The colour far-away toys fade toward; set by the mood of the scene.
 static var haze_color: Color = Color("9fb0d0")
 static var _environment: Environment
+static var _cookie: ImageTexture
 ## Browser only: the colour of the window and how strong its panes are painted on the floor (alpha).
 static var _panes: Color = Color.TRANSPARENT
 ## In a browser: no fog, no soft corner shadows, no window pattern, and every lamp after the first with a
@@ -190,6 +191,12 @@ static func _add_window(parent: Node3D, color: Color, energy: float) -> void:
 
 
 static func _window_cookie() -> ImageTexture:
+	if _cookie == null:
+		_cookie = _draw_window_cookie()
+	return _cookie
+
+
+static func _draw_window_cookie() -> ImageTexture:
 	var size: int = 256
 	var image := Image.create_empty(size, size, false, Image.FORMAT_RGB8)
 	for y: int in size:
@@ -239,6 +246,12 @@ static func motes(amount: int, extents: Vector3, size: float, color: Color) -> G
 	particles.draw_pass_1 = quad
 	particles.visibility_aabb = AABB(-extents * 1.5, extents * 3.0)
 	return particles
+
+
+## The lobby has a light and an air of its own in every room: this is the one on the screen now.
+static func breathe(air: Environment, viewport: Viewport) -> void:
+	_environment = air
+	apply_quality(viewport)
 
 
 ## Switches the costly extras on or off, for the scene that is running and the next ones.

@@ -21,6 +21,9 @@ static var duels: Array[Vector2i] = []
 ## Host: what came of it, [seat, marbles]; the board shows it when everybody is back.
 static var settled: Array[Array] = []
 static var double_pay: bool = false
+## What a duel is about (a board may change it), and who won how many minigames.
+static var duel_stake: int = DUEL
+static var wins: Dictionary[int, int] = {}
 static var _next_text: String = ""
 
 
@@ -40,6 +43,8 @@ static func stop() -> void:
 	duels.clear()
 	settled.clear()
 	double_pay = false
+	duel_stake = DUEL
+	wins.clear()
 	_next_text = ""
 
 
@@ -71,6 +76,8 @@ static func settle(rows: Array) -> void:
 	for row: Array in rows:
 		place[row[0]] = row[2]
 		row[3] = pay(row[2] as int, rows.size())
+		if (row[2] as int) == 1:
+			wins[row[0] as int] = (wins.get(row[0] as int, 0) as int) + 1
 		purse[row[0]] = (purse.get(row[0], 0) as int) + (row[3] as int)
 	var lines: PackedStringArray = []
 	for duel: Vector2i in duels:
@@ -81,7 +88,7 @@ static func settle(rows: Array) -> void:
 			continue
 		var winner: int = duel.x if (place[duel.x] as int) < (place[duel.y] as int) else duel.y
 		var loser: int = duel.y if winner == duel.x else duel.x
-		var taken: int = mini(DUEL, purse.get(loser, 0) as int)
+		var taken: int = mini(duel_stake, purse.get(loser, 0) as int)
 		purse[loser] = (purse[loser] as int) - taken
 		purse[winner] = (purse[winner] as int) + taken
 		settled.append([winner, taken])

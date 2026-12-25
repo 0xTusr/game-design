@@ -1,0 +1,97 @@
+class_name LobbyPanel
+extends CanvasLayer
+## A panel with choices in one of the lobby's rooms: what you look like, or what the host can set. It stands at the
+## side, so you see the room (and yourself in the mirror) meanwhile. Your alien waits until you press Done.
+
+signal closed
+
+
+## `rows`: finished buttons, or [text, what to do] for a button that also closes the panel.
+static func open(title: String, line: String, rows: Array) -> LobbyPanel:
+	var made := LobbyPanel.new()
+	made.layer = 40
+	made.process_mode = Node.PROCESS_MODE_ALWAYS
+	var panel: PanelContainer = UiKit.panel()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 36)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	made.add_child(panel)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 390.0
+	column.add_theme_constant_override("separation", 10)
+	panel.add_child(column)
+	column.add_child(UiKit.label(title, 32, Color("ffe08a")))
+	if not line.is_empty():
+		column.add_child(UiKit.label(line, 16, Color(1.0, 1.0, 1.0, 0.8)))
+	for row: Variant in rows:
+		var ready_made := row as Control if row is Control else null
+		if ready_made == null:
+			var action: Callable = (row as Array)[1]
+			ready_made = UiKit.button((row as Array)[0] as String, func() -> void:
+				made.close()
+				action.call(), Color("4a3d86"))
+		column.add_child(ready_made)
+	var done: Button = UiKit.button("Done", made.close, Color("3f9e6b"))
+	column.add_child(done)
+	for child: Node in column.get_children():
+		var button := child as Button
+		if button != null:
+			button.grab_focus.call_deferred()
+			break
+	return made
+
+
+func _enter_tree() -> void:
+	PlayerInput.in_menu = true
+
+
+func _exit_tree() -> void:
+	PlayerInput.in_menu = false
+
+
+func _input(event: InputEvent) -> void:
+	var pad := event as InputEventJoypadButton
+	if event.is_action_pressed("ui_cancel") or pad != null and pad.pressed and pad.button_index == JOY_BUTTON_START:
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func close() -> void:
+	if is_queued_for_deletion():
+		return
+	PlayerInput.in_menu = false
+	closed.emit()
+	queue_free()
+
+
+## Ten colours to pick from. `now` gives the one you have, `taken` those of the others.
+static func swatches(now: Callable, taken: Callable, pick: Callable) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	var buttons: Array[Button] = []
+	var refresh := func() -> void:
+		var others: Array = taken.call()
+		for index: int in buttons.size():
+			var mine: bool = now.call() == index
+			buttons[index].text = "ON" if mine else "taken" if others.has(index) else ""
+			buttons[index].modulate.a = 0.35 if others.has(index) and not mine else 1.0
+	for index: int in Session.PALETTE.size():
+		var color: Color = Session.PALETTE[index]
+		var made: Button = UiKit.button("", func() -> void:
+			pick.call(index)
+			refresh.call(), color)
+		made.custom_minimum_size = Vector2(71.0, 46.0)
+		made.add_theme_font_size_override("font_size", 14)
+		for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+			made.add_theme_color_override(state, Color("2c2354") if color.get_luminance() > 0.45 else Color.WHITE)
+		buttons.append(made)
+		grid.add_child(made)
+	refresh.call()
+	var again := Timer.new()  # the host's answer takes a moment, and friends change theirs too
+	again.wait_time = 0.25
+	again.autostart = true
+	again.timeout.connect(refresh)
+	grid.add_child(again)
+	return grid

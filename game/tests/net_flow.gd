@@ -103,7 +103,7 @@ func _host() -> void:
 			await get_tree().create_timer(0.3).timeout
 			lobby._picker.play_asked.emit(PackedStringArray([path]))
 		else:
-			await _walk_onto_pad(lobby, Lobby.GAME_PATHS.find(path))
+			await _walk_onto_pad(lobby, path)
 		_check(await _wait_until(_in_game.bind(file)), "%s starts" % file)
 		var game := get_tree().current_scene as Minigame
 		if game == null:
@@ -123,7 +123,7 @@ func _host() -> void:
 ## The host stands on the pad for computer players, gets one too many, and takes that one out again.
 func _add_cpus(lobby: Lobby) -> void:
 	var mine: Alien = lobby.net_world.alien_for_seat(Net.local_seat())
-	mine.global_position = Lobby.PAD_SPOTS[Lobby.CPU_PAD] + Vector3(0.0, 0.2, 0.0)
+	mine.global_position = Lobby.spot(Lobby.Pad.ADD_CPU) + Vector3(0.0, 0.2, 0.0)
 	mine.reset_physics_interpolation()
 	_check(await _wait_until(func() -> bool: return Net.cpu_seats().size() > _cpus, 8.0), "the pad adds computer players")
 	mine.global_position = Lobby.SPAWNS[0]
@@ -138,12 +138,11 @@ func _add_cpus(lobby: Lobby) -> void:
 ## a minigame that is skipped, the last sale, the launch and home. The numbers must be the same on both screens.
 func _host_board() -> void:
 	var lobby := get_tree().current_scene as Lobby
-	_check(not Lobby.board_mode, "the lobby begins with the minigames")
-	lobby.swap_mode()
-	_check(Lobby.board_mode, "the host swaps to the board")
+	lobby.call_everybody(LobbyRooms.Room.BOARD)
 	await get_tree().create_timer(0.5).timeout
+	_check(lobby._shown == LobbyRooms.Room.BOARD, "the host calls everybody to the board games")
 	for alien: Alien in lobby._people():
-		alien.global_position = Lobby.PAD_SPOTS[Lobby.BOARD_PAD] + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
+		alien.global_position = Lobby.spot(Lobby.Pad.BOARD) + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
 		alien.reset_physics_interpolation()
 	Options.rounds = 2
 	var name_of_board: String = Lobby.BOARD_PATHS[0].get_file().get_basename()
@@ -189,7 +188,7 @@ func _host_board() -> void:
 	_check(last.stage == BoardGame.Stage.LAUNCH and last.launched >= 0, "the launch")
 	last.stage_left = 0.0
 	_check(await _wait_until(func() -> bool: return _in_lobby() and _complete(), 30.0), "after the results everybody is back in the lobby")
-	_check(not BoardMatch.running and Lobby.board_mode, "the match is over, the lobby is ready for another one")
+	_check(not BoardMatch.running and (get_tree().current_scene as Lobby)._shown == LobbyRooms.Room.BOARD, "the match is over, the lobby is ready for another one")
 	await get_tree().create_timer(1.0).timeout
 
 
@@ -212,12 +211,14 @@ func _friend_board() -> void:
 	_check(not BoardMatch.running, "the match is over here too")
 
 
-## Everybody stands on the first pad until the countdown is over, as people do.
-func _walk_onto_pad(lobby: Lobby, game: int) -> void:
-	lobby.show_offer(PackedInt32Array([game, (game + 1) % Lobby.GAME_PATHS.size(), (game + 2) % Lobby.GAME_PATHS.size(), Lobby.GAME_PATHS.size()]))
+## Only this game is switched on, and everybody stands on the gold button until the countdown is over, as people do.
+func _walk_onto_pad(lobby: Lobby, path: String) -> void:
+	for other: String in Lobby.GAME_PATHS:
+		Options.set_chosen(other, other == path)
+	lobby._tell_offer()
 	lobby._countdown_left = -1.0
 	for alien: Alien in lobby._people():
-		alien.global_position = Lobby.PAD_SPOTS[0] + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
+		alien.global_position = Lobby.spot(Lobby.Pad.MIX) + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
 		alien.reset_physics_interpolation()
 
 
@@ -227,6 +228,9 @@ func _friend() -> void:
 	_check(await _wait_until(func() -> bool: return Net.players.has(multiplayer.get_unique_id())), "let in")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(_in_lobby), "in the lobby")
+	if _by == "board":  # the friend's own screen shows the room the host put them in
+		var room := func() -> bool: return _in_lobby() and (get_tree().current_scene as Lobby)._shown == LobbyRooms.Room.BOARD
+		_check(await _wait_until(room), "called to the board games, and my camera is there")
 	if _cpus > 0:
 		_check(await _wait_until(_complete), "the computer players are here too")
 		await get_tree().create_timer(0.3).timeout

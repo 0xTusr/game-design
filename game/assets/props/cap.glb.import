@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://uo7ieydnh1j0"
-path="res://.godot/imported/mushroom_lamp.glb-74a9187a8d857f04e5e0f15057410f11.scn"
+uid="uid://dr16q1kp0nqwv"
+path="res://.godot/imported/cap.glb-9c5b1a9b4322f9bab28ca92a81f75bbd.scn"
 
 [deps]
 
-source_file="res://assets/props/mushroom_lamp.glb"
-dest_files=["res://.godot/imported/mushroom_lamp.glb-74a9187a8d857f04e5e0f15057410f11.scn"]
+source_file="res://assets/props/cap.glb"
+dest_files=["res://.godot/imported/cap.glb-9c5b1a9b4322f9bab28ca92a81f75bbd.scn"]
 
 [params]
 

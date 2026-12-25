@@ -8,10 +8,10 @@ const FILES: PackedStringArray = ["", "party", "crown", "cap", "flower", "sock",
 const TITLES: PackedStringArray = ["No hat", "Party hat", "Paper crown", "Propeller cap", "Flower pot", "Old sock", "Traffic cone", "Cupcake", "Rubber duck", "Plunger", "Egg shell", "Tea cup", "Gift bow"]
 ## Per alien (AlienRig.KINDS): how far from the "hat" mark of the model, how it leans (degrees), how big.
 const SEATS: Array[Array] = [
-	[Vector3(0.0, 0.0, -0.10), Vector3(-7.0, 0.0, 0.0), 0.86],  # Gloop: between the eyes on stalks, which make room (EYES_APART)
-	[Vector3(0.0, 0.03, -0.02), Vector3(-4.0, 0.0, -7.0), 1.08],  # Sprout: the curl is tucked away under it
-	[Vector3(0.0, -0.02, -0.03), Vector3(-4.0, 0.0, 6.0), 0.92],  # Chomp: between the horns
-	[Vector3(0.0, -0.05, 0.0), Vector3(0.0, 0.0, -9.0), 0.95],  # Bubble: on the glass
+	[Vector3(0.0, 0.0, -0.10), Vector3(-7.0, 0.0, 0.0), 0.76],  # Gloop: between the eyes on stalks, which make room (EYES_APART)
+	[Vector3(0.0, 0.03, -0.02), Vector3(-4.0, 0.0, -7.0), 0.92],  # Sprout: the curl is tucked away under it
+	[Vector3(0.0, -0.02, -0.03), Vector3(-4.0, 0.0, 6.0), 0.82],  # Chomp: between the horns
+	[Vector3(0.0, -0.05, 0.0), Vector3(0.0, 0.0, -9.0), 0.86],  # Bubble: on the glass
 ]
 const SHADER: Shader = preload("res://shaders/toy_prop.gdshader")
 const GRAVITY: float = 15.0
@@ -55,6 +55,15 @@ static func next(index: int, way: int = 1) -> int:
 ## Every computer player wears something, and no two of them the same.
 static func for_cpu(seat: int) -> int:
 	return 1 + (seat * 5 + 2) % (FILES.size() - 1)
+
+
+## Just to look at, on a shelf in the wardrobe.
+static func on_shelf(index: int, parent: Node3D, at: Vector3) -> void:
+	var toy: MeshInstance3D = _part(FILES[index])
+	toy.position = at
+	toy.rotation_degrees.y = 24.0 * sin(float(index) * 2.0)
+	toy.scale = Vector3.ONE * 1.5
+	parent.add_child(toy)
 
 
 static func _part(file: String) -> MeshInstance3D:

@@ -803,7 +803,7 @@ func _build_hall() -> void:
 			["snow_globe", Vector3(32.5, 0.0, 9.0), 0.0, 2.2], ["books", Vector3(33.0, 0.0, 17.0), 70.0, 2.4], ["pillow", Vector3(-33.0, 0.0, 19.0), 20.0, 2.2],
 			["block_plus", Vector3(30.5, 0.0, -18.0), 25.0, 3.0], ["block_dot", Vector3(26.0, 0.0, -20.0), -12.0, 2.6], ["crayon", Vector3(0.0, 0.0, -1.0), 40.0, 2.2],
 			["die", Vector3(3.0, 0.0, 1.5), 20.0, 2.0], ["slipper", Vector3(20.0, 0.0, 20.5), 80.0, 1.7], ["gear", Vector3(-8.0, 0.0, 21.0), 0.0, 1.8]]:
-		RoomKit.prop(_world, toy[0] as String, toy[1] as Vector3, toy[2] as float, (toy[3] as float) * 0.93, 0.12)
+		RoomKit.deco(_world, toy[0] as String, toy[1] as Vector3, toy[2] as float, (toy[3] as float) * 0.93, 0.12)
 	RoomKit.rug(_world, Vector3(2.0, 0.1, 0.0), 9.0, Color("d98f86"), Color("f3dfc6"))
 
 
@@ -1010,7 +1010,7 @@ func _build_moving() -> void:
 		string_node.position.y = WALL / 2.0 + 0.6
 		holder.add_child(string_node)
 		var size: float = toy[2]
-		RoomKit.prop(holder, toy[1] as String, Vector3(0.0, -1.35, 0.0), 0.0, size, 0.0, Vector3.ZERO, 0.12)
+		RoomKit.deco(holder, toy[1] as String, Vector3(0.0, -1.35, 0.0), 0.0, size, 0.0, Vector3.ZERO, 0.12)
 		_hanging.append(holder)
 	_paw = Node3D.new()
 	_world.add_child(_paw)

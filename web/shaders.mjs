@@ -63,7 +63,7 @@ async function everything() {
 	// Lobby, then all games with eight aliens, each to its real end but four times as fast: some shaders only show up late, for example
 	// high up in Shelf Scramble, where other lights reach.
 	const lobby = await open("--local,--bots=7,--report,--everything");
-	await lobby.until((s) => s.scene === "lobby", 90); await sleep(4000);
+	await lobby.until((s) => s.scene === "lobby", 90); await sleep(9000); // --everything shows each room for a moment (web_report.gd)
 	await take(lobby);
 	{
 		const tab = await open("--local,--bots=7,--demo,--mix,--report,--hurry,--everything,--fast,--level=4");
@@ -84,7 +84,8 @@ async function everything() {
 	// One game to its end, with the explanation before it and the results after it.
 	const whole = await open("--local,--bots=3,--report,--everything");
 	await whole.until((s) => s.scene === "lobby", 90);
-	await whole.walk(0, -4.5);
+	await whole.press("Tab"); await sleep(400); await whole.click("Everybody to the minigames"); await sleep(500);
+	await whole.walk(56.3, -1.7);
 	await whole.until((s) => s.phase === 3, 25);
 	await sleep(2500);
 	await whole.press(" "); await whole.until((s) => s.phase === 1, 20);

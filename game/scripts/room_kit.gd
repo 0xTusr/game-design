@@ -1,6 +1,6 @@
 class_name RoomKit
 extends RefCounted
-## Dresses each map as a different corner of a giant child's room.
+## Dresses each map as a different corner of a giant bedroom. Somebody of seventeen lives there.
 ##
 ## Every set follows docs/knowledge/environment-art.md: one big hero object, a few big shapes,
 ## small clusters, dark simple shapes in the front corners, quiet colours behind the action,
@@ -17,68 +17,134 @@ const WALL_Z: float = -17.0
 static var room_size: float = 1.0
 
 
-## Saturday morning in the bedroom.
+## The big lobby and the menu: Saturday morning. In the lobby the buildings stand in front of it.
 static func lobby(parent: Node3D, half: float) -> void:
-	var wide: float = half - 7.0  # the toys stand clear of the fence, however big the room is
-	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z, 0, Color("6f8fbd"), Color("7b9bc8"), Color("e9d6a4"))
-	prop(room, "bed", Vector3(-1.0, 0.0, -12.6), 0.0, 1.05, 0.25)
-	prop(room, "bunny", Vector3(8.6, 0.0, -11.0), -22.0, 1.15, 0.1)
-	lamp(room, "mushroom_lamp", Vector3(-9.6 - wide, 0.0, -10.6), 0.0, 1.35, Color("ffb27a"), 3.0, 9.0)
-	prop(room, "toy_box", Vector3(-13.4 - wide, 0.0, -7.0), 38.0, 1.2, 0.25)
-	prop(room, "books", Vector3(13.4 + wide, 0.0, -6.6), -30.0, 1.2, 0.25)
-	rug(room, Vector3(-13.5 - wide, 0.0, 0.6), 4.6, Color("d98f86"), Color("f3dfc6"))
-	prop(room, "train", Vector3(-11.6 - wide, 0.2, 0.4), -28.0, 1.0, 0.12)
-	stack(room, Vector3(-11.4 - wide, 0.0, -4.0), 15.0, ["block_star", "block_dot"], 0.95, 0.15)
-	prop(room, "block_moon", Vector3(-9.6 - wide, 0.0, -4.9), -20.0, 0.95, 0.15)
-	prop(room, "rings", Vector3(11.4 + wide, 0.0, -2.4), 0.0, 1.0, 0.15)
-	prop(room, "ball", Vector3(13.6 + wide, 0.0, 1.0), 20.0, 1.15, 0.15)
-	prop(room, "slipper", Vector3(10.9 + wide, 0.0, 3.2), 200.0, 0.95, 0.15)
-	prop(room, "slipper", Vector3(13.0 + wide, 0.0, 4.0), 172.0, 0.95, 0.15)
-	scatter(room, Vector3(-9.3 - wide, 0.0, 3.6), ["die", "button", "die"], 0.8)
-	scatter(room, Vector3(9.4 + wide, 0.0, 0.4), ["button", "die"], 0.8)
-	prop(room, "crayon", Vector3(-9.6 - wide, 0.0, 7.6), 62.0, 1.1, 0.3)
-	prop(room, "block_plus", Vector3(9.9 + wide, 0.0, 7.4), 24.0, 0.8, 0.3)
+	var wide: float = half - 7.0  # everything stands clear of the fence, however big the room is
+	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z, 0, Color("6f8fbd"), Color("8fabd2"), Color("ffe9b0"))
+	prop(room, "bed", Vector3(-1.0, 0.0, -12.9), 0.0, 1.05, 0.25)
+	prop(room, "chair", Vector3(8.6, 0.0, -11.4), -32.0, 1.15, 0.1)
+	prop(room, "guitar", Vector3(-8.6, 0.0, -12.0), 14.0, 1.3, 0.1)
+	lamp(room, "lava_lamp", Vector3(-11.4, 0.0, -11.6), 0.0, 1.4, Color("ffb27a"), 3.0, 9.0)
+	light_strip(room, WALL_Z + 0.3, 10.4, 30.0)
+	prop(room, "plant", Vector3(-13.6 - wide, 0.0, -8.0), 38.0, 1.45, 0.15)
+	prop(room, "backpack", Vector3(13.6 + wide, 0.0, -7.6), -30.0, 1.15, 0.2)
+	rug(room, Vector3(-13.5 - wide, 0.0, 0.6), 4.6, Color("3f4a78"), Color("e8e0d2"))
+	prop(room, "skateboard", Vector3(-10.4 - wide, 0.2, 0.4), 68.0, 1.1, 0.1)
+	prop(room, "basketball", Vector3(-10.2 - wide, 0.0, 4.4), 20.0, 0.9, 0.15)
+	prop(room, "headphones", Vector3(10.6 + wide, 0.0, -2.0), -24.0, 1.0, 0.1)
+	prop(room, "sneaker", Vector3(10.6 + wide, 0.0, 2.6), 200.0, 0.95, 0.1)
+	prop(room, "sneaker", Vector3(12.8 + wide, 0.0, 3.8), 168.0, 0.95, 0.1)
+	prop(room, "soda", Vector3(9.8 + wide, 0.0, 6.6), 24.0, 0.8, 0.2)
+	prop(room, "gamepad", Vector3(-10.6 - wide, 0.0, 8.2), 24.0, 0.9, 0.2)
+
+
+## A strip of light along the wall that slowly changes from one colour to the next.
+static func light_strip(parent: Node3D, z: float, high: float, wide: float) -> void:
+	var colors: Array[Color] = [Color("ff6f8f"), Color("9a7fff"), Color("5cc3ea"), Color("6fd3b5"), Color("ffc46a")]
+	for index: int in 10:
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(wide / 10.0, 0.16, 0.12)
+		bar.mesh = box
+		bar.material_override = Look.glow_material(colors[index * 5 / 10], 1.5)
+		bar.position = Vector3(wide * ((float(index) + 0.5) / 10.0 - 0.5), high, z)
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(bar)
+
+
+## Behind the door "BOARD GAMES": the shelf corner where the boxes live.
+static func board_corner(parent: Node3D) -> void:
+	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 0, Color("6d5a94"), Color("8671ad"), Color("ffd98a"))
+	prop(room, "house_board", Vector3(0.0, 0.0, -11.6), 0.0, 0.92, 0.12)
+	prop(room, "pawn", Vector3(-6.6, 0.0, -9.9), 0.0, 1.35)
+	prop(room, "pawn", Vector3(6.6, 0.0, -9.9), 0.0, 1.35)
+	prop(room, "die", Vector3(-9.6, 0.0, -8.6), 24.0, 2.6)
+	prop(room, "die", Vector3(9.8, 0.0, -8.4), -32.0, 2.2)
+	prop(room, "books", Vector3(12.6, 0.0, -3.4), -60.0, 1.2, 0.15)
+	prop(room, "mug", Vector3(-11.6, 0.0, -2.4), 200.0, 1.3, 0.1)
+	lamp(room, "lava_lamp", Vector3(-12.8, 0.0, -7.6), 0.0, 1.3, Color("ffb27a"), 2.6, 9.0)
+	prop(room, "pawn", Vector3(11.4, 0.0, 2.2), 0.0, 0.95, 0.1)
+	prop(room, "die", Vector3(-11.0, 0.0, 4.2), 40.0, 1.6, 0.1)
+
+
+## Behind the door "MINIGAMES": an arcade at night. LobbyRooms puts the machines in.
+static func games_corner(parent: Node3D) -> void:
+	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 0, Color("3a3470"), Color("4a4288"), Color("ff8fb0"))
+	light_strip(room, WALL_Z + 3.3, 8.8, 26.0)
+	prop(room, "chair", Vector3(-12.0, 0.0, -4.4), 60.0, 1.1, 0.05)
+	prop(room, "gamepad", Vector3(11.8, 0.0, -1.2), -40.0, 1.15)
+	prop(room, "soda", Vector3(12.0, 0.0, -5.4), 10.0, 1.2, 0.05)
+	prop(room, "soda", Vector3(13.8, 0.0, -4.6), 70.0, 1.2, 0.05)
+	prop(room, "headphones", Vector3(-11.6, 0.0, 1.6), 40.0, 1.0, 0.05)
+	lamp(room, "lava_lamp", Vector3(13.4, 0.0, -8.6), 0.0, 1.5, Color("ff8fd0"), 3.4, 11.0, 0.6)
+	lamp(room, "star_light", Vector3(-13.4, 0.0, -8.4), 24.0, 1.6, Color("9ab0ff"), 3.4, 11.0, 0.8)
+
+
+## Behind the door "WARDROBE".
+static func looks_corner(parent: Node3D) -> void:
+	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 0, Color("5f9a86"), Color("7bb3a0"), Color("fff0c8"))
+	light_strip(room, WALL_Z + 3.3, 8.8, 26.0)
+	prop(room, "house_looks", Vector3(-9.6, 0.0, -11.0), 14.0, 0.95, 0.1)
+	prop(room, "house_looks", Vector3(9.6, 0.0, -11.0), -14.0, 0.95, 0.1)
+	prop(room, "plant", Vector3(12.8, 0.0, -5.2), 30.0, 1.4, 0.05)
+	prop(room, "sneaker", Vector3(-11.4, 0.0, -2.6), 130.0, 0.95)
+	prop(room, "sneaker", Vector3(-11.8, 0.0, 0.2), 112.0, 0.95)
+	prop(room, "backpack", Vector3(12.0, 0.0, 0.4), -60.0, 0.95, 0.05)
+
+
+## Behind the door "SETTINGS": the desk with the PC.
+static func setup_corner(parent: Node3D) -> void:
+	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 1, Color("6f86a8"), Color("667c9e"), Color("3d4a66"))
+	light_strip(room, WALL_Z + 3.3, 9.2, 26.0)
+	prop(room, "monitor", Vector3(-1.2, 0.0, -10.2 ), 0.0, 1.7)
+	prop(room, "house_setup", Vector3(8.4, 0.0, -10.4), -14.0, 1.15)
+	prop(room, "speaker", Vector3(-7.8, 0.0, -9.8), 14.0, 1.35)
+	prop(room, "speaker", Vector3(-7.8, 2.16, -9.8), 8.0, 1.1)
+	prop(room, "mug", Vector3(12.0, 0.0, -4.0), 30.0, 1.4)
+	prop(room, "headphones", Vector3(-11.6, 0.0, -2.8), 30.0, 1.15)
+	prop(room, "gamepad", Vector3(11.8, 0.0, 1.6), -50.0, 1.0)
+	prop(room, "chair", Vector3(-12.2, 0.0, 2.6), 110.0, 1.0, 0.05)
 
 
 ## Battery Thieves: the messy workbench where a toy robot is being built.
 static func workbench(parent: Node3D, half: float) -> void:
 	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z, 1, Color("8d93a8"), Color("828aa0"), Color("4e5468"))
-	prop(room, "robot", Vector3(4.6, 0.0, -10.8), -14.0, 1.35, 0.0)
-	prop(room, "gear", Vector3(-4.6, 0.0, -10.4), 0.0, 1.2, 0.1)
-	prop(room, "gear", Vector3(-6.4, 0.42, -11.0), 20.0, 0.9, 0.1)
-	prop(room, "screwdriver", Vector3(0.2, 0.0, -9.6), 14.0, 1.2, 0.1)
+	deco(room, "robot", Vector3(4.6, 0.0, -10.8), -14.0, 1.35, 0.0)
+	deco(room, "gear", Vector3(-4.6, 0.0, -10.4), 0.0, 1.2, 0.1)
+	deco(room, "gear", Vector3(-6.4, 0.42, -11.0), 20.0, 0.9, 0.1)
+	deco(room, "screwdriver", Vector3(0.2, 0.0, -9.6), 14.0, 1.2, 0.1)
 	lamp(room, "mushroom_lamp", Vector3(9.4, 0.0, -11.6), 40.0, 1.25, Color("ffc58a"), 3.0, 10.0)
-	prop(room, "books", Vector3(-10.8, 0.0, -10.6), 24.0, 1.25, 0.25)
-	prop(room, "toy_box", Vector3(-14.0, 0.0, -4.6), 58.0, 1.2, 0.25)
-	prop(room, "tape", Vector3(-11.0, 0.0, 0.2), 0.0, 1.35, 0.1)
-	prop(room, "tape", Vector3(-11.4, 0.93, -0.2), 40.0, 0.95, 0.1)
-	prop(room, "rocket", Vector3(13.2, 0.0, -5.6), 30.0, 1.05, 0.2)
-	prop(room, "gear", Vector3(10.8, 0.0, 0.6), 0.0, 1.4, 0.1)
-	prop(room, "pencil", Vector3(11.6, 0.0, 3.6), 74.0, 1.0, 0.15)
+	deco(room, "books", Vector3(-10.8, 0.0, -10.6), 24.0, 1.25, 0.25)
+	deco(room, "toy_box", Vector3(-14.0, 0.0, -4.6), 58.0, 1.2, 0.25)
+	deco(room, "tape", Vector3(-11.0, 0.0, 0.2), 0.0, 1.35, 0.1)
+	deco(room, "tape", Vector3(-11.4, 0.93, -0.2), 40.0, 0.95, 0.1)
+	deco(room, "rocket", Vector3(13.2, 0.0, -5.6), 30.0, 1.05, 0.2)
+	deco(room, "gear", Vector3(10.8, 0.0, 0.6), 0.0, 1.4, 0.1)
+	deco(room, "pencil", Vector3(11.6, 0.0, 3.6), 74.0, 1.0, 0.15)
 	scatter(room, Vector3(-9.6, 0.0, 3.8), ["button", "gear", "die"], 0.55)
 	scatter(room, Vector3(9.5, 0.0, -3.0), ["gear", "button", "gear"], 0.4)
-	prop(room, "screwdriver", Vector3(-9.8, 0.0, 7.4), 66.0, 1.0, 0.35)
-	prop(room, "crayon", Vector3(9.8, 0.0, 7.6), 118.0, 1.0, 0.35)
+	deco(room, "screwdriver", Vector3(-9.8, 0.0, 7.4), 66.0, 1.0, 0.35)
+	deco(room, "crayon", Vector3(9.8, 0.0, 7.6), 118.0, 1.0, 0.35)
 
 
 ## Trace Race: stargazing in a blanket fort at night.
 static func blanket_fort(parent: Node3D, half: float) -> void:
 	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 2.5, 2, Color("3b3a78"), Color("444388"), Color("ffe49a"), 0.9)
-	prop(room, "pillow", Vector3(-4.6, 0.0, -10.8), 8.0, 1.5, 0.35)
-	prop(room, "pillow", Vector3(-1.4, 0.9, -11.6), -14.0, 1.4, 0.35, Vector3(-24.0, 0.0, 0.0))
-	prop(room, "pillow", Vector3(4.6, 0.0, -10.9), -10.0, 1.5, 0.35)
-	prop(room, "bunny", Vector3(9.2, 0.0, -10.4), -24.0, 1.1, 0.3)
+	deco(room, "pillow", Vector3(-4.6, 0.0, -10.8), 8.0, 1.5, 0.35)
+	deco(room, "pillow", Vector3(-1.4, 0.9, -11.6), -14.0, 1.4, 0.35, Vector3(-24.0, 0.0, 0.0))
+	deco(room, "pillow", Vector3(4.6, 0.0, -10.9), -10.0, 1.5, 0.35)
+	deco(room, "bunny", Vector3(9.2, 0.0, -10.4), -24.0, 1.1, 0.3)
 	lamp(room, "star_light", Vector3(1.4, 0.2, -10.2), 0.0, 1.35, Color("ffd98a"), 3.2, 9.0, 0.9)
 	lamp(room, "mushroom_lamp", Vector3(-10.4, 0.0, -8.6), 0.0, 1.2, Color("ff9f8a"), 3.6, 10.0, 0.55)
 	rug(room, Vector3(-13.4, 0.0, 0.8), 4.4, Color("5a4a9c"), Color("8d7cc9"))
-	prop(room, "books", Vector3(-12.4, 0.2, -1.4), 30.0, 1.1, 0.3)
-	prop(room, "duck", Vector3(-11.4, 0.2, 2.2), 60.0, 0.85, 0.3)
-	prop(room, "flashlight", Vector3(12.2, 0.0, -2.6), 168.0, 1.15, 0.1)
+	deco(room, "books", Vector3(-12.4, 0.2, -1.4), 30.0, 1.1, 0.3)
+	deco(room, "duck", Vector3(-11.4, 0.2, 2.2), 60.0, 0.85, 0.3)
+	deco(room, "flashlight", Vector3(12.2, 0.0, -2.6), 168.0, 1.15, 0.1)
 	_torch(room, Vector3(10.6, 0.7, -2.3), Vector3(5.5, 0.4, -1.4))
-	prop(room, "rocket", Vector3(13.8, 0.0, 1.6), -10.0, 0.95, 0.35)
+	deco(room, "rocket", Vector3(13.8, 0.0, 1.6), -10.0, 0.95, 0.35)
 	scatter(room, Vector3(10.0, 0.0, 3.0), ["die", "button"], 0.8)
-	prop(room, "slipper", Vector3(-9.9, 0.0, 7.2), 30.0, 0.9, 0.5)
-	prop(room, "block_moon", Vector3(10.0, 0.0, 7.4), -20.0, 0.8, 0.5)
+	deco(room, "slipper", Vector3(-9.9, 0.0, 7.2), 30.0, 0.9, 0.5)
+	deco(room, "block_moon", Vector3(10.0, 0.0, 7.4), -20.0, 0.8, 0.5)
 	fairy_lights(room, WALL_Z + 3.6)
 
 
@@ -86,34 +152,34 @@ static func blanket_fort(parent: Node3D, half: float) -> void:
 static func ice_night(parent: Node3D, floor_y: float) -> void:
 	var room: Node3D = _shell(parent, floor_y, -26.0, 0, Color("4a5f98"), Color("5268a3"), Color("c9d8f5"))
 	rug(room, Vector3(0.0, 0.0, 0.0), 14.5, Color("6b5aa8"), Color("a79bdc"))
-	prop(room, "snow_globe", Vector3(-13.5, 0.0, -11.0), 0.0, 2.6, 0.15)
+	deco(room, "snow_globe", Vector3(-13.5, 0.0, -11.0), 0.0, 2.6, 0.15)
 	_glass(room, Vector3(-13.5, 4.5, -11.0), 2.75)
 	lamp(room, "mushroom_lamp", Vector3(14.5, 0.0, -11.0), 0.0, 2.4, Color("ffac7a"), 6.0, 18.0, 0.55)
-	prop(room, "bunny", Vector3(5.6, 0.0, -18.0), -14.0, 2.1, 0.35)
+	deco(room, "bunny", Vector3(5.6, 0.0, -18.0), -14.0, 2.1, 0.35)
 	stack(room, Vector3(-14.5, 0.0, 0.5), 20.0, ["block_star", "block_dot", "block_moon"], 1.5, 0.2)
 	stack(room, Vector3(14.4, 0.0, 0.0), -14.0, ["block_plus", "block_star"], 1.5, 0.2)
-	prop(room, "duck", Vector3(17.6, 0.0, 3.6), -50.0, 1.7, 0.2)
-	prop(room, "ball", Vector3(-18.8, 0.0, -3.4), 0.0, 1.8, 0.25)
-	prop(room, "slipper", Vector3(-9.6, 0.2, 9.2), 150.0, 1.5, 0.3)
-	prop(room, "train", Vector3(10.4, 0.2, 8.6), 150.0, 1.4, 0.3)
+	deco(room, "duck", Vector3(17.6, 0.0, 3.6), -50.0, 1.7, 0.2)
+	deco(room, "ball", Vector3(-18.8, 0.0, -3.4), 0.0, 1.8, 0.25)
+	deco(room, "slipper", Vector3(-9.6, 0.2, 9.2), 150.0, 1.5, 0.3)
+	deco(room, "train", Vector3(10.4, 0.2, 8.6), 150.0, 1.4, 0.3)
 	_snowfall(parent)
 
 
 ## Sock Bop: a boxing ring on laundry day, with every toy in the room watching.
 static func sock_ring(parent: Node3D) -> void:
 	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z, 0, Color("6d5a94"), Color("7763a0"), Color("ffd98a"))
-	prop(room, "robot", Vector3(-6.6, 0.0, -9.4), 16.0, 1.15, 0.1)
-	prop(room, "bunny", Vector3(-1.8, 0.0, -10.2), 4.0, 1.15, 0.1)
-	prop(room, "duck", Vector3(2.4, 0.0, -9.4), -8.0, 1.05, 0.1)
-	prop(room, "rocket", Vector3(6.2, 0.0, -9.8), 0.0, 0.95, 0.15)
+	deco(room, "robot", Vector3(-6.6, 0.0, -9.4), 16.0, 1.15, 0.1)
+	deco(room, "bunny", Vector3(-1.8, 0.0, -10.2), 4.0, 1.15, 0.1)
+	deco(room, "duck", Vector3(2.4, 0.0, -9.4), -8.0, 1.05, 0.1)
+	deco(room, "rocket", Vector3(6.2, 0.0, -9.8), 0.0, 0.95, 0.15)
 	lamp(room, "mushroom_lamp", Vector3(9.8, 0.0, -8.6), 0.0, 1.3, Color("ffb27a"), 3.0, 9.0)
-	prop(room, "pillow", Vector3(-10.8, 0.0, -6.8), 34.0, 1.5, 0.25)
-	prop(room, "pillow", Vector3(-10.4, 0.95, -7.2), 10.0, 1.3, 0.25)
-	prop(room, "slipper", Vector3(-9.4, 0.0, -1.0), 64.0, 1.0, 0.1)
-	prop(room, "ball", Vector3(-10.4, 0.0, 2.8), 0.0, 0.95, 0.1)
+	deco(room, "pillow", Vector3(-10.8, 0.0, -6.8), 34.0, 1.5, 0.25)
+	deco(room, "pillow", Vector3(-10.4, 0.95, -7.2), 10.0, 1.3, 0.25)
+	deco(room, "slipper", Vector3(-9.4, 0.0, -1.0), 64.0, 1.0, 0.1)
+	deco(room, "ball", Vector3(-10.4, 0.0, 2.8), 0.0, 0.95, 0.1)
 	stack(room, Vector3(9.6, 0.0, -2.6), -18.0, ["block_plus", "block_moon"], 0.95, 0.15)
-	prop(room, "train", Vector3(10.4, 0.0, 1.6), -70.0, 0.9, 0.12)
-	prop(room, "crayon", Vector3(-8.6, 0.0, 6.4), 62.0, 1.0, 0.3)
+	deco(room, "train", Vector3(10.4, 0.0, 1.6), -70.0, 0.9, 0.12)
+	deco(room, "crayon", Vector3(-8.6, 0.0, 6.4), 62.0, 1.0, 0.3)
 	scatter(room, Vector3(8.6, 0.0, 5.4), ["die", "button"], 0.8)
 	fairy_lights(room, -11.4)
 
@@ -121,14 +187,14 @@ static func sock_ring(parent: Node3D) -> void:
 ## Lava Carpet: the living-room carpet has turned to lava, and the furniture is going under.
 static func lava_room(parent: Node3D) -> void:
 	var room: Node3D = _shell(parent, -0.6, WALL_Z, 0, Color("8c5a5e"), Color("96636a"), Color("ffcf9a"))
-	prop(room, "bed", Vector3(-3.0, -0.2, -12.8), 4.0, 1.05, 0.2, Vector3(5.0, 0.0, -3.0))
-	prop(room, "toy_box", Vector3(-12.2, -0.4, -7.4), 34.0, 1.2, 0.15, Vector3(-6.0, 0.0, 5.0))
-	prop(room, "books", Vector3(11.8, -0.3, -7.0), -30.0, 1.25, 0.15, Vector3(4.0, 0.0, 6.0))
-	prop(room, "duck", Vector3(6.4, -0.3, -10.4), -20.0, 1.2, 0.1, Vector3(-8.0, 0.0, 6.0))
+	deco(room, "bed", Vector3(-3.0, -0.2, -12.8), 4.0, 1.05, 0.2, Vector3(5.0, 0.0, -3.0))
+	deco(room, "toy_box", Vector3(-12.2, -0.4, -7.4), 34.0, 1.2, 0.15, Vector3(-6.0, 0.0, 5.0))
+	deco(room, "books", Vector3(11.8, -0.3, -7.0), -30.0, 1.25, 0.15, Vector3(4.0, 0.0, 6.0))
+	deco(room, "duck", Vector3(6.4, -0.3, -10.4), -20.0, 1.2, 0.1, Vector3(-8.0, 0.0, 6.0))
 	lamp(room, "mushroom_lamp", Vector3(9.8, -0.2, -11.4), 0.0, 1.35, Color("ffb27a"), 2.6, 9.0)
 	stack(room, Vector3(-11.8, -0.3, 0.2), 15.0, ["block_star", "block_dot"], 0.95, 0.15)
-	prop(room, "rocket", Vector3(12.0, -0.6, 0.6), 0.0, 0.9, 0.15, Vector3(10.0, 0.0, -14.0))
-	prop(room, "slipper", Vector3(-10.6, 0.1, 5.4), 140.0, 0.9, 0.2, Vector3(-8.0, 0.0, 6.0))
+	deco(room, "rocket", Vector3(12.0, -0.6, 0.6), 0.0, 0.9, 0.15, Vector3(10.0, 0.0, -14.0))
+	deco(room, "slipper", Vector3(-10.6, 0.1, 5.4), 140.0, 0.9, 0.2, Vector3(-8.0, 0.0, 6.0))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(90.0, 50.0)
 	plane.subdivide_width = 179
@@ -152,15 +218,15 @@ static func lava_room(parent: Node3D) -> void:
 ## Slipper Derby: a paper track on the bedroom floor. The game puts the toys on the infield.
 static func race_floor(parent: Node3D) -> void:
 	var room: Node3D = _shell(parent, 0.0, -19.0, 0, Color("5f93a6"), Color("6a9fb1"), Color("f6e3a8"))
-	prop(room, "bed", Vector3(-9.0, 0.0, -15.2), 0.0, 1.2, 0.2)
-	prop(room, "bunny", Vector3(2.6, 0.0, -13.4), 0.0, 1.35, 0.1)
-	prop(room, "toy_box", Vector3(11.6, 0.0, -13.4), -14.0, 1.4, 0.2)
+	deco(room, "bed", Vector3(-9.0, 0.0, -15.2), 0.0, 1.2, 0.2)
+	deco(room, "bunny", Vector3(2.6, 0.0, -13.4), 0.0, 1.35, 0.1)
+	deco(room, "toy_box", Vector3(11.6, 0.0, -13.4), -14.0, 1.4, 0.2)
 	lamp(room, "mushroom_lamp", Vector3(17.4, 0.0, -11.6), 0.0, 1.8, Color("ffb27a"), 4.0, 12.0)
 	stack(room, Vector3(-19.4, 0.0, -6.4), 18.0, ["block_star", "block_moon"], 1.3, 0.15)
-	prop(room, "robot", Vector3(-19.6, 0.0, 1.6), 60.0, 1.3, 0.15)
-	prop(room, "rings", Vector3(19.4, 0.0, -2.4), 0.0, 1.4, 0.15)
-	prop(room, "books", Vector3(19.6, 0.0, 4.4), -60.0, 1.4, 0.2)
-	prop(room, "pillow", Vector3(-18.6, 0.0, 8.6), 80.0, 1.4, 0.25)
+	deco(room, "robot", Vector3(-19.6, 0.0, 1.6), 60.0, 1.3, 0.15)
+	deco(room, "rings", Vector3(19.4, 0.0, -2.4), 0.0, 1.4, 0.15)
+	deco(room, "books", Vector3(19.6, 0.0, 4.4), -60.0, 1.4, 0.2)
+	deco(room, "pillow", Vector3(-18.6, 0.0, 8.6), 80.0, 1.4, 0.25)
 
 
 ## Shelf Scramble: a bookcase as tall as a tower, with toys on every shelf.
@@ -189,7 +255,7 @@ static func bookcase(parent: Node3D, height: float) -> void:
 		Look.add_box(parent, Vector3(18.6, 0.36, 2.6), Vector3(0.0, floor_y - 0.18, deep + 1.4), wood, false)
 		for slot: int in 3:
 			var toy: String = toys[(level * 3 + slot * 5) % toys.size()]
-			prop(parent, toy, Vector3((float(slot) - 1.0) * 5.8 + sin(float(level * 3 + slot)) * 0.8, floor_y, deep + 1.3), sin(float(level + slot * 2)) * 24.0, 1.15, 0.82)
+			deco(parent, toy, Vector3((float(slot) - 1.0) * 5.8 + sin(float(level * 3 + slot)) * 0.8, floor_y, deep + 1.3), sin(float(level + slot * 2)) * 24.0, 1.15, 0.82)
 
 
 ## Any other corner of the room: two wall colours, the colour of its pattern, and a list of toys,
@@ -200,11 +266,45 @@ static func corner(parent: Node3D, floor_y: float, wall_z: float, colors: Array[
 		if toy[0] == "mushroom_lamp":
 			lamp(room, "mushroom_lamp", toy[1] as Vector3, toy[2] as float, toy[3] as float, Color("ffb27a"), 3.0, 10.0)
 		else:
-			prop(room, toy[0] as String, toy[1] as Vector3, toy[2] as float, toy[3] as float, toy[4] as float)
+			deco(room, toy[0] as String, toy[1] as Vector3, toy[2] as float, toy[3] as float, toy[4] as float)
 	return room
 
 
 # ---- pieces ---------------------------------------------------------------------------
+
+## What stands in the room where a map asks for a toy: [model, size, turn]. The maps were laid out when this was a small
+## child's room; the shapes that took over are about as big, so every place still fits.
+const GROWN_UP: Dictionary[String, Array] = {
+	"bunny": ["chair", 0.98, 0.0], "toy_box": ["backpack", 0.95, 0.0], "rings": ["plant", 1.0, 0.0], "ball": ["basketball", 0.9, 0.0],
+	"slipper": ["sneaker", 0.95, 0.0], "duck": ["headphones", 0.95, 20.0], "rocket": ["guitar", 0.98, 0.0], "train": ["skateboard", 1.0, 0.0],
+	"mushroom_lamp": ["lava_lamp", 1.0, 0.0], "block_star": ["speaker", 1.0, 0.0], "block_dot": ["speaker", 1.0, 12.0], "block_moon": ["crate", 1.0, 0.0],
+	"block_plus": ["crate", 1.0, 0.0], "crayon": ["pencil", 0.9, 0.0], "button": ["cap", 1.0, 0.0], "snow_globe": ["mug", 1.6, 0.0],
+}
+
+
+## Something that only stands there.
+static func deco(parent: Node3D, toy: String, at: Vector3, yaw: float = 0.0, size: float = 1.0, quiet: float = 0.0, lean: Vector3 = Vector3.ZERO, glow: float = 0.0) -> MeshInstance3D:
+	var now: Array = GROWN_UP.get(toy, [toy, 1.0, 0.0])
+	return prop(parent, now[0] as String, at, yaw + (now[2] as float), size * (now[1] as float), quiet, lean, glow)
+
+
+## Posters on a wall that faces the camera: [place, width, design (0 to 3), first colour, second colour].
+static func posters(parent: Node3D, wall_z: float, list: Array[Array]) -> void:
+	for plan: Array in list:
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(1.0, 1.4) * (plan[1] as float)
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://shaders/poster.gdshader")
+		paint.set_shader_parameter("design", plan[2] as int)
+		paint.set_shader_parameter("ink_a", plan[3] as Color)
+		paint.set_shader_parameter("ink_b", plan[4] as Color)
+		var node := MeshInstance3D.new()
+		node.mesh = sheet
+		node.material_override = paint
+		node.position = Vector3((plan[0] as Vector2).x, (plan[0] as Vector2).y, wall_z + 0.06)
+		node.rotation_degrees.z = 2.2 * sin((plan[0] as Vector2).x * 1.7)
+		parent.add_child(node)
+
 
 static func prop(parent: Node3D, toy: String, at: Vector3, yaw: float = 0.0, size: float = 1.0, quiet: float = 0.0, lean: Vector3 = Vector3.ZERO, glow: float = 0.0) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -219,7 +319,7 @@ static func prop(parent: Node3D, toy: String, at: Vector3, yaw: float = 0.0, siz
 
 ## A big toy you have to walk round, made to fit a round pillar of this size.
 static func solid_prop(parent: Node3D, toy: String, at: Vector3, radius: float, height: float) -> void:
-	var node: MeshInstance3D = prop(parent, toy, at, at.x * 13.0, 1.0)
+	var node: MeshInstance3D = deco(parent, toy, at, at.x * 13.0, 1.0)
 	var box: AABB = node.mesh.get_aabb()
 	node.scale = Vector3.ONE * minf(radius * 2.0 / maxf(box.size.x, box.size.z), height / box.size.y) * 1.08
 	var body := StaticBody3D.new()
@@ -254,7 +354,7 @@ static func finish_arch(parent: Node3D, x: float, top: float, half_z: float) -> 
 
 ## A toy that is also a light. `glow` makes the toy itself shine.
 static func lamp(parent: Node3D, toy: String, at: Vector3, yaw: float, size: float, color: Color, energy: float, reach: float, glow: float = 0.35) -> void:
-	var node: MeshInstance3D = prop(parent, toy, at, yaw, size, 0.0, Vector3.ZERO, glow)
+	var node: MeshInstance3D = deco(parent, toy, at, yaw, size, 0.0, Vector3.ZERO, glow)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var light := OmniLight3D.new()
 	light.light_color = color
@@ -269,14 +369,14 @@ static func lamp(parent: Node3D, toy: String, at: Vector3, yaw: float, size: flo
 static func stack(parent: Node3D, at: Vector3, yaw: float, toys: Array[String], size: float, quiet: float) -> void:
 	for index: int in toys.size():
 		var wonky: float = yaw + (float(index % 2) * 2.0 - 1.0) * 11.0 * float(index)
-		prop(parent, toys[index], at + Vector3(0.08 * index, 1.6 * size * index, 0.0), wonky, size, quiet)
+		deco(parent, toys[index], at + Vector3(0.08 * index, 1.6 * size * index, 0.0), wonky, size, quiet)
 
 
 ## A loose little cluster of small things, for scale.
 static func scatter(parent: Node3D, at: Vector3, toys: Array[String], size: float) -> void:
 	for index: int in toys.size():
 		var angle: float = 2.4 * float(index) + at.x
-		prop(parent, toys[index], at + Vector3(cos(angle), 0.0, sin(angle)) * 0.75, rad_to_deg(angle) * 1.7, size, 0.05)
+		deco(parent, toys[index], at + Vector3(cos(angle), 0.0, sin(angle)) * 0.75, rad_to_deg(angle) * 1.7, size, 0.05)
 
 
 static func rug(parent: Node3D, at: Vector3, radius: float, outer: Color, inner: Color) -> void:
@@ -459,6 +559,9 @@ static func _shell(parent: Node3D, floor_y: float, wall_z: float, wall_style: in
 	wall.material_override = paper
 	wall.position = Vector3(0.0, 13.0, wall_z)
 	room.add_child(wall)
+	if wall_style == 0:
+		posters(room, wall_z, [[Vector2(-11.2, 6.6), 2.9, 1, Color("ff6f61"), Color("f4c152")], [Vector2(-7.7, 7.1), 2.3, 3, Color("5cc3ea"), Color("6fd3b5")],
+			[Vector2(6.9, 7.0), 2.5, 2, Color("ff8a5c"), Color("ffd35a")], [Vector2(10.6, 6.5), 3.0, 0, Color("6fd3b5"), Color("ff8fb0")]] as Array[Array])
 	if wall_style != 2:
 		Look.add_box(room, Vector3(90.0, 1.2, 0.5), Vector3(0.0, 0.6, wall_z + 0.3), Color("ece2d4"), false)
 	return room

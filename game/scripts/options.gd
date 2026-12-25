@@ -40,6 +40,10 @@ static var hat: int = 0
 ## How long a board game is.
 const ROUNDS: Array[int] = [4, 6, 8]
 static var rounds: int = 6
+## How fast the turns of the big board go.
+const BOARD_SPEEDS: Array[float] = [1.0, 1.5, 2.0]
+const BOARD_SPEED_NAMES: PackedStringArray = ["Normal", "Fast", "Fastest"]
+static var board_speed: int = 0
 ## The minigames switched OFF for the party mix, by file name. So a new game is on by itself.
 static var skipped: PackedStringArray = []
 
@@ -82,6 +86,7 @@ static func load_once() -> void:
 		rounds = file.get_value("play", "rounds", rounds) as int
 		if not ROUNDS.has(rounds):
 			rounds = 6
+		board_speed = clampi(file.get_value("play", "board_speed", board_speed) as int, 0, BOARD_SPEEDS.size() - 1)
 		skipped = file.get_value("play", "skipped", skipped)
 		picture = clampi(file.get_value("web", "picture", picture) as int, 0, 2) as Picture
 		web_level = clampi(file.get_value("web", "level", web_level) as int, -1, Look.WEB_LEVELS.size() - 1)
@@ -132,6 +137,7 @@ static func save() -> void:
 	file.set_value("play", "hat", hat)
 	file.set_value("play", "nick", nick)
 	file.set_value("play", "rounds", rounds)
+	file.set_value("play", "board_speed", board_speed)
 	file.set_value("play", "skipped", skipped)
 	if OS.has_feature("web"):
 		file.set_value("web", "picture", picture)

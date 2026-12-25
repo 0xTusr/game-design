@@ -41,6 +41,9 @@ func _process(delta: float) -> void:
 
 ## What you only see when somebody falls or blocks, so that web/shaders.mjs has it on its list for every game.
 func _show_everything(scene: Node) -> void:
+	var lobby := scene as Lobby
+	if lobby != null:
+		lobby.show_rooms_in_turn()
 	if scene == null or Net.world == null or not is_instance_valid(Net.world) or Net.world.aliens.is_empty():
 		return
 	var alien: Alien = Net.world.aliens.values()[0]

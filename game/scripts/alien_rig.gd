@@ -329,8 +329,8 @@ func _animate_body(delta: float, push: Vector3, grounded: bool, carrying: bool) 
 
 func _animate_legs(step: float, run: float, grounded: bool, limp: bool) -> void:
 	for side: float in [1.0, -1.0]:
-		var swing: float = -step * side * 0.95 * run
-		var lift: float = maxf(cos(_phase) * side, 0.0) * 0.13 * run
+		var swing: float = -step * side * 0.80 * run
+		var lift: float = maxf(cos(_phase) * side, 0.0) * 0.10 * run
 		if limp:
 			swing = sin(_time * (16.0 if _state == Alien.State.STUNNED else 3.0) + side * 1.5) * (0.6 if _state == Alien.State.STUNNED else 0.25) + 0.25
 		elif not grounded:
@@ -415,10 +415,11 @@ func _animate_face(delta: float, yaw: float, grounded: bool, carrying: bool) -> 
 		var to: Vector3 = (look_target - _last_position).rotated(Vector3.UP, -(yaw + PI)).normalized()
 		look = Vector2(clampf(to.x * 1.3, -1.0, 1.0), clampf(to.y, -0.6, 0.6)) if to.z > -0.35 else Vector2(signf(to.x), 0.0)
 
+	# At rest the eyes are half shut and a little stern: nothing impresses them.
 	# Expression goals: upper lid, lower lid, angry(+) or sad(-) tilt, mouth width and height, pupil.
-	var lid: float = 0.62
+	var lid: float = 0.40
 	var low: float = -0.95
-	var tilt: float = 0.0
+	var tilt: float = 0.14
 	var wide: float = 1.0
 	var open: float = 0.55 + 0.05 * sin(_time * 2.6)
 	var pupil: float = 0.40

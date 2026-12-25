@@ -14,7 +14,7 @@ It never opens without a password. The invite holds your home internet address: 
 forgets the opening after at most 8 hours (a few routers keep it until they restart).
 
 Up to eight can play. The host needs about 1.2 Mbit/s of upload for seven friends. The lobby must be open: nobody can join in
-the middle of a minigame. If you leave, the match ends for all. Whoever drops out can come back in the lobby. Too few friends tonight? The host stands on the "ADD A CPU" pad, or picks a number in the pause menu.
+the middle of a minigame. If you leave, the match ends for all. Whoever drops out can come back in the lobby. Too few friends tonight? The host walks into Settings and stands on "ADD A CPU".
 
 ## A new version
 

@@ -598,4 +598,4 @@ func _flag(x: float, color: Color) -> void:
 
 func _build_finish() -> void:
 	RoomKit.finish_arch(self, finish_x, 0.0, half_z())
-	RoomKit.prop(self, "bunny", Vector3(finish_x + 7.4, 0.0, -1.6), -30.0, 0.8)
+	RoomKit.deco(self, "bunny", Vector3(finish_x + 7.4, 0.0, -1.6), -30.0, 0.8)

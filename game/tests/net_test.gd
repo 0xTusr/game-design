@@ -125,10 +125,10 @@ func _run_client() -> void:
 	_lobby.net_world.set_test_move(Vector2.ZERO)
 	var my_id: int = multiplayer.get_unique_id()
 	var start_color: int = (Net.players[my_id] as Array)[1]
-	Net.request_cycle_color()
+	Net.request_look(mine.character, 9, 0)
 	_check(await _wait_until(func() -> bool: return (Net.players[my_id] as Array)[1] != start_color), "client sees its colour change")
 	var start_kind: int = mine.character
-	Net.request_cycle_character()
+	Net.request_look((start_kind + 1) % 4, 9, 0)
 	_check(await _wait_until(func() -> bool: return mine.character != start_kind and mine.rig.kind == mine.character), "client sees its alien change")
 	Net._rpc_give_name.rpc_id(1, "[Zoe/]")  # straight past our own cleaning
 	_check(await _wait_until(func() -> bool: return Session.seat_name(1) == "Zoe/"), "client sees its name change")

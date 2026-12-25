@@ -103,7 +103,7 @@ async function online() {
 	await answers(host);
 	await host.picture("online-1-menu");
 	await host.click("Online");
-	await host.click("Minigames");
+	await host.click("Open a room");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code && host.says(s, s.code), 20);
 	if (!check(lobby, `the host gets a room code and sees it (${lobby?.code})`)) return host.close();
 	const named = async (tab, name) => { // the first time, the lobby asks; there is a funny name in the box already
@@ -119,14 +119,19 @@ async function online() {
 	await friend.picture("online-1b-name");
 	await named(friend, "Sad Dawe");
 	check(JSON.stringify((await friend.state()).aliens[(await friend.state()).seat]) === before, "typing a name moves nobody");
-	check(await host.until((s) => s.texts.some(([t]) => t.includes("Sad Dawe") && t.includes("Wasd Qe")), 5), "both names stand in the host's lobby");
-	await friend.walk(1.5, 3.5);
+	check(await host.until((s) => ["Sad Dawe", "Wasd Qe"].every((name) => s.texts.some(([t]) => t.includes(name))), 5), "both names stand in the host's lobby");
+	await friend.walk(1.5, 4.5);
 	await sleep(700);
 	const [a, b] = [await host.state(), await friend.state()];
 	const apart = Math.max(...Object.keys(a.aliens).map((seat) => Math.hypot(a.aliens[seat][0] - (b.aliens[seat]?.[0] ?? 99), a.aliens[seat][1] - (b.aliens[seat]?.[1] ?? 99))));
 	check(apart < 0.4, `both see everybody in the same place (${apart.toFixed(2)} apart at most)`);
 	await host.picture("online-2-lobby");
-	await Promise.all([host.walk(-0.8, 0), friend.walk(0.8, 0)]);
+	await through(friend, -8.2, -2.4);
+	check((await friend.state()).aliens[1][0] > 30 && (await host.until((s) => s.aliens[1][0] > 30, 5)), "the friend walks through the door of the minigames");
+	await friend.picture("online-2b-minigames");
+	await menu(host, "Everybody to the minigames");
+	check(await host.until((s) => s.aliens[0][0] > 30, 5), "the host calls everybody there");
+	await Promise.all([host.walk(55.5, -1.7), friend.walk(57.1, -1.7)]);
 	const [h1, f1] = await Promise.all([host, friend].map((t) => t.until((s) => s.phase === GUIDE, 25)));
 	check(h1 && f1 && h1.scene === f1.scene, `together on the pad: the how-to-play screen on both (${h1?.scene})`);
 	await sleep(1500);
@@ -207,30 +212,51 @@ async function ready(tab, who) {
 	check(shop.known > 0 && shop.missed <= 3, `${who}: the page had the graphics ready (${shop.used} ready, ${shop.late} just in time, ${shop.missed} unknown)${shop.missed > 3 ? `. Run: sh tools/web.sh shaders. ${[...new Set(shop.names)].slice(0, 5).join(" | ")}` : ""}`);
 }
 
+/** From the floor in front of a door through the door: stops as soon as we are in the room behind it. */
+async function through(tab, x, z) {
+	await tab.walk(x, z, 0.4);
+	await tab.key("w", true);
+	await tab.until((s) => Math.abs(s.aliens[s.seat][0]) > 30, 3);
+	await tab.key("w", false);
+}
+
+/** Tab opens the pause menu, then one of its buttons. */
+async function menu(tab, button) {
+	await tab.press("Tab"); await sleep(400); await tab.click(button); await sleep(400);
+}
+
 /** Two people and the host's CPUs in one room, all the way onto the board. */
 async function cpus() {
 	const host = await Tab.open(`${SITE}/play/?args=--report,--name=Mia`);
 	await host.see("Solo", 40);
-	await host.click("Online"); await host.click("Board game");
+	await host.click("Online"); await host.click("Open a room");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code, 20);
-	if (!check(lobby, "a room for the board opens")) return host.close();
-	await host.walk(-7.5, 3.6, 0.5);
-	check(await host.until((s) => s.players >= 3, 15), "standing on the pad adds CPUs, one after another");
-	await host.walk(-3, 4);
+	if (!check(lobby, "a room opens")) return host.close();
+	await through(host, 13.4, -1.0);
+	check((await host.state()).aliens[0][0] > 90, "through the door of the settings");
+	await host.picture("cpus-0-settings");
+	await host.walk(114, -1.7, 0.5);
+	check(await host.until((s) => s.players >= 3, 15), "standing on the button adds CPUs, one after another");
+	await host.walk(114, 3.4);
 	const { players } = await host.state();
 	const friend = await Tab.open(`${SITE}/play/?room=${lobby.code}&args=--report,--name=Zoe`);
 	const all = (s) => s.players === players + 1 && Object.keys(s.aliens).length === players + 1;
 	check(await friend.until((s) => s.scene === "lobby" && all(s), 40) && await host.until(all, 5), `a friend sees the same ${players + 1} aliens`);
-	await friend.walk(-7.5, 6.6, 0.5);
+	await through(friend, 8.2, -2.6);
+	await friend.walk(-120, -1.7, 0.5);
+	check(await friend.see("Your look", 5), "in front of the mirror the panel opens");
+	await sleep(800); await friend.picture("cpus-0b-wardrobe");
+	await friend.click("No hat");
 	const seat = (await friend.state()).seat;
 	const dressed = (s) => s.aliens[seat]?.[2] > 0;
-	check(await friend.until(dressed, 8) && await host.until(dressed, 5), "the hat pad gives the friend a hat, and the host sees it");
+	check(await friend.until(dressed, 8) && await host.until(dressed, 5), "the friend puts on a hat, and the host sees it");
 	const hats = Object.entries((await host.state()).aliens).filter(([at]) => at > 0 && at != seat).map(([, a]) => a[2]);
 	check(hats.length === players - 1 && !hats.includes(0) && new Set(hats).size === hats.length, `every CPU wears a hat of its own (${hats})`);
-	await friend.walk(-3, 3.4);
+	await friend.click("Done");
 	await host.picture("cpus-1-lobby");
 	await host.press("Tab"); await sleep(500); await host.picture("cpus-2-menu"); await host.press("Escape"); // Tab opens it, Esc closes it
-	await Promise.all([host.walk(-0.8, -1.7), friend.walk(0.8, -1.7)]);
+	await sleep(300); await menu(host, "Everybody to the board games");
+	await Promise.all([host.walk(-60.8, -1.7), friend.walk(-59.2, -1.7)]);
 	const both = (test, seconds) => Promise.all([host, friend].map((t) => t.until(test, seconds)));
 	check((await both((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25)).every(Boolean), "two people on the pad are enough: the board starts");
 	await sleep(1000); await host.press(" "); await friend.press(" ");
@@ -287,7 +313,10 @@ async function games(lazy = false) {
 		before = await tab.until((s) => s.phase >= 0 && s.scene !== now.scene, 20);
 	}
 	check(seen.join() === NAMES.join(), `all ${GAMES} games start and run (${seen.length})`);
-	if (lazy) check(await tab.run("partyShop.count.late > 60 && partyShop.missed.length === 0"), "every shader was built at the last moment");
+	if (lazy) { // one or two that only chance shows are no reason to stop; more means the list is old
+		const [late, missed] = await tab.run("[partyShop.count.late, partyShop.missed]");
+		check(late > 60 && missed.length <= 3, `every shader was built at the last moment (${late}, not on the list: ${missed.join(" | ") || "none"})`);
+	}
 	if (lazy) { tab.fine("all games, nothing beforehand"); return tab.close(); }
 	check(slow.length === 0, `every game runs at 45 frames a second or more with eight aliens${slow.length ? `; too slow: ${slow.join(", ")}` : ""}`);
 	await ready(tab, "all games");

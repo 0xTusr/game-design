@@ -23,8 +23,14 @@ const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 }
 
 
-## Somebody types in a box while the game goes on: the letters are not for the alien.
+## A list or a panel is open in the lobby: the buttons are for that, not for the alien.
+static var in_menu: bool = false
+
+
+## Somebody types in a box (or is in a panel) while the game goes on: the buttons are not for the alien.
 static func is_typing() -> bool:
+	if in_menu:
+		return true
 	var field := (Engine.get_main_loop() as SceneTree).root.gui_get_focus_owner() as LineEdit
 	return field != null and field.is_editing()
 

@@ -204,6 +204,18 @@ func _test_colors() -> void:
 	Session.player_count = 2
 
 
+## Pushes the stick for so many steps, or until it is enough.
+func _walk(alien: Alien, way: Vector2, most: int, enough: Callable) -> void:
+	alien.controller = Alien.Controller.REMOTE
+	for step: int in most:
+		alien.set_remote_move(way)
+		await get_tree().physics_frame
+		if enough.call():
+			break
+	alien.set_remote_move(Vector2.ZERO)
+	alien.controller = Alien.Controller.LOCAL
+
+
 func _test_lobby() -> void:
 	_start_path = ""
 	var lobby := LOBBY_SCENE.instantiate() as Lobby
@@ -211,49 +223,71 @@ func _test_lobby() -> void:
 	lobby.start_requested.connect(func(path: String) -> void: _start_path = path)
 	get_tree().root.add_child(lobby)
 	await _frames(30)
-	_check(lobby.offer.size() == 5 and lobby.offer[4] == 0 and lobby.offer[3] == Lobby.GAME_PATHS.size(), "lobby: three games on the pads and all of them in the mix")
-	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
+	_check(lobby.offer == PackedInt32Array([Lobby.GAME_PATHS.size(), Options.cpu_level]), "lobby: all games are in the shuffle")
 	var aliens: Array[Alien] = lobby.get_aliens()
 	_check(aliens.size() == 2, "lobby: one alien per local player")
-	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.SHUFFLE_PAD] + Vector3(0.0, 0.1, 0.0)
+	for house: LobbyRooms.Room in LobbyRooms.HOUSES:
+		aliens[1].global_position = Vector3(0.0, 0.1, 7.0)
+		aliens[0].global_position = LobbyRooms.before_door(house) + Vector3(0.0, 0.1, 0.0)
+		await _frames(3)
+		var toward: Vector3 = LobbyRooms.house_transform(house).origin - LobbyRooms.before_door(house)
+		var before: bool = LobbyRooms.room_of(aliens[0].global_position) == LobbyRooms.Room.HALL
+		await _walk(aliens[0], Vector2(toward.x, toward.z).normalized(), 90, func() -> bool: return LobbyRooms.room_of(aliens[0].global_position) == house)
+		_check(before and LobbyRooms.room_of(aliens[0].global_position) == house, "lobby: you walk through the door of %s" % LobbyRooms.NAMES[house])
+		await _frames(3)
+		_check(lobby._shown == house and lobby._rooms[house].visible and not lobby._rooms[0].visible, "lobby: and the camera comes along")
+		await _walk(aliens[0], Vector2(0.0, 1.0), 120, func() -> bool: return LobbyRooms.room_of(aliens[0].global_position) == LobbyRooms.Room.HALL)
+		await _frames(20)
+		_check(LobbyRooms.room_of(aliens[0].global_position) == LobbyRooms.Room.HALL, "lobby: over the green mat you are back")
+	var on := func(who: int, pad: Lobby.Pad, off: float = 0.0) -> void:
+		aliens[who].global_position = Lobby.spot(pad) + Vector3(off, 0.1, 0.0)
+	on.call(1, Lobby.Pad.CHOOSE)
 	await _frames(70)
-	_check(lobby.offer[0] > 2 and lobby.offer[1] > 2 and lobby.offer[2] > 2, "lobby: one player on the shuffle pad deals three other games")
-	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
-	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.HAT_PAD] + Vector3(0.0, 0.1, 0.0)
-	await _frames(int((Lobby.ONE_PLAYER_SECONDS + lobby.hat_seconds) * 60.0) + 20)
-	_check(aliens[1].hat == 2 and aliens[1].rig.hat == 2 and aliens[0].hat == 0, "lobby: the hat pad hands out one hat after another, only to whoever stands on it (hat %d)" % aliens[1].hat)
-	lobby.swap_mode()
-	var in_both: bool = lobby._pads[Lobby.HAT_PAD].visible
-	lobby.swap_mode()
-	_check(in_both and lobby._pads[Lobby.HAT_PAD].visible, "lobby: hats for the board game and for the minigames")
-	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
-	Session.hats[1] = 0
-	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.CHOOSE_PAD] + Vector3(0.0, 0.1, 0.0)
-	await _frames(70)
-	_check(lobby._picker != null and aliens[0].frozen, "lobby: the choose pad opens the list of games")
+	_check(lobby._picker != null and PlayerInput.is_typing(), "lobby: the choose button opens the list of games")
 	lobby._picker.close()
 	await _frames(3)
-	_check(lobby._picker == null and not aliens[0].frozen, "lobby: closing the list goes on in the lobby")
-	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
-	_check(not lobby.is_counting_down(), "lobby: no countdown while nobody is on a pad")
-
-	var on_pad := Vector3(0.0, 0.1, 0.0)
-	aliens[0].global_position = Lobby.PAD_SPOTS[1] + on_pad
+	_check(lobby._picker == null and not PlayerInput.is_typing(), "lobby: closing the list goes on in the lobby")
+	on.call(0, Lobby.Pad.LOOK)
+	await _frames(70)
+	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the mirror opens your own panel")
+	lobby._wear(2, 8, 5)
+	_check(aliens[0].character == 2 and aliens[0].hat == 5 and aliens[0].body_color == Session.PALETTE[8] and aliens[1].hat == 0, "lobby: alien, colour and hat change at once, only yours")
+	await _frames(3)
+	_check(lobby._mirror != null and lobby._mirror_wears[2] == 5, "lobby: and in the mirror too")
+	lobby._panel.close()
+	await _frames(70)
+	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
+	Session.color_indices = [0, 1, 2, 3, 4, 5, 6, 7]
+	Session.character_indices = [0, 1, 2, 3, 0, 1, 2, 3]
+	Session.hats[0] = 0
+	Options.alien = -1
+	Options.color = -1
+	Options.hat = 0
+	var level: int = Options.cpu_level
+	on.call(0, Lobby.Pad.LEVEL)
+	await _frames(60)
+	_check(Options.cpu_level == (level + 1) % 3 and lobby.offer[1] == Options.cpu_level, "lobby: the level button changes how good the CPUs are")
+	Options.cpu_level = level
+	on.call(0, Lobby.Pad.SETUP)
+	await _frames(70)
+	_check(lobby._panel != null, "lobby: the settings button opens the settings")
+	lobby._panel.close()
+	lobby.call_everybody(LobbyRooms.Room.GAMES)
+	await _frames(3)
+	_check(LobbyRooms.room_of(aliens[0].global_position) == LobbyRooms.Room.GAMES and LobbyRooms.room_of(aliens[1].global_position) == LobbyRooms.Room.GAMES, "lobby: call everybody, and they are here")
+	_check(not lobby.is_counting_down(), "lobby: no countdown while nobody is on a button")
+	on.call(0, Lobby.Pad.MIX)
 	await _frames(20)
-	_check(not lobby.is_counting_down(), "lobby: no countdown with only one of two on a pad")
-
-	aliens[1].global_position = Lobby.PAD_SPOTS[1] + on_pad + Vector3(1.0, 0.0, 0.0)
+	_check(not lobby.is_counting_down(), "lobby: no countdown with only one of two on it")
+	on.call(1, Lobby.Pad.BOARD)
 	await _frames(20)
-	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same pad")
-
-	aliens[1].global_position = Lobby.PAD_SPOTS[0] + on_pad
+	_check(not lobby.is_counting_down(), "lobby: two different buttons do not start a game")
+	on.call(0, Lobby.Pad.BOARD, 1.0)
 	await _frames(20)
-	_check(not lobby.is_counting_down(), "lobby: two different pads do not start a game")
-
-	aliens[0].global_position = Lobby.PAD_SPOTS[2] + on_pad
-	aliens[1].global_position = Lobby.PAD_SPOTS[2] + on_pad + Vector3(0.8, 0.0, 0.0)
-	await _frames(Lobby.COUNTDOWN_SECONDS as int * 60 + 40)
-	_check(_start_path == "res://scenes/minigames/trace_race.tscn", "lobby: the pad's own minigame starts after the countdown")
+	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same button")
+	await _frames(int(lobby.countdown_seconds) * 60 + 40)
+	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the board game starts, and afterwards you are back in its room")
+	Lobby.come_back_to = LobbyRooms.Room.HALL
 	lobby.queue_free()
 	await _frames(2)
 
@@ -629,34 +663,35 @@ func _test_bots() -> void:
 	_check(lobby_aliens[1].has_node("Bot") and not lobby_aliens[0].has_node("Bot"), "bots: only the CPU alien has a brain")
 	await _frames(120)
 	_check(not lobby.is_counting_down(), "bots: the CPU waits while the human is not on a pad")
-	lobby_aliens[0].global_position = Lobby.PAD_SPOTS[1] + Vector3(0.0, 0.1, 0.0)
+	lobby_aliens[0].global_position = Lobby.spot(Lobby.Pad.MIX) + Vector3(0.0, 0.1, 0.0)
 	await _frames(20)
 	_check(lobby.is_counting_down(), "bots: the start does not wait for a CPU")
-	await _frames(300)
-	_check(lobby_aliens[1].global_position.distance_to(Lobby.PAD_SPOTS[1]) < Lobby.PAD_RADIUS[1] + 0.3, "bots: the CPU walks to the pad the human stands on")
+	for frame: int in 900:
+		lobby._countdown_left = lobby.countdown_seconds
+		await get_tree().physics_frame
+	_check(lobby_aliens[1].global_position.distance_to(Lobby.spot(Lobby.Pad.MIX)) < lobby._pads[Lobby.Pad.MIX].radius + 0.3, "bots: the CPU walks through the door to the button the human stands on")
 	lobby.queue_free()
 	await _frames(2)
 
 	Session.set_bots(7)
 	for board: bool in [true, false]:
-		Lobby.board_mode = board
+		Lobby.come_back_to = LobbyRooms.Room.BOARD if board else LobbyRooms.Room.GAMES
 		lobby = LOBBY_SCENE.instantiate() as Lobby
 		lobby.auto_change_scene = false
 		get_tree().root.add_child(lobby)
 		await _frames(10)
 		var me: Alien = lobby.get_aliens()[0]
-		var spot: Vector3 = Lobby.PAD_SPOTS[Lobby.BOARD_PAD if board else 1] + Vector3(0.9, 0.0, 0.9)  # in everybody's way
+		var spot: Vector3 = Lobby.spot(Lobby.Pad.BOARD if board else Lobby.Pad.MIX) + Vector3(0.9, 0.0, 0.9)  # in everybody's way
 		me.global_position = spot + Vector3(0.0, 0.1, 0.0)
 		var hit: bool = false
 		for frame: int in 480:
-			lobby._countdown_left = Lobby.COUNTDOWN_SECONDS
+			lobby._countdown_left = lobby.countdown_seconds
 			await get_tree().physics_frame
 			hit = hit or me.state_id() == Alien.State.STUNNED
 		var away: float = Vector2(me.global_position.x - spot.x, me.global_position.z - spot.z).length()
 		_check(not hit and away < 0.4, "bots: seven CPUs come to the pad and nobody pushes you off it (%.1f m, %s)" % [away, "board" if board else "minigames"])
 		lobby.queue_free()
 		await _frames(2)
-	Lobby.board_mode = false
 	Session.set_bots(1)
 
 	var slick := SLICK_SCENE.instantiate() as SlickRink
@@ -755,8 +790,8 @@ func _test_mix() -> void:
 	get_tree().root.add_child(lobby)
 	await _frames(10)
 	for alien: Alien in lobby.get_aliens():
-		alien.global_position = Lobby.PAD_SPOTS[Lobby.MIX_PAD] + Vector3(0.6 * alien.player_index, 0.1, 0.0)
-	await _frames(Lobby.COUNTDOWN_SECONDS as int * 60 + 40)
+		alien.global_position = Lobby.spot(Lobby.Pad.MIX) + Vector3(0.6 * alien.player_index, 0.1, 0.0)
+	await _frames(int(lobby.countdown_seconds) * 60 + 40)
 	var played: Array[String] = [_start_path]
 	_check(Session.points[0] == 0, "mix: points start from zero")
 	lobby.queue_free()
@@ -1198,7 +1233,7 @@ func _test_shelf_scramble() -> void:
 	var game: ShelfScramble = null
 	var lower: ShelfScramble.Board = null
 	var upper: ShelfScramble.Board = null
-	for attempt: int in 8:
+	for attempt: int in 30:
 		game = await _open("shelf_scramble") as ShelfScramble
 		for board: ShelfScramble.Board in game._boards:
 			for above: ShelfScramble.Board in game._boards:
@@ -1227,6 +1262,9 @@ func _test_shelf_scramble() -> void:
 	var faller: Alien = game.alien_of(1)
 	var x: float = clampf(upper.home.x, lower.home.x - lower.half + 0.3, lower.home.x + lower.half - 0.3)
 	game.view = 4.5
+	# The other one hangs in the air beside the shelf: on the floor below, the view would leave them behind.
+	_put(faller, Vector3(7.5, lower.home.y + 1.0, 0.0), Vector3.BACK)
+	faller.set_physics_process(false)
 	_put(climber, Vector3(x, lower.home.y + 0.05, 0.0), Vector3.BACK)
 	await _frames(4)
 	climber.queue_action("jump")
@@ -1245,6 +1283,7 @@ func _test_shelf_scramble() -> void:
 	pulled = game.view - pulled
 	_check(pulled > calm * 1.8, "shelf: the view climbs faster when you are high up (%.2f m against %.2f m in half a second)" % [pulled, calm])
 	_check(ShelfScramble.base_rise(69.0) > ShelfScramble.base_rise(45.0) * 1.8, "shelf: the end is a sprint")
+	faller.set_physics_process(true)
 	_put(faller, Vector3(0.0, game.view - ShelfScramble.OUT_BELOW - 0.3, 0.0), Vector3.BACK)
 	await _frames(4)
 	_check(faller.is_ghost(), "shelf: too far below the view is out")
@@ -1746,7 +1785,7 @@ func _test_clone_audit() -> void:
 	Session.hats[0] = 3
 	var game := await _open("clone_audit") as CloneAudit
 	var first: Alien = game.alien_of(0)
-	game.net_world._sync_aliens()  # as when somebody leaves in the middle
+	game.net_world.sync_aliens()  # as when somebody leaves in the middle
 	_check(first.rig.hat == 0 and first.character == CloneAudit.KIND, "clone audit: no hat gives you away, not even when somebody leaves")
 	Session.hats[0] = 0
 	var second: Alien = game.alien_of(1)
