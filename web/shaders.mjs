@@ -81,6 +81,11 @@ async function everything() {
 	await board.until((s) => s.scene === "big_little_house" && s.phase === 1, 90);
 	await board.until((s) => s.phase === 2, 150); await sleep(2500);
 	await take(board);
+	// The big board, turn by turn: items, the shop, the slide, events, awards.
+	const big = await open("--board,--big,--bots=7,--demo,--no-minigames,--rounds=4,--report,--everything,--fast,--level=4");
+	await big.until((s) => s.scene === "great_bedroom" && s.phase === 1, 90);
+	await big.until((s) => s.phase === 2, 240); await sleep(2500);
+	await take(big);
 	// One game to its end, with the explanation before it and the results after it.
 	const whole = await open("--local,--bots=3,--report,--everything");
 	await whole.until((s) => s.scene === "lobby", 90);

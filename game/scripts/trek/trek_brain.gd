@@ -15,7 +15,7 @@ func _init(board: TrekBoard) -> void:
 
 func decide(seat: int) -> int:
 	var worth: Array[float] = []
-	var blur: float = _by_level(seat, 7.0, 3.0, 0.8)
+	var blur: float = _by_level(seat, 16.0, 6.0, 0.5)
 	for index: int in game.choices.size():
 		if not game.choices[index][3]:
 			worth.append(-INF)

@@ -293,6 +293,21 @@ async function board() {
 	await tab.close();
 }
 
+/** The big board, turn by turn: one round with eight aliens, then the awards and the launch. */
+async function big() {
+	const tab = await Tab.open(`${SITE}/play/?args=--board,--big,--bots=7,--demo,--report,--rounds=1,--no-minigames`);
+	const there = await tab.until((s) => s.scene === "great_bedroom" && s.phase === PLAYING, 40);
+	if (!check(there, "the big board is there")) return tab.close();
+	for (const [name, wait] of [["round", 4000], ["roll", 4500], ["later", 14000]]) { await sleep(wait); await tab.picture(`big-${name}`); }
+	const then = await tab.state(), rate = (then.frames - there.frames) / (then.seconds - there.seconds);
+	check(rate >= 45, `the big board runs at ${rate.toFixed(0)} frames a second with eight aliens`);
+	check(await tab.until((s) => s.phase === 2, 150), "eight turns, the awards, and somebody flies home");
+	await tab.picture("big-end");
+	await ready(tab, "big board");
+	tab.fine("big board");
+	await tab.close();
+}
+
 // All games with eight aliens, the heaviest the game gets. One at a time: side by side they slow each other down.
 // lazy: nothing is built beforehand, so every shader takes the way of the unexpected one. The pictures must look the same.
 async function games(lazy = false) {
@@ -327,8 +342,8 @@ async function games(lazy = false) {
 }
 
 try {
-	const parts = { page, found, online, cpus, screen, board, games, live, lazy: () => games(true) };
-	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "cpus", "screen", "board", "games"] : ["page", "found", "live"];
+	const parts = { page, found, online, cpus, screen, board, big, games, live, lazy: () => games(true) };
+	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "cpus", "screen", "board", "big", "games"] : ["page", "found", "live"];
 	for (const part of wanted) await parts[part]();
 } catch (error) { check(false, `the test itself: ${error.message}`); }
 const { failures, passed } = score();
