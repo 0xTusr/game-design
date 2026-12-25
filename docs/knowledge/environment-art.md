@@ -100,6 +100,12 @@ All [OURS]: from `game/scripts/look.gd` and the arena scripts, 16:9 assumed. Ver
 Shared first fix [OURS]: `Look.dress_bedroom` gives arenas the same wall, furniture and light. Give it a theme
 argument (palette, light, hero object, clusters) so each map is a different corner of the room.
 
+### A teenager's room (since 0.10.0)
+- One table turns every old toy into a grown-up thing: `RoomKit.GROWN_UP`. Maps still ask for a "bunny" and get a chair, so 23 maps changed in one place. Pieces that belong to a game's rules keep their shape.
+- Bright stays in the light, the floor and the small things; big furniture may be dark. Dark things need a light edge (speaker, console, chair) or they become holes.
+- A room far from the middle of the world: the floor shader counts from the middle, so 60 m away it goes dark and at 120 m black. `Look.set_home(room, place)` tells it where the middle is. The camera's sharpness is a distance too: `Look.focus_at()` when a camera comes closer.
+- Cards and lists cover the top corners: signs on buildings hang below them, and the line that says what to do stands top middle.
+
 ### Bedroom lobby: "Saturday morning"
 - Palette: cream mat, honey planks, dusty blue wall; game pads are the only saturated floor spots.
 - Dominant: a warm window-shaped light patch across the mat (window off screen; decal or light projector plus 2 faint additive beam meshes with dust motes). Counterpoint: lamp pool by the bed.

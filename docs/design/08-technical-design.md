@@ -72,8 +72,8 @@ The design docs stay in `docs/`. The Godot project goes in `game/` so the two do
 1. **Seats.** `PlayerInput.MAX_PLAYERS` is 8 and everything else asks it. Ten colours; players 7 and 8 are the lightest and the darkest.
 2. **Maps** fit the exact number: `by_crowd(two, three, four, eight)`, 5 to 7 in between. The changes per game are in `05-minigames.md`.
 3. **Finding yourself.** An arrow with YOU while everybody waits for GO, then a soft ring under your own feet that only your screen shows.
-4. **Lobby.** Five kinds of pads instead of one per game: three games, party mix, shuffle, choose games. It no longer has to grow with every new game.
-5. **Choosing games** has its own screen (`game_picker.gd`), opened from the menu, a lobby pad or the pause menu. Games are switched on and off for the party mix and remembered.
+4. **Lobby.** Since 0.10.0 a hall with four buildings; each leads to a room 60 m away in the same scene (`lobby_rooms.gd`), with buttons on the floor (`lobby_pad.gd`) and panels at the side (`lobby_panel.gd`). It does not grow with new games.
+5. **Choosing games** has its own screen (`game_picker.gd`), opened from the menu, the button CHOOSE GAMES in the lobby or the pause menu. Games are switched on and off for the party mix and remembered.
 6. **Network, measured** with eight copies on this PC: the host sends at most 2.6 Mbit/s (Battery Thieves) for seven friends. A ninth is told that the lobby is full. Not yet measured with real friends far away.
 7. **Same PC.** Two on the keyboard, the rest on controllers.
 

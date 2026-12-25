@@ -8,7 +8,7 @@ Status: **in progress.** The founder picked **all four aliens**. Hats are built 
 - The character needs more depth, personality and creativity than the capsule with eyes.
 - Art direction comes before more gameplay.
 
-Still true from earlier: one shared small round chunky alien, told apart by colour and hats; solid body, not a ragdoll; fixed high camera; first world is a giant kid's bedroom.
+Still true from earlier: one shared small round chunky alien, told apart by colour and hats; solid body, not a ragdoll; fixed high camera; first world is a giant bedroom. Since 0.10.0 it belongs to a teenager: posters, a desk, a console, a guitar, strips of light.
 
 ## Proposed rules (from `docs/research/characters-animation-rendering.md`)
 
@@ -54,13 +54,13 @@ Still true from earlier: one shared small round chunky alien, told apart by colo
 
 ## Hats (2026-12-24)
 
-The aliens landed in a child's bedroom, so they wear **what they find there**: party hat, paper crown, propeller cap, flower pot,
+The aliens landed in a bedroom, so they wear **what they find there**: party hat, paper crown, propeller cap, flower pot,
 old sock, traffic cone, cupcake, rubber duck, plunger, egg shell, tea cup, gift bow. All free from the start and only for show:
 nothing to unlock, because the game must never grind.
 
 - They act: a hard shove sends the hat flying and it lands on the head again, falling lifts it, a load squashes it, the propeller turns faster when you run.
 - Gloop's eyes make room, Sprout tucks its curl in, Bubble wears it on the glass.
-- Chosen in the menu, on the HATS pad in the lobby (each for themselves) or in the pause menu there. Kept on this PC, seen by everybody online.
+- Chosen in the menu, in the Wardrobe of the lobby (each for themselves) or in the pause menu there. Kept on this PC, seen by everybody online.
 - Each computer player has its own, so you can tell them apart.
 - Off in Clone Audit (it would give you away) and Snack Stack (the snacks go there).
 

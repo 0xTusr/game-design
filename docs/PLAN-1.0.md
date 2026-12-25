@@ -69,15 +69,15 @@ Tests in `game/tests/smoke_test.gd`, texts in `web/site/index.html`, `README.md`
 
 ## 0.10.0: look and lobby
 
-- [ ] Bedroom for a teenager or young adult: posters, desk with a screen, console, guitar, LED strip, plants, skateboard instead of baby toys. Bright stays. `room_kit.gd` and the models
-- [ ] Aliens with better proportions and rounder joints, the same four characters. `alien_rig.gd` and the models
-- [ ] Main lobby bigger, the 3 recommended games gone
-- [ ] Buildings to walk into instead of round buttons: Board Games (largest, middle), Minigames Hub, Customization Hub, Lobby Settings, each with its own room
-- [ ] Minigames Hub: shuffle all games; choose games with a switch per game
-- [ ] Customization Hub: alien, colour, hat, name
-- [ ] Lobby Settings: CPUs, players, room for more
-- [ ] Controls bar restyled; Change Alien and Change Color gone from it
-- [ ] All films, pictures, the shader list and the website again
+- [x] Bedroom for a teenager or young adult: posters, desk with a screen, console, guitar, LED strip, plants, skateboard instead of baby toys. Bright stays. `room_kit.gd` and the models
+- [x] Aliens with better proportions and rounder joints, the same four characters. `alien_rig.gd` and the models
+- [x] Main lobby bigger, the 3 recommended games gone
+- [x] Buildings to walk into instead of round buttons: Board Games (largest, middle), Minigames Hub, Customization Hub, Lobby Settings, each with its own room
+- [x] Minigames Hub: shuffle all games; choose games with a switch per game
+- [x] Customization Hub: alien, colour, hat, name
+- [x] Lobby Settings: CPUs, players, room for more
+- [x] Controls bar restyled; Change Alien and Change Color gone from it
+- [x] All films, pictures, the shader list and the website again
 
 ### Outline of 0.10.0, before the work (files, and where the list left room)
 
@@ -162,3 +162,7 @@ Added here per version, so they can be balanced in the editor.
 - `clone_audit.gd`: `game_seconds` 75, `clone_counts` Vector4(15, 17, 19, 22), `fewest_clones` 8, `catch_points` 3, `caught_costs` 1, `wrong_costs` 1, `wrong_stun` 0.5, `hidden_seconds` 2.2, `bell_every` 9.0, `hop_after` Vector2(0.3, 1.15)
 - `one_putt.gd`: `aim_seconds` 7.5, `roll_limit` 11.0, `look_seconds` 2.6, `slowest` 4.0, `fastest` 23.0, `drag` 1.7, `drag_share` 0.33, `slope_pull` 15.0, `bounce` 0.8, `nudge` 3.6, `meter_speed` 0.52, `catch_speed` 12.0, `turn_speed` 1.7, `camera_near` 19.0, `camera_far` 29.0, `overview_seconds` 2.2. Changed one of the rolling numbers? Run `res://tests/putt_hints.tscn` and copy the hints, or the CPUs miss.
 - `lights_out.gd`: `game_seconds` 120, `sneak_pace` 0.86, `carry_most` 3, `cookie_weight` 0.05, `take_seconds` 0.5, `jar_size` 8, `sleep_seconds` Vector2(2.0, 4.2), `turn_seconds` 1.7, `look_seconds` Vector2(1.5, 2.4), `grace` 0.16, `fake_share` 0.2, `slippery` 0.15
+
+### 0.10.0
+
+- `lobby.gd`: `countdown_seconds` 3.0, `press_seconds` 0.8, `camera_follow` 0.55, `door_seconds` 0.22
