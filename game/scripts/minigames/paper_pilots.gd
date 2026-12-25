@@ -754,46 +754,14 @@ func _build_hall() -> void:
 	ground.material_override = Look.floor_material(Color("c9a5a0"), Color("bd9793"), 3.2, 1)
 	ground.position.y = 0.08
 	_world.add_child(ground)
-	_walls_up = Node3D.new()
-	_world.add_child(_walls_up)
-	for side: int in 4:
-		var wide: float = HALL.x if side % 2 == 0 else HALL.y
-		var away: float = HALL.y if side % 2 == 0 else HALL.x
-		var plane := PlaneMesh.new()
-		plane.orientation = PlaneMesh.FACE_Z
-		plane.size = Vector2(wide * 2.0, WALL)
-		var paper := ShaderMaterial.new()
-		paper.shader = RoomKit.WALL_SHADER
-		paper.set_shader_parameter("color_a", Color("93a0da"))
-		paper.set_shader_parameter("color_b", Color("9eabe2"))
-		paper.set_shader_parameter("mark_color", Color("f6e3ae"))
-		paper.set_shader_parameter("sideways", side % 2 == 1)
-		var holder := Node3D.new()
-		holder.rotation.y = -PI / 2.0 * float(side)
-		_walls_up.add_child(holder)
-		var wall := MeshInstance3D.new()
-		wall.mesh = plane
-		wall.material_override = paper
-		wall.position = Vector3(0.0, WALL / 2.0, -away)
-		holder.add_child(wall)
-		_flat_box(holder, Vector3(wide * 2.0, 2.2, 0.5), Vector3(0.0, 1.1, -away + 0.2), Color("efe6da"))
-		_flat_box(holder, Vector3(wide * 2.0, 0.5, 0.35), Vector3(0.0, 13.0, -away + 0.12), Color("efe6da"))
-	var above := PlaneMesh.new()
-	above.size = HALL * 2.0
-	above.flip_faces = true
-	var ceiling := MeshInstance3D.new()
-	ceiling.mesh = above
-	ceiling.material_override = Look.toy_material(Color("dfe6f7"), 0.95)
-	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ceiling.position.y = WALL
-	_walls_up.add_child(ceiling)
+	_walls_up = RoomKit.four_walls(_world, HALL, WALL, 2.2, 13.0, Color("93a0da"), Color("9eabe2"), Color("f6e3ae"))
 	# A bright window over the bed, posters of our own games, and shelves.
 	var pane: StandardMaterial3D = Look.glow_material(Color("fff3cf"), 0.75)
-	_window_box(Vector3(0.0, 17.0, -HALL.y + 0.1), Vector3(13.0, 9.0, 0.2), pane)
+	RoomKit.window_box(_walls_up, Vector3(0.0, 17.0, -HALL.y + 0.1), Vector3(13.0, 9.0, 0.2), pane)
 	for poster: Array in [["slick_rink", Vector3(-22.0, 17.0, -HALL.y + 0.25), 0.0], ["toy_traffic", Vector3(22.0, 17.0, -HALL.y + 0.25), 0.0],
 			["sock_bop", Vector3(HALL.x - 0.25, 17.5, -4.0), -90.0], ["slipper_derby", Vector3(-HALL.x + 0.25, 17.5, -2.0), 90.0],
 			["tumble_room", Vector3(12.0, 17.5, HALL.y - 0.25), 180.0], ["card_flip", Vector3(-12.0, 17.5, HALL.y - 0.25), 180.0]]:
-		_poster(poster[0] as String, poster[1] as Vector3, poster[2] as float)
+		RoomKit.game_poster(_walls_up, poster[0] as String, poster[1] as Vector3, poster[2] as float)
 	var bed_middle: float = (bed.x + bed.y) / 2.0 * length
 	var bed_at: Vector3 = spot_at(bed_middle, 0.0, 0.0)
 	RoomKit.prop(_world, "bed", Vector3(bed_at.x, 0.0, -18.3), 0.0, 2.05, 0.05)
@@ -808,44 +776,7 @@ func _build_hall() -> void:
 
 
 func _flat_box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
-	var node := MeshInstance3D.new()
-	node.mesh = box
-	node.material_override = Look.toy_material(color, 0.7)
-	node.position = at
-	parent.add_child(node)
-	return node
-
-
-func _window_box(at: Vector3, size: Vector3, pane: StandardMaterial3D) -> void:
-	_flat_box(_walls_up, size, at, Color.WHITE).material_override = pane
-	for bar: Array in [[Vector3(size.x + 1.4, 0.9, 0.7), Vector3(0.0, size.y / 2.0, 0.2)], [Vector3(size.x + 2.2, 0.9, 1.6), Vector3(0.0, -size.y / 2.0, 0.6)],
-			[Vector3(0.9, size.y, 0.7), Vector3(size.x / 2.0, 0.0, 0.2)], [Vector3(0.9, size.y, 0.7), Vector3(-size.x / 2.0, 0.0, 0.2)],
-			[Vector3(0.45, size.y, 0.5), Vector3(0.0, 0.0, 0.2)], [Vector3(size.x, 0.45, 0.5), Vector3(0.0, 0.0, 0.2)]]:
-		_flat_box(_walls_up, bar[0] as Vector3, at + (bar[1] as Vector3), Color("fbf5ea"))
-
-
-func _poster(game: String, at: Vector3, yaw: float) -> void:
-	var picture: Texture2D = GamePicker.picture_of("res://scenes/minigames/%s.tscn" % game)
-	if picture == null:
-		return
-	var holder := Node3D.new()
-	holder.position = at
-	holder.rotation_degrees.y = yaw
-	_walls_up.add_child(holder)
-	_flat_box(holder, Vector3(9.2, 5.6, 0.3), Vector3.ZERO, Color("fbf5ea"))
-	var plane := QuadMesh.new()
-	plane.size = Vector2(8.4, 4.75)
-	var paint := StandardMaterial3D.new()
-	paint.albedo_texture = picture
-	paint.roughness = 0.9
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var node := MeshInstance3D.new()
-	node.mesh = plane
-	node.material_override = paint
-	node.position.z = 0.17
-	holder.add_child(node)
+	return RoomKit.flat_box(parent, size, at, color)
 
 
 ## Something square to pile up. A die is smaller than the others.

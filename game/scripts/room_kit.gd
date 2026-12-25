@@ -215,20 +215,6 @@ static func lava_room(parent: Node3D) -> void:
 	parent.add_child(sparks)
 
 
-## Slipper Derby: a paper track on the bedroom floor. The game puts the toys on the infield.
-static func race_floor(parent: Node3D) -> void:
-	var room: Node3D = _shell(parent, 0.0, -19.0, 0, Color("5f93a6"), Color("6a9fb1"), Color("f6e3a8"))
-	deco(room, "bed", Vector3(-9.0, 0.0, -15.2), 0.0, 1.2, 0.2)
-	deco(room, "bunny", Vector3(2.6, 0.0, -13.4), 0.0, 1.35, 0.1)
-	deco(room, "toy_box", Vector3(11.6, 0.0, -13.4), -14.0, 1.4, 0.2)
-	lamp(room, "mushroom_lamp", Vector3(17.4, 0.0, -11.6), 0.0, 1.8, Color("ffb27a"), 4.0, 12.0)
-	stack(room, Vector3(-19.4, 0.0, -6.4), 18.0, ["block_star", "block_moon"], 1.3, 0.15)
-	deco(room, "robot", Vector3(-19.6, 0.0, 1.6), 60.0, 1.3, 0.15)
-	deco(room, "rings", Vector3(19.4, 0.0, -2.4), 0.0, 1.4, 0.15)
-	deco(room, "books", Vector3(19.6, 0.0, 4.4), -60.0, 1.4, 0.2)
-	deco(room, "pillow", Vector3(-18.6, 0.0, 8.6), 80.0, 1.4, 0.25)
-
-
 ## Shelf Scramble: a bookcase as tall as a tower, with toys on every shelf.
 static func bookcase(parent: Node3D, height: float) -> void:
 	var wood := Color("7d5a45")
@@ -571,6 +557,90 @@ static func _shell(parent: Node3D, floor_y: float, wall_z: float, wall_style: in
 	if wall_style != 2:
 		Look.add_box(room, Vector3(90.0, 1.2, 0.5), Vector3(0.0, 0.6, wall_z + 0.3), Color("ece2d4"), false)
 	return room
+
+
+## A room with a wall on all four sides and a ceiling, for games with a camera that looks every way.
+## `half` is half its width and depth. Nothing of it throws a shadow, or the room would be dark.
+static func four_walls(parent: Node3D, half: Vector2, high: float, skirting: float, rail: float, wall_a: Color, wall_b: Color, mark: Color) -> Node3D:
+	var walls := Node3D.new()
+	parent.add_child(walls)
+	for side: int in 4:
+		var wide: float = half.x if side % 2 == 0 else half.y
+		var away: float = half.y if side % 2 == 0 else half.x
+		var plane := PlaneMesh.new()
+		plane.orientation = PlaneMesh.FACE_Z
+		plane.size = Vector2(wide * 2.0, high)
+		var paper := ShaderMaterial.new()
+		paper.shader = WALL_SHADER
+		paper.set_shader_parameter("color_a", wall_a)
+		paper.set_shader_parameter("color_b", wall_b)
+		paper.set_shader_parameter("mark_color", mark)
+		paper.set_shader_parameter("sideways", side % 2 == 1)
+		var holder := Node3D.new()
+		holder.rotation.y = -PI / 2.0 * float(side)
+		walls.add_child(holder)
+		var wall := MeshInstance3D.new()
+		wall.mesh = plane
+		wall.material_override = paper
+		wall.position = Vector3(0.0, high / 2.0, -away)
+		holder.add_child(wall)
+		flat_box(holder, Vector3(wide * 2.0, skirting, 0.5), Vector3(0.0, skirting / 2.0, -away + 0.2), Color("efe6da"))
+		flat_box(holder, Vector3(wide * 2.0, 0.5, 0.35), Vector3(0.0, rail, -away + 0.12), Color("efe6da"))
+	var above := PlaneMesh.new()
+	above.size = half * 2.0
+	above.flip_faces = true
+	var ceiling := MeshInstance3D.new()
+	ceiling.mesh = above
+	ceiling.material_override = Look.toy_material(Color("dfe6f7"), 0.95)
+	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ceiling.position.y = high
+	walls.add_child(ceiling)
+	return walls
+
+
+## A box that is only a picture, nothing bumps into it.
+static func flat_box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	var node := MeshInstance3D.new()
+	node.mesh = box
+	node.material_override = Look.toy_material(color, 0.7)
+	node.position = at
+	parent.add_child(node)
+	return node
+
+
+## A window on the far wall, with a frame and a sill.
+static func window_box(parent: Node3D, at: Vector3, size: Vector3, pane: StandardMaterial3D) -> void:
+	flat_box(parent, size, at, Color.WHITE).material_override = pane
+	for bar: Array in [[Vector3(size.x + 1.4, 0.9, 0.7), Vector3(0.0, size.y / 2.0, 0.2)], [Vector3(size.x + 2.2, 0.9, 1.6), Vector3(0.0, -size.y / 2.0, 0.6)],
+			[Vector3(0.9, size.y, 0.7), Vector3(size.x / 2.0, 0.0, 0.2)], [Vector3(0.9, size.y, 0.7), Vector3(-size.x / 2.0, 0.0, 0.2)],
+			[Vector3(0.45, size.y, 0.5), Vector3(0.0, 0.0, 0.2)], [Vector3(size.x, 0.45, 0.5), Vector3(0.0, 0.0, 0.2)]]:
+		flat_box(parent, bar[0] as Vector3, at + (bar[1] as Vector3), Color("fbf5ea"))
+
+
+## A framed picture of one of our own games.
+static func game_poster(parent: Node3D, game: String, at: Vector3, yaw: float, size: float = 1.0) -> void:
+	var picture: Texture2D = GamePicker.picture_of("res://scenes/minigames/%s.tscn" % game)
+	if picture == null:
+		return
+	var holder := Node3D.new()
+	holder.position = at
+	holder.rotation_degrees.y = yaw
+	holder.scale = Vector3.ONE * size
+	parent.add_child(holder)
+	flat_box(holder, Vector3(9.2, 5.6, 0.3), Vector3.ZERO, Color("fbf5ea"))
+	var plane := QuadMesh.new()
+	plane.size = Vector2(8.4, 4.75)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_texture = picture
+	paint.roughness = 0.9
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var node := MeshInstance3D.new()
+	node.mesh = plane
+	node.material_override = paint
+	node.position.z = 0.17
+	holder.add_child(node)
 
 
 ## Little bulbs on a sagging string that pulse slowly.

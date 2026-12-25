@@ -183,6 +183,15 @@ var ride_speed: float = 8.0
 var ride_turn: float = 3.6
 ## How fast sideways sliding dies out; low is slippery.
 var ride_grip: float = 7.0
+## Where the road goes here. The game keeps it up to date, on a friend's screen as well.
+var ride_way: Vector3 = Vector3.FORWARD
+## How far (radians) the nose can point away from the road.
+var ride_limit: float = 1.15
+## How fast the wheel follows the stick, and how much the nose follows the road when nobody steers.
+var ride_response: float = 7.0
+var ride_help: float = 1.0
+## Nobody at the wheel: it follows ride_way (after the finish).
+var ride_auto: bool = false
 var accel_scale: float = 1.0
 var friction_scale: float = 1.0
 var external_accel: Vector3 = Vector3.ZERO
@@ -242,6 +251,12 @@ var _puppet_safe: bool = false
 var _ride: Node3D
 var _ride_lean: Spring = Spring.new()
 var _ride_yaw: float = 0.0
+var _ride_steer: float = 0.0
+var _ride_height: float = 0.0
+var _ride_at: Vector3 = Vector3.INF
+var _ride_pitch: float = 0.0
+var _ride_climb: float = 0.0
+var _ride_bob: Spring = Spring.new()
 var _tag: Label3D
 var _tag_height: float = 1.75
 var _name: Label3D
@@ -437,6 +452,7 @@ func mount(ride: Node3D, height: float) -> void:
 	riding = true
 	_ride = ride
 	_visual.add_child(ride)
+	_ride_height = height
 	rig.position.y = height
 
 
@@ -552,7 +568,7 @@ func apply_snapshot(pos: Vector3, yaw: float, packed: int) -> void:
 	_heard_state = (packed & 3) as State
 	_state = _heard_state
 	if _ahead != null:
-		_ahead.heard(pos)
+		_ahead.heard(pos, yaw)
 		if _ahead.on and heard_free():
 			if _ahead.waits_for_dash():  # the host sees our dash one trip later than we do
 				_state = State.LUNGING if _ahead.dashing > 0.0 else State.NORMAL
@@ -584,9 +600,9 @@ func may_walk_ahead() -> bool:
 
 ## What keeps a friend's own alien from going ahead of the host, for the connection report.
 func why_not_ahead() -> OwnSteps.Why:
-	if riding:
+	if riding and _ride == null:
 		return OwnSteps.Why.RIDING
-	if steered or led:
+	if steered or led or ride_auto:
 		return OwnSteps.Why.STEERED
 	if frozen:
 		return OwnSteps.Why.WAITING
@@ -611,6 +627,33 @@ func feel(data: PackedByteArray) -> void:
 func press_ahead(action: String) -> void:
 	if _ahead != null and controller == Controller.PUPPET:
 		_ahead.press(action)
+
+
+## A button on a friend's own ride: at once here, and the host hears about it too.
+func press_on_ride(action: String, jump: float) -> void:
+	match action:
+		"jump":
+			if is_on_floor() and jump > 0.0:
+				velocity.y = jump_speed * jump
+				_jump_rising = true
+		"jump_end":
+			if _jump_rising and velocity.y > 0.0:
+				velocity.y *= 0.5
+			_jump_rising = false
+		"lunge":
+			if _boost_wait <= 0.0:
+				_boost_wait = BOOST_COOLDOWN
+				boost()
+
+
+## On a friend's screen: is this their own ride, going ahead of the host?
+func may_drive_here() -> bool:
+	return _ahead != null and _ahead.on
+
+
+## Which way the host says we face.
+func heard_way() -> Vector3:
+	return Vector3(-sin(_puppet_yaw), 0.0, -cos(_puppet_yaw))
 
 
 ## The last thing the host said: on our feet, and nobody has us.
@@ -992,6 +1035,9 @@ func _read_local_input() -> void:
 func _process_puppet(delta: float) -> void:
 	if not _puppet_has_target or led:
 		return
+	if riding:
+		_boost_left = maxf(_boost_left - delta, 0.0)
+		_boost_wait = maxf(_boost_wait - delta, 0.0)
 	if _ahead != null and is_mine() and Net.world != null and _ahead.step(delta, Net.world.my_move(), _puppet_target.y):
 		return
 	global_position = global_position.lerp(_puppet_target, clampf(PUPPET_SMOOTHING * delta, 0.0, 1.0))
@@ -1046,22 +1092,12 @@ func _try_jump(delta: float) -> void:
 		_jump_rising = false
 
 
-## Speed lives along the nose; sideways speed is a slide that the grip eats up.
 func _process_riding(delta: float) -> void:
-	var throttle: float = _move_input.length()
-	var turn_left: float = 0.0
-	if throttle > 0.2:
-		turn_left = _facing.signed_angle_to(Vector3(_move_input.x, 0.0, _move_input.y).normalized(), Vector3.UP)
-		_facing = _facing.rotated(Vector3.UP, clampf(turn_left, -ride_turn * delta, ride_turn * delta)).normalized()
-		if absf(turn_left) > 2.0:
-			throttle *= 0.35  # looking back: brake into the turn
-	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	var along: float = flat.dot(_facing)
-	var aside: Vector3 = (flat - _facing * along) * exp(-ride_grip * delta)
-	var top: float = ride_speed * speed_scale * throttle * (BOOST_SCALE if _boost_left > 0.0 else 1.0)
-	along = move_toward(along, top, (RIDE_ACCEL * (2.5 if _boost_left > 0.0 else 1.0) if top > along else RIDE_BRAKE) * delta)
-	velocity.x = _facing.x * along + aside.x
-	velocity.z = _facing.z * along + aside.z
+	if frozen:  # waiting for GO
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+	drive(delta, _move_input.x, is_on_floor())
 	_try_jump(delta)
 	if _shove_buffer > 0.0:
 		shove()
@@ -1069,6 +1105,40 @@ func _process_riding(delta: float) -> void:
 		_lunge_buffer = 0.0
 		_boost_wait = BOOST_COOLDOWN
 		boost()
+
+
+## The ride goes forward by itself, `steer` (-1 left, 1 right) turns it. Speed lives along the nose; sideways speed is
+## a slide that the grip eats up. A friend's screen drives their own ride with this as well (OwnSteps).
+func drive(delta: float, steer: float, grounded: bool) -> void:
+	var off: float = _facing.signed_angle_to(ride_way, Vector3.UP)  # above 0: the road goes left from here
+	if ride_auto:
+		steer = clampf(-off * 2.5, -1.0, 1.0)
+	_ride_steer = move_toward(_ride_steer, steer, ride_response * delta)
+	var turn: float = -_ride_steer * ride_turn * (1.0 if grounded else 0.45)
+	if absf(steer) < 0.1:
+		turn += clampf(off, -0.6, 0.6) * ride_help
+	_facing = _facing.rotated(Vector3.UP, turn * delta).normalized()
+	off = _facing.signed_angle_to(ride_way, Vector3.UP)
+	if absf(off) > ride_limit:  # nobody ends up driving back
+		_facing = _facing.rotated(Vector3.UP, (off - signf(off) * ride_limit) * (1.0 - exp(-10.0 * delta))).normalized()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var along: float = flat.dot(_facing)
+	var aside: Vector3 = (flat - _facing * along) * exp(-ride_grip * delta)
+	var top: float = ride_speed * speed_scale * (BOOST_SCALE if _boost_left > 0.0 else 1.0)
+	along = move_toward(along, top, (RIDE_ACCEL * (2.5 if _boost_left > 0.0 else 1.0) if top > along else RIDE_BRAKE) * delta)
+	velocity.x = _facing.x * along + aside.x
+	velocity.z = _facing.z * along + aside.z
+
+
+## One step of a friend's own ride on their own screen. Other rides are not solid here: we see them where they were a
+## moment ago, and the host knows better who bumps into whom.
+func ride_ahead(delta: float, steer: float) -> void:
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	drive(delta, steer, is_on_floor())
+	collision_mask = MASK & ~LAYER
+	move_and_slide()
+	collision_mask = MASK
 
 
 func _process_lunging(delta: float) -> void:
@@ -1309,14 +1379,26 @@ func _animate(delta: float, grounded: bool) -> void:
 	rig.tick(delta, _visual.global_position, _visual.rotation.y, _state, grounded, carrying)
 
 
-## Lean into turns, nose up when boosting, and a little engine shiver.
+## Lean into turns, nose along the slope and up when boosting, and springs that give way when we land.
 func _animate_ride(delta: float) -> void:
 	var turned: float = angle_difference(_ride_yaw, _visual.rotation.y) / delta
 	_ride_yaw = _visual.rotation.y
 	_ride_lean.wobble(clampf(turned * 0.07, -0.3, 0.3), 2.4, 0.35, delta)
-	var nose: float = 0.16 if is_boosting() else 0.0
-	_ride.rotation = Vector3(lerpf(_ride.rotation.x, nose, 1.0 - exp(-10.0 * delta)), _ride.rotation.y, _ride_lean.x)
+	var at: Vector3 = _visual.global_position
+	if _ride_at.is_finite() and at.distance_to(_ride_at) < 1.5:
+		var gone: float = Vector2(at.x - _ride_at.x, at.z - _ride_at.z).length() / delta
+		var climb: float = lerpf(_ride_climb, (at.y - _ride_at.y) / delta, 1.0 - exp(-30.0 * delta))
+		_ride_bob.v -= clampf(climb - _ride_climb, -2.0, 2.0) * 0.28
+		_ride_climb = climb
+		var slope: float = clampf(atan2(climb, maxf(gone, 2.0)), -0.6, 0.6) + (0.14 if is_boosting() else 0.0)
+		_ride_pitch = lerpf(_ride_pitch, slope, 1.0 - exp(-14.0 * delta))
+	_ride_at = at
+	_ride_bob.x = clampf(_ride_bob.wobble(0.0, 3.2, 0.35, delta), -0.16, 0.2)
+	_ride.rotation = Vector3(_ride_pitch, _ride.rotation.y, _ride_lean.x)
+	_ride.position.y = maxf(_ride_bob.x * 0.5, -0.04)
+	rig.rotation.x = _ride_pitch
 	rig.rotation.z = -_ride_lean.x * 0.8
+	rig.position = Vector3(0.0, _ride_height * cos(_ride_pitch) + _ride_bob.x, _ride_height * sin(_ride_pitch))
 
 
 func _nearest_other() -> Alien:

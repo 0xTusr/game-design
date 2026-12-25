@@ -1399,21 +1399,61 @@ func _test_shelf_scramble() -> void:
 
 
 func _test_slipper_derby() -> void:
-	var game := await _open("slipper_derby") as SlipperDerby
+	Session.reset_points()
+	Session.player_count = 2
+	var game := (load("res://scenes/minigames/slipper_derby.tscn") as PackedScene).instantiate() as SlipperDerby
+	game.auto_leave = false
+	get_tree().root.add_child(game)
+	await _frames(60)
 	var racer: Alien = game.alien_of(0)
+	_check(racer.riding and racer.global_position.distance_to(racer.spawn_position) < 0.3, "derby: everybody sits on a ride and waits for GO")
+	game.skip_intro()
+	await _frames(70)
+	var start: float = game._racers[0].progress
+	_check(start > 3.0, "derby: the ride goes by itself (%.1f m in a second)" % (start - game._grid_of(0).x))
+	var level: float = game.length * 0.20
+	_put(racer, game.spot_at(level, 0.0, 0.05), Vector3(game.way_at(level).x, 0.0, game.way_at(level).y))
+	game._racers[0].index = roundi(level / SlipperDerby.SPACING)
+	game._racers[0].progress = level
+	racer.controller = Alien.Controller.REMOTE  # no stick here
+	racer.set_remote_move(Vector2.RIGHT)
+	var nose: Vector3 = racer.facing()
 	await _frames(20)
-	_check(racer.riding, "derby: everybody sits on a ride")
+	_check(nose.signed_angle_to(racer.facing(), Vector3.UP) < -0.3, "derby: stick to the right turns to the right")
+	await _frames(120)
+	_check(racer.facing().angle_to(racer.ride_way) < racer.ride_limit + 0.25 and absf(game._racers[0].side) < game.half_width, "derby: nobody ends up driving back, or off the road")
+	racer.set_remote_move(Vector2.ZERO)
+	# Up the ramp, and off it.
+	var before_ramp: float = game.ramp_at * game.length - 7.0
+	_put(racer, game.spot_at(before_ramp, 0.0, 0.05), Vector3(game.way_at(before_ramp).x, 0.0, game.way_at(before_ramp).y))
+	racer.velocity = racer.facing() * game.top_speed
+	game._racers[0].index = roundi(before_ramp / SlipperDerby.SPACING)
+	game._racers[0].progress = before_ramp
+	var top: float = 0.0
+	var in_air: int = 0
+	for tick: int in 110:
+		await _frames(1)
+		top = maxf(top, racer.global_position.y)
+		in_air += int(not racer.is_on_floor() and game._racers[0].along > game.ramp_at * game.length)
+	_check(top > game.ramp_high + 0.5 and in_air > 18, "derby: the ramp is a real jump (%.1f m high, %.1f s in the air)" % [top, float(in_air) / 60.0])
+	_check(racer.is_on_floor() and racer.global_position.y < 1.4, "derby: and you land on the road again")
+	var tightest: float = INF
+	for index: int in game._line.size():
+		var turn: float = absf(game._way_of(index).angle_to(game._way_of((index + 6) % game._line.size())))
+		tightest = minf(tightest, 3.0 / maxf(turn, 0.001))
+	_check(tightest > 5.5, "derby: no bend is tighter than your speed allows (%.1f m)" % tightest)
 	var before: float = game._racers[0].progress
-	var far: Vector2 = game.point_at(game.length * 0.5)
+	var far: Vector2 = game.point_at(before + game.length * 0.5)
 	_put(racer, Vector3(far.x, 0.1, far.y), Vector3.BACK)
 	await _frames(10)
 	_check(absf(game._racers[0].progress - before) < 8.0, "derby: cutting across to the far side gains nothing (%.1f m)" % (game._racers[0].progress - before))
 	await _frames(70)
+	racer.set_remote_move(Vector2.ZERO)
 	var back := Vector2(racer.global_position.x, racer.global_position.z)
 	_check(back.distance_to(game._line[game._racers[0].index]) < 1.5, "derby: a lost racer is put back on the road")
 	var here: float = game._racers[0].progress
 	var edge: Vector2 = game.point_at(here, game.half_width + 0.3)
-	_put(racer, Vector3(edge.x, 0.05, edge.y), Vector3.BACK)
+	_put(racer, Vector3(edge.x, game.height_at(here) + 0.05, edge.y), Vector3.BACK)
 	var aside: Vector2 = game.way_at(here)
 	racer.velocity = Vector3(-aside.y, 0.0, aside.x) * 6.0
 	await _frames(3)
@@ -1422,11 +1462,12 @@ func _test_slipper_derby() -> void:
 	while game._racers[0].finish < 0.0 and ticks < 1800:
 		var next: Vector2 = game.point_at(game._racers[0].progress + 1.5)
 		var way: Vector2 = game.way_at(game._racers[0].progress + 1.5)
-		_put(racer, Vector3(next.x, 0.05, next.y), Vector3(way.x, 0.0, way.y))
+		_put(racer, Vector3(next.x, game.height_at(game._racers[0].progress + 1.5) + 0.05, next.y), Vector3(way.x, 0.0, way.y))
 		await _frames(1)
 		ticks += 1
 	_check(game._racers[0].finish > 0.0 and game._racers[0].progress >= game.length * 3.0, "derby: three laps and you are in")
 	_check(game.layout == 2, "derby: every lap has its own strips and milk")
+	_check(racer.ride_auto and not racer.frozen, "derby: after the finish it rolls on, out of the way")
 	_check(game.phase == Minigame.Phase.PLAYING and game._last_call > 8.0, "derby: the others get ten more seconds")
 	game._last_call = 0.02
 	await _frames(5)

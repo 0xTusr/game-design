@@ -1,9 +1,9 @@
 class_name SlipperDerby
 extends Minigame
-## Slipper Derby: three laps round the bedroom floor on goofy rides. Push the stick where
-## you want to go; the ride turns after it and slides in corners. Turbo on the dive button,
-## zig-zag strips give a free boost, spilled milk is slippery (hop over it), and shoving works. Soft bumpers along both
-## sides throw you back onto the track, and strips and milk lie somewhere else in every lap.
+## Slipper Derby: three laps round the bedroom floor on goofy rides that go forward by themselves. You only steer, left
+## and right, and slide through the bends. The road has rows of bumps, a hill and a ramp to jump off. Turbo on the dive
+## button, zig-zag strips give a free boost, spilled milk is slippery (hop over it), and shoving works. Soft bumpers
+## along both sides throw you back onto the track, and strips and milk lie somewhere else in every lap.
 
 const LAPS: int = 3
 const GAME_SECONDS: float = 100.0
@@ -11,37 +11,67 @@ const LAST_CALL: float = 10.0  # seconds the others get after the first one is i
 const SPACING: float = 0.5
 const LOST_AT: float = 5.0  # further than this from our stretch of track is lost
 const LOST_SECONDS: float = 0.9
-const EDGE := Vector2(17.5, 10.2)
+## Half the room, before it grows with the track.
+const ROOM := Vector2(25.0, 19.5)
+const WALL_HIGH: float = 17.0
+## No bend is tighter than 6.5 m, so you can always hold your speed.
 const POINTS: Array[Vector2] = [
-	Vector2(-5.0, 7.2), Vector2(2.0, 7.2), Vector2(9.0, 7.0), Vector2(13.2, 3.4), Vector2(11.6, -0.6), Vector2(7.4, -2.6),
-	Vector2(5.6, -6.2), Vector2(1.6, -8.4), Vector2(-2.2, -6.4), Vector2(-3.6, -2.6), Vector2(-6.4, -1.0), Vector2(-8.6, -3.2),
-	Vector2(-10.6, -6.8), Vector2(-14.0, -5.6), Vector2(-14.8, -0.6), Vector2(-13.0, 4.6), Vector2(-9.6, 6.8),
+	Vector2(-2.0, 13.2), Vector2(5.0, 13.2), Vector2(12.0, 12.2), Vector2(17.2, 8.6), Vector2(18.4, 2.8), Vector2(15.2, -2.0),
+	Vector2(10.0, -4.2), Vector2(5.4, -7.4), Vector2(0.4, -11.4), Vector2(-6.0, -13.2), Vector2(-12.4, -12.0), Vector2(-17.0, -7.6),
+	Vector2(-17.6, -1.6), Vector2(-15.4, 3.4), Vector2(-14.0, 8.0), Vector2(-9.0, 12.4),
 ]
 const RIDES: Array[String] = ["slipper", "duck", "rocket", "train"]
+const LIFT: float = 0.14  # the road lies this high on the floor
 ## For every lap: where along it (0 to 1) and how far to the side. The leader starts the next set.
+## In every lap there is one just before the ramp. Milk never lies on bumps or behind the ramp.
 const STRIPS: Array[Array] = [
-	[Vector2(0.17, 0.0), Vector2(0.45, 0.6), Vector2(0.88, -0.5)],
-	[Vector2(0.08, -0.7), Vector2(0.36, 0.6), Vector2(0.68, 0.0)],
-	[Vector2(0.24, 0.7), Vector2(0.55, -0.6), Vector2(0.80, 0.2)],
+	[Vector2(0.18, 0.0), Vector2(0.355, 0.7), Vector2(0.86, -0.6)],
+	[Vector2(0.02, -0.8), Vector2(0.355, -0.7), Vector2(0.70, 0.0)],
+	[Vector2(0.25, 0.8), Vector2(0.355, 0.0), Vector2(0.84, 0.3)],
 ]
 const PUDDLES: Array[Array] = [
-	[Vector2(0.27, 0.9), Vector2(0.385, -0.8), Vector2(0.60, 0.7), Vector2(0.73, -0.9), Vector2(0.52, -0.9), Vector2(0.80, 0.8), Vector2(0.33, 0.9), Vector2(0.665, -0.7)],
-	[Vector2(0.15, 0.8), Vector2(0.47, 0.2), Vector2(0.77, 0.9), Vector2(0.23, -0.9), Vector2(0.56, -0.8), Vector2(0.86, -0.6), Vector2(0.93, 0.8), Vector2(0.41, -0.9)],
-	[Vector2(0.12, -0.8), Vector2(0.31, 0.0), Vector2(0.64, 0.4), Vector2(0.90, -0.1), Vector2(0.44, 0.9), Vector2(0.71, -0.9), Vector2(0.05, 0.8), Vector2(0.49, -0.9)],
+	[Vector2(0.27, 0.9), Vector2(0.53, -0.8), Vector2(0.71, 0.7), Vector2(0.90, 0.9), Vector2(0.21, -1.0), Vector2(0.95, -0.8), Vector2(0.32, -0.9), Vector2(0.745, -0.8)],
+	[Vector2(0.18, 0.8), Vector2(0.30, 0.2), Vector2(0.74, 0.9), Vector2(0.52, -0.9), Vector2(0.88, -0.6), Vector2(0.24, -1.0), Vector2(0.95, 0.8), Vector2(0.67, -1.0)],
+	[Vector2(0.21, -0.8), Vector2(0.32, 0.8), Vector2(0.70, 0.4), Vector2(0.91, -0.1), Vector2(0.53, 0.9), Vector2(0.27, -1.0), Vector2(0.86, -1.0), Vector2(0.75, -0.9)],
 ]
 const PUDDLE_RADIUS: float = 0.95
 
 
 @export_group("Track")
 ## How large the whole track is for 2, 3, 4 and 8 players, and half its width.
-@export var track_sizes: Vector4 = Vector4(1.08, 1.17, 1.26, 1.45)
-@export var half_widths: Vector4 = Vector4(2.0, 2.25, 2.45, 2.85)
+@export var track_sizes: Vector4 = Vector4(1.0, 1.08, 1.16, 1.32)
+@export var half_widths: Vector4 = Vector4(2.3, 2.5, 2.7, 3.1)
+## Rows of bumps: x where it begins (0 to 1 round the lap), y how many.
+@export var bump_rows: Array[Vector2] = [Vector2(0.055, 3.0), Vector2(0.775, 2.0)]
+@export_range(0.0, 0.6, 0.01) var bump_high: float = 0.3
+@export_range(1.5, 6.0, 0.1) var bump_long: float = 3.4
+## One wide hill: from where to where (0 to 1), and how high.
+@export var hill: Vector3 = Vector3(0.555, 0.665, 0.9)
+@export_group("Ramp")
+## Where round the lap it ends (0 to 1), how long it climbs, and how high it is at its end.
+@export_range(0.0, 1.0, 0.005) var ramp_at: float = 0.43
+@export_range(2.0, 12.0, 0.25) var ramp_long: float = 6.0
+@export_range(0.0, 2.5, 0.05) var ramp_high: float = 1.2
+## It throws you up a little more than its slope would.
+@export_range(0.0, 8.0, 0.25) var ramp_kick: float = 2.25
 @export_group("Bumpers")
 ## How much of the speed into a bumper comes back, and the least it throws you back with.
 @export_range(0.0, 2.0, 0.05) var bumper_bounce: float = 0.75
 @export_range(0.0, 10.0, 0.25) var bumper_least: float = 3.0
 @export_group("Rides")
-@export_range(4.0, 16.0, 0.1) var top_speed: float = 9.2
+@export_range(4.0, 16.0, 0.1) var top_speed: float = 9.6
+## How fast full stick turns the nose (radians a second), and how much sideways sliding the wheels stop.
+@export_range(0.5, 6.0, 0.1) var steering: float = 2.5
+@export_range(0.5, 12.0, 0.25) var grip: float = 5.0
+## How much the nose follows the road when you do not steer. 0: not at all, 3: nearly drives itself.
+@export_range(0.0, 3.0, 0.1) var road_help: float = 0.9
+@export_group("Camera")
+@export_range(3.0, 14.0, 0.1) var camera_back: float = 6.4
+@export_range(1.0, 10.0, 0.1) var camera_high: float = 3.5
+## How far ahead of you it looks, and its field of view. A turbo makes it wider.
+@export_range(0.0, 12.0, 0.1) var camera_ahead: float = 4.5
+@export_range(40.0, 90.0, 1.0) var camera_wide: float = 62.0
+@export_range(0.0, 25.0, 0.5) var camera_turbo: float = 9.0
 @export_group("")
 
 
@@ -50,7 +80,11 @@ class Racer extends RefCounted:
 	var seen_bumps: int = 0
 	var progress: float = 0.0  # metres since the start line, all laps together
 	var index: int = 0  # nearest point of the track
+	var along: float = 0.0  # metres round this lap
+	var before: float = 0.0  # the same, one step ago
 	var side: float = 0.0  # metres right of the middle
+	var pace: float = 1.0  # computer players: how fast they dare
+	var wish: float = 0.0
 	var lost: float = 0.0
 	var milk: float = 0.0
 	var finish: float = -1.0
@@ -68,6 +102,11 @@ var _line: PackedVector2Array = []
 var _elapsed: float = 0.0
 var _racers: Dictionary[int, Racer] = {}
 var _last_call: float = -1.0
+var _rows: PackedFloat32Array = []
+var _look_from := Glide.new()
+var _look_to := Glide.new()
+var _ground := Spring.new()
+var _wide := Spring.new(62.0)
 var _seen_laps: Dictionary = {}
 var _seen_boost: Dictionary = {}
 
@@ -81,7 +120,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Three laps! Hold the way you want to go.\nZig-zags boost, hop over the milk: both move every lap."
+	return "Three laps, and your ride never stops: just steer!\nZig-zags boost, hop over the milk: both move every lap."
 
 
 func controls() -> Array:
@@ -96,16 +135,15 @@ func mood() -> String:
 	return "race"
 
 
-func room_size() -> float:
-	return by_crowd(track_sizes.x, track_sizes.y, track_sizes.z, track_sizes.w) * 1.08
-
-
-func camera_from() -> Vector3:
-	return camera_target() + Vector3(0.0, 15.0, 15.0) * by_crowd(0.96, 1.02, 1.08, 1.2)
-
-
-func camera_target() -> Vector3:
-	return Vector3(-2.0, 0.0, 5.6)
+## The place in the race and the lap, for whoever this screen looks at.
+func clock_text() -> String:
+	var alien: Alien = _watched()
+	if alien == null:
+		return super()
+	var racer: Racer = _racers[alien.player_index]
+	if racer.finish >= 0.0:
+		return "%s  %.1f s" % [ORDINALS[racer.place - 1], racer.finish]
+	return "%s   LAP %d / %d" % [ORDINALS[clampi(racer.place - 1, 0, 7)], clampi(floori(racer.progress / length) + 1, 1, LAPS), LAPS]
 
 
 func spawn_points() -> Array[Vector3]:
@@ -119,7 +157,7 @@ func spawn_points() -> Array[Vector3]:
 	for slot: int in crowd:
 		var grid: Vector2 = _grid_of(slot)
 		var at: Vector2 = point_at(grid.x, grid.y)
-		spots.append(Vector3(at.x, 0.1, at.y))
+		spots.append(Vector3(at.x, height_at(grid.x) + 0.02, at.y))
 	return spots
 
 
@@ -166,29 +204,55 @@ func point_at(along: float, side: float = 0.0) -> Vector2:
 
 
 func way_at(along: float) -> Vector2:
-	var index: int = int(fposmod(along / SPACING, float(_line.size()))) % _line.size()
+	var at: float = fposmod(along / SPACING, float(_line.size()))
+	var index: int = int(at) % _line.size()
+	return _way_of(index).lerp(_way_of((index + 1) % _line.size()), at - floorf(at)).normalized()
+
+
+func _way_of(index: int) -> Vector2:
 	return (_line[(index + 2) % _line.size()] - _line[index - 1]).normalized()
 
 
+## How high the road is there: bumps, the hill and the ramp.
+func height_at(along: float) -> float:
+	var at: float = fposmod(along, length)
+	var high: float = LIFT
+	for row: Vector2 in bump_rows:
+		var into: float = at - row.x * length
+		if into > 0.0 and into < row.y * bump_long:
+			high += bump_high * (0.5 - 0.5 * cos(TAU * into / bump_long))
+	if at > hill.x * length and at < hill.y * length:
+		high += hill.z * (0.5 - 0.5 * cos(TAU * (at - hill.x * length) / ((hill.y - hill.x) * length)))
+	var climbed: float = 1.0 - (ramp_at * length - at) / ramp_long
+	if climbed > 0.0 and climbed <= 1.0:
+		high += ramp_high * pow(climbed, 1.4)
+	return high
+
+
+func slope_at(along: float) -> float:
+	return (height_at(along) - height_at(along - 0.1)) / 0.1
+
+
+## On the road, there and so far to the side.
+func spot_at(along: float, side: float = 0.0, above: float = 0.0) -> Vector3:
+	var flat: Vector2 = point_at(along, side)
+	return Vector3(flat.x, height_at(along) + above, flat.y)
+
+
 func build_world() -> void:
-	RoomKit.race_floor(self)
+	_build_room()
 	_build_track()
-	_build_walls()
+	_build_ground()
 	_build_roadside()
-	# Toys on the grass-green rug inside the bends.
-	var room := Node3D.new()
-	room.scale = Vector3.ONE * size
-	add_child(room)
-	RoomKit.rug(room, Vector3(3.6, 0.0, 2.0), 3.3, Color("5f9a6a"), Color("8fc28a"))
-	RoomKit.rug(room, Vector3(-8.6, 0.0, 2.2), 2.7, Color("d98f86"), Color("f3dfc6"))
-	RoomKit.stack(room, Vector3(4.6, 0.1, 1.2), 20.0, ["block_star", "block_dot"], 0.8, 0.1)
-	RoomKit.deco(room, "block_moon", Vector3(3.0, 0.1, 2.0), -14.0, 0.8, 0.1)
-	RoomKit.deco(room, "rings", Vector3(-8.6, 0.1, 2.0), 0.0, 0.9, 0.1)
-	RoomKit.deco(room, "crayon", Vector3(9.0, 0.0, 1.8), 40.0, 0.7, 0.1)
-	RoomKit.scatter(room, Vector3(0.6, 0.0, 0.6), ["die", "button"], 0.6)
-	RoomKit.deco(room, "ball", Vector3(11.4, 0.0, -7.2), 10.0, 1.0, 0.1)
-	RoomKit.deco(room, "tape", Vector3(-5.4, 0.0, -7.6), 0.0, 1.0, 0.1)
-	RoomKit.deco(room, "gear", Vector3(-10.6, 0.0, -2.4), 0.0, 0.7, 0.1)
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if Look._environment != null:
+		Look._environment.fog_depth_begin = 34.0
+		Look._environment.fog_depth_end = 150.0
+	var attributes: CameraAttributesPractical = Look._camera_attributes
+	if attributes != null:
+		attributes.dof_blur_far_distance = 42.0
+		attributes.dof_blur_far_transition = 40.0
+		attributes.dof_blur_near_distance = 0.4
 
 
 func on_aliens_ready() -> void:
@@ -197,15 +261,21 @@ func on_aliens_ready() -> void:
 		var racer := Racer.new()
 		racer.progress = _grid_of(slot_of(seat)).x
 		racer.index = posmod(roundi(racer.progress / SPACING), _line.size())
+		racer.along = fposmod(racer.progress, length)
+		racer.before = racer.along
 		_racers[seat] = racer
 		_seen_laps[seat] = 1
 		alien.hit_scale = 0.75
+		alien.name_size *= 0.75
 		alien.safe_after_hit = 1.4
 		alien.ride_speed = top_speed
-		alien.ride_turn = 4.2
-		alien.ride_grip = 5.0
+		alien.ride_turn = steering
+		alien.ride_grip = grip
+		alien.ride_help = road_help
+		alien.floor_snap_length = 0.25  # the wheels stay on the bumps
 		var way: Vector2 = way_at(racer.progress)
-		alien.set_facing(Vector3(way.x, 0.0, way.y))
+		alien.ride_way = Vector3(way.x, 0.0, way.y)
+		alien.set_facing(alien.ride_way)
 		alien.mount(_make_ride(RIDES[seat % RIDES.size()], seat_color(seat)), 0.52)
 		alien.set_trail(Color(1.0, 0.98, 0.9, 0.55))
 
@@ -217,60 +287,100 @@ func tick_host(delta: float) -> void:
 	if _last_call >= 0.0:  # stops at 0: below 0 means nobody is in yet
 		_last_call = maxf(_last_call - delta, 0.0)
 	for alien: Alien in net_world.alien_list():
-		var racer: Racer = _racers[alien.player_index]
-		if racer.finish < 0.0:
-			_follow(alien, racer, delta)
+		_follow(alien, _racers[alien.player_index], delta)
 	_rank_racers()
 	for seat: int in _racers:
 		layout = maxi(layout, clampi(floori(_racers[seat].progress / length), 0, LAPS - 1))
 
 
-## Where is this racer along the track? Only the stretch near where it was counts, so
-## cutting across the middle gains nothing.
-func _follow(alien: Alien, racer: Racer, delta: float) -> void:
+## A friend's screen drives their own ride ahead of the host, so the road has to work there too.
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if not is_inside_tree() or is_authority() or phase != Phase.PLAYING:
+		return
+	for alien: Alien in net_world.alien_list():
+		var racer: Racer = _racers.get(alien.player_index)
+		if racer == null:
+			continue
+		if _locate(alien, racer, 8) > LOST_AT:
+			_locate(alien, racer, _line.size() / 2)
+		if alien.is_mine() and racer.finish < 0.0 and alien.may_drive_here():
+			_drive(alien, racer, delta)
+
+
+## Where is this racer along the track? Only the stretch near where it was counts, so cutting across the middle gains
+## nothing. Gives how far from the middle of the road it is, and moves its progress along.
+func _locate(alien: Alien, racer: Racer, reach: int) -> float:
 	var me := Vector2(alien.global_position.x, alien.global_position.z)
 	var best: int = racer.index
 	var best_distance: float = INF
-	for offset: int in range(-8, 9):
+	for offset: int in range(-reach, reach + 1):
 		var index: int = posmod(racer.index + offset, _line.size())
 		var distance: float = me.distance_to(_line[index])
 		if distance < best_distance:
 			best_distance = distance
 			best = index
-	var moved: int = posmod(best - racer.index + 30, _line.size()) - 30
+	if is_authority():
+		if best_distance > LOST_AT:  # not on our stretch any more: nothing counts until we are back
+			return best_distance
+		racer.progress += float(posmod(best - racer.index + 30, _line.size()) - 30) * SPACING
 	racer.index = best
-	racer.progress += float(moved) * SPACING
-	var way: Vector2 = way_at(float(best) * SPACING)
+	var way: Vector2 = _way_of(best)
 	racer.side = (me - _line[best]).dot(Vector2(-way.y, way.x))
+	racer.before = racer.along
+	racer.along = fposmod(float(best) * SPACING + clampf((me - _line[best]).dot(way), -SPACING, SPACING), length)
+	return best_distance
+
+
+func _follow(alien: Alien, racer: Racer, delta: float) -> void:
+	var off: float = _locate(alien, racer, 8)
 	# Lost? Back onto the road, pointing the right way.
-	racer.lost = racer.lost + delta if best_distance > LOST_AT else 0.0
+	racer.lost = racer.lost + delta if off > LOST_AT else 0.0
 	if racer.lost > LOST_SECONDS or alien.global_position.y < -2.0:
 		racer.lost = 0.0
-		alien.global_position = Vector3(_line[best].x, 0.3, _line[best].y)
+		alien.global_position = spot_at(racer.along, 0.0, 0.2)
 		alien.reset_physics_interpolation()
 		alien.velocity = Vector3.ZERO
+		var way: Vector2 = way_at(racer.along)
 		alien.set_facing(Vector3(way.x, 0.0, way.y))
-	elif best_distance < half_width + 2.0:
-		_bounce_back(alien, racer, way)
-	racer.milk = maxf(racer.milk - delta, 0.0)
-	if alien.is_on_floor() and not alien.is_stunned():
-		var along: float = float(best) * SPACING
-		for strip: Vector2 in STRIPS[layout]:
-			if absf(along - strip.x * length) < 0.9 and absf(racer.side - strip.y) < 0.95 and not alien.is_boosting():
-				alien.boost(0.8)
-		for puddle: Vector2 in _puddles():
-			if me.distance_to(point_at(puddle.x * length, puddle.y)) < PUDDLE_RADIUS:
-				racer.milk = 0.55
-	alien.ride_grip = 0.5 if racer.milk > 0.0 else 5.0
-	alien.ride_turn = 1.2 if racer.milk > 0.0 else 4.2
+	_drive(alien, racer, delta)
 	# Whoever is behind rolls a little faster, so the pack stays together.
-	var catch_up: float = 1.0 + 0.035 * float(racer.place - 1)
-	alien.speed_scale = catch_up * (0.8 if racer.milk > 0.0 else 1.0)
-	if racer.progress >= length * float(LAPS):
+	alien.speed_scale = (1.0 + 0.035 * float(racer.place - 1)) * racer.pace * (0.8 if racer.milk > 0.0 else 1.0)
+	if racer.finish >= 0.0:
+		alien.speed_scale = 0.62
+	elif racer.progress >= length * float(LAPS):
 		racer.finish = _elapsed
-		alien.frozen = true
+		alien.ride_auto = true  # rolls on by itself, out of the way of the others
 		if _last_call < 0.0:
 			_last_call = LAST_CALL
+
+
+## What the road does to a ride: on the host, and on a friend's screen for their own.
+func _drive(alien: Alien, racer: Racer, delta: float) -> void:
+	var way: Vector2 = way_at(racer.along + 1.5)
+	if alien.ride_auto:
+		way = point_at(racer.along + 4.0, clampf(racer.side, -half_width + 1.0, half_width - 1.0)) - Vector2(alien.global_position.x, alien.global_position.z)
+	alien.ride_way = Vector3(way.x, 0.0, way.y).normalized()
+	if absf(racer.side) < half_width + 2.0:
+		_bounce_back(alien, racer, way_at(racer.along))
+	racer.milk = maxf(racer.milk - delta, 0.0)
+	var rolls: bool = alien.is_on_floor() and not alien.is_stunned()
+	if rolls:
+		for strip: Vector2 in STRIPS[layout]:
+			if absf(racer.along - strip.x * length) < 0.9 and absf(racer.side - strip.y) < 1.0 and not alien.is_boosting():
+				alien.boost(0.8)
+		var me := Vector2(alien.global_position.x, alien.global_position.z)
+		for puddle: Vector2 in _puddles():
+			if me.distance_to(point_at(puddle.x * length, puddle.y * _spread())) < PUDDLE_RADIUS:
+				racer.milk = 0.55
+	alien.ride_grip = 0.5 if racer.milk > 0.0 else grip
+	alien.ride_turn = steering * (0.35 if racer.milk > 0.0 else 1.0)
+	# Off the end of the ramp.
+	var lip: float = ramp_at * length
+	if racer.before <= lip and racer.along > lip and racer.along - lip < 2.0 and not alien.is_stunned() \
+			and alien.global_position.y < LIFT + ramp_high + 0.35:
+		var fast: float = Vector2(alien.velocity.x, alien.velocity.z).length()
+		alien.velocity.y = maxf(alien.velocity.y, slope_at(lip) * fast + ramp_kick * clampf(fast / top_speed, 0.0, 1.2))
 
 
 ## The bumpers: past them there is no way, whoever drives, hops or is shoved into one flies back.
@@ -339,18 +449,26 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	var seat: int = alien.player_index
 	var racer: Racer = _racers[seat]
-	bot.effort = bot.by_level(0.76, 0.86, 0.92) + 0.025 * float(seat)
+	if racer.wish == 0.0:
+		racer.wish = randf_range(0.01, 1.0)
+		racer.pace = bot.by_level(0.84, 0.92, 0.975) + randf_range(-0.015, 0.015)
+	bot.effort = 1.0
 	var speed: float = Vector2(alien.velocity.x, alien.velocity.z).length()
-	var lane: float = (float(slot_of(seat)) / float(crowd - 1) - 0.5) * 2.0 * (half_width - 0.95)
-	var along: float = float(racer.index) * SPACING
-	var goal: Vector2 = point_at(along + 2.2 + speed * 0.22, lane)
-	bot.steer(goal - Vector2(alien.global_position.x, alien.global_position.z))
-	var bend: float = absf(way_at(along + 1.0).angle_to(way_at(along + 7.0)))
-	if bend < 0.35 and _elapsed > 1.0 + float(seat) * 0.7:
-		bot.press("lunge", bot.by_level(9.0, 2.0, 0.5))
+	var lane: float = (float(slot_of(seat)) / float(crowd - 1) - 0.5) * 2.0 * (half_width - 1.0)
+	for index: int in STRIPS[layout].size():  # worth a small way round
+		var strip: Vector2 = STRIPS[layout][index]
+		var to_strip: float = strip.x * length - racer.along
+		if to_strip > 0.0 and to_strip < 9.0 and fposmod(racer.wish + 0.37 * float(index + 3 * layout), 1.0) < bot.by_level(0.25, 0.5, 0.85):
+			lane = strip.y
+	var goal: Vector2 = point_at(racer.along + 2.4 + speed * 0.3, lane) - Vector2(alien.global_position.x, alien.global_position.z)
+	var off: float = alien.facing().signed_angle_to(Vector3(goal.x, 0.0, goal.y).normalized(), Vector3.UP)
+	bot.steer(Vector2(clampf(-off * bot.by_level(1.9, 2.4, 3.0), -1.0, 1.0), 0.0))
+	var bend: float = absf(way_at(racer.along + 1.0).angle_to(way_at(racer.along + 7.0)))
+	if bend < 0.45 and _elapsed > 1.0 + float(seat) * 0.7:
+		bot.press("lunge", bot.by_level(9.0, 2.5, 0.5))
 	for puddle: Vector2 in _puddles():
-		var to_milk: Vector2 = point_at(puddle.x * length, puddle.y) - Vector2(alien.global_position.x, alien.global_position.z)
-		if to_milk.length() < 2.4 and to_milk.normalized().dot(Vector2(alien.facing().x, alien.facing().z)) > 0.75:
+		var to_milk: Vector2 = point_at(puddle.x * length, puddle.y * _spread()) - Vector2(alien.global_position.x, alien.global_position.z)
+		if to_milk.length() < 2.6 and to_milk.normalized().dot(Vector2(alien.facing().x, alien.facing().z)) > 0.75:
 			if bot.is_ready("milk"):
 				bot._cooldowns["milk"] = 1.5
 				if randf() < bot.by_level(0.3, 0.65, 0.95):
@@ -364,7 +482,8 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 # ---- The picture -----------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	_move_camera(delta)
+	var watched: Alien = _watched()
+	_move_camera(watched, delta)
 	_show_layout(delta)
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
@@ -375,9 +494,12 @@ func _process(delta: float) -> void:
 		var text: String = ORDINALS[clampi(racer.place - 1, 0, ORDINALS.size() - 1)]
 		if racer.finish >= 0.0:
 			text = "%s  %.1f s" % [text, racer.finish]
-		elif alien.is_mine():
-			text += "\nLap %d / %d" % [lap, LAPS]
-		alien.set_tag(text, seat_color(seat).lightened(0.35), 2.3)
+		# Your own place stands at the top: over your head it would hide the road. And no giant letters next to the camera.
+		var hidden: bool = watched != null and (alien == watched or _camera.global_position.distance_to(alien.picture_position()) < 7.0)
+		alien.nameless = hidden
+		# Somebody driving into the camera does not fill the screen.
+		alien.picture().visible = watched == null or alien == watched or _camera.global_position.distance_to(alien.picture_position()) > 2.9
+		alien.set_tag("" if hidden or phase == Phase.INTRO or phase == Phase.GUIDE else text, seat_color(seat).lightened(0.35), 2.3)
 		if lap > (_seen_laps[seat] as int):
 			_seen_laps[seat] = lap
 			if alien.is_mine():
@@ -410,30 +532,67 @@ func _show_layout(delta: float) -> void:
 		group.visible = group.position.y > -0.12
 
 
-## Follows whoever plays on this screen. With several people here it looks at all of them.
-func _move_camera(delta: float) -> void:
-	var middle := Vector3.ZERO
-	var spread: float = 0.0
-	var mine: Array[Alien] = []
-	for alien: Alien in net_world.alien_list():
-		if alien.is_mine():
-			mine.append(alien)
-	if mine.is_empty():
-		mine.append(net_world.alien_list()[0])
-	for alien: Alien in mine:
-		middle += alien.picture_position() / float(mine.size())
-	for alien: Alien in mine:
-		spread = maxf(spread, alien.picture_position().distance_to(middle))
-	if mine.size() == 1:
-		var ahead: Vector2 = way_at(_racers[mine[0].player_index].progress + 2.0)
-		middle += Vector3(ahead.x, 0.0, ahead.y) * 2.0
-	var bigger: float = maxf(size, 1.0)
-	middle.x = clampf(middle.x, -8.5 * bigger, 8.0 * bigger)
-	middle.z = clampf(middle.z, -3.5 * bigger, 5.6 * bigger)
-	var back: float = clampf(15.0 + maxf(spread - 5.0, 0.0), 15.0, 21.0) * by_crowd(0.88, 0.94, 1.0, 1.12)
-	var goal := Vector3(middle.x, back, middle.z + back)
-	_camera_home = _camera_home.lerp(goal, 1.0 - exp(-3.0 * delta))
-	_confetti.position = Vector3(_camera_home.x, 7.0, _camera_home.z - back)
+## Whom this screen looks at: whoever plays here, or the leader. Nobody when several people share it.
+func _watched() -> Alien:
+	if star >= 0 and _racers.has(star):
+		return alien_of(star)
+	if Net.mode == Net.Mode.LOCAL and Session.human_count() > 1:
+		return null
+	var mine: Alien = my_alien()
+	if mine != null and _racers.has(mine.player_index) and not Session.demo:
+		return mine
+	for seat: int in _racers:
+		if _racers[seat].place == 1 and alien_of(seat) != null:
+			return alien_of(seat)
+	return null
+
+
+## Behind your own ride. It stands on the road as well, so it swings through the bends with you and never through a toy.
+func _move_camera(watched: Alien, delta: float) -> void:
+	var from: Vector3
+	var to: Vector3
+	var wide: float = camera_wide
+	if watched != null:
+		var racer: Racer = _racers[watched.player_index]
+		var at: Vector3 = watched.picture_position()
+		var along: float = _along_of(at, racer)
+		var side: float = clampf(racer.side, -half_width, half_width)
+		var ground: float = _ground.smooth(height_at(along), 0.16, delta)
+		var fast: bool = watched.is_boosting()
+		var behind: Vector2 = point_at(along - camera_back - (0.9 if fast else 0.0), side * 0.75)
+		var ahead: Vector2 = point_at(along + camera_ahead, side * 0.35)
+		from = Vector3(behind.x, ground + camera_high, behind.y)
+		to = Vector3(lerpf(at.x, ahead.x, 0.6), lerpf(ground, at.y, 0.35) + 0.9, lerpf(at.z, ahead.y, 0.6))
+		wide += camera_turbo if fast else 0.0
+	else:
+		var low := Vector2(INF, INF)
+		var most := Vector2(-INF, -INF)
+		for alien: Alien in net_world.alien_list():
+			if alien.is_mine():
+				var spot := Vector2(alien.picture_position().x, alien.picture_position().z)
+				low = low.min(spot)
+				most = most.max(spot)
+		if not low.is_finite():
+			return
+		var middle: Vector2 = (low + most) / 2.0
+		var away: float = clampf(maxf(most.x - low.x, (most.y - low.y) * 1.5) * 0.75 + 9.0, 13.0, 36.0)
+		to = Vector3(middle.x, 0.0, middle.y)
+		from = to + Vector3(0.0, away, away * 0.8)
+		wide = 45.0
+	_look_from.follow(from, 0.07 if watched != null else 0.3, delta, 16.0)
+	_look_to.follow(to, 0.055 if watched != null else 0.3, delta, 16.0)
+	_camera.fov = _wide.smooth(wide, 0.14, delta)
+	var strength: float = _trauma * _trauma * Options.shake * 0.35
+	var t: float = Time.get_ticks_msec() * 0.06
+	_camera_home = _look_from.at
+	_camera.look_at_from_position(_look_from.at + Vector3(_noise.get_noise_1d(t), _noise.get_noise_1d(t + 100.0), 0.0) * strength, _look_to.at)
+	_confetti.position = _look_from.at.lerp(_look_to.at, 0.8) + Vector3.UP * 4.0
+
+
+## The same as racer.along, but for where it is drawn: between two physics steps.
+func _along_of(at: Vector3, racer: Racer) -> float:
+	var way: Vector2 = way_at(racer.along)
+	return racer.along + (Vector2(at.x, at.z) - point_at(racer.along, racer.side)).dot(way)
 
 
 func _make_ride(toy: String, color: Color) -> Node3D:
@@ -462,16 +621,32 @@ func _make_ride(toy: String, color: Color) -> Node3D:
 
 
 func _build_track() -> void:
-	_strip_mesh(-half_width, half_width, 0.03, [Color("e9d9b6")] as Array[Color], 1)
+	_rows.clear()
+	for step: int in _line.size():
+		var here: float = float(step) * SPACING
+		_rows.append(here)
+		for part: float in [ramp_at * length, ramp_at * length + 0.03]:  # the end of the ramp is a sharp edge
+			if part > here and part < here + SPACING:
+				_rows.append(part)
+	_rows.append(length)
+	_road_mesh()
 	for side: float in [-1.0, 1.0]:
 		_bumper_mesh(side * (half_width + 0.18), 0.36, [Color("e2574c"), Color("fbf4e6")] as Array[Color], 3)
+		_side_mesh(side * (half_width + 0.42))
 	for step: int in range(0, _line.size(), 6):
-		_decal(float(step) * SPACING, 0.0, Vector3(0.09, 0.02, 1.1), Look.toy_material(Color("cbb68b"), 0.9), 0.035)
+		var here: float = float(step) * SPACING
+		if absf(here + 0.5 - ramp_at * length) > 0.8:
+			_decal(here, 0.0, Vector3(0.1, 0.02, 1.1), Look.toy_material(Color("fbf4e6"), 0.9), 0.006)
 	# Checkered start line.
 	for column: int in 8:
 		for row: int in 2:
 			var dark: bool = (column + row) % 2 == 0
-			_decal((float(row) - 0.5) * 0.5, (float(column) - 3.5) * half_width * 0.25, Vector3(half_width * 0.25, 0.02, 0.5), Look.toy_material(Color("3a3350") if dark else Color("ffffff"), 0.7), 0.045)
+			_decal((float(row) - 0.5) * 0.5, (float(column) - 3.5) * half_width * 0.25, Vector3(half_width * 0.25, 0.02, 0.5), Look.toy_material(Color("3a3350") if dark else Color("ffffff"), 0.7), 0.014)
+	# Arrows up the ramp: hold on.
+	var arrow_paint: StandardMaterial3D = Look.glow_material(Color("fff3cf"), 0.35)
+	for index: int in 3:
+		for side: float in [-1.0, 1.0]:
+			_decal(ramp_at * length - 1.0 - 1.5 * float(index), side * 0.5, Vector3(0.24, 0.03, 1.35), arrow_paint, 0.03).rotate_object_local(Vector3.UP, side * 0.85)
 	for index: int in LAPS:
 		var group := Node3D.new()
 		group.position.y = 0.0 if index == 0 else -0.2
@@ -480,12 +655,17 @@ func _build_track() -> void:
 		_build_layout(group, index)
 
 
+## Milk lies further out on a wider road.
+func _spread() -> float:
+	return half_width / 2.3
+
+
 func _build_layout(group: Node3D, number: int) -> void:
 	for strip: Vector2 in STRIPS[number]:
 		var glow: StandardMaterial3D = Look.glow_material(Color("ff9d2e"), 0.9)
 		for index: int in 3:
 			for side: float in [-1.0, 1.0]:
-				var arrow: MeshInstance3D = _decal(strip.x * length + (float(index) - 1.0) * 0.6, strip.y + side * 0.36, Vector3(0.22, 0.03, 0.95), glow, 0.05, group)
+				var arrow: MeshInstance3D = _decal(strip.x * length + (float(index) - 1.0) * 0.6, strip.y + side * 0.36, Vector3(0.22, 0.03, 0.95), glow, 0.02, group)
 				arrow.rotate_object_local(Vector3.UP, side * 0.9)
 		var pulse: Tween = create_tween().set_loops()
 		pulse.tween_property(glow, "emission_energy_multiplier", 0.3, 0.35)
@@ -500,52 +680,118 @@ func _build_layout(group: Node3D, number: int) -> void:
 			var node := MeshInstance3D.new()
 			node.mesh = disc
 			node.material_override = milk
-			var at: Vector2 = point_at(puddle.x * length, puddle.y)
-			node.position = Vector3(at.x + blob.x, 0.055, at.y + blob.y)
+			node.position = spot_at(puddle.x * length, puddle.y * _spread(), 0.02) + Vector3(blob.x, 0.0, blob.y)
 			node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			group.add_child(node)
 
 
-func _decal(along: float, side: float, size: Vector3, paint: Material, height: float, parent: Node3D = self) -> MeshInstance3D:
+## Something flat on the road, `above` it, tilted with the slope.
+func _decal(along: float, side: float, box_size: Vector3, paint: Material, above: float, parent: Node3D = self) -> MeshInstance3D:
 	var box := BoxMesh.new()
-	box.size = size
+	box.size = box_size
 	var node := MeshInstance3D.new()
 	node.mesh = box
 	node.material_override = paint
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var at: Vector2 = point_at(along, side)
 	var way: Vector2 = way_at(along)
-	node.position = Vector3(at.x, height, at.y)
-	node.rotation.y = atan2(-way.x, -way.y)
+	node.position = spot_at(along, side, above)
+	node.rotation = Vector3(atan((height_at(along + 0.2) - height_at(along - 0.2)) / 0.4), atan2(-way.x, -way.y), 0.0)
 	parent.add_child(node)
 	return node
 
 
-## An air-filled tube along one side of the track.
-func _bumper_mesh(side: float, thick: float, colors: Array[Color], every: int) -> void:
-	const AROUND: int = 8
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for index: int in _line.size():
-		var here: float = float(index) * SPACING
-		tool.set_color(colors[floori(float(index) / float(every)) % colors.size()])
-		for step: int in AROUND:
-			for pair: Array in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]:
-				var angle: float = PI * 1.1 * float(step + (pair[1] as int)) / float(AROUND) - PI * 0.05
-				var along: float = here + SPACING * float(pair[0] as int)
-				var middle: Vector2 = point_at(along, side)
-				var way: Vector2 = way_at(along)
-				var out := Vector3(-way.y * cos(angle), sin(angle), way.x * cos(angle))
-				tool.set_normal(out)
-				tool.add_vertex(Vector3(middle.x, 0.16, middle.y) + out * thick)
-	var paint: StandardMaterial3D = Look.toy_material(Color.WHITE, 0.35)
+## A mesh out of coloured quads with smooth light on them.
+func _mesh_from(tool: SurfaceTool, roughness: float, shadow: bool = true) -> MeshInstance3D:
+	var paint: StandardMaterial3D = Look.toy_material(Color.WHITE, roughness)
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var node := MeshInstance3D.new()
 	node.mesh = tool.commit()
 	node.material_override = paint
+	if not shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	return node
+
+
+## What colour the road is there. Bumps and the ramp stand out, so you see them coming.
+func _road_color(along: float) -> Color:
+	for row: Vector2 in bump_rows:
+		var into: float = along - row.x * length
+		if into >= 0.0 and into < row.y * bump_long:
+			return Color("7fc4c4") if fposmod(into / bump_long, 1.0) > 0.25 and fposmod(into / bump_long, 1.0) < 0.75 else Color("d8ecdf")
+	var before_lip: float = ramp_at * length - along
+	if before_lip > 0.0 and before_lip <= ramp_long:
+		return Color("f08a3c") if int(before_lip / 1.0) % 2 == 0 else Color("f6a04c")
+	return Color("e9d9b6")
+
+
+## The road, wall to wall, with a pale line along both edges.
+func _road_mesh() -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var columns: Array[float] = [-half_width - 0.5, -half_width + 0.12, -half_width + 0.28, half_width - 0.28, half_width - 0.12, half_width + 0.5]
+	var faces := PackedVector3Array()
+	for index: int in _rows.size() - 1:
+		var from: float = _rows[index]
+		var to: float = _rows[index + 1]
+		var paint: Color = _road_color((from + to) / 2.0)
+		var steep: bool = to - from < 0.1 and height_at(from) - height_at(to) > 0.3
+		for column: int in columns.size() - 1:
+			tool.set_color(Color("c9652a") if steep else (Color("fbf4e6") if column == 1 or column == 3 else paint))
+			for corner: Array in [[from, 0], [to, 0], [from, 1], [from, 1], [to, 0], [to, 1]]:
+				var along: float = corner[0]
+				var way: Vector2 = way_at(along)
+				var rise: float = 0.0 if absf(along - ramp_at * length) < 0.05 else (height_at(along + 0.15) - height_at(along - 0.15)) / 0.3
+				if absf(along - ramp_at * length) < 0.02:
+					rise = slope_at(along)
+				tool.set_normal(Vector3(-way.x * rise, 1.0, -way.y * rise).normalized())
+				var spot: Vector3 = spot_at(along, columns[column + (corner[1] as int)])
+				tool.add_vertex(spot)
+				faces.append(spot)
+	_mesh_from(tool, 0.8)
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var solid := CollisionShape3D.new()
+	solid.shape = shape
+	var body := StaticBody3D.new()
+	body.add_child(solid)
+	add_child(body)
+
+
+## From the edge of the road down to the floor.
+func _side_mesh(side: float) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index: int in _rows.size() - 1:
+		for corner: Array in [[index, 1.0], [index + 1, 1.0], [index, 0.0], [index, 0.0], [index + 1, 1.0], [index + 1, 0.0]]:
+			var along: float = _rows[corner[0] as int]
+			var way: Vector2 = way_at(along)
+			var at: Vector2 = point_at(along, side)
+			tool.set_color(Color("b98a5e").lerp(Color("94684a"), 1.0 - (corner[1] as float)))
+			tool.set_normal(Vector3(-way.y, 0.0, way.x) * signf(side))
+			tool.add_vertex(Vector3(at.x, height_at(along) * (corner[1] as float), at.y))
+	_mesh_from(tool, 0.75, false)
+
+
+## An air-filled tube along one side of the track.
+func _bumper_mesh(side: float, thick: float, colors: Array[Color], every: int) -> void:
+	const AROUND: int = 12
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index: int in _rows.size() - 1:
+		tool.set_color(colors[floori(_rows[index] / SPACING / float(every)) % colors.size()])
+		for step: int in AROUND:
+			for pair: Array in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]:
+				var angle: float = PI * 1.1 * float(step + (pair[1] as int)) / float(AROUND) - PI * 0.05
+				var along: float = _rows[index + (pair[0] as int)]
+				var way: Vector2 = way_at(along)
+				var out := Vector3(-way.y * cos(angle), sin(angle), way.x * cos(angle))
+				tool.set_normal(out)
+				tool.add_vertex(spot_at(along, side, 0.1) + out * thick)
+	_mesh_from(tool, 0.35)
 
 
 ## Toys close to the track that you race past, and an arch over the start.
@@ -555,48 +801,57 @@ func _build_roadside() -> void:
 	var along: float = 5.0
 	while along < length - 4.0:
 		for side: float in [-1.0, 1.0]:
-			var out: float = half_width + 1.9 + 0.5 * float(number % 3)
-			var at: Vector2 = point_at(along, side * out)
-			var free: bool = absf(at.x) < EDGE.x * size and absf(at.y) < EDGE.y * size and at.distance_to(Vector2(4.0, 1.6) * size) > 3.0 and at.distance_to(Vector2(-8.6, 2.0) * size) > 2.6
-			for point: Vector2 in _line:
-				free = free and at.distance_to(point) > half_width + 1.45
-			if free:
-				RoomKit.deco(self, TOYS[number % TOYS.size()], Vector3(at.x, 0.0, at.y), float(number * 67 % 360), 0.62 + 0.14 * float(number % 3), 0.05)
+			var at: Vector2 = point_at(along, side * (half_width + 2.0 + 0.6 * float(number % 3)))
+			if _is_free(at, 1.5):
+				RoomKit.deco(self, TOYS[number % TOYS.size()], Vector3(at.x, 0.0, at.y), float(number * 67 % 360), 0.75 + 0.2 * float(number % 3), 0.05)
 			number += 1
-		along += 6.5
+		along += 5.5
 	var way: Vector2 = way_at(0.0)
 	var arch := Node3D.new()
 	arch.position = Vector3(point_at(0.0).x, 0.0, point_at(0.0).y)
 	arch.rotation.y = atan2(-way.x, -way.y)
 	add_child(arch)
 	for side: float in [-1.0, 1.0]:
-		for level: int in 2:
-			RoomKit.deco(arch, ["block_dot", "block_star"][level] as String, Vector3(side * (half_width + 1.15), 1.2 * float(level), 0.0), 0.0, 0.72)
-	for index: int in 9:
-		var wide: float = (half_width * 2.0 + 3.4) / 9.0
-		Look.add_box(arch, Vector3(wide * 0.98, 0.5, 0.18), Vector3((float(index) - 4.0) * wide, 2.62, 0.0), Color("fbf4e6") if index % 2 == 0 else Color("3a3350"), false)
+		for level: int in 3:
+			RoomKit.deco(arch, ["block_dot", "block_star", "block_moon"][level] as String, Vector3(side * (half_width + 1.4), 1.66 * float(level), 0.0), 0.0, 1.0)
+	for index: int in 11:
+		var wide: float = (half_width * 2.0 + 4.4) / 11.0
+		for row: int in 2:
+			RoomKit.flat_box(arch, Vector3(wide, 0.5, 0.22), Vector3((float(index) - 5.0) * wide, 5.2 + 0.5 * float(row), 0.0), Color("fbf4e6") if (index + row) % 2 == 0 else Color("3a3350"))
 
 
-## A flat ribbon along the track; the colours take turns every `every` points.
-func _strip_mesh(from: float, to: float, height: float, colors: Array[Color], every: int) -> void:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_normal(Vector3.UP)
-	for index: int in _line.size():
-		var here: float = float(index) * SPACING
-		tool.set_color(colors[floori(float(index) / float(every)) % colors.size()])
-		var corners: Array[Vector2] = [point_at(here, from), point_at(here, to), point_at(here + SPACING, from), point_at(here + SPACING, to)]
-		for corner: int in [0, 2, 1, 1, 2, 3]:
-			tool.add_vertex(Vector3(corners[corner].x, height, corners[corner].y))
-	var paint: StandardMaterial3D = Look.toy_material(Color.WHITE, 0.85)
-	paint.vertex_color_use_as_albedo = true
-	paint.vertex_color_is_srgb = true
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var node := MeshInstance3D.new()
-	node.mesh = tool.commit()
-	node.material_override = paint
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+## Room for something this big, beside the road and inside the walls?
+func _is_free(at: Vector2, radius: float) -> bool:
+	if absf(at.x) > ROOM.x * size - radius or absf(at.y) > ROOM.y * size - radius:
+		return false
+	for index: int in range(0, _line.size(), 2):
+		if at.distance_to(_line[index]) < half_width + 0.4 + radius:
+			return false
+	return true
+
+
+## Our bedroom, all the way round: the camera sees every side of it.
+func _build_room() -> void:
+	Look.add_wood_floor(self, 0.0)
+	var half: Vector2 = ROOM * size
+	var walls: Node3D = RoomKit.four_walls(self, half, WALL_HIGH, 1.5, 9.0, Color("5f93a6"), Color("6a9fb1"), Color("f6e3a8"))
+	var pane: StandardMaterial3D = Look.glow_material(Color("fff3cf"), 0.75)
+	RoomKit.window_box(walls, Vector3(6.0, 9.6, -half.y + 0.1), Vector3(9.0, 6.0, 0.2), pane)
+	for poster: Array in [["paper_pilots", Vector3(-10.0, 9.0, -half.y + 0.3), 0.0], ["bedroom_dash", Vector3(half.x - 0.3, 9.0, 2.0), -90.0],
+			["laser_hop", Vector3(-half.x + 0.3, 9.0, -4.0), 90.0], ["snack_stack", Vector3(9.0, 9.0, half.y - 0.3), 180.0], ["toy_traffic", Vector3(-9.0, 9.0, half.y - 0.3), 180.0]]:
+		RoomKit.game_poster(walls, poster[0] as String, poster[1] as Vector3, poster[2] as float, 0.72)
+	# Large and calm along the walls and in the corners.
+	for toy: Array in [["bed", Vector2(17.5, -14.5), 0.0, 1.45, 4.0], ["toy_box", Vector2(-21.5, 14.0), 120.0, 1.7, 2.2], ["bunny", Vector2(-21.5, -15.0), 40.0, 1.8, 2.0],
+			["books", Vector2(21.8, 15.6), -40.0, 1.8, 2.0], ["robot", Vector2(22.6, -7.6), -70.0, 1.6, 1.6], ["pillow", Vector2(-22.4, 4.0), 80.0, 1.5, 2.0],
+			# And on the rugs in the middle.
+			["train", Vector2(2.6, 5.6), 20.0, 1.5, 1.8], ["ball", Vector2(9.6, 3.6), 0.0, 1.5, 1.6], ["rings", Vector2(-8.6, -5.0), 0.0, 1.5, 1.6], ["block_plus", Vector2(-4.4, 3.2), 25.0, 1.5, 1.4],
+			["crayon", Vector2(-1.6, -2.6), 40.0, 1.5, 1.4], ["die", Vector2(5.6, 0.4), 20.0, 1.4, 1.2], ["gear", Vector2(-9.0, 3.6), 0.0, 1.3, 1.2], ["tape", Vector2(-5.6, -7.6), 0.0, 1.4, 1.4]]:
+		var at: Vector2 = (toy[1] as Vector2) * size
+		if _is_free(at, toy[4] as float * 0.6):
+			RoomKit.deco(self, toy[0] as String, Vector3(at.x, 0.0, at.y), toy[2] as float, (toy[3] as float), 0.1)
+	RoomKit.rug(self, Vector3(6.0, 0.0, 3.0) * size, 4.6, Color("5f9a6a"), Color("8fc28a"))
+	RoomKit.rug(self, Vector3(-7.0, 0.0, -2.0) * size, 4.4, Color("d98f86"), Color("f3dfc6"))
+	RoomKit.lamp(self, "mushroom_lamp", Vector3(-1.0, 0.0, 0.6) * size, 0.0, 2.2, Color("ffb27a"), 4.0, 14.0)
 
 
 ## The milk that lies there now. A small field needs less of it.
@@ -604,26 +859,13 @@ func _puddles() -> Array:
 	return PUDDLES[layout].slice(0, crowd)
 
 
-func _build_walls() -> void:
-	var edge: Vector2 = EDGE * maxf(size, 1.0)
-	var boxes: Array = [
-		[Vector3(80.0, 1.0, 80.0), Vector3(0.0, -0.5, 0.0)],
-		[Vector3(1.0, 6.0, 50.0), Vector3(-edge.x - 0.5, 3.0, 0.0)], [Vector3(1.0, 6.0, 50.0), Vector3(edge.x + 0.5, 3.0, 0.0)],
-		[Vector3(60.0, 6.0, 1.0), Vector3(0.0, 3.0, -edge.y - 0.5)], [Vector3(60.0, 6.0, 1.0), Vector3(0.0, 3.0, edge.y + 0.5)],
-		# The toys on the infield are solid.
-		[Vector3(1.6, 3.0, 1.6), Vector3(4.6, 1.0, 1.2)], [Vector3(1.5, 3.0, 1.5), Vector3(3.0, 1.0, 2.0)], [Vector3(1.8, 3.0, 1.8), Vector3(-8.6, 1.0, 2.0)],
-		[Vector3(2.0, 3.0, 2.0), Vector3(11.4, 1.0, -7.2)],
-	]
+## Under the road and all round it, for whoever flies off.
+func _build_ground() -> void:
+	var box := BoxShape3D.new()
+	box.size = Vector3(120.0, 1.0, 120.0)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position.y = -0.5
 	var body := StaticBody3D.new()
-	for index: int in boxes.size():
-		var box: Array = boxes[index]
-		var shape := CollisionShape3D.new()
-		var solid := BoxShape3D.new()
-		solid.size = box[0] as Vector3
-		shape.shape = solid
-		shape.position = box[1] as Vector3
-		if index >= 5:  # a toy on the infield: it moves in with the track
-			solid.size *= size
-			shape.position *= size
-		body.add_child(shape)
+	body.add_child(shape)
 	add_child(body)

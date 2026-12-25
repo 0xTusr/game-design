@@ -57,7 +57,7 @@ func rules() -> String:
 
 
 func controls() -> Array:
-	return [["move", "Move"], ["shove", "Punch"], ["block", "Block"], ["lunge", "Dodge"], ["jump", "Jump"]]
+	return [["move", "Move"], ["shove", "Punch"], ["lunge", "Dodge"], ["jump", "Jump"]]
 
 
 func spawn_points() -> Array[Vector3]:

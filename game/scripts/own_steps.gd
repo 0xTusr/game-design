@@ -49,6 +49,7 @@ var _air: Air = Air.NO
 var _air_since: int = 0
 var _landed: int = 0
 var _past: Array[Vector4] = []  # x, y, z, and when (ms)
+var _past_yaw: PackedFloat32Array = []  # on a ride, where the nose pointed
 var _fix: Vector3 = Vector3.ZERO
 var _heard: int = -10000
 var _dash_ready: int = 0
@@ -91,6 +92,10 @@ func feel(data: PackedByteArray) -> void:
 func press(action: String) -> void:
 	if not on:
 		return
+	if _alien.riding:
+		_alien.press_on_ride(action, jump)
+		if action != "shove":
+			return
 	var now: int = Time.get_ticks_msec()
 	var trip: int = Net.stats.trip_ms()
 	match action:
@@ -122,12 +127,14 @@ func waits_for_shove() -> bool:
 
 
 func grounded() -> bool:
+	if _alien.riding:
+		return _alien.is_on_floor()
 	return _alien.heard_grounded() if _air == Air.NO else _air == Air.LANDED
 
 
 ## The game throws us up (a pillow), or holds us for a moment at the edge of a shelf (0).
 func launch(speed: float) -> void:
-	if not on or _alien.state_id() != Alien.State.NORMAL:
+	if not on or _alien.riding or _alien.state_id() != Alien.State.NORMAL:
 		return
 	if speed > 0.0:
 		_rise(speed)
@@ -142,7 +149,7 @@ func _rise(speed: float) -> void:
 
 
 ## The host said where we were, about one trip ago.
-func heard(place: Vector3) -> void:
+func heard(place: Vector3, yaw: float = 0.0) -> void:
 	var now: int = Time.get_ticks_msec()
 	_heard = now
 	if not on or _past.is_empty():
@@ -152,11 +159,14 @@ func heard(place: Vector3) -> void:
 		return  # from before we started
 	while _past.size() > 2 and _past[1].w <= then:
 		_past.pop_front()
+		_past_yaw.remove_at(0)
 	var from: Vector4 = _past[0]
 	var to: Vector4 = _past[1] if _past.size() > 1 else from
 	var part: float = clampf((then - from.w) / maxf(to.w - from.w, 1.0), 0.0, 1.0)
 	var off: Vector3 = place - Vector3(from.x, from.y, from.z).lerp(Vector3(to.x, to.y, to.z), part)
-	if _air == Air.NO:
+	if _alien.riding:
+		_fix_yaw(angle_difference(lerp_angle(_past_yaw[0], _past_yaw[mini(1, _past_yaw.size() - 1)], part), yaw))
+	elif _air == Air.NO:
 		off.y = 0.0  # the height is the host's anyway
 	_checks += 1
 	_off_sum += off.length()
@@ -181,11 +191,46 @@ func heard(place: Vector3) -> void:
 		_past[index] += moved
 
 
+## The nose was somewhere else than on the host: turn a little that way.
+func _fix_yaw(off: float) -> void:
+	if absf(off) < 0.05:
+		return
+	var fix: float = (off - signf(off) * 0.05) * SHARE
+	_alien.set_facing(_alien.facing().rotated(Vector3.UP, fix))
+	for index: int in _past_yaw.size():
+		_past_yaw[index] += fix
+
+
+func _remember(now: int) -> void:
+	var place: Vector3 = _alien.global_position
+	_past.append(Vector4(place.x, place.y, place.z, float(now)))
+	_past_yaw.append(_alien.facing_yaw())
+	if _past.size() > 120:
+		_past.pop_front()
+		_past_yaw.remove_at(0)
+	_before = place
+
+
+func _ride_step(delta: float, stick: Vector2, now: int) -> bool:
+	if not on:
+		on = true
+		_alien.velocity = (_alien.global_position - _before) / delta
+		_alien.set_facing(_alien.heard_way())
+	_alien.speed_scale = pace
+	_alien.global_position += _fix
+	_fix = Vector3.ZERO
+	_alien.ride_ahead(delta, stick.x)
+	_speed = Vector2(_alien.velocity.x, _alien.velocity.z)
+	_remember(now)
+	return true
+
+
 func _stop() -> void:
 	on = false
 	dashing = 0.0
 	_air = Air.NO
 	_past.clear()
+	_past_yaw.clear()
 	_fix = Vector3.ZERO
 
 
@@ -234,6 +279,8 @@ func step(delta: float, stick: Vector2, height: float) -> bool:
 		_stop()
 		_before = _alien.global_position
 		return false
+	if _alien.riding:
+		return _ride_step(delta, stick, now)
 	if not on:
 		on = true
 		var was: Vector3 = (_alien.global_position - _before) / delta
@@ -269,9 +316,5 @@ func step(delta: float, stick: Vector2, height: float) -> bool:
 				_air = Air.NO
 	if _air == Air.NO:
 		_alien.global_position.y = lerpf(_alien.global_position.y, height, clampf(Alien.PUPPET_SMOOTHING * delta, 0.0, 1.0))
-	var place: Vector3 = _alien.global_position
-	_past.append(Vector4(place.x, place.y, place.z, float(now)))
-	if _past.size() > 120:
-		_past.pop_front()
-	_before = place
+	_remember(now)
 	return true
