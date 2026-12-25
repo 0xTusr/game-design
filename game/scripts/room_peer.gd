@@ -7,9 +7,16 @@ extends MultiplayerPeerExtension
 const HOST: int = 1
 ## Movements may wait this long for company. Anything that has to arrive goes at once.
 const GATHER_MS: int = 30
-## This much unsent means the connection is stuck: new movements are dropped, they would arrive too late.
+## The host of a small round sends twice as often: friends see everybody a little earlier. (With eight that would be too many messages.)
+const GATHER_FEW_MS: int = 15
+const FEW_FRIENDS: int = 3
+## A straight line that does not work after this long is given up, and tried again a little later.
+const LINE_WAIT_MS: int = 15000
+const LINE_AGAIN_MS: int = 20000
+const LINE_TRIES: int = 3
 ## How often we ask the room server for a sign of life, to know how far away it is. It answers without waking up the room.
-const ASK_EVERY_MS: int = 2000
+const ASK_EVERY_MS: int = 500
+## This much unsent means the connection is stuck: new movements are dropped, they would arrive too late.
 const STUCK_BYTES: int = 48 * 1024
 const MOST_BYTES: int = 60000
 const REASONS: Dictionary[String, String] = {
@@ -25,6 +32,11 @@ var code: String = ""
 ## Why it ended, in words for the player ("" = no idea).
 var reason: String = ""
 
+## Straight to somebody, next to the room (browser only): id -> line.
+var lines: Dictionary[int, StraightLine] = {}
+var _line_tries: Dictionary[int, int] = {}
+var _line_later: Dictionary[int, int] = {}  # id -> when to try again
+
 var _socket := WebSocketPeer.new()
 var _status: ConnectionStatus = CONNECTION_CONNECTING
 var _id: int = 0
@@ -37,6 +49,9 @@ var _hurry: bool = false
 var _over: bool = false
 ## Milliseconds to the room server and back, -1 = not known yet.
 var trip: int = -1
+## The slowest answer since somebody last asked (take_slowest).
+var _slowest: int = -1
+var _waits: bool = false  # for an answer to our last question
 var _asked: int = 0
 var _last_sent: int = 0
 var _target: int = 0
@@ -86,12 +101,78 @@ func _poll() -> void:
 			reason = REASONS.get(_socket.get_close_reason(), "")
 		_over = true
 		return
+	_poll_lines()
 	var now: int = Time.get_ticks_msec()
-	if now - _last_sent >= GATHER_MS:
+	if now - _last_sent >= (GATHER_FEW_MS if _is_host and _who.size() <= FEW_FRIENDS else GATHER_MS):
 		_flush()
-	if _status == CONNECTION_CONNECTED and now - _asked >= ASK_EVERY_MS and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+	if _status == CONNECTION_CONNECTED and now - _asked >= (5000 if _waits else ASK_EVERY_MS) and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		_asked = now
+		_waits = true
 		_socket.send_text("ping")
+
+
+## Milliseconds of the slowest answer from the room server since the last time, -1 = there was none.
+func take_slowest() -> int:
+	var worst: int = _slowest
+	_slowest = -1
+	return worst
+
+
+# ---- Straight lines ----------------------------------------------------------------------
+
+## Host: this friend is in, try to reach them without the detour.
+func open_line(id: int) -> void:
+	_line_tries[id] = 0
+	_line_later[id] = 0
+
+
+func _new_line(id: int, first: bool) -> void:
+	_drop_line(id)
+	lines[id] = StraightLine.new(Net.send_line_word.bind(id), first)
+
+
+func _drop_line(id: int) -> void:
+	if lines.has(id):
+		lines[id].close()
+		lines.erase(id)
+
+
+func hear_line(id: int, kind: String, text: String) -> void:
+	if not StraightLine.possible() or not _who.has(id):
+		return
+	if kind == "offer" and not _is_host:
+		_new_line(id, false)
+	if lines.has(id):
+		lines[id].hear(kind, text)
+
+
+func line_works(id: int) -> bool:
+	return lines.has(id) and lines[id].works()
+
+
+func _poll_lines() -> void:
+	if not StraightLine.possible():
+		for id: int in lines.keys():
+			_drop_line(id)
+		return
+	var now: int = Time.get_ticks_msec()
+	for id: int in lines.keys():
+		var line: StraightLine = lines[id]
+		line.poll()
+		for letter: Array in line.inbox:
+			_inbox.append([id, letter[0], letter[1]])
+		line.inbox.clear()
+		if line.works():
+			_line_tries[id] = 0
+		elif _is_host and (line.is_dead() or now - maxi(line.began, line.last_heard()) > LINE_WAIT_MS):
+			_drop_line(id)
+			_line_later[id] = now + LINE_AGAIN_MS
+	if not _is_host:
+		return
+	for id: int in _line_later:
+		if not lines.has(id) and _who.has(id) and now >= _line_later[id] and _line_tries[id] < LINE_TRIES:
+			_line_tries[id] += 1
+			_new_line(id, true)
 
 
 ## Our own stick turned: do not wait for company.
@@ -103,7 +184,9 @@ func hurry() -> void:
 func _on_order(text: String) -> void:
 	if text == "pong":
 		var took: int = Time.get_ticks_msec() - _asked
-		trip = took if trip < 0 else roundi(lerpf(float(trip), float(took), 0.4))
+		_waits = false
+		_slowest = maxi(_slowest, took)
+		trip = took if trip < 0 else roundi(lerpf(float(trip), float(took), 0.15))
 		return
 	var order: Dictionary = JSON.parse_string(text) as Dictionary
 	if order.is_empty():
@@ -173,9 +256,13 @@ func _put_packet_script(bytes: PackedByteArray) -> Error:
 	if bytes.size() > MOST_BYTES:
 		return ERR_OUT_OF_MEMORY
 	var must_arrive: bool = _mode == TRANSFER_MODE_RELIABLE
-	if not must_arrive and _socket.get_current_outbound_buffered_amount() > STUCK_BYTES:
-		return OK
 	var flags: int = int(_mode) | _channel << 2
+	if not must_arrive:
+		var to_one: int = _target if _is_host else HOST
+		if line_works(to_one) and lines[to_one].put(flags, bytes):
+			return OK
+		if _socket.get_current_outbound_buffered_amount() > STUCK_BYTES:
+			return OK
 	# The host says the same thing to each friend in turn: send it once, with all their names on it.
 	if _is_host and _target > 0 and not _outbox.is_empty():
 		var last: Array = _outbox.back()
@@ -207,6 +294,8 @@ func _put_packet_script(bytes: PackedByteArray) -> Error:
 func _end() -> void:
 	var was: ConnectionStatus = _status
 	_status = CONNECTION_DISCONNECTED
+	for id: int in lines.keys():
+		_drop_line(id)
 	var ids: Array = _who.keys()
 	_who.clear()
 	if was == CONNECTION_CONNECTED:
@@ -219,6 +308,8 @@ func _close() -> void:
 		return
 	_flush()
 	_status = CONNECTION_DISCONNECTED
+	for id: int in lines.keys():
+		_drop_line(id)
 	_who.clear()
 	_inbox.clear()
 	_socket.close(1000)
@@ -250,6 +341,9 @@ func _disconnect_peer(id: int, force: bool) -> void:
 
 ## Nobody may read letters from somebody who has gone: the engine complains about a stranger.
 func _forget(id: int) -> void:
+	_drop_line(id)
+	_line_later.erase(id)
+	_line_tries.erase(id)
 	_inbox = _inbox.filter(func(letter: Array) -> bool: return letter[0] != id)
 
 

@@ -34,7 +34,11 @@ Noticed by the founder on 2026-12-23, still open:
 - A blue "busy" circle at the pointer while playing. Not from the game's own pointer. Windows shows it when programs start; the cause is not proven.
 
 Version 0.12.0: the founder's list of 2026-12-25 (`ideas-update-3.md`): straight into the lobby, an Options tab, four medieval aliens, the big board with shops, event cards and a new look.
+Version 0.12.1: smoother online (straight line between browsers, starts in pieces, an honest connection report). Waiting for: a new report from an evening with friends, **also from the host**.
 Waiting for: which of the placeholder prices and numbers feel right (`design/11`, "Tuning it in Godot").
+
+**Queued by the founder on 2026-12-25, right after 0.12.1:** a page for the game on itch.io, made the first time with Claude in Chrome (the founder is signed in there), and from then on updating itch.io is a fixed step of every release (`RELEASING.md`).
+**After that:** a friend's list (`ideas-update-4.md`): calmer aliens in the menu, hats that fit every head, and glasses.
 
 First a playtest with friends (the browser link is the easiest way), then in this order (each needs the founder's word):
 

@@ -550,7 +550,20 @@ func apply_snapshot(pos: Vector3, yaw: float, packed: int) -> void:
 
 ## Host: may this alien's own player walk ahead of us?
 func may_walk_ahead() -> bool:
-	return not frozen and not steered and not riding and not led and _holder == null and (_state == State.NORMAL or _state == State.LUNGING)
+	return why_not_ahead() == OwnSteps.Why.NOTHING
+
+
+## What keeps a friend's own alien from going ahead of the host, for the connection report.
+func why_not_ahead() -> OwnSteps.Why:
+	if riding:
+		return OwnSteps.Why.RIDING
+	if steered or led:
+		return OwnSteps.Why.STEERED
+	if frozen:
+		return OwnSteps.Why.WAITING
+	if _holder != null:
+		return OwnSteps.Why.HELD
+	return OwnSteps.Why.NOTHING if _state == State.NORMAL or _state == State.LUNGING else OwnSteps.Why.DOWN
 
 
 ## Host: how fast it can walk right now, 1 = normal.
@@ -581,11 +594,15 @@ func heard_grounded() -> bool:
 
 
 ## Metres the host had to put us right since the last time somebody asked.
-func take_corrected() -> float:
+func take_corrected() -> float:  # for the tests; the report has ahead_report()
 	var metres: float = _ahead.corrected if _ahead != null else 0.0
 	if _ahead != null:
 		_ahead.corrected = 0.0
 	return metres
+
+
+func ahead_report() -> String:
+	return _ahead.take_report() if _ahead != null else "not ahead (nothing heard yet)"
 
 
 func show_own_shove() -> void:

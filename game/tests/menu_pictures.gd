@@ -31,7 +31,7 @@ func _run() -> void:
 	get_tree().root.add_child(lobby)
 	for friend: int in 4:
 		Net.players[100 + friend] = [friend + 1, friend + 1, 4 + (friend + 1) % 4, 0, ["Sam", "Captain Sock", "", "Mister Goo"][friend]]
-		Net.stats.table[friend + 1] = [[62, 28, 41, 60, 19], [84, 31, 60, 60, 24], [240, 190, 220, 59, 21], [150, 40, 90, 22, 140]][friend]
+		Net.stats.table[friend + 1] = [[62, 28, 41, 60, 19, 40, 0, 1], [84, 31, 60, 60, 24, 40, 0, 0], [240, 190, 220, 59, 21, 260, 0, 0], [150, 40, 90, 22, 140, 60, 0, 0]][friend]
 	for cpu: int in 2:
 		Net.add_cpu()
 	await get_tree().create_timer(1.2).timeout

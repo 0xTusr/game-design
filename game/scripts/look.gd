@@ -15,6 +15,9 @@ const SIMPLE_EXPOSURE: float = 0.78
 
 
 static var _rounded_cache: Dictionary[String, ArrayMesh] = {}
+static var _corners: Array[PackedVector3Array] = []
+static var _corner_normals: PackedVector3Array = PackedVector3Array()
+static var _corner_order: PackedInt32Array = PackedInt32Array()
 
 
 static func toy_material(color: Color, roughness: float = 0.55) -> StandardMaterial3D:
@@ -377,53 +380,78 @@ static func floor_material(light: Color, dark: Color, cell: float, style: int) -
 ## A box with soft edges, so light catches its corners like a moulded toy.
 ## Each face is a small grid squeezed toward the edges; every point is then pushed out
 ## from an inner box by the edge radius, which rounds edges and corners alike.
+## Seen from its own corner of the inner box a point is the same in every box, so that is worked out once (_draw_corners).
 static func rounded_box(size: Vector3, radius: float = 0.16) -> ArrayMesh:
 	var key: String = "%s/%s" % [size, radius]
 	if _rounded_cache.has(key):
 		return _rounded_cache[key]
+	if _corners.is_empty():
+		_draw_corners()
 	var half: Vector3 = size / 2.0
 	var edge: float = minf(radius, minf(half.x, minf(half.y, half.z)) * 0.9)
 	var inner: Vector3 = half - Vector3.ONE * edge
-	var steps := PackedFloat32Array()
-	for index: int in 6:
-		steps.append(tan(PI / 4.0 * float(index) / 5.0))
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var start: int = 0
-	for axis: int in 3:
-		for side: float in [1.0, -1.0]:
-			var u: int = (axis + 1) % 3
-			var v: int = (axis + 2) % 3
-			var us: PackedFloat32Array = _edge_grid(inner[u], edge, steps)
-			var vs: PackedFloat32Array = _edge_grid(inner[v], edge, steps)
-			for a: float in us:
-				for b: float in vs:
-					var on_box := Vector3.ZERO
-					on_box[axis] = side * half[axis]
-					on_box[u] = a
-					on_box[v] = b
-					var core: Vector3 = on_box.clamp(-inner, inner)
-					var normal: Vector3 = (on_box - core).normalized()
-					tool.set_normal(normal)
-					tool.add_vertex(core + normal * edge)
-			for i: int in us.size() - 1:
-				for j: int in vs.size() - 1:
-					var p: int = start + i * vs.size() + j
-					var quad: PackedInt32Array = [p, p + vs.size(), p + 1, p + 1, p + vs.size(), p + vs.size() + 1]
-					if side > 0.0:
-						quad.reverse()
-					for corner: int in quad:
-						tool.add_index(corner)
-			start += us.size() * vs.size()
-	var mesh: ArrayMesh = tool.commit()
+	var points := PackedVector3Array()
+	for corner: int in 8:
+		points.append_array(Transform3D(Basis.from_scale(Vector3.ONE * edge), inner * _corner_side(corner)) * _corners[corner])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = _corner_normals
+	arrays[Mesh.ARRAY_INDEX] = _corner_order
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_rounded_cache[key] = mesh
 	return mesh
 
 
-static func _edge_grid(inner: float, edge: float, steps: PackedFloat32Array) -> PackedFloat32Array:
-	var grid := PackedFloat32Array()
-	for index: int in range(steps.size() - 1, -1, -1):
-		grid.append(-inner - edge * steps[index])
-	for step: float in steps:
-		grid.append(inner + edge * step)
-	return grid
+static func _corner_side(corner: int) -> Vector3:
+	return Vector3(1.0 if corner & 1 else -1.0, 1.0 if corner & 2 else -1.0, 1.0 if corner & 4 else -1.0)
+
+
+## The points round each of the eight corners (which way they stick out), and the triangles between them.
+static func _draw_corners() -> void:
+	var steps := PackedFloat32Array()
+	for index: int in range(5, -1, -1):
+		steps.append(-tan(PI / 4.0 * float(index) / 5.0))
+	for index: int in 6:
+		steps.append(tan(PI / 4.0 * float(index) / 5.0))
+	var sides: int = steps.size()
+	var lists: Array[PackedVector3Array] = []
+	for corner: int in 8:
+		lists.append(PackedVector3Array())
+	var places: Array[Vector2i] = []  # of every point in the order of the faces: its corner, and which one there
+	var order := PackedInt32Array()
+	for axis: int in 3:
+		for side: float in [1.0, -1.0]:
+			var u: int = (axis + 1) % 3
+			var v: int = (axis + 2) % 3
+			var start: int = places.size()
+			for a: int in sides:
+				for b: int in sides:
+					var out := Vector3.ZERO
+					out[axis] = side
+					out[u] = steps[a]
+					out[v] = steps[b]
+					var corner: int = 0
+					corner |= (1 << axis) if side > 0.0 else 0
+					corner |= (1 << u) if a >= sides / 2 else 0
+					corner |= (1 << v) if b >= sides / 2 else 0
+					places.append(Vector2i(corner, lists[corner].size()))
+					lists[corner].append(out.normalized())
+			for i: int in sides - 1:
+				for j: int in sides - 1:
+					var p: int = start + i * sides + j
+					var quad: PackedInt32Array = [p, p + sides, p + 1, p + 1, p + sides, p + sides + 1]
+					if side > 0.0:
+						quad.reverse()
+					order.append_array(quad)
+	var starts := PackedInt32Array()
+	_corner_normals = PackedVector3Array()
+	for corner: int in 8:
+		starts.append(_corner_normals.size())
+		_corner_normals.append_array(lists[corner])
+	for index: int in order.size():
+		var place: Vector2i = places[order[index]]
+		order[index] = starts[place.x] + place.y
+	_corner_order = order
+	_corners = lists

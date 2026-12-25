@@ -2195,7 +2195,7 @@ func _test_own_steps() -> void:
 	_put(alien, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
 	var packed: int = 4  # on the floor, nothing going on
 	var feel: PackedByteArray = OwnSteps.pack_feel(alien)
-	_check(feel[0] == 1 and feel[1] == roundi(alien.speed_scale * 100.0), "own steps: the host tells how fast we may go")
+	_check(feel[0] == OwnSteps.Why.NOTHING and feel[1] == roundi(alien.speed_scale * 100.0), "own steps: the host tells how fast we may go")
 	alien.controller = Alien.Controller.PUPPET
 	Net.stats._trip = 100.0
 	game.net_world.set_test_move(Vector2.RIGHT)
@@ -2205,24 +2205,37 @@ func _test_own_steps() -> void:
 		await _frames(1)
 	var went: float = alien.global_position.x
 	_check(went > 0.25, "own steps: we go before the host has heard of it (%.2f m)" % went)
-	feel[0] = 0
+	feel[0] = OwnSteps.Why.WAITING
 	alien.feel(feel)
 	for frame: int in 30:
 		alien.apply_snapshot(Vector3(0.0, 0.05, 0.0), 0.0, packed)
 		await _frames(1)
 	_check(absf(alien.global_position.x) < 0.05, "own steps: the host says no, so we are where the host has us")
-	feel[0] = 1
+	var said: String = alien.ahead_report()
+	_check(said.contains("checks") and said.contains("waiting"), "own steps: the report says how it went and why it stopped (%s)" % said)
+	feel[0] = 0
 	alien.feel(feel)
 	alien.apply_snapshot(Vector3(-3.0, 0.05, 1.0), 0.0, packed | int(Alien.State.STUNNED))
 	await _frames(20)
 	_check(alien.global_position.distance_to(Vector3(-3.0, 0.05, 1.0)) < 0.1, "own steps: knocked over, we follow the host")
 	Net.stats._trip = -1.0
 	await _close(game)
-	var good: PackedInt32Array = [60, 30, 40, 60, 20]
-	_check(NetStats.trouble_of(good, [0, 30, 0, 60, 20]).is_empty(), "connection: nothing to complain about")
-	_check(NetStats.trouble_of([260, 30, 40, 60, 20], [0, 180, 0, 60, 20]) == "the host's internet", "connection: the host's internet is slow")
-	_check(NetStats.trouble_of([300, 220, 40, 60, 20], [0, 30, 0, 60, 20]) == "the internet here", "connection: ours is slow")
-	_check(NetStats.trouble_of([90, 30, 40, 60, 20], [0, 30, 0, 14, 90]).begins_with("the host's computer"), "connection: the host's computer is slow")
+	var good: PackedInt32Array = [60, 30, 40, 60, 20, 40, 0, 0]
+	_check(NetStats.trouble_of(good, [0, 30, 0, 60, 20, 40, 0, 0]).is_empty(), "connection: nothing to complain about")
+	_check(NetStats.trouble_of([260, 30, 40, 60, 20, 40, 0, 0], [0, 180, 0, 60, 20, 40, 0, 0]) == "the host's internet", "connection: the host's internet is slow")
+	_check(NetStats.trouble_of([300, 220, 40, 60, 20, 40, 0, 0], [0, 30, 0, 60, 20, 40, 0, 0]) == "the internet here", "connection: ours is slow")
+	_check(NetStats.trouble_of([90, 30, 40, 60, 20, 40, 0, 0], [0, 30, 0, 14, 90, 40, 0, 0]).begins_with("the host's computer"), "connection: the host's computer is slow")
+	_check(NetStats.trouble_of(good, [0, 30, 0, 30, 38, 40, 1, 0]).contains("another tab"), "connection: the host's game is covered")
+	var stats: NetStats = Net.stats
+	stats.begin()
+	stats._remember(1, [90, 30, 480, 60, 20, 470, 0, 0])
+	stats._remember(1, [95, 30, 40, 31, 140, 40, 0, 1])
+	_check(stats._peaks[1] == PackedInt32Array([95, 30, 480, 31, 140, 470, 0, 1]), "connection: a row keeps the worst of its five seconds")
+	stats._tell_about(0, [0, 30, 0, 60, 460, 40, 0, 0])
+	stats._tell_about(0, [0, 30, 0, 60, 460, 40, 1, 0])
+	stats._tell_about(0, [0, 30, 0, 60, 20, 40, 0, 0])
+	_check(stats.events.size() == 3 and stats.events[0].contains("stood still for 460"), "connection: a friend's report tells what happened to the host, once")
+	stats.begin()
 
 
 func _test_memory_maze() -> void:

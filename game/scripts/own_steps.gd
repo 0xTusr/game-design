@@ -12,6 +12,10 @@ const SILENT_MS: int = 400  # nothing from the host for this long: wait for it
 const DRIFT_STEP: float = 0.08
 
 enum Air { NO, UP, LANDED }
+## Why we follow the host instead of going ahead. The first ones come from the host, SILENT and UNKNOWN are ours.
+enum Why { NOTHING, RIDING, STEERED, WAITING, HELD, DOWN, SILENT, UNKNOWN }
+
+const WHY_WORDS: PackedStringArray = ["", "riding", "the game moves us", "waiting", "held", "knocked over or out", "nothing heard", "trip not known"]
 
 ## What the host allows and which numbers the game uses for us right now.
 var allowed: bool = false
@@ -27,6 +31,16 @@ var on: bool = false
 var dashing: float = 0.0
 ## Metres we had to be put right since somebody last asked, for the connection report.
 var corrected: float = 0.0
+
+# For the report: 0.0 metres put right can mean that all was well, or that nobody looked. So count the looking too.
+var _host_why: Why = Why.UNKNOWN
+var _ticks: int = 0
+var _ticks_not: Dictionary[int, int] = {}  # Why -> steps we did not go ahead
+var _checks: int = 0
+var _off_sum: float = 0.0
+var _off_most: float = 0.0
+var _put_right: float = 0.0
+var _jumps: int = 0
 
 var _alien: Alien
 var _speed: Vector2 = Vector2.ZERO
@@ -52,7 +66,7 @@ func _init(alien: Alien) -> void:
 static func pack_feel(alien: Alien) -> PackedByteArray:
 	var data := PackedByteArray()
 	data.resize(7)
-	data.encode_u8(0, int(alien.may_walk_ahead()))
+	data.encode_u8(0, int(alien.why_not_ahead()))
 	var numbers: Array[float] = [alien.pace_now(), alien.friction_scale, alien.accel_scale, alien.jump_scale]
 	for index: int in 4:
 		data.encode_u8(1 + index, clampi(roundi(numbers[index] * 100.0), 0, 255))
@@ -64,7 +78,8 @@ static func pack_feel(alien: Alien) -> PackedByteArray:
 func feel(data: PackedByteArray) -> void:
 	if data.size() != 7:
 		return
-	allowed = data.decode_u8(0) == 1
+	_host_why = mini(data.decode_u8(0), Why.UNKNOWN) as Why
+	allowed = _host_why == Why.NOTHING
 	pace = float(data.decode_u8(1)) / 100.0
 	friction = float(data.decode_u8(2)) / 100.0
 	accel = float(data.decode_u8(3)) / 100.0
@@ -133,7 +148,12 @@ func heard(place: Vector3) -> void:
 	var off: Vector3 = place - Vector3(from.x, from.y, from.z).lerp(Vector3(to.x, to.y, to.z), part)
 	if _air == Air.NO:
 		off.y = 0.0  # the height is the host's anyway
+	_checks += 1
+	_off_sum += off.length()
+	_off_most = maxf(_off_most, off.length())
 	if off.length() > RIGHT_AWAY:
+		_jumps += 1
+		_put_right += off.length()
 		_stop()
 		_alien.global_position = place
 		_alien.reset_physics_interpolation()
@@ -144,6 +164,7 @@ func heard(place: Vector3) -> void:
 		return
 	var fix: Vector3 = off * ((off.length() - fine) / off.length() * SHARE)
 	corrected += fix.length()
+	_put_right += fix.length()
 	_fix += fix
 	var moved := Vector4(fix.x, fix.y, fix.z, 0.0)
 	for index: int in _past.size():
@@ -158,10 +179,48 @@ func _stop() -> void:
 	_fix = Vector3.ZERO
 
 
+func _why_not(now: int) -> Why:
+	if now - _heard > SILENT_MS:
+		return Why.SILENT
+	if not allowed:
+		return _host_why
+	if not _alien.heard_free():
+		return Why.DOWN
+	return Why.NOTHING if wanted and Net.stats.trip_ms() > 0 else Why.UNKNOWN
+
+
+## In words, how the going ahead went since the last time.
+func take_report() -> String:
+	var words: String = "not ahead"
+	var ahead: int = _ticks
+	for why: int in _ticks_not:
+		ahead -= _ticks_not[why]
+	if ahead > 0:
+		words = "ahead %d%%, %d checks, off %.2f m usually, %.2f m at most, put right %.2f m, %d jumps" % [
+				roundi(100.0 * float(ahead) / float(_ticks)), _checks, _off_sum / float(maxi(_checks, 1)), _off_most, _put_right, _jumps]
+	var most: int = 0
+	var reason: String = ""
+	for why: int in _ticks_not:
+		if _ticks_not[why] > most:
+			most = _ticks_not[why]
+			reason = WHY_WORDS[why]
+	_ticks = 0
+	_ticks_not.clear()
+	_checks = 0
+	_off_sum = 0.0
+	_off_most = 0.0
+	_put_right = 0.0
+	_jumps = 0
+	return words + (" (%s)" % reason if not reason.is_empty() else "")
+
+
 ## One physics step. False: not now, follow the host.
 func step(delta: float, stick: Vector2, height: float) -> bool:
 	var now: int = Time.get_ticks_msec()
-	if not allowed or not wanted or not _alien.heard_free() or now - _heard > SILENT_MS or Net.stats.trip_ms() <= 0:
+	var why: Why = _why_not(now)
+	_ticks += 1
+	if why != Why.NOTHING:
+		_ticks_not[why] = (_ticks_not.get(why, 0) as int) + 1
 		_stop()
 		_before = _alien.global_position
 		return false

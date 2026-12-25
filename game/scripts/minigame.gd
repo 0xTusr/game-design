@@ -39,6 +39,12 @@ static var star: int = -1
 ## Tests switch this off so the scene is not swapped out from under them.
 var auto_leave: bool = true
 
+## False while the scene is still being built, piece by piece (Net.build_in_pieces).
+var built: bool = false
+
+var _awake: Array[bool] = []
+var _skip_asked: bool = false
+var _prepared: bool = false
 var _guide: HowTo
 var _ready_seats: Dictionary = {}  # seat -> true: pressed Ready on the how-to-play screen
 var _guide_age: float = 0.0
@@ -333,16 +339,40 @@ func _ready() -> void:
 	Look.add_lighting(self, mood())
 	_camera = Look.add_camera(self, camera_from(), camera_target())
 	_camera_home = _camera.position
+	var pieces: Array[Callable] = [_add_aliens, _add_map, _add_rest]
+	if Net.build_in_pieces(self, pieces):
+		_awake = [is_processing(), is_physics_processing(), is_processing_input()]
+		set_process(false)
+		set_physics_process(false)
+		set_process_input(false)
+	else:
+		for piece: Callable in pieces:
+			piece.call()
+
+
+func _add_aliens() -> void:
 	net_world = NetWorld.new()
 	net_world.name = "NetWorld"
 	var spots: Array[Vector3] = spawn_points()
 	for seat: int in PlayerInput.MAX_PLAYERS:
 		net_world.spawn_points[seat] = spots[slot_of(seat) % spots.size()]
-	net_world.state_received.connect(_on_state)
-	net_world.results_received.connect(_on_results)
+	if not _awake.is_empty():
+		net_world.process_mode = Node.PROCESS_MODE_DISABLED  # there is no floor yet: nobody may fall
 	add_child(net_world)
+	_set_all_frozen(true)
+
+
+func _add_map() -> void:
 	RoomKit.room_size = room_size()
 	build_world()
+
+
+func _add_rest() -> void:
+	net_world.process_mode = Node.PROCESS_MODE_INHERIT
+	for alien: Alien in net_world.alien_list():
+		alien.process_mode = Node.PROCESS_MODE_INHERIT
+	net_world.state_received.connect(_on_state)
+	net_world.results_received.connect(_on_results)
 	_build_hud()
 	_build_confetti()
 	_set_all_frozen(true)
@@ -357,6 +387,13 @@ func _ready() -> void:
 	for alien: Alien in net_world.alien_list():
 		alien.was_shoved.connect(func(_who: Alien) -> void: add_shake(0.35))
 	_mark_yours()
+	built = true
+	if not _awake.is_empty():
+		set_process(_awake[0])
+		set_physics_process(_awake[1])
+		set_process_input(_awake[2])
+	if _skip_asked:
+		skip_intro()
 
 
 func _physics_process(delta: float) -> void:
@@ -418,6 +455,9 @@ func _tick_authority(delta: float) -> void:
 			if time_left <= 0.0 or is_over():
 				_finish()
 		Phase.FINISHED:
+			if time_left < RESULTS_SECONDS - 2.5 and auto_leave and not _leaving and not _prepared:
+				_prepared = true
+				Net.prepare_everywhere(_coming_scene())
 			if time_left <= 0.0 and auto_leave and not _leaving:
 				_leaving = true
 				Net.change_scene_everywhere(_next_scene())
@@ -468,6 +508,13 @@ func _to_lobby() -> void:
 static func home() -> String:
 	var testing_lobby: bool = OS.get_cmdline_user_args().has("--local")
 	return LOBBY_PATH if Net.mode != Net.Mode.LOCAL or testing_lobby or Lobby.walked_in else MENU_PATH
+
+
+## Where _next_scene will go, without going there.
+func _coming_scene() -> String:
+	if BoardMatch.running:
+		return BoardMatch.board
+	return home() if Session.mix.is_empty() else Session.mix[0] as String
 
 
 func _next_scene() -> String:
@@ -572,6 +619,8 @@ func _on_state(new_phase: int, new_time_left: float, whole: bool, part: Dictiona
 	_state_known = _state_known or whole
 	if not _state_known:
 		return
+	if new_phase == Phase.FINISHED:
+		return  # the results are on their way (_on_results), by a slower road
 	phase = clampi(new_phase, 0, Phase.size() - 1) as Phase
 	time_left = new_time_left
 	var state: Dictionary = {}
@@ -719,6 +768,9 @@ func _results_text() -> String:
 
 ## Tests use this to jump straight past the intro countdown.
 func skip_intro() -> void:
+	_skip_asked = not built
+	if not built:
+		return
 	if phase == Phase.GUIDE:
 		phase = Phase.INTRO
 	if phase == Phase.INTRO:

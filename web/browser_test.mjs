@@ -146,8 +146,17 @@ async function online() {
 	friend.fine("friend");
 	await friend.close();
 	check(await host.until((s) => s.players === 1, 20), "a friend who closes the tab is gone for the host");
-	friend = await Tab.open(link);
+	friend = await Tab.open(link, false, { before: "window.lines = []; const Real = RTCPeerConnection; window.RTCPeerConnection = class extends Real { constructor(...a) { super(...a); lines.push(this); } };" });
 	check(await friend.until((s) => s.scene === "lobby" && s.players === 2, 40), "the friend comes back with the same link");
+	const both = await Promise.all([host, friend].map((t) => t.until((s) => s.straight === 1, 20)));
+	check(both[0] && both[1], "host and friend find a straight line past the room server");
+	await friend.press("Enter"); await sleep(4000);  // the page waits for a key before it lets them walk
+	const { trip: straight, aliens: { 1: from } } = await friend.state(); // everybody is in the room of the minigames now
+	await friend.run("lines.forEach((line) => line.close())");
+	check(await friend.until((s) => s.straight === 0, 5), "the line is cut");
+	await friend.walk(from[0] - 2.5, from[1] + 0.5); await sleep(1500);
+	const [h4, f4] = [await host.state(), await friend.state()];
+	check(Math.hypot(h4.aliens[1][0] - f4.aliens[1][0], h4.aliens[1][1] - f4.aliens[1][1]) < 0.4 && from[0] - h4.aliens[1][0] > 1, `without it they play on through the room (from ${from} to ${h4.aliens[1]}, the friend sees ${f4.aliens[1]}; ${straight} ms to the host and back before, ${f4.trip} ms now)`);
 	await ready(host, "host");
 	host.fine("host");
 	await host.close();

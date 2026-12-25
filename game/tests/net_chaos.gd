@@ -170,7 +170,7 @@ func _hurry_through_board(file: String) -> void:
 	var until: int = Time.get_ticks_msec() + 60000
 	while Time.get_ticks_msec() < until and not _in_lobby():
 		var game := get_tree().current_scene as Minigame
-		if game != null and game.is_node_ready():
+		if game != null and game.built:
 			if game.phase == Minigame.Phase.GUIDE or game.phase == Minigame.Phase.INTRO:
 				await get_tree().create_timer(0.4).timeout
 				if is_instance_valid(game) and game.phase != Minigame.Phase.PLAYING:
@@ -218,7 +218,7 @@ func _all_here() -> bool:
 
 func _game_is(file: String) -> bool:
 	var game := get_tree().current_scene as Minigame
-	return game != null and game.is_node_ready() and game.scene_file_path.get_file().get_basename() == file
+	return game != null and game.built and game.scene_file_path.get_file().get_basename() == file
 
 
 func _die_as_host() -> void:

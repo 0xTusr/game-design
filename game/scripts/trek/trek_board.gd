@@ -578,6 +578,7 @@ func _end_round() -> void:
 	turns.index = -1
 	if with_minigames:
 		_next_path = BoardMatch.pick_game()
+		Net.prepare_everywhere(_next_path)
 		next_game = Lobby.GAME_NAMES[Lobby.GAME_PATHS.find(_next_path)]
 		turns.go(T.NEXT, 2.6)
 		return

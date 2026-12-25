@@ -137,6 +137,8 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 				Options.picture = ((Options.picture + 1) % 3) as Options.Picture
 				WebPace.follow_setting()
 				Look.apply_quality(grid.get_viewport())])
+		choices.append([func() -> String: return "Straight to friends: " + ("On" if Options.straight else "Off"),
+			func() -> void: Options.straight = not Options.straight])
 	if Net.stats.has_report():  # also in the main menu, after an evening that went wrong
 		var copied: Array[bool] = [false]
 		choices.append([func() -> String: return "Copied! Paste it in a chat" if copied[0] else "Copy connection report",

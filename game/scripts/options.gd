@@ -24,6 +24,8 @@ static var host_password: String = ""
 static var friend_address: String = ""
 ## Ask our router to let friends in from anywhere while our lobby is open.
 static var open_door: bool = true
+## Browser: go straight to the others where that works (StraightLine). They can then see your internet address, as in the Windows game.
+static var straight: bool = true
 
 ## How good the computer players are: 0 easy, 1 normal, 2 hard.
 static var cpu_level: int = 1
@@ -93,6 +95,7 @@ static func load_once() -> void:
 		host_password = file.get_value("online", "host_password", host_password)
 		friend_address = file.get_value("online", "friend_address", friend_address)
 		open_door = file.get_value("online", "open_door", open_door)
+		straight = file.get_value("online", "straight", straight)
 	apply()
 
 
@@ -145,6 +148,7 @@ static func save() -> void:
 	file.set_value("online", "host_password", host_password)
 	file.set_value("online", "friend_address", friend_address)
 	file.set_value("online", "open_door", open_door)
+	file.set_value("online", "straight", straight)
 	file.set_value("online", "connection", connection)
 	file.save(FILE)
 	apply()

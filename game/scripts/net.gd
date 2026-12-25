@@ -72,6 +72,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _left_at > 0:
+		if mode == Mode.HOST and is_online_ready():
+			_rpc_alive.rpc()  # friends hear from us, also while we build
+		if Time.get_ticks_msec() - _left_at > LONGEST_TRIP_MS:
+			_arrived()
 	_alive_clock += delta
 	if _alive_clock < 1.0 or mode == Mode.LOCAL:
 		return
@@ -94,6 +99,8 @@ func _process(delta: float) -> void:
 @rpc("any_peer", "call_remote", "unreliable")
 func _rpc_alive() -> void:
 	_heard[multiplayer.get_remote_sender_id()] = Time.get_ticks_msec()
+	if mode == Mode.CLIENT:
+		stats.word()
 
 
 # ---- The door: nobody is in the game before they proved they know the password. ----------
@@ -556,14 +563,56 @@ func change_scene(path: String) -> void:
 ## Counts the trips to other scenes, so a newer one wins from one that is still waiting.
 var _journey: int = 0
 const LONGEST_WAIT_MS: int = 6000
+## A trip never keeps the picture still for longer than this.
+const LONGEST_TRIP_MS: int = 3000
+
+# Loading and building a scene in one go keeps the host silent for a quarter of a second, and longer on a slow PC. So it goes
+# in pieces, with a moment for the messages in between. Meanwhile the last picture stays: nobody sees a half-built room.
+var _left_at: int = 0  # 0 = no trip under way
+var _luggage: PackedScene
+var _luggage_path: String = ""
+var _builder: Node
+var _pieces: Array[Callable] = []
+
+
+## Everybody loads a scene that comes soon, while the results or the wheel are still on the screen.
+func prepare_everywhere(path: String) -> void:
+	if mode == Mode.CLIENT:
+		return
+	if mode == Mode.HOST:
+		_rpc_prepare.rpc(path)
+	prepare(path)
+
+
+func prepare(path: String) -> void:
+	if path == _luggage_path and _luggage != null:
+		return
+	_luggage = load(path)
+	_luggage_path = path
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.partySoon && partySoon('%s')" % path.get_file().get_basename(), true)
+
+
+## A new scene asks in its _ready: may I build the rest of me piece by piece? False: not on a trip (a test), do it all at once.
+func build_in_pieces(builder: Node, pieces: Array[Callable]) -> bool:
+	if _left_at == 0:
+		return false
+	_builder = builder
+	_pieces = pieces
+	return true
+
+
+func _arrived() -> void:
+	_left_at = 0
+	RenderingServer.render_loop_enabled = true
 
 
 func _change_now(path: String) -> void:
 	_journey += 1
+	var journey: int = _journey
 	if OS.has_feature("web"):
 		# On a first visit the graphics card may still be busy with what the next scene needs. The scene we are in
 		# moves on meanwhile and the page says so, instead of everything standing still (game/web/boot.js).
-		var journey: int = _journey
 		var ask: String = "window.partyNext ? partyNext('%s') : 0" % path.get_file().get_basename()
 		var until: int = Time.get_ticks_msec() + LONGEST_WAIT_MS
 		while int(JavaScriptBridge.eval(ask, true)) > 0 and Time.get_ticks_msec() < until:
@@ -571,7 +620,25 @@ func _change_now(path: String) -> void:
 			if journey != _journey:
 				return  # somebody wants to go elsewhere by now
 		JavaScriptBridge.eval("window.partyThere && partyThere()", true)
-	get_tree().change_scene_to_file(path)
+	prepare(path)
+	var scene: PackedScene = _luggage
+	_luggage = null
+	_luggage_path = ""
+	await get_tree().process_frame
+	if journey != _journey:
+		return
+	_left_at = Time.get_ticks_msec()
+	RenderingServer.render_loop_enabled = false
+	get_tree().change_scene_to_packed(scene)
+	await get_tree().scene_changed
+	while not _pieces.is_empty():
+		await get_tree().process_frame
+		if not is_instance_valid(_builder) or not _builder.is_inside_tree():
+			_pieces.clear()  # gone already, somebody went elsewhere
+		elif not _pieces.is_empty():
+			(_pieces.pop_front() as Callable).call()
+	_builder = null
+	_arrived()
 
 
 ## The host loads a scene on every machine; clients wait to be told.
@@ -675,6 +742,8 @@ func _on_peer_connected(id: int) -> void:
 		return
 	_forget_after_silence(id)
 	_heard[id] = Time.get_ticks_msec()
+	if room != null:
+		room.open_line(id)
 	players[id] = [seat, _free_color(), AlienRig.BY_SEAT[seat], 0, ""]
 	_broadcast_players()
 
@@ -774,8 +843,30 @@ func _rpc_give_name(text: String) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_load_scene(path: String) -> void:
-	if path == Minigame.LOBBY_PATH or Lobby.GAME_PATHS.has(path) or Lobby.BOARD_PATHS.has(path):
+	if _is_a_scene(path):
 		change_scene(path)
+
+
+## About the straight line between two browsers (StraightLine): said through the room.
+func send_line_word(kind: String, text: String, to: int) -> void:
+	if room != null and is_online_ready() and multiplayer.get_peers().has(to):
+		_rpc_line_word.rpc_id(to, kind, text)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_line_word(kind: String, text: String) -> void:
+	if room != null:
+		room.hear_line(multiplayer.get_remote_sender_id(), kind, text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_prepare(path: String) -> void:
+	if _is_a_scene(path):
+		prepare(path)
+
+
+static func _is_a_scene(path: String) -> bool:
+	return path == Minigame.LOBBY_PATH or Lobby.GAME_PATHS.has(path) or Lobby.BOARD_PATHS.has(path)
 
 
 # ---- Messages for the scene we are in -----------------------------------------------------

@@ -83,7 +83,13 @@ func _complete() -> bool:
 
 func _in_game(file: String) -> bool:
 	var game := get_tree().current_scene as Minigame
-	return game != null and game.scene_file_path.get_file().get_basename() == file and game.net_world.aliens.size() == _friends + 1 + _cpus
+	return game != null and game.built and game.scene_file_path.get_file().get_basename() == file and game.net_world.aliens.size() == _friends + 1 + _cpus
+
+
+## Any minigame, no board, and all of it is there (a scene is built in pieces, Net.build_in_pieces).
+func _in_a_minigame() -> bool:
+	var game := get_tree().current_scene as Minigame
+	return game != null and game.built and not game.is_board()
 
 
 func _host() -> void:
@@ -111,6 +117,7 @@ func _host() -> void:
 		var game := get_tree().current_scene as Minigame
 		if game == null:
 			return
+		_check(game.net_world.alien_list().all(func(alien: Alien) -> bool: return alien.steered or alien.global_position.y > game.net_world.spawn_points[alien.player_index].y - 0.6), "%s: nobody sank while it was built" % file)
 		if file == _games[0]:  # the real way in: everybody presses Ready
 			_check(game.phase == Minigame.Phase.GUIDE, "the how-to-play screen is there")
 			await get_tree().create_timer(0.8).timeout
@@ -171,7 +178,7 @@ func _host_board() -> void:
 			await get_tree().create_timer(2.0).timeout  # the friend uses the magnet
 			_check(board.gadgets[1] == BoardGame.Gadget.NONE, "the friend's gadget button works")
 		board._enter(BoardGame.Stage.NEXT)
-		_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "round %d: off to a minigame" % (turn + 1))
+		_check(await _wait_until(_in_a_minigame), "round %d: off to a minigame" % (turn + 1))
 		var game := get_tree().current_scene as Minigame
 		await _wait_until(func() -> bool: return game.net_world.aliens.size() == _friends + 1 + _cpus)
 		game.skip_intro()
@@ -206,7 +213,7 @@ func _friend_board() -> void:
 			board.net_world.send_action("grab")
 		else:
 			_check(await _wait_until(func() -> bool: return board.round_number == 2 and board.parts.get(1, 0) == 2, 5.0), "round 2: my parts are still mine")
-		_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "round %d: a minigame here too" % (turn + 1))
+		_check(await _wait_until(_in_a_minigame), "round %d: a minigame here too" % (turn + 1))
 	_check(await _wait_until(_in_game.bind(name_of_board)), "back for the closing sale")
 	var last := get_tree().current_scene as BoardGame
 	_check(await _wait_until(func() -> bool: return last.stage == BoardGame.Stage.LAUNCH and last.launched >= 0), "the launch is here too")
@@ -239,7 +246,7 @@ func _host_trek() -> void:
 	_check(await _wait_until(func() -> bool: return board.turns.state == T.SPIN and board.turns.whose() == 1, 8.0), "the friend rolls the die from their own screen")
 	_check(await _wait_until(func() -> bool: return board.turns.state != T.SPIN and board.tile_of[1] != board.data.start, 12.0), "and walks (tile %d, %s, seat %d, %.1f s left, roll %s)" % [board.tile_of[1], T.keys()[board.turns.state], board.turns.whose(), board.turns.left, board.die_shown])
 	board._end_round()
-	_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "off to a minigame")
+	_check(await _wait_until(_in_a_minigame), "off to a minigame")
 	var game := get_tree().current_scene as Minigame
 	await _wait_until(func() -> bool: return game.net_world.aliens.size() == _friends + 1 + _cpus)
 	game.skip_intro()
@@ -270,7 +277,7 @@ func _friend_trek() -> void:
 	await get_tree().create_timer(0.5).timeout
 	board.net_world.send_action("jump")
 	_check(await _wait_until(func() -> bool: return board.steps > 0 or not board.die_shown.is_empty(), 6.0), "the die shows a number here")
-	_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "a minigame here too")
+	_check(await _wait_until(_in_a_minigame), "a minigame here too")
 	_check(await _wait_until(_in_game.bind(file)), "and back")
 	var last := get_tree().current_scene as TrekBoard
 	_check(await _wait_until(func() -> bool: return last.turns.state == TurnManager.State.LAUNCH and last.launched == 1), "I fly, on my screen too")

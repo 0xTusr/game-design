@@ -188,6 +188,7 @@ func _spawn(entry: Seat) -> void:
 	alien.position = spawn_points[entry.seat]
 	alien.can_block = not _scene_root.has_method("allows_block") or _scene_root.call("allows_block")
 	alien.can_catch = _scene_root.has_method("allows_catch") and _scene_root.call("allows_catch")
+	alien.process_mode = process_mode  # off while the room is being built: there is no floor yet
 	_scene_root.add_child(alien)
 	aliens[entry.seat] = alien
 	if Session.is_bot(entry.seat) and Net.mode != Net.Mode.CLIENT:

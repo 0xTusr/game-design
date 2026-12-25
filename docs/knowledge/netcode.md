@@ -41,7 +41,12 @@ Decision T2 (host authority, client predicts itself) is locked. See [[godot-engi
 - A browser stops drawing a covered tab, and Godot with it. While online, `web/shell.html` keeps the game going with a worker clock.
   It must start **before** the handshake (`_tell_page()` in `join_room`), or a slow tab is refused as "wrong password".
 - Two halves of a trip: `RoomPeer.trip` is to the room server and back (text "ping", answered by Cloudflare without waking the room), `Net.stats` is to the host and back.
-- WebSocket never loses anything but can stall. Movements are gathered for 30 ms and dropped when 48 KB is waiting.
+- WebSocket never loses anything but can stall. Movements are gathered for 30 ms (the host with up to three friends: 15) and dropped when 48 KB is waiting.
+- **Straight line** (`straight_line.gd`, WebRTC, browser to browser): whatever may get lost goes there while both say they hear each other, the rest through the room.
+  Agreed on through the room (`Net.send_line_word`), so the worker knows nothing about it. On one PC: 36 ms to the host and back instead of about 95 through a local room server.
+  So a reliable message can now arrive **after** an unreliable one that was said later: the results came after the state "finished" and were thrown away (`Minigame._on_state` waits for them now).
+- **A trip to another scene goes in pieces** (`Net._change_now`): load, aliens, map, the rest, with one step for messages in between. The last picture stays until all is there (`render_loop_enabled`, never longer
+  than 3 s). A new scene script builds in `build_world` and `on_aliens_ready` as before; only `built` tells whether it is done. `Net.prepare_everywhere(path)` loads what comes next in a quiet moment.
 - Somebody left: throw away what they still had in the queue, or the engine complains about a stranger (`_forget`).
 - Say the reason first, close afterwards: a close code alone does not always arrive.
 
@@ -212,6 +217,14 @@ font has, 12 at most. While a box is being typed in, `PlayerInput.is_typing()` k
 
 **Tests:** `run_net_test.sh` (basics), `run_net_flow.sh` (all games, real scene changes, release build), `run_net_chaos.sh`
 (leaving, coming back, kills, rubbish, 120 ms with 6% loss; `release` runs it in a release build, `SEED=n` varies it), `run_net_crowd.sh` (eight), `run_net_feel.sh` (how it feels, a minute).
+
+**Reading a connection report** (two reports of 0.7.0 studied 2026-12-25):
+- "To the host" = both legs to the room server added up, plus about 45 to 50 ms waiting in the two games (messages gather for up to 30 ms on each side, `GATHER_MS`, and are read once per picture). The relay itself passes everything on at once.
+- `fixed 0.0` in Slipper Derby and Paper Pilots means **not measured**: nothing walks ahead while an alien rides, is steered or frozen (`may_walk_ahead`). After 400 ms of silence it also stops counting.
+- Until 0.12.0 a row covered only the last of its five seconds, so most trouble was in no row. Since 0.12.1 it keeps the worst of all five, everybody's report names whose computer stood still or whose way to the room server was stuck, and `own alien` says how much of the time it went ahead and how often that was checked.
+- Exactly 30 pictures a second with 38 ms as the slowest is most likely the clock of a covered tab (`boot.js`, 33 ms).
+- Silences of about half a second on a steady 60 s beat are not ours: nothing in the code runs once a minute. Reproduced with a bare WebSocket on a PC on Wi-Fi, where the router did not answer either at that moment; a room server on the same PC had none.
+- A game's start, browser, fast PC, eight aliens: one stop of 66 to 272 ms in 0.12.0 (usually about 115), now pieces of 60 to 150 ms and often none over 60. See `Net.build_in_pieces`.
 
 ## Sources
 Linked inline. How well netfox handles one player shoving another is unverified.

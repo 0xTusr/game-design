@@ -434,6 +434,7 @@ func _enter(next: Stage) -> void:
 			cat_awake = false
 		Stage.NEXT:
 			_next_path = BoardMatch.pick_game()
+			Net.prepare_everywhere(_next_path)
 			next_game = Lobby.GAME_NAMES[Lobby.GAME_PATHS.find(_next_path)]
 		Stage.LAUNCH:
 			_line_up()

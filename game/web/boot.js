@@ -40,6 +40,7 @@ const rhythm = window.partyRhythm = { most: 84, rate: 60, every: 1, work: 0 }; /
 		run(now);
 	}
 	window.partyOnline = false;
+	window.partyAway = () => performance.now() - drawn > 500; // nobody sees the page, the small timer keeps us going (NetStats tells the others)
 	window.requestAnimationFrame = (task) => { waiting.set(next, task); ask(); return next++; };
 	window.cancelAnimationFrame = (id) => waiting.delete(id);
 	const clock = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" })));
@@ -476,6 +477,7 @@ window.partyNext = (scene) => { // how many hundredths are missing; the game ask
 	if (missing) { shop.first(scene); shop.most = MANY; soon.hidden = false; }
 	return missing;
 };
+window.partySoon = (scene) => shop.first(scene); // comes after this game: its shaders first, in peace
 window.partyThere = () => { shop.most = FEW; shop.wanted = null; soon.hidden = true; };
 window.partyFilm = (name) => (FILES.films[name] ? new URL(FILES.films[name], location.href).href : "");
 
