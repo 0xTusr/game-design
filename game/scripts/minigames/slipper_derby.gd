@@ -106,6 +106,7 @@ var _rows: PackedFloat32Array = []
 var _look_from := Glide.new()
 var _look_to := Glide.new()
 var _ground := Spring.new()
+var _aside := Spring.new()
 var _wide := Spring.new(62.0)
 var _seen_laps: Dictionary = {}
 var _seen_boost: Dictionary = {}
@@ -244,7 +245,6 @@ func build_world() -> void:
 	_build_track()
 	_build_ground()
 	_build_roadside()
-	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if Look._environment != null:
 		Look._environment.fog_depth_begin = 34.0
 		Look._environment.fog_depth_end = 150.0
@@ -555,8 +555,9 @@ func _move_camera(watched: Alien, delta: float) -> void:
 	if watched != null:
 		var racer: Racer = _racers[watched.player_index]
 		var at: Vector3 = watched.picture_position()
-		var along: float = _along_of(at, racer)
-		var side: float = clampf(racer.side, -half_width, half_width)
+		var place: Vector2 = _place_of(at, racer.index)
+		var along: float = place.x
+		var side: float = _aside.smooth(clampf(place.y, -half_width, half_width), 0.1, delta)
 		var ground: float = _ground.smooth(height_at(along), 0.16, delta)
 		var fast: bool = watched.is_boosting()
 		var behind: Vector2 = point_at(along - camera_back - (0.9 if fast else 0.0), side * 0.75)
@@ -589,10 +590,21 @@ func _move_camera(watched: Alien, delta: float) -> void:
 	_confetti.position = _look_from.at.lerp(_look_to.at, 0.8) + Vector3.UP * 4.0
 
 
-## The same as racer.along, but for where it is drawn: between two physics steps.
-func _along_of(at: Vector3, racer: Racer) -> float:
-	var way: Vector2 = way_at(racer.along)
-	return racer.along + (Vector2(at.x, at.z) - point_at(racer.along, racer.side)).dot(way)
+## Metres round the lap and to the side of a drawn place: that moves in every picture, racer.along only 60 times a second.
+func _place_of(at: Vector3, near: int) -> Vector2:
+	var here := Vector2(at.x, at.z)
+	var best := Vector2.ZERO
+	var least: float = INF
+	for offset: int in range(-6, 7):
+		var index: int = posmod(near + offset, _line.size())
+		var from: Vector2 = _line[index]
+		var step: Vector2 = _line[(index + 1) % _line.size()] - from
+		var part: float = clampf((here - from).dot(step) / step.length_squared(), 0.0, 1.0)
+		var off: Vector2 = here - from - step * part
+		if off.length() < least:
+			least = off.length()
+			best = Vector2((float(index) + part) * SPACING, signf(step.cross(off)) * least)
+	return best
 
 
 func _make_ride(toy: String, color: Color) -> Node3D:

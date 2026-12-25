@@ -89,6 +89,8 @@ var _arrows: Dictionary = {}
 var _meters: Dictionary = {}
 var _eye: Vector3 = Vector3.ZERO
 var _eye_far: float = 1.0
+var _eye_glide := Glide.new()
+var _far_glide := Spring.new(1.0)
 var _back: Vector3 = Vector3(0.0, 0.80, 0.60)
 
 
@@ -618,9 +620,9 @@ func _move_camera(delta: float) -> void:
 		goal = at + ((cup - at) * 0.42).limit_length(6.0) * Vector3(1.0, 0.0, 1.0)
 		goal.z = clampf(goal.z, -3.2, 3.6)
 		far = camera_near
-	var share: float = 1.0 - exp(-(2.6 if step == Step.AIM else 4.5) * delta)
-	_eye = _eye.lerp(goal, share)
-	_eye_far = lerpf(_eye_far, far / camera_far, share)
+	var halflife: float = 0.26 if step == Step.AIM else 0.15
+	_eye = _eye_glide.to(goal, halflife, delta)
+	_eye_far = _far_glide.smooth(far / camera_far, halflife, delta)
 	_camera_home = _eye + _back * camera_far * _eye_far
 	var lens := _camera.attributes as CameraAttributesPractical
 	if lens != null:

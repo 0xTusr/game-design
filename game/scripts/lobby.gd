@@ -109,6 +109,7 @@ var _shown: LobbyRooms.Room = LobbyRooms.Room.HALL
 var _world: WorldEnvironment
 var _camera: Camera3D
 var _view: Array[Vector3] = HALL_VIEW.duplicate()
+var _glides: Array[Glide] = [Glide.new(), Glide.new()]
 var _curtain: ColorRect
 var _age: float = 0.0
 var _picker: GamePicker
@@ -308,10 +309,10 @@ func _follow_me(delta: float) -> void:
 		goal = LOOK_VIEW
 		middle = me.picture_position()
 	if _shown == LobbyRooms.Room.HALL:
-		side.x = clampf(me.global_position.x * camera_follow, -7.0, 7.0)
-	var part: float = 1.0 if _curtain.modulate.a > 0.9 or _age < 0.2 else 1.0 - exp(-5.0 * delta)
+		side.x = clampf(me.picture_position().x * camera_follow, -7.0, 7.0)
 	for index: int in 2:
-		_view[index] = _view[index].lerp(middle + goal[index] + side, part)
+		var there: Vector3 = middle + goal[index] + side
+		_view[index] = _glides[index].jump(there) if _curtain.modulate.a > 0.9 or _age < 0.2 else _glides[index].to(there, 0.14, delta)
 	_camera.look_at_from_position(_view[0], _view[1])
 	Look.focus_at(_view[0].distance_to(_view[1]))
 	_status.text = _host_says if not _host_says.strip_edges().is_empty() else _hint()
@@ -658,6 +659,7 @@ func _build_rooms() -> void:
 		LobbyRooms.build(index as LobbyRooms.Room, room)
 		Look.set_home(room, LobbyRooms.PLACES[index])
 	_camera = Look.add_camera(self, HALL_VIEW[0], HALL_VIEW[1])
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for pad: Pad in PADS:
 		var plan: Array = PADS[pad]
 		var picture: Texture2D = GamePicker.picture_of(BOARD_PATHS[BOARD_OF[pad]]) if BOARD_OF.has(pad) else null

@@ -75,6 +75,7 @@ var _burn_wait: Dictionary = {}
 var _seen_burns: Dictionary = {}
 var _seen_in: Dictionary = {}
 var _focus: float = 0.0
+var _glide := Spring.new()
 var _bot_goal: Dictionary = {}
 
 
@@ -659,6 +660,6 @@ func _follow(delta: float) -> void:
 			count += 1
 	if count == 0:
 		return
-	_focus = lerpf(_focus, maxf(total / float(count), most - 5.0), 1.0 - exp(-6.0 * delta))
+	_focus = _glide.smooth(maxf(total / float(count), most - 5.0), 0.13, delta)
 	_camera_home.x = camera_from().x + _focus
 	_confetti.position.x = _focus

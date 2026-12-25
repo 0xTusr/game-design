@@ -51,6 +51,7 @@ class Boulder extends RefCounted:
 
 
 var radius: float = 9.0
+var _glide := Spring.new(1.0)
 var start_radius: float = 9.0
 var end_radius: float = 5.0
 
@@ -179,7 +180,8 @@ func apply_state(game_state: Dictionary) -> void:
 ## Draw the snowballs: roll by the distance covered, thud on landing, burst when they vanish.
 func _process(delta: float) -> void:
 	# Move in as the ice shrinks, so the aliens grow on screen toward the end.
-	_camera_home = camera_from() * lerpf(CLOSEST_VIEW, 1.0, clampf((radius - end_radius) / (by_crowd(6.6, 7.8, 9.0, 11.6) - end_radius), 0.0, 1.0))
+	var near: float = lerpf(CLOSEST_VIEW, 1.0, clampf((radius - end_radius) / (by_crowd(6.6, 7.8, 9.0, 11.6) - end_radius), 0.0, 1.0))
+	_camera_home = camera_from() * _glide.smooth(near, 0.2, delta)
 	_show_tilt(delta)
 	if is_authority():
 		_boulder_places.clear()

@@ -50,6 +50,7 @@ class Biscuit extends RefCounted:
 
 var _biscuits: Array[Biscuit] = []
 var _elapsed: float = 0.0
+var _sinks := Spring.new()
 var _star_clock: float = 4.0
 var _out_at: Dictionary = {}
 var _paints: Array[StandardMaterial3D] = []
@@ -420,7 +421,7 @@ func _follow(delta: float) -> void:
 	if highest == FLOORS:
 		return
 	var middle: float = -DROP * (float(highest) + float(lowest)) / 2.0
-	_camera_home.y = lerpf(_camera_home.y, camera_from().y + middle, 1.0 - exp(-5.0 * delta))
+	_camera_home.y = camera_from().y + _sinks.smooth(middle, 0.16, delta)
 	_confetti.position.y = _camera_home.y - 5.0
 	for storey: int in FLOORS:
 		var solid: float = 1.0 if storey >= lowest else (0.0 if storey < highest else 0.35)

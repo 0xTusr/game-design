@@ -57,6 +57,9 @@ var _state_bytes: Dictionary = {}  # key -> what we sent (host) or heard (client
 var _state_repeats: Dictionary = {}
 var _camera: Camera3D
 var _camera_home: Vector3
+## Added to it for a moment: the whole picture leans over (metres, and radians round the way it looks).
+var _camera_lean: Vector3 = Vector3.ZERO
+var _camera_roll: float = 0.0
 var _trauma: float = 0.0
 var _noise := FastNoiseLite.new()
 var _confetti: GPUParticles3D
@@ -339,6 +342,8 @@ func _ready() -> void:
 	Look.add_lighting(self, mood())
 	_camera = Look.add_camera(self, camera_from(), camera_target())
 	_camera_home = _camera.position
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # CameraHand moves it in every drawn frame
+	add_child(CameraHand.new(self))
 	var pieces: Array[Callable] = [_add_aliens, _add_map, _add_rest]
 	if Net.build_in_pieces(self, pieces):
 		_awake = [is_processing(), is_physics_processing(), is_processing_input()]
@@ -405,7 +410,6 @@ func _physics_process(delta: float) -> void:
 				_state_clock = 0.0
 				_send_state()
 	_update_hud()
-	_update_shake(delta)
 	for seat: int in _you_marks:
 		var alien: Alien = alien_of(seat)
 		_you_marks[seat].visible = phase == Phase.INTRO and alien != null
@@ -783,14 +787,15 @@ func add_shake(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
 
 
-func _update_shake(delta: float) -> void:
+## A game only sets _camera_home (glide there with Spring or Glide, never lerp); this adds the shake and the lean.
+func place_camera(delta: float) -> void:
 	_noise.frequency = 0.25  # the default is so slow that the shake cannot be seen
 	_trauma = maxf(_trauma - 1.5 * delta, 0.0)
 	var strength: float = _trauma * _trauma * Options.shake
 	var t: float = Time.get_ticks_msec() * 0.06
-	_camera.position = _camera_home + Vector3(
+	_camera.position = _camera_home + _camera_lean + Vector3(
 			_noise.get_noise_1d(t), _noise.get_noise_1d(t + 100.0), 0.0) * 0.5 * strength
-	_camera.rotation.z = _noise.get_noise_1d(t + 200.0) * deg_to_rad(2.0) * strength
+	_camera.rotation.z = _camera_roll + _noise.get_noise_1d(t + 200.0) * deg_to_rad(2.0) * strength
 
 
 ## A one-shot burst of coloured paper over the arena when the game ends.

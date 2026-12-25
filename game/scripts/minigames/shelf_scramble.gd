@@ -54,6 +54,7 @@ class Board extends RefCounted:
 @export_range(0.0, 0.4, 0.01) var ledge_help: float = 0.16  ## metres too low, and you still get onto the board
 
 var view: float = VIEW_START
+var _glide := Spring.new(VIEW_START)
 var _seed: int = 0
 var _boards: Array[Board] = []
 var _elapsed: float = 0.0
@@ -449,7 +450,7 @@ func _bot_below(me: Vector3) -> Board:
 # ---- The picture -----------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	var smooth: float = lerpf(_camera_home.y - 1.9, view, 1.0 - exp(-8.0 * delta))
+	var smooth: float = _glide.smooth(view, 0.11, delta)
 	_camera_home = Vector3(0.0, smooth + 1.9, CAMERA_BACK)
 	_confetti.position.y = view + 6.0
 	_show_danger(delta)

@@ -148,6 +148,10 @@ var _cat_asleep: Node3D
 var _cat_awake: Node3D
 var _look_from: Vector3
 var _look_at: Vector3
+var _from_glide := Glide.new()
+var _to_glide := Glide.new()
+var _wide := Spring.new(62.0)
+var _aside := Spring.new()
 var _meter: Control
 var _meter_joy: float = 0.0  # just flew through a ring
 
@@ -739,7 +743,6 @@ func build_world() -> void:
 		attributes.dof_blur_far_transition = 60.0
 		attributes.dof_blur_near_distance = 0.4
 		attributes.dof_blur_near_transition = 0.3
-	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_from = camera_from()
 	_look_at = camera_target()
 	_build_meter()
@@ -1241,21 +1244,25 @@ func _move_camera(delta: float) -> void:
 		return
 	var flyer: Flyer = flyers[alien.player_index]
 	var at: Vector3 = alien.picture_position()
-	var way: Vector3 = ahead_at(flyer.along - 1.5)
+	# Where it is drawn, between two steps of the physics. flyer.along itself only changes 60 times a second.
+	var late: float = (1.0 - Engine.get_physics_interpolation_fraction()) * get_physics_process_delta_time()
+	var along: float = flyer.along - _along_speed(flyer) * late
+	var aside: float = _aside.smooth(flyer.side - flyer.side_speed * late, 0.04, delta)
+	var way: Vector3 = ahead_at(along - 1.5)
 	# It stands on the course as well, so it comes along through the bends and the tube.
 	var fast: float = flyer.speed * map_size - cruise_speed
 	var back: float = (8.3 + 0.12 * fast) / map_size
-	var stand := Vector2(flyer.side * 0.85, (at.y + 3.1) / map_size)
-	if in_tube(flyer.along) or in_tube(flyer.along - back - 1.0) or in_tube(flyer.along + 3.0):
-		stand = Vector2(0.0, TUBE_HIGH) + (Vector2(flyer.side * 0.6, (at.y + 1.6) / map_size) - Vector2(0.0, TUBE_HIGH)).limit_length(2.3)
-	var from: Vector3 = spot_at(flyer.along - back, stand.x, stand.y) * map_size
-	var to: Vector3 = at + ahead_at(flyer.along + 5.0) * 7.0 + Vector3.UP * 1.1
+	var stand := Vector2(aside * 0.85, (at.y + 3.1) / map_size)
+	if in_tube(along) or in_tube(along - back - 1.0) or in_tube(along + 3.0):
+		stand = Vector2(0.0, TUBE_HIGH) + (Vector2(aside * 0.6, (at.y + 1.6) / map_size) - Vector2(0.0, TUBE_HIGH)).limit_length(2.3)
+	var from: Vector3 = spot_at(along - back, stand.x, stand.y) * map_size
+	var to: Vector3 = at + ahead_at(along + 5.0) * 7.0 + Vector3.UP * 1.1
 	from.x = clampf(from.x, (-HALL.x + 1.0) * map_size, (HALL.x - 1.0) * map_size)
 	from.z = clampf(from.z, (-HALL.y + 1.0) * map_size, (HALL.y - 1.0) * map_size)
 	var fov: float = 62.0 + clampf(fast * 0.8, -2.0, 12.0)
-	_look_from = _look_from.lerp(from, 1.0 - exp(-10.0 * delta)) if _look_from.distance_to(from) < 14.0 else from
-	_look_at = _look_at.lerp(to, 1.0 - exp(-13.0 * delta)) if _look_at.distance_to(to) < 20.0 else to
-	_camera.fov = lerpf(_camera.fov, fov, 1.0 - exp(-4.0 * delta))
+	_look_from = _from_glide.follow(from, 0.07, delta, 14.0)
+	_look_at = _to_glide.follow(to, 0.055, delta, 20.0)
+	_camera.fov = _wide.smooth(fov, 0.17, delta)
 	var strength: float = _trauma * _trauma * Options.shake * 0.35
 	var t: float = Time.get_ticks_msec() * 0.06
 	_camera_home = _look_from

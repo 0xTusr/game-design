@@ -46,7 +46,7 @@ var _arrow: Node3D
 var _arrow_paint: StandardMaterial3D
 var _pins: Array[Node3D] = []
 var _walls: Array[StandardMaterial3D] = []
-var _tilt: Vector2 = Vector2.ZERO
+var _tilt := Glide.new()
 var _seen_step: Step = Step.CALM
 var _bot_pillar: Dictionary = {}
 
@@ -376,9 +376,9 @@ func _process(delta: float) -> void:
 		_walls[index].emission_energy_multiplier = (0.5 + 0.4 * sin(time * 16.0)) * out
 	# The whole picture leans, so your stomach feels which way is down.
 	var lean: Vector2 = Vector2(way_of(side).x, way_of(side).z) if step == Step.PULL else Vector2.ZERO
-	_tilt = _tilt.lerp(lean, 1.0 - exp(-4.0 * delta))
-	_camera.rotation.z += _tilt.x * 0.085
-	_camera.position += Vector3(-_tilt.x * 0.9, _tilt.y * 0.5, -_tilt.y * 0.7) * 0.6
+	var tilt: Vector3 = _tilt.to(Vector3(lean.x, lean.y, 0.0), 0.17, delta)
+	_camera_roll = tilt.x * 0.085
+	_camera_lean = Vector3(-tilt.x * 0.9, tilt.y * 0.5, -tilt.y * 0.7) * 0.6
 	for index: int in _junk.size():
 		var junk: Junk = _junk[index]
 		var there := Vector3(junk.at.x, TOY, junk.at.z)

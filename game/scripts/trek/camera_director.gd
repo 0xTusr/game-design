@@ -17,6 +17,8 @@ const BACK := Vector3(0.0, 0.79, 0.613)
 var game: TrekBoard
 var _look: Vector3
 var _far: float = 43.0
+var _look_glide := Glide.new()
+var _far_glide := Spring.new(43.0)
 var _goal_seen: PackedInt32Array = []
 var _goal_left: float = 0.0
 var _goal_at: Vector3
@@ -24,7 +26,7 @@ var _goal_at: Vector3
 
 func _ready() -> void:
 	_look = game.overview()
-	game._camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_look_glide.jump(_look)
 
 
 func _process(delta: float) -> void:
@@ -81,9 +83,9 @@ func _process(delta: float) -> void:
 	if _wants_map():
 		look = game.overview()
 		far = everything
-	var quick: float = 1.0 - exp(-follow * delta)
-	_look = _look.lerp(look, quick)
-	_far = lerpf(_far, far, quick * 0.8)
+	var halflife: float = 0.69 / maxf(follow, 0.1)
+	_look = _look_glide.to(look, halflife, delta)
+	_far = _far_glide.smooth(far, halflife * 1.25, delta)
 	game._camera_home = _look + BACK * _far
 	game._camera.global_position = game._camera_home
 	game._camera.look_at(_look, Vector3.UP)

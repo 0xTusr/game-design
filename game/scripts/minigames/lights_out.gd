@@ -77,6 +77,7 @@ var _seen_caught: Dictionary = {}
 var _seen_step: Step = Step.AWAY
 var _bot_nerve: Dictionary = {}
 var _focus: float = 0.0
+var _glide := Spring.new()
 
 
 func title() -> String:
@@ -188,6 +189,7 @@ func on_aliens_ready() -> void:
 		alien.safe_after_hit = 0.8
 		_build_jar(seat)
 	_focus = home_z() - 1.0
+	_glide.x = _focus
 
 
 ## The same number builds the same course on every machine.
@@ -549,7 +551,7 @@ func _follow(delta: float) -> void:
 			count += 1
 	if count == 0:
 		return
-	_focus = lerpf(_focus, clampf(total / float(count), -home_z() + 1.0, home_z() - 1.0), 1.0 - exp(-5.0 * delta))
+	_focus = _glide.smooth(clampf(total / float(count), -home_z() + 1.0, home_z() - 1.0), 0.15, delta)
 	_camera_home.z = camera_from().z + _focus - home_z()
 	var lens := _camera.attributes as CameraAttributesPractical
 	if lens != null:
