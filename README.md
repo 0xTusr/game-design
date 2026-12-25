@@ -36,7 +36,7 @@ Every second round the cat wakes up and goes for whoever is winning. After every
 <td width="25%" valign="top"><img src="web/site/img/sock_bop.webp" alt="Sock Bop"><br><b>Sock Bop</b><br>Boxing with rolled-up socks. No hearts left? You are out.</td>
 </tr>
 <tr>
-<td width="25%" valign="top"><img src="web/site/img/lava_carpet.webp" alt="Lava Carpet"><br><b>Lava Carpet</b><br>The floor is lava, and every cushion sinks under you.</td>
+<td width="25%" valign="top"><img src="web/site/img/lava_carpet.webp" alt="Lava Carpet"><br><b>Lava Carpet</b><br>Race over a carpet that falls into the lava, bit by bit.</td>
 <td width="25%" valign="top"><img src="web/site/img/shelf_scramble.webp" alt="Shelf Scramble"><br><b>Shelf Scramble</b><br>Climb a giant bookcase before the view leaves you behind.</td>
 <td width="25%" valign="top"><img src="web/site/img/slipper_derby.webp" alt="Slipper Derby"><br><b>Slipper Derby</b><br>Three laps on a slipper, a duck, a rocket or a train.</td>
 <td width="25%" valign="top"><img src="web/site/img/laser_hop.webp" alt="Laser Hop"><br><b>Laser Hop</b><br>Jump the red beam, stay down for the blue one.</td>
@@ -44,7 +44,7 @@ Every second round the cat wakes up and goes for whoever is winning. After every
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/bedroom_dash.webp" alt="Bedroom Dash"><br><b>Bedroom Dash</b><br>An obstacle course in a new order every time.</td>
 <td width="25%" valign="top"><img src="web/site/img/biscuit_tower.webp" alt="Biscuit Tower"><br><b>Biscuit Tower</b><br>Five floors of iced biscuits that crumble as you run.</td>
-<td width="25%" valign="top"><img src="web/site/img/snack_stack.webp" alt="Snack Stack"><br><b>Snack Stack</b><br>Catch falling food on your head and don't brake too hard.</td>
+<td width="25%" valign="top"><img src="web/site/img/snack_stack.webp" alt="Snack Stack"><br><b>Snack Stack</b><br>Build the sandwich on the card, in the right order. Mind the bombs.</td>
 <td width="25%" valign="top"><img src="web/site/img/card_flip.webp" alt="Card Flip"><br><b>Card Flip</b><br>Find the twin, or snatch the card somebody else opened.</td>
 </tr>
 <tr>
@@ -54,10 +54,10 @@ Every second round the cat wakes up and goes for whoever is winning. After every
 <td width="25%" valign="top"><img src="web/site/img/tumble_room.webp" alt="Tumble Room"><br><b>Tumble Room</b><br>The arrow picks a new way down. Find a pillar, they keep moving.</td>
 </tr>
 <tr>
-<td width="25%" valign="top"><img src="web/site/img/clone_audit.webp" alt="Clone Audit"><br><b>Clone Audit</b><br>Hide in a crowd of clones and spot the real players.</td>
-<td width="25%" valign="top"><img src="web/site/img/one_putt.webp" alt="One Putt"><br><b>One Putt</b><br>Mini golf where everybody putts at once and the balls collide.</td>
+<td width="25%" valign="top"><img src="web/site/img/clone_audit.webp" alt="Clone Audit"><br><b>Clone Audit</b><br>Hide and seek in a crowd of clones. The bell rings? Hop, or stand out.</td>
+<td width="25%" valign="top"><img src="web/site/img/one_putt.webp" alt="One Putt"><br><b>One Putt</b><br>Mini golf over hills, banks and bowls. You get one putt a hole.</td>
 <td width="25%" valign="top"><img src="web/site/img/big_catch.webp" alt="Big Catch"><br><b>Big Catch</b><br>Stop the marker exactly right and something big bites.</td>
-<td width="25%" valign="top"><img src="web/site/img/lights_out.webp" alt="Lights Out"><br><b>Lights Out</b><br>Steal cookies while the giant sleeps. Lamp on? Freeze!</td>
+<td width="25%" valign="top"><img src="web/site/img/lights_out.webp" alt="Lights Out"><br><b>Lights Out</b><br>Sneak to the cookies and fill your own jar. The giant turns? Freeze!</td>
 </tr>
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/bath_crossing.webp" alt="Bathtime Crossing"><br><b>Bathtime Crossing</b><br>Hop over a big bath on ducks, sponges, soap and pink bubbles.</td>

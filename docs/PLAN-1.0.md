@@ -44,11 +44,11 @@ Tick a line only when it is built, tested and seen. A version is finished when i
 
 | Game | Now | Becomes | Files |
 | --- | --- | --- | --- |
-| [ ] Snack Stack | Catch falling food, bring it to your plate | A sandwich race by recipe, best of 3 rounds, bombs, no shove | `snack_stack.gd` on `rounds.gd` |
-| [ ] Lava Carpet | Last one standing on islands | A race over a floor that falls away | `lava_carpet.gd`, new course |
-| [ ] Clone Audit | Reach targets without being seen | Hide and seek: find the players in the crowd | `clone_audit.gd` |
-| [ ] One Putt | One putt a hole on flat ground | Mini golf with slopes and curves, everybody from one tee, through each other | `one_putt.gd`, course pieces |
-| [ ] Lights Out | Fetch from the lamp and back | A longer obstacle course, a watcher you see turning, a cookie jar each | `lights_out.gd` |
+| [x] Snack Stack | Catch falling food, bring it to your plate | A sandwich race by recipe, best of 3 rounds, bombs, no shove | `snack_stack.gd` on `rounds.gd` |
+| [x] Lava Carpet | Last one standing on islands | A race over a floor that falls away | `lava_carpet.gd`, new course |
+| [x] Clone Audit | Reach targets without being seen | Hide and seek: find the players in the crowd | `clone_audit.gd` |
+| [x] One Putt | One putt a hole on flat ground | Mini golf with slopes and curves, everybody from one tee, through each other | `one_putt.gd`, course pieces |
+| [x] Lights Out | Fetch from the lamp and back | A longer obstacle course, a watcher you see turning, a cookie jar each | `lights_out.gd` |
 
 ### Outline of 0.9.0, before the work (files, and where the list left room)
 
@@ -131,3 +131,12 @@ Added here per version, so they can be balanced in the editor.
 - `tumble_room.gd`: `spin_seconds` 1.3, `aim_seconds` 0.9, `pull_seconds` 2.4, `calm_seconds` 0.4 (together 5 s), `pull_from` 4.3, `pull_to` 7.4
 - `big_catch.gd`: `cast_zone` 0.26, `cast_speed` 0.68, `perfect` 0.32, `big_chance` 0.55, `boot_chance` 0.3, `miss_wait` 1.1, `shake_strength` 0.026
 - `memory_maze.gd`: `rest_seconds` 1.2, `forgive` 0.16
+
+### 0.9.0
+
+- `alien.gd`: `can_shove` is a switch a game sets, not a number
+- `snack_stack.gd`: `recipe_length` 6 (one longer every round), `food_back` 1.2, `bomb_every` 2.6, `bomb_every_late` 1.3, `bomb_fall` 1.6, `bomb_radius` 1.9, `bomb_takes` 2, `bomb_aims` 0.55, `slow_per_layer` 0.012, `camera_out` 1.0
+- `lava_carpet.gd`: `warning` 1.0, `loose_share` 0.5, `chase_speed` 2.9, `chase_wait` 5.0, `spout_every` 2.8, `spout_seconds` 0.7, `throw_up` 13.0
+- `clone_audit.gd`: `game_seconds` 75, `clone_counts` Vector4(15, 17, 19, 22), `fewest_clones` 8, `catch_points` 3, `caught_costs` 1, `wrong_costs` 1, `wrong_stun` 0.5, `hidden_seconds` 2.2, `bell_every` 9.0, `hop_after` Vector2(0.3, 1.15)
+- `one_putt.gd`: `aim_seconds` 7.5, `roll_limit` 11.0, `look_seconds` 2.6, `slowest` 4.0, `fastest` 23.0, `drag` 1.7, `drag_share` 0.33, `slope_pull` 15.0, `bounce` 0.8, `nudge` 3.6, `meter_speed` 0.52, `catch_speed` 12.0, `turn_speed` 1.7, `camera_near` 19.0, `camera_far` 29.0, `overview_seconds` 2.2. Changed one of the rolling numbers? Run `res://tests/putt_hints.tscn` and copy the hints, or the CPUs miss.
+- `lights_out.gd`: `game_seconds` 120, `sneak_pace` 0.86, `carry_most` 3, `cookie_weight` 0.05, `take_seconds` 0.5, `jar_size` 8, `sleep_seconds` Vector2(2.0, 4.2), `turn_seconds` 1.7, `look_seconds` Vector2(1.5, 2.4), `grace` 0.16, `fake_share` 0.2, `slippery` 0.15
