@@ -1,6 +1,6 @@
 # A friend's list of 2026-12-25: menu, hats, glasses
 
-Built on 2026-12-25, waiting for the founder's word to release. Queued by the founder after 0.12.1 and the itch.io page. The founder's mail stopped in the middle of the last sentence (marked below).
+Built on 2026-12-25, released in 0.13.0. Queued by the founder after 0.12.1 and the itch.io page. The founder's mail stopped in the middle of the last sentence (marked below).
 Look at the menu, the rig and the Wardrobe (their "Customization Hub") before changing anything. Keep it modular, and give every offset and animation
 value an `@export` or a Resource per alien, so the fit can be tuned in Godot.
 

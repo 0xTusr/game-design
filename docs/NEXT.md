@@ -38,7 +38,7 @@ Version 0.12.1: smoother online (straight line between browsers, starts in piece
 Waiting for: which of the placeholder prices and numbers feel right (`design/11`, "Tuning it in Godot").
 
 **Done on 2026-12-25:** the itch.io page is public (`itch/page.md`). 
-Version 0.13.0: hats that fit every alien, glasses, a calmer menu (`ideas-update-4.md`), and one palette for everything after an audit (`design/12-brand.md`).
+Version 0.13.0, online everywhere since 2026-12-25: hats that fit every alien, glasses, a calmer menu (`ideas-update-4.md`), and one palette for everything after an audit (`design/12-brand.md`).
 
 **Asked by the founder on 2026-12-25, right after 0.12.1:** a page for the game on itch.io, made the first time with Claude in Chrome (the founder is signed in there), and from then on updating itch.io is a fixed step of every release (`RELEASING.md`).
 **After that:** a friend's list (`ideas-update-4.md`): calmer aliens in the menu, hats that fit every head, and glasses.
