@@ -20,7 +20,7 @@ Small aliens have invaded a giant bedroom, and they shove. Party Invaders is a f
 **What is in it**
 - 23 minigames: shove each other off a tilting ice island, race on slippers, fly paper planes through the room, play mini golf with one putt a hole, sneak past a sleeping giant
 - A big board game: roll, collect marbles, buy items that ruin your friends' plans, and be the first to launch a rocket
-- Eight aliens, ten colours, twelve silly hats, nine pairs of glasses
+- Eight aliens, ten colours, twelve silly hats and nine pairs of glasses
 - Keyboard, PlayStation and Xbox controllers
 
 **Good to know**
