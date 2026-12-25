@@ -1197,7 +1197,7 @@ func _test_shelf_scramble() -> void:
 	var game: ShelfScramble = null
 	var lower: ShelfScramble.Board = null
 	var upper: ShelfScramble.Board = null
-	for attempt: int in 8:
+	for attempt: int in 30:
 		game = await _open("shelf_scramble") as ShelfScramble
 		for board: ShelfScramble.Board in game._boards:
 			for above: ShelfScramble.Board in game._boards:
@@ -1226,6 +1226,9 @@ func _test_shelf_scramble() -> void:
 	var faller: Alien = game.alien_of(1)
 	var x: float = clampf(upper.home.x, lower.home.x - lower.half + 0.3, lower.home.x + lower.half - 0.3)
 	game.view = 4.5
+	# The other one hangs in the air beside the shelf: on the floor below, the view would leave them behind.
+	_put(faller, Vector3(7.5, lower.home.y + 1.0, 0.0), Vector3.BACK)
+	faller.set_physics_process(false)
 	_put(climber, Vector3(x, lower.home.y + 0.05, 0.0), Vector3.BACK)
 	await _frames(4)
 	climber.queue_action("jump")
@@ -1243,6 +1246,7 @@ func _test_shelf_scramble() -> void:
 	pulled = game.view - pulled
 	_check(pulled > calm * 1.8, "shelf: the view climbs faster when you are high up (%.2f m against %.2f m in half a second)" % [pulled, calm])
 	_check(ShelfScramble.base_rise(69.0) > ShelfScramble.base_rise(45.0) * 1.8, "shelf: the end is a sprint")
+	faller.set_physics_process(true)
 	_put(faller, Vector3(0.0, game.view - ShelfScramble.OUT_BELOW - 0.3, 0.0), Vector3.BACK)
 	await _frames(4)
 	_check(faller.is_ghost(), "shelf: too far below the view is out")
