@@ -88,6 +88,14 @@ var _vel_x := Spring.new()
 var _vel_z := Spring.new()
 var _vel_y := Spring.new()
 var _height := Spring.new(1.0)
+## How much of each pose there is right now, 0 to 1.
+var _air := Spring.new()
+var _limp := Spring.new()
+var _joy := Spring.new()
+var _gloom := Spring.new()
+var _dive := Spring.new()
+var _hop := Spring.new()
+var _flap: Array[Spring] = [Spring.new(), Spring.new()]
 var _pitch := Spring.new()
 var _roll := Spring.new()
 var _tumble := Spring.new()
@@ -325,6 +333,11 @@ func _animate_body(delta: float, push: Vector3, grounded: bool, carrying: bool) 
 	_phase += speed * delta / lerpf(1.0, 1.9, clampf(speed / TOP_SPEED, 0.0, 1.0)) * TAU
 	var step: float = sin(_phase)
 	var breath: float = sin(_time * 2.6)
+	# Every pose fades into the next one: nothing snaps from one picture to another.
+	var air: float = _air.smooth(0.0 if grounded or not normal else 1.0, 0.035, delta)
+	_limp.smooth(1.0 if stunned or floating else 0.0, 0.04, delta)
+	var joy: float = _joy.smooth(1.0 if mood == Mood.WIN and normal else 0.0, 0.09, delta)
+	var gloom: float = _gloom.smooth(1.0 if mood == Mood.LOSE and normal else 0.0, 0.14, delta)
 
 	# Whole body: squash, lean into speed changes, tumble when knocked over.
 	var tall: float = clampf(_height.wobble(1.0, 3.6, 0.32, delta), 0.55, 1.5)
@@ -337,38 +350,42 @@ func _animate_body(delta: float, push: Vector3, grounded: bool, carrying: bool) 
 	var pitch: float = _pitch.wobble(lean_goal, 4.5 if not lunging else 8.0, 0.55, delta)
 	var roll: float = _roll.wobble(roll_goal, 4.5, 0.55, delta)
 	var fallen: float = _tumble.wobble(-1.35 if stunned and _state_time < 0.72 else 0.0, 3.4, 0.6, delta)
-	_spin = move_toward(_spin, 0.0, delta * 15.0) if stunned else 0.0
+	_spin = move_toward(_spin, 0.0, delta * 15.0)  # also when they are up again before the turn is over
 	var turn: float = 0.0
 	var hop: float = 0.0
-	if mood == Mood.WIN and normal:
-		hop = absf(sin(_time * 6.5)) * 0.42
-		turn = sin(_time * 3.25) * 0.5
-		tall *= 1.0 + 0.10 * cos(_time * 13.0)
-	elif mood == Mood.LOSE and normal:
-		tall *= 0.93 + 0.02 * breath
+	if joy > 0.01:
+		hop = absf(sin(_time * 6.5)) * 0.42 * joy
+		turn = sin(_time * 3.25) * 0.5 * joy
+		tall *= 1.0 + 0.10 * cos(_time * 13.0) * joy
+	elif gloom > 0.01:
+		tall *= lerpf(1.0, 0.93 + 0.02 * breath, gloom)
 	elif cheer > 0.0 and normal:
 		hop = cheer_hop
 		turn = cheer_turn
 		tall *= 1.0 + hop * 0.25
 	if floating:
 		hop = sin(_time * 2.4) * 0.12
-	_pivot.position.y = PIVOT_HEIGHT * (tall if grounded else 1.0) + hop + (0.05 * absf(fallen))
+	hop = _hop.smooth(hop, 0.012, delta)
+	_pivot.position.y = PIVOT_HEIGHT * lerpf(tall, 1.0, air) + hop + (0.05 * absf(fallen))
 	_pivot.basis = Basis.from_euler(Vector3(fallen + _spin, turn, 0.0))
 	_pivot.scale = Vector3(1.0 / sqrt(tall), tall, 1.0 / sqrt(tall))
 
 	# Hips carry the waddle; the head stays steadier and arrives a moment later.
 	var bounce: float = absf(step) * 0.075 * run
 	var shove: float = _shove_curve()
-	_turn("hips", Vector3(pitch + shove * 0.35, step * 0.16 * run, roll + step * 0.13 * run), Vector3(0.0, bounce + breath * 0.008, shove * 0.12))
+	# Standing still they shift their weight from one foot to the other now and then.
+	var rest: float = (1.0 - run) * (1.0 - air) * (1.0 - _limp.x)
+	var weight: float = sin(_time * 0.85) * rest
+	_turn("hips", Vector3(pitch + shove * 0.35, step * 0.16 * run, roll + step * 0.13 * run + weight * 0.035), Vector3(weight * 0.018, bounce + breath * 0.008, shove * 0.12))
 	var head_goal: float = -pitch * 0.55 + push.z * 0.004
 	if mood == Mood.LOSE and normal:
 		head_goal = 0.42
 	if lunging:
 		head_goal = -0.75
 	var nod: float = _head_x.wobble(head_goal, 3.2, 0.4, delta)
-	_turn("head", Vector3(nod - bounce * 0.8, -step * 0.10 * run + _look_x.x * 0.25, -roll * 0.5 - step * 0.09 * run + sin(_time * 1.3) * 0.03))
+	_turn("head", Vector3(nod - bounce * 0.8, -step * 0.10 * run + _look_x.x * 0.25, -roll * 0.5 - step * 0.09 * run + sin(_time * 1.3) * 0.03 - weight * 0.02))
 
-	_animate_legs(step, run, grounded, stunned or floating)
+	_animate_legs(step, run, air)
 	_animate_arms(delta, step, run, grounded, carrying, shove, breath)
 	_animate_dangly(delta, push, step, run, floating)
 	if _worn != null:
@@ -377,14 +394,14 @@ func _animate_body(delta: float, push: Vector3, grounded: bool, carrying: bool) 
 		_seen_through.tick()
 
 
-func _animate_legs(step: float, run: float, grounded: bool, limp: bool) -> void:
+func _animate_legs(step: float, run: float, air: float) -> void:
 	for side: float in [1.0, -1.0]:
 		var swing: float = -step * side * 0.80 * run
 		var lift: float = maxf(cos(_phase) * side, 0.0) * 0.10 * run
-		if limp:
-			swing = sin(_time * (16.0 if _state == Alien.State.STUNNED else 3.0) + side * 1.5) * (0.6 if _state == Alien.State.STUNNED else 0.25) + 0.25
-		elif not grounded:
-			swing = side * 0.35 + 0.2
+		swing = lerpf(swing, side * 0.35 + 0.2, air)
+		if _limp.x > 0.01:
+			var dangle: float = sin(_time * (16.0 if _state == Alien.State.STUNNED else 3.0) + side * 1.5) * (0.6 if _state == Alien.State.STUNNED else 0.25) + 0.25
+			swing = lerpf(swing, dangle, _limp.x)
 		_turn("leg_L" if side > 0.0 else "leg_R", Vector3(swing, 0.0, 0.0), Vector3(0.0, lift, 0.0))
 
 
@@ -413,6 +430,7 @@ func _animate_arms(delta: float, step: float, run: float, grounded: bool, carryi
 	for side: float in [1.0, -1.0]:
 		var swing: float = step * side * 0.85 * run * (0.0 if carrying else 1.0)
 		var flap: float = 0.0
+		var hold: Spring = _flap[0 if side > 0.0 else 1]
 		if not grounded and _state == Alien.State.NORMAL and not carrying:
 			flap = sin(_time * 22.0) * 0.28
 		elif _state == Alien.State.STUNNED:
@@ -421,9 +439,11 @@ func _animate_arms(delta: float, step: float, run: float, grounded: bool, carryi
 			flap = sin(_time * 13.0 + side * 0.6) * 0.3
 		else:
 			flap = lerpf(breath * 0.04, sin(_time * 6.0 + side * 0.6) * 0.14, cheer)
+		flap = hold.smooth(flap, 0.014, delta)
 		var forward: float = -shove * 1.35 - reach * 1.2
-		if _state == Alien.State.LUNGING:
-			forward = -1.7
+		if side > 0.0:
+			_dive.smooth(1.0 if _state == Alien.State.LUNGING else 0.0, 0.022, delta)
+		forward = lerpf(forward, -1.7, _dive.x)
 		var letter: String = "L" if side > 0.0 else "R"
 		_turn("arm_" + letter, Vector3(swing + forward, -side * shove * 0.5, side * (up + flap)))
 		# The hand drags half a beat behind the arm.
@@ -441,7 +461,7 @@ func _animate_dangly(delta: float, push: Vector3, step: float, run: float, float
 	var bx: float = clampf(_tip_x.wobble(ax, 3.1, 0.2, delta), -0.9, 0.9)
 	var bz: float = clampf(_tip_z.wobble(az, 3.1, 0.2, delta), -0.9, 0.9)
 	var bob: float = cos(_phase * 2.0) * 0.10 * run
-	var droop: float = 0.45 if mood == Mood.LOSE else 0.0
+	var droop: float = 0.45 * _gloom.x
 	var apart: float = EYES_APART if _worn != null and KINDS[kind] == "gloop" else 0.0
 	for side: float in [1.0, -1.0]:
 		var letter: String = "_L" if side > 0.0 else "_R"
@@ -450,10 +470,10 @@ func _animate_dangly(delta: float, push: Vector3, step: float, run: float, float
 	var loose: float = LOOSE.get(KINDS[kind], 1.0)
 	_turn("tip1", Vector3(ax * 0.6 + bob + droop, 0.0, az * 0.6 + idle) * loose)
 	_turn("tip2", Vector3(bx + bob, 0.0, bz + idle * 2.0))
-	var wag: float = sin(_time * (15.0 if mood == Mood.WIN else 3.0)) * (0.5 if mood == Mood.WIN else 0.12)
+	var wag: float = lerpf(sin(_time * 3.0) * 0.12, sin(_time * 15.0) * 0.5, _joy.x)
 	wag = lerpf(wag, sin(_time * 7.0) * 0.3, cheer)
 	wag += -step * 0.35 * run
-	var tail_lift: float = -0.25 if not floating else 0.3
+	var tail_lift: float = lerpf(-0.25, 0.3, _limp.x if floating else 0.0)
 	_turn("tail1", Vector3(ax * 0.5 + tail_lift * run, wag, 0.0))
 	_turn("tail2", Vector3(bx * 0.8, wag * 1.2 + sin(_time * 3.0 - 0.8) * 0.1, 0.0))
 

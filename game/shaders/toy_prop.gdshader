@@ -31,4 +31,7 @@ void light() {
 	DIFFUSE_LIGHT += wrapped * wrapped * ATTENUATION * LIGHT_COLOR / PI;
 	float shine = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), mix(160.0, 12.0, ROUGHNESS));
 	SPECULAR_LIGHT += shine * smoothstep(0.0, 0.2, facing) * ATTENUATION * LIGHT_COLOR / PI * 0.35 * SPECULAR_AMOUNT * (1.0 - ROUGHNESS);
+	// A thin coat of lacquer on top: a small, sharp glint that makes edges look crisp.
+	float glint = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 220.0);
+	SPECULAR_LIGHT += glint * smoothstep(0.0, 0.2, facing) * ATTENUATION * LIGHT_COLOR / PI * 0.55 * SPECULAR_AMOUNT * (1.0 - ROUGHNESS);
 }

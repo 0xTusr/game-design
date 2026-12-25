@@ -600,10 +600,8 @@ static func four_walls(parent: Node3D, half: Vector2, high: float, skirting: flo
 
 ## A box that is only a picture, nothing bumps into it.
 static func flat_box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
 	var node := MeshInstance3D.new()
-	node.mesh = box
+	node.mesh = Look.rounded_box(size, 0.09)
 	node.material_override = Look.toy_material(color, 0.7)
 	node.position = at
 	parent.add_child(node)

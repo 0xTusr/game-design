@@ -56,4 +56,7 @@ void light() {
 	vec3 half_way = normalize(LIGHT + VIEW);
 	float shine = pow(max(dot(NORMAL, half_way), 0.0), mix(160.0, 12.0, ROUGHNESS));
 	SPECULAR_LIGHT += shine * smoothstep(0.0, 0.2, facing) * ATTENUATION * LIGHT_COLOR / PI * 0.35 * SPECULAR_AMOUNT;
+	// A thin coat of lacquer on top: a small, sharp glint that makes edges look crisp.
+	float glint = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 220.0);
+	SPECULAR_LIGHT += glint * smoothstep(0.0, 0.2, facing) * ATTENUATION * LIGHT_COLOR / PI * 0.55 * SPECULAR_AMOUNT * 0.7;
 }

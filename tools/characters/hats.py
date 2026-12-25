@@ -15,7 +15,7 @@ from toybox import (Toy, box, can, ring, star, curve, ellipsoid, limb, rot,  # n
                     RED, ORANGE, YELLOW, GREEN, TEAL, BLUE, PURPLE, PINK, CREAM, WOOD, DARK, WHITE, GREY)
 
 toybox.OUT = os.path.join(HERE, "..", "..", "game", "assets", "hats")
-STEP = .016
+STEP = .0115
 
 
 def hat(name, wide=.34, top=.62, deep=None):
@@ -71,7 +71,7 @@ def cap():
 
 
 def cap_top():
-    t = Toy("hat_cap_top", (-.30, -.06, -.10), (.30, .08, .10), .01)
+    t = Toy("hat_cap_top", (-.30, -.06, -.10), (.30, .08, .10), .0075)
     for s, color in ((1, YELLOW), (-1, TEAL)):
         t.put(ellipsoid((s * .145, 0, 0), (.135, .020, .062), rot(pitch=s * 24)), color, .01)
     t.put(ellipsoid((0, .01, 0), (.042, .038, .042)), RED, .01)

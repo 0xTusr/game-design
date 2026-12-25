@@ -20,11 +20,11 @@ GOLD, INK, SHINE = "eab340", "332b45", "b9b0dc"
 
 
 def lens(name, low=-1.55):
-    return Toy("glasses_" + name, (-1.6, low, -1.9), (1.95, 1.75, .45), .07)
+    return Toy("glasses_" + name, (-1.6, low, -1.9), (1.95, 1.75, .45), .047)
 
 
 def bridge(name, color, r=.13, bend=.16, tall=1.0):
-    t = Toy("glasses_" + name + "_bridge", (-.75, -.45, -.35), (.75, .55, .35), .055)
+    t = Toy("glasses_" + name + "_bridge", (-.75, -.45, -.35), (.75, .55, .35), .036)
     bow = curve([(-.55, 0, 0), (0, bend, .04), (.55, 0, 0)], [r, r, r])
     t.put(lambda p: bow(p * np.array([1, 1 / tall, 1], np.float32)), color)
     return t
@@ -145,7 +145,7 @@ def cinema_r(): return _cinema("cinema_r", "3f8fe8")
 
 
 def cinema_bridge():
-    t = Toy("glasses_cinema_bridge", (-.75, -.75, -.3), (.75, .95, .3), .06)
+    t = Toy("glasses_cinema_bridge", (-.75, -.75, -.3), (.75, .95, .3), .04)
     t.put(box((0, .28, 0), (.6, .48, .10), .05), WHITE)
     return t
 
