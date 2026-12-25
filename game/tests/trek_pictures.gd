@@ -42,7 +42,7 @@ func _run() -> void:
 	Engine.time_scale = 1.6
 	while not wanted.is_empty() and Time.get_ticks_msec() < until and board.turns.state < T.AWARDS:
 		var state: TurnManager.State = board.turns.state
-		if wanted.has(state) and board.turns.length - board.turns.left > 0.7:
+		if wanted.has(state) and board.turns.length - board.turns.left > (0.35 if board.turns.is_menu() else 0.7):
 			await _save(wanted[state])
 			wanted.erase(state)
 		await get_tree().process_frame

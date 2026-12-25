@@ -9,13 +9,13 @@ const BACK := Vector3(0.0, 0.79, 0.613)
 @export var close: float = 11.5
 @export var normal: float = 15.0
 @export var at_fork: float = 19.0
-@export var everything: float = 36.0
+@export var everything: float = 43.0
 ## How quickly it follows. Higher = tighter.
 @export var follow: float = 3.6
 
 var game: TrekBoard
 var _look: Vector3
-var _far: float = 36.0
+var _far: float = 43.0
 var _goal_seen: PackedInt32Array = []
 var _goal_left: float = 0.0
 var _goal_at: Vector3
@@ -73,6 +73,7 @@ func _process(delta: float) -> void:
 	game._camera.global_position = game._camera_home
 	game._camera.look_at(_look, Vector3.UP)
 	game._camera_home = game._camera.global_position
+	Look.focus_at(_far)
 
 
 func _named(words: String, otherwise: Alien) -> Alien:

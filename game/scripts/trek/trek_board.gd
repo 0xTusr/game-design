@@ -152,7 +152,7 @@ func camera_target() -> Vector3:
 
 
 func camera_from() -> Vector3:
-	return overview() + CameraDirector.BACK * 34.0
+	return overview() + CameraDirector.BACK * 43.0
 
 
 func _find_players() -> void:

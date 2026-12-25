@@ -9,7 +9,7 @@ const SHEET := Color("5b7fd0")
 
 
 func overview() -> Vector3:
-	return Vector3(0.0, 0.0, 0.6)
+	return Vector3(0.0, 0.0, -0.6)
 
 
 func launch_offset() -> Vector3:
