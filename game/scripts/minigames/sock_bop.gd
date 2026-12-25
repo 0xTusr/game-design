@@ -3,7 +3,8 @@ extends Rounds
 ## Sock Bop: punch and dodge, with rolled-up socks on both hands.
 ##
 ## A punch winds up for a moment (the glove pulls back and swells), so it can be seen coming.
-## Diving out of the way in time trips the puncher and turns your next punch golden (double).
+## Blocking stops it: the puncher staggers back and cannot punch for a moment (Alien.stop_with_block). Riskier, and better:
+## diving out of the way in time trips the puncher and turns your next punch golden (double).
 ## Out of hearts means out of the round. Whoever wins two of three rounds wins (scripts/rounds.gd).
 
 const WINDUP: float = 0.26
@@ -17,6 +18,8 @@ const GOLD_COLOR := Color("ffc93a")
 @export_range(0.8, 3.0, 0.05) var punch_reach: float = 1.65
 ## How far beside the straight line in front a punch still hits: half a glove and half an alien.
 @export_range(0.2, 1.5, 0.05) var punch_lane: float = 0.6
+## How big everybody is for a punch, compared to their real size. 1.25: a quarter bigger, so a near hit is a hit.
+@export_range(0.5, 2.0, 0.05) var hitbox_scale: float = 1.25
 @export_group("")
 
 
@@ -26,6 +29,7 @@ class Gloves extends RefCounted:
 	var reach := Spring.new()
 	var size := Spring.new(1.0)
 	var out_time: float = 1.0
+	var guard: float = 0.0
 	var seen_swings: int = 0
 
 
@@ -33,17 +37,15 @@ class Gloves extends RefCounted:
 var hearts: Dictionary = {}
 var gold_left: Dictionary = {}
 var _dodges: Dictionary = {}
+var _blocks: Dictionary = {}
 
 var _seen_hearts: Dictionary = {}
 var _seen_dodges: Dictionary = {}
+var _seen_blocks: Dictionary = {}
 var _gloves: Dictionary = {}
 var _sock_paint: Dictionary = {}
 var _gold_paint: StandardMaterial3D
 var _bot_choice: Dictionary = {}
-
-
-func allows_block() -> bool:
-	return false
 
 
 func title() -> String:
@@ -51,11 +53,11 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Punch the others! Dodge just before a punch lands\nand your next one is GOLDEN: double damage. Win 2 of 3 rounds!"
+	return "Punch the others! BLOCK and the puncher staggers. Dodge just in time\nand your next punch is GOLDEN: double damage. Win 2 of 3 rounds!"
 
 
 func controls() -> Array:
-	return [["move", "Move"], ["shove", "Punch"], ["lunge", "Dodge"], ["jump", "Jump"]]
+	return [["move", "Move"], ["shove", "Punch"], ["block", "Block"], ["lunge", "Dodge"], ["jump", "Jump"]]
 
 
 func spawn_points() -> Array[Vector3]:
@@ -108,12 +110,14 @@ func on_aliens_ready() -> void:
 		alien.windup = WINDUP
 		alien.shove_reach = punch_reach
 		alien.shove_lane = punch_lane
+		alien.hitbox_scale = hitbox_scale
 		alien.stun_scale = 0.7
 		alien.hit_landed.connect(_on_hit)
 		alien.dodged.connect(_on_dodged)
+		alien.blocked.connect(_on_blocked)
 		hearts[seat] = hearts_each
 		_seen_hearts[seat] = hearts_each
-		for counter: Dictionary in [_dodges, _seen_dodges]:
+		for counter: Dictionary in [_dodges, _seen_dodges, _blocks, _seen_blocks]:
 			counter[seat] = 0
 		gold_left[seat] = 0.0
 		_make_gloves(alien)
@@ -128,7 +132,7 @@ func tick_round(delta: float) -> void:
 func collect_state() -> Dictionary:
 	var rows := PackedInt32Array()
 	for seat: int in seats():
-		rows.append_array([seat, hearts[seat] as int, _dodges[seat] as int, int((gold_left[seat] as float) > 0.0)])
+		rows.append_array([seat, hearts[seat] as int, _dodges[seat] as int, int((gold_left[seat] as float) > 0.0), _blocks[seat] as int])
 	var state: Dictionary = super()
 	state["r"] = rows
 	return state
@@ -137,11 +141,12 @@ func collect_state() -> Dictionary:
 func apply_state(game_state: Dictionary) -> void:
 	super(game_state)
 	var rows: PackedInt32Array = game_state.get("r", PackedInt32Array())
-	for at: int in range(0, rows.size() - 3, 4):
+	for at: int in range(0, rows.size() - 4, 5):
 		var seat: int = rows[at]
 		hearts[seat] = rows[at + 1]
 		_dodges[seat] = rows[at + 2]
 		gold_left[seat] = float(rows[at + 3])
+		_blocks[seat] = rows[at + 4]
 
 
 func _on_hit(alien: Alien, victim: Alien) -> void:
@@ -166,6 +171,11 @@ func _on_dodged(alien: Alien, attacker: Alien) -> void:
 	attacker.receive_shove.call_deferred(attacker.facing() * 2.5)  # swung at air, fell over it
 
 
+func _on_blocked(alien: Alien, _attacker: Alien) -> void:
+	if is_authority():
+		_blocks[alien.player_index] = ((_blocks[alien.player_index] as int) + 1) & 255
+
+
 ## Computer player: circle in, punch when in range, and sometimes read a punch in time.
 func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if phase != Phase.PLAYING or rest != Rest.NONE or alien.is_ghost():
@@ -181,8 +191,13 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if threat == null:
 		_bot_choice.erase(seat)
 	elif not _bot_choice.has(seat):
-		_bot_choice[seat] = randf() < bot.by_level(0.12, 0.38, 0.6)  # decide once per punch, or it would dodge them all
-	if threat != null and (_bot_choice[seat] as bool):
+		var luck: float = randf()  # decide once per punch, or it would dodge them all
+		var dodges: float = bot.by_level(0.08, 0.26, 0.42)
+		_bot_choice[seat] = "dodge" if luck < dodges else ("block" if luck < dodges + bot.by_level(0.08, 0.2, 0.28) else "")
+	if threat != null and _bot_choice[seat] == "block":
+		bot.press("block", 1.0)
+		return
+	if threat != null and _bot_choice[seat] == "dodge":
 		var away: Vector3 = (alien.global_position - threat.global_position).normalized().cross(Vector3.UP)
 		if (alien.global_position + away * 2.0).length() > (alien.global_position - away * 2.0).length():
 			away = -away
@@ -242,12 +257,16 @@ func _draw_gloves(alien: Alien, gloves: Gloves, delta: float) -> void:
 		gloves.out_time = 0.0
 		gloves.reach.v = 20.0
 	gloves.out_time += delta
+	gloves.guard = lerpf(gloves.guard, 1.0 if alien.is_blocking() else 0.0, 1.0 - exp(-22.0 * delta))
 	var goal: float = 0.72 if gloves.out_time < 0.09 else (-0.55 if winding else 0.0)
 	gloves.reach.wobble(goal, 6.0 if gloves.out_time < 0.3 else 5.0, 0.55, delta)
 	gloves.size.wobble(1.5 if winding or gloves.out_time < 0.12 else (1.2 if golden else 1.0), 5.0, 0.45, delta)
 	var bob: float = sin(Time.get_ticks_msec() * 0.009 + float(alien.player_index)) * 0.04
 	gloves.right.position = Vector3(0.44 - 0.3 * clampf(gloves.reach.x, 0.0, 1.0), 0.62 + bob, -0.46 - gloves.reach.x)
 	gloves.left.position = Vector3(-0.44, 0.62 - bob, -0.46 + 0.25 * gloves.reach.x)
+	# Blocking: both fists up, close together in front of the face.
+	gloves.right.position = gloves.right.position.lerp(Vector3(0.21, 0.86 + bob * 0.4, -0.66), gloves.guard)
+	gloves.left.position = gloves.left.position.lerp(Vector3(-0.21, 0.86 - bob * 0.4, -0.66), gloves.guard)
 	gloves.right.scale = Vector3.ONE * gloves.size.x
 	gloves.left.scale = Vector3.ONE * (1.2 if golden else 1.0)
 	var paint: Material = _gold_paint if golden else _sock_paint[alien.player_index] as Material
@@ -271,6 +290,12 @@ func _show_changes(alien: Alien, seat: int) -> void:
 		Fx.ring(self, alien.picture_position(), GOLD_COLOR, 1.5)
 		Sfx.play("score", -5.0 if alien.is_mine() else -12.0)
 		alien.rumble(0.4, 0.1, 0.10)
+	if _blocks[seat] != _seen_blocks[seat]:
+		_seen_blocks[seat] = _blocks[seat]
+		Fx.popup(self, at + Vector3(0.0, 0.3, 0.0), "BLOCKED!", Brand.BLUE.lightened(0.4), 100)
+		Fx.ring(self, alien.picture_position() + Vector3(0.0, 0.6, 0.0), Brand.BLUE, 1.3)
+		Sfx.play("clack", 0.0 if alien.is_mine() else -8.0, 0.7)
+		alien.rumble(0.3, 0.3, 0.1)
 	var left: int = hearts[seat]
 	var stars: String = stars_of(seat) + ("\n" if (wins.get(seat, 0) as int) > 0 else "")
 	alien.set_tag(stars if alien.is_ghost() else stars + ("♥" if _has_heart() else "●").repeat(left), seat_color(seat).lightened(0.35), 2.0)

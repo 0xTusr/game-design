@@ -403,12 +403,22 @@ func _test_battery_thieves() -> void:
 	await _frames(5)
 	var thief: Alien = game.alien_of(0)
 	var victim: Alien = game.alien_of(1)
-	_check(game.batteries_in_base(0) == 3 and game.batteries_in_base(1) == 3, "batteries: every base starts with 3")
-	_check(game._batteries.size() == 9, "batteries: a duel has three more in the middle")
+	_check(game.batteries_in_base(0) == 0 and game.batteries_in_base(1) == 0 and game._batteries.size() == 9, "batteries: the goals start empty, a duel has nine to fetch")
+	var closest: float = INF
+	for one: BatteryThieves.Battery in game._batteries:
+		for two: BatteryThieves.Battery in game._batteries:
+			if one != two:
+				closest = minf(closest, one.position.distance_to(two.position))
+	_check(closest > 1.7, "batteries: they lie spread out, never in a heap (%.1f m apart at least)" % closest)
 	for extra: BatteryThieves.Battery in game._batteries.slice(6):
 		extra.body.queue_free()
 		extra.node.queue_free()
 		game._batteries.erase(extra)
+	for index: int in 6:  # from here on three in each goal
+		game._batteries[index].body.global_position = game._slot_position(index / 3, index % 3)
+		game._batteries[index].body.linear_velocity = Vector3.ZERO
+	await _frames(4)
+	_check(game.batteries_in_base(0) == 3 and game.batteries_in_base(1) == 3, "batteries: what lies in your goal counts")
 
 	thief.global_position = game.base_of(0)
 	await _frames(3)
@@ -513,6 +523,13 @@ func _test_battery_thieves() -> void:
 	thief._safe_left = 5.0
 	await _frames(4)
 	_check(thief.is_stunned(), "batteries: the roll of tape knocks you over, safe or not")
+	if loose != null:  # one in its way
+		loose.body.linear_velocity = Vector3.ZERO
+		loose.body.global_transform = Transform3D(Basis.IDENTITY, Vector3(game._trouble.tape_x(tape) + tape.way * 1.4, 0.42, 0.0))
+		await _frames(2)
+		var lay: Vector3 = loose.position
+		await _frames(24)
+		_check(loose.position.distance_to(lay) < 0.15, "batteries: but it moves no batteries (%.2f m)" % loose.position.distance_to(lay))
 	game._trouble.tapes.clear()
 	await _frames(70)
 	var spark := BenchTrouble.Spark.new()
@@ -530,6 +547,14 @@ func _test_battery_thieves() -> void:
 		game._trouble.magnet_age = game.warning_seconds + 0.1
 		await _frames(45)
 		_check(Vector2(loose.position.x, loose.position.z).length() < 1.6, "batteries: the magnet pulls loose ones to itself (%.1f m away)" % Vector2(loose.position.x, loose.position.z).length())
+		loose.body.global_transform = Transform3D(Basis.IDENTITY, game.base_of(0) + Vector3(1.2, 0.42, 0.0))
+		loose.body.linear_velocity = Vector3.ZERO
+		game._trouble.magnet_at = game.base_of(0) + Vector3(2.8, 0.0, 0.0)
+		game._trouble.magnet_age = game.warning_seconds + 0.1
+		await _frames(2)
+		var lies: Vector3 = loose.position
+		await _frames(40)
+		_check(loose.position.distance_to(lies) < 0.4 and loose.base == 0, "batteries: but never one out of a goal (%.2f m)" % loose.position.distance_to(lies))
 		game._trouble.magnet_age = -1.0
 		loose.body.global_transform = Transform3D(Basis.IDENTITY, game.base_of(0) + Vector3(0.0, 0.42, 0.0))
 		loose.body.linear_velocity = Vector3.ZERO
@@ -1098,6 +1123,25 @@ func _test_sock_bop() -> void:
 	_check(first.is_ghost() and game.rest == Rounds.Rest.WINNER and game.standing[1] == 2, "sock bop: no hearts left is out, and the round is over")
 	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 10)
 	_check(game.round_now == 2 and not first.is_ghost() and game.hearts[0] == game.hearts_each, "sock bop: the next round starts with all hearts")
+	# A block stops it: the heart stays, and the puncher staggers.
+	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(1.2, 0.05, 0.0), Vector3.BACK)
+	await _frames(3)
+	first.queue_action("shove")
+	await _frames(8)
+	second.queue_action("block")
+	await _frames(18)
+	_check(game.hearts[1] == game.hearts_each and game._blocks[1] == 1 and first._shove_cooldown > 0.3, "sock bop: a block stops the punch, and the puncher has to wait")
+	await _frames(100)
+	# A quarter bigger than they are: a glove that brushes past still hits.
+	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(1.0, 0.05, 0.66), Vector3.BACK)
+	await _frames(3)
+	first.queue_action("shove")
+	await _frames(26)
+	_check(game.hearts[1] == game.hearts_each - 1, "sock bop: a near hit is a hit")
+	game.hearts[1] = game.hearts_each
+	await _frames(100)
 	# Beside the glove is beside it.
 	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
 	_put(second, Vector3(0.9, 0.05, 0.85), Vector3.BACK)

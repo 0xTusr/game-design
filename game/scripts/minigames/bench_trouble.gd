@@ -1,7 +1,7 @@
 class_name BenchTrouble
 extends Node3D
 ## What the workbench does during Battery Thieves, more and more of it: a roll of tape that rolls across, a magnet that
-## comes down and pulls the batteries away from whoever has the most, and patches of the floor that spark.
+## comes down and pulls the loose batteries together (never one out of a goal), and patches of the floor that spark.
 ## Everything shows itself first. The host decides (tick), everybody draws (draw). All of it hits you while you are safe
 ## from the other players, too.
 
@@ -81,9 +81,13 @@ func tick(elapsed: float, delta: float) -> void:
 		if tapes.size() < _tape_pictures.size():
 			tapes.append(tape)
 	if elapsed >= game.magnet_from and elapsed >= _next_magnet and magnet_age < 0.0:
-		_next_magnet = elapsed + game.magnet_every
-		magnet_at = _magnet_place()
-		magnet_age = 0.0
+		var place: Vector3 = _magnet_place()
+		if place.is_finite():
+			_next_magnet = elapsed + game.magnet_every
+			magnet_at = place
+			magnet_age = 0.0
+		else:
+			_next_magnet = elapsed + 2.0  # nothing lies loose: look again in a moment
 	if elapsed >= game.sparks_from and elapsed >= _next_sparks:
 		_next_sparks = elapsed + game.sparks_every
 		_place_sparks()
@@ -108,13 +112,24 @@ func tick(elapsed: float, delta: float) -> void:
 			_pull(delta)
 
 
-## Between the middle and the circle with the most batteries: that is where they go.
+## Where the most loose batteries lie around, but clear of the goals. INF: none do.
 func _magnet_place() -> Vector3:
-	var best: int = -1
-	for seat: int in game.seats():
-		if best < 0 or game.batteries_in_base(seat) > game.batteries_in_base(best):
-			best = seat
-	return game.base_of(best) * 0.45 if best >= 0 else Vector3.ZERO
+	var loose: Array[BatteryThieves.Battery] = game.loose_batteries()
+	var best := Vector3.INF
+	var most: int = 0
+	for centre: BatteryThieves.Battery in loose:
+		var at: Vector3 = centre.position * Vector3(1.0, 0.0, 1.0)
+		if game.room_beside_goals(at) < 1.0:
+			at *= 0.6  # toward the middle
+			if game.room_beside_goals(at) < 0.6:
+				continue
+		var many: int = 0
+		for battery: BatteryThieves.Battery in loose:
+			many += int(Vector2(battery.position.x - at.x, battery.position.z - at.z).length() < game.magnet_reach)
+		if many > most:
+			most = many
+			best = at
+	return best
 
 
 func _place_sparks() -> void:
@@ -132,16 +147,13 @@ func _place_sparks() -> void:
 		sparks.append(spark)
 
 
+## Only players: batteries stay where they are, it rolls over them.
 func _roll_over(tape: Tape) -> void:
 	var x: float = tape_x(tape)
 	for alien: Alien in game.net_world.alien_list():
 		var off: Vector3 = alien.global_position - Vector3(x, 0.0, tape.z)
 		if absf(off.x) < TAPE_SIZE + 0.25 and absf(off.z) < 0.85 and off.y < 1.25:
 			alien.hit_by_world(Vector3(tape.way * 6.5, 0.0, (signf(off.z) if absf(off.z) > 0.05 else 1.0) * 5.0))
-	for battery: BatteryThieves.Battery in game.free_batteries():
-		var off: Vector3 = battery.position - Vector3(x, 0.0, tape.z)
-		if absf(off.x) < TAPE_SIZE + 0.3 and absf(off.z) < 0.75 and off.y < 1.3:
-			game.push_battery(battery, Vector3(tape.way * game.tape_speed * 0.8, 3.5, signf(off.z) * 3.0))
 
 
 func _zap(spark: Spark) -> void:
@@ -153,7 +165,7 @@ func _zap(spark: Spark) -> void:
 
 
 func _pull(delta: float) -> void:
-	for battery: BatteryThieves.Battery in game.free_batteries():
+	for battery: BatteryThieves.Battery in game.loose_batteries():
 		var off: Vector3 = magnet_at + Vector3(0.0, 1.5, 0.0) - battery.position
 		if Vector2(off.x, off.z).length() < game.magnet_reach:
 			var want: Vector3 = off.limit_length(1.0) * game.magnet_pull

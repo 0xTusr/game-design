@@ -1,6 +1,6 @@
 class_name BatteryThieves
 extends Minigame
-## Battery Thieves. Every player has a base with 3 batteries. Whatever lies inside your circle
+## Battery Thieves. Batteries lie spread evenly over the bench, every player has a goal. Whatever lies inside your circle
 ## when time runs out is yours, however it got there.
 ##
 ## Batteries are real physics objects on the host. Walk over one to snatch it (up to two), carry
@@ -11,7 +11,6 @@ extends Minigame
 ## Clients get positions from the host and draw the carrying themselves, so it never lags.
 
 const GAME_SECONDS: float = 60.0
-const BATTERIES_PER_BASE: int = 3
 ## Pressing grab reaches this far; just walking over a battery is enough too.
 const GRAB_RANGE: float = 2.0
 const TOUCH_RANGE: float = 1.05
@@ -50,14 +49,15 @@ const LAYOUTS: Array = [
 ]
 ## Half the width and depth of the arena for each of them.
 const HALVES: Array[Vector2] = [Vector2(7.4, 4.4), Vector2(7.0, 6.6), Vector2(7.0, 7.0)]
-## Batteries that start in the middle and belong to nobody: with fewer rivals there is more to grab.
-const LOOSE: Array = [
-	[Vector3(0.0, 0.42, -2.2), Vector3(0.0, 0.42, 0.0), Vector3(0.0, 0.42, 2.2)],
-	[Vector3(0.0, 0.42, 0.4)],
-	[],
-]
 
 
+@export_group("Batteries")
+@export_range(1, 6) var batteries_each: int = 3
+## So many more for 2, 3, 4 and 8 players: with fewer rivals there is more to grab.
+@export var batteries_extra: Vector4i = Vector4i(3, 2, 2, 4)
+## How far from the goals and from the fence they lie at the start.
+@export_range(0.0, 2.0, 0.05) var clear_of_goals: float = 0.6
+@export_range(0.5, 2.5, 0.05) var clear_of_fence: float = 1.0
 @export_group("The bench joins in")
 ## Seconds into the game when each kind of trouble begins, and seconds from one to the next.
 @export_range(0.0, 60.0, 1.0) var tape_from: float = 12.0
@@ -116,7 +116,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Walk over batteries in other circles to snatch them. Carry or THROW them into yours!\nShoved, or shove or dash yourself, and you spill it all. Look out: the bench joins in! Most batteries wins."
+	return "Carry or THROW batteries into your own circle, and snatch them out of the others!\nShoved, or shove or dash yourself, and you spill it all. Look out: the bench joins in! Most batteries wins."
 
 
 func controls() -> Array:
@@ -157,15 +157,67 @@ func _half() -> Vector2:
 	return Vector2(3.9 + 0.44 * float(crowd) + 2.1, 3.8 + 0.2 * float(crowd) + 2.1)
 
 
-## Where the batteries in the middle lie.
-func _loose() -> Array[Vector3]:
+func _battery_count() -> int:
+	return batteries_each * crowd + roundi(by_crowd(batteries_extra.x, batteries_extra.y, batteries_extra.z, batteries_extra.w))
+
+
+## Evenly over the whole bench, clear of the goals: every battery gets about the same piece of floor to itself.
+## (Start far apart, then let each move to the middle of the floor that is nearest to it, a few times over.)
+func spread_out(many: int) -> Array[Vector3]:
+	const STEP: float = 0.55
+	var half: Vector2 = _half() - Vector2.ONE * clear_of_fence
+	var across: int = ceili(half.x / STEP)
+	var deep: int = ceili(half.y / STEP)
+	var floor_spots := PackedVector2Array()
+	for x: int in range(-across, across + 1):
+		for z: int in range(-deep, deep + 1):
+			var at := Vector2(half.x * float(x) / float(across), half.y * float(z) / float(deep))
+			if room_beside_goals(Vector3(at.x, 0.0, at.y)) > clear_of_goals:
+				floor_spots.append(at)
+	var chosen := PackedVector2Array([Vector2.ZERO])
+	while chosen.size() < many:
+		var far := Vector2.ZERO
+		var most: float = -1.0
+		for spot: Vector2 in floor_spots:
+			var near: float = INF
+			for other: Vector2 in chosen:
+				near = minf(near, spot.distance_squared_to(other))
+			if near > most + 0.001:
+				most = near
+				far = spot
+		chosen.append(far)
+	for turn: int in 14:
+		var sums := PackedVector2Array()
+		var counts := PackedInt32Array()
+		sums.resize(many)
+		counts.resize(many)
+		for spot: Vector2 in floor_spots:
+			var nearest: int = 0
+			for index: int in range(1, many):
+				if spot.distance_squared_to(chosen[index]) < spot.distance_squared_to(chosen[nearest]):
+					nearest = index
+			sums[nearest] += spot
+			counts[nearest] += 1
+		for index: int in many:
+			if counts[index] > 0:
+				chosen[index] = sums[index] / float(counts[index])
 	var spots: Array[Vector3] = []
-	if crowd <= 4:
-		spots.assign(LOOSE[crowd - 2] as Array)
-	else:  # a prize in the middle, or everybody only ever visits the neighbours
-		for index: int in crowd / 2:
-			spots.append(Vector3(cos(TAU * float(index) / float(crowd / 2)), 0.0, sin(TAU * float(index) / float(crowd / 2))) * 1.1 + Vector3(0.0, 0.42, 0.0))
+	for at: Vector2 in chosen:
+		var spot := Vector3(at.x, 0.42, at.y)
+		for seat: int in seats():  # the middle of a bent piece of floor can lie in a goal
+			var off: Vector3 = (spot - base_of(seat)) * Vector3(1.0, 0.0, 1.0)
+			if off.length() < BASE_RADIUS + clear_of_goals:
+				spot = base_of(seat) + off.normalized() * (BASE_RADIUS + clear_of_goals) + Vector3(0.0, 0.42, 0.0)
+		spots.append(spot)
 	return spots
+
+
+## Metres from here to the edge of the nearest goal (below zero: inside it).
+func room_beside_goals(at: Vector3) -> float:
+	var least: float = INF
+	for seat: int in seats():
+		least = minf(least, _flat_distance(at, base_of(seat)) - BASE_RADIUS)
+	return least
 
 
 ## A duel happens on a wide, shallow court, so the camera can come closer.
@@ -192,17 +244,11 @@ func build_world() -> void:
 	_trouble.setup(self, half)
 	for seat: int in seats():
 		_build_base(seat)
-		for index: int in BATTERIES_PER_BASE:
-			var battery := Battery.new()
-			battery.id = seat * BATTERIES_PER_BASE + index
-			battery.base = seat
-			battery.shown_base = seat
-			_place_battery(battery, _slot_position(seat, index))
-	var middle: Array[Vector3] = _loose()
-	for index: int in middle.size():
+	var spots: Array[Vector3] = spread_out(_battery_count())
+	for index: int in spots.size():
 		var battery := Battery.new()
-		battery.id = 100 + index
-		_place_battery(battery, middle[index])
+		battery.id = index
+		_place_battery(battery, spots[index])
 
 
 func _place_battery(battery: Battery, at: Vector3) -> void:
@@ -231,8 +277,9 @@ func shout() -> String:
 	return ""
 
 
-func free_batteries() -> Array[Battery]:
-	return _batteries.filter(func(battery: Battery) -> bool: return battery.holder < 0)
+## Nobody carries them and they lie in no goal: those the magnet can have.
+func loose_batteries() -> Array[Battery]:
+	return _batteries.filter(func(battery: Battery) -> bool: return battery.holder < 0 and _circle_at(battery.position) < 0)
 
 
 func push_battery(battery: Battery, speed: Vector3) -> void:
@@ -612,7 +659,7 @@ func _rob(victim: int) -> void:
 
 
 func _free_slot(seat: int) -> Vector3:
-	for index: int in 4 * BATTERIES_PER_BASE:
+	for index: int in 12:
 		var slot: Vector3 = _slot_position(seat, index)
 		var taken: bool = false
 		for battery: Battery in _batteries:
@@ -839,7 +886,7 @@ func _build_base(seat: int) -> void:
 	add_child(pillar)
 	_beacons[seat] = glow
 	var number := Label3D.new()
-	number.text = str(BATTERIES_PER_BASE)
+	number.text = "0"
 	number.font = load("res://assets/fonts/fredoka_bold.tres")
 	number.font_size = 130
 	number.outline_size = 30
@@ -850,7 +897,7 @@ func _build_base(seat: int) -> void:
 	number.position = pillar.position + Vector3(0.0, 1.35, 0.0)
 	add_child(number)
 	_count_labels[seat] = number
-	glow.emission_energy_multiplier = 0.15 + float(BATTERIES_PER_BASE) * 0.25
+	glow.emission_energy_multiplier = 0.15
 	var siren_mesh := SphereMesh.new()
 	siren_mesh.radius = 0.22
 	siren_mesh.height = 0.44

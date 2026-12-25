@@ -88,6 +88,7 @@ const FALL_LIMIT: float = -8.0
 ## The physics layer of the aliens, and what they bump into: the map and each other.
 const LAYER: int = 2
 const MASK: int = 3
+const BODY_RADIUS: float = 0.45  # as in scenes/shared/alien.tscn
 const TURN_SPEED: float = 14.0
 const GHOST_SPEED: float = 5.0
 const GHOST_HEIGHT: float = 3.0
@@ -165,6 +166,8 @@ var shove_scale: float = 1.0
 var shove_reach: float = SHOVE_RANGE
 ## Above 0 a shove only hits what is this close to the straight line in front (a fist). 0 = a wide cone (both arms).
 var shove_lane: float = 0.0
+## How big we are for somebody's shove or punch, compared to our real size. Bigger is easier to hit.
+var hitbox_scale: float = 1.0
 ## Seconds between pressing shove and the hit. Above 0 it can be seen coming, and dodged.
 var windup: float = 0.0
 var can_shove: bool = true
@@ -1117,10 +1120,11 @@ func _nearby_aliens(range_limit: float, need_in_front: bool) -> Array[Alien]:
 		if absf(other.global_position.y - global_position.y) > SHOVE_HEIGHT:
 			continue  # on another floor
 		var offset: Vector3 = _flat_offset_to(other)
-		if offset.length() > range_limit:
+		var bigger: float = BODY_RADIUS * (other.hitbox_scale - 1.0)
+		if offset.length() > range_limit + bigger:
 			continue
 		if need_in_front and shove_lane > 0.0 and range_limit == shove_reach:
-			if offset.dot(_facing) < 0.0 or absf(offset.cross(_facing).y) > shove_lane:
+			if offset.dot(_facing) < 0.0 or absf(offset.cross(_facing).y) > shove_lane + bigger:
 				continue
 		elif need_in_front and offset.normalized().dot(_facing) < SHOVE_CONE_DOT:
 			continue
