@@ -217,6 +217,41 @@ static func prop(parent: Node3D, toy: String, at: Vector3, yaw: float = 0.0, siz
 	return node
 
 
+## A big toy you have to walk round, made to fit a round pillar of this size.
+static func solid_prop(parent: Node3D, toy: String, at: Vector3, radius: float, height: float) -> void:
+	var node: MeshInstance3D = prop(parent, toy, at, at.x * 13.0, 1.0)
+	var box: AABB = node.mesh.get_aabb()
+	node.scale = Vector3.ONE * minf(radius * 2.0 / maxf(box.size.x, box.size.z), height / box.size.y) * 1.08
+	var body := StaticBody3D.new()
+	body.position = at + Vector3(0.0, height / 2.0, 0.0)
+	var shape := CollisionShape3D.new()
+	var tube := CylinderShape3D.new()
+	tube.radius = radius * 0.92
+	tube.height = height
+	shape.shape = tube
+	body.add_child(shape)
+	parent.add_child(body)
+
+
+## The gate at the end of a race: two posts, a chequered beam and a chequered line. `top` = height of the floor.
+static func finish_arch(parent: Node3D, x: float, top: float, half_z: float) -> void:
+	var part := func(size: Vector3, at: Vector3, color: Color, corner: float) -> void:
+		var node := MeshInstance3D.new()
+		node.mesh = Look.rounded_box(size, corner)
+		node.material_override = Look.toy_material(color, 0.5)
+		node.position = at + Vector3(x, top, 0.0)
+		parent.add_child(node)
+	for z: float in [0.2 - half_z, half_z - 0.2]:
+		part.call(Vector3(0.5, 3.6, 0.5), Vector3(0.3, 1.8, z), Color("e4574f"), 0.14)
+	var many: int = roundi(half_z * 2.0 / 0.64)
+	var wide: float = half_z * 2.0 / float(many)
+	for index: int in many:
+		var z: float = -half_z + wide * (float(index) + 0.5)
+		part.call(Vector3(0.4, 0.62, wide - 0.02), Vector3(0.3, 3.7, z), Color("fff6e6") if index % 2 == 0 else Color("3a3458"), 0.05)
+		for row: int in 2:
+			part.call(Vector3(0.5, 0.03, wide - 0.02), Vector3(0.1 + 0.5 * float(row), 0.01, z), Color("fff6e6") if (index + row) % 2 == 0 else Color("3a3458"), 0.01)
+
+
 ## A toy that is also a light. `glow` makes the toy itself shine.
 static func lamp(parent: Node3D, toy: String, at: Vector3, yaw: float, size: float, color: Color, energy: float, reach: float, glow: float = 0.35) -> void:
 	var node: MeshInstance3D = prop(parent, toy, at, yaw, size, 0.0, Vector3.ZERO, glow)

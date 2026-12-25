@@ -597,10 +597,5 @@ func _flag(x: float, color: Color) -> void:
 
 
 func _build_finish() -> void:
-	for z: float in [0.2 - half_z(), half_z() - 0.2]:
-		_bar(self, Vector3(0.5, 3.6, 0.5), Vector3(finish_x + 0.3, 1.8, z), Color("e4574f"))
-	for index: int in columns() * 5 / 2:
-		_bar(self, Vector3(0.4, 0.62, 0.62), Vector3(finish_x + 0.3, 3.7, -half_z() + 0.32 + 0.64 * float(index)), Color("fff6e6") if index % 2 == 0 else Color("3a3458"), 0.05)
-		for row: int in 2:
-			_bar(self, Vector3(0.5, 0.03, 0.62), Vector3(finish_x + 0.1 + 0.5 * float(row), 0.01, -half_z() + 0.32 + 0.64 * float(index)), Color("fff6e6") if (index + row) % 2 == 0 else Color("3a3458"), 0.01)
+	RoomKit.finish_arch(self, finish_x, 0.0, half_z())
 	RoomKit.prop(self, "bunny", Vector3(finish_x + 7.4, 0.0, -1.6), -30.0, 0.8)

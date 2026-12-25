@@ -97,6 +97,17 @@ func steer_to(target: Vector3, stop_distance: float = 0.35) -> void:
 	steer(Vector2(offset.x, offset.z))
 
 
+## The way there, bent round big round things. Each of `things` is [middle, radius].
+func around(way: Vector3, things: Array[Array]) -> Vector3:
+	for thing: Array in things:
+		var off: Vector3 = (_alien.global_position - (thing[0] as Vector3)) * Vector3(1.0, 0.0, 1.0)
+		var near: float = off.length() - (thing[1] as float)
+		if near < 1.3 and off.normalized().dot(way) < 0.2:
+			var turn := Vector3(-off.z, 0.0, off.x).normalized()
+			way += turn * signf(turn.dot(way) + 0.01) * (1.3 - near) * 1.4 + off.normalized() * 0.4
+	return way.normalized()
+
+
 ## Walk in a direction (x = world x, y = world z). The length of `direction`
 ## (capped at 1) is how hard to push. A tiny sway keeps bots from moving like rails.
 func steer(direction: Vector2) -> void:

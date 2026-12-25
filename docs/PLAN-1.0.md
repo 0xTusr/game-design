@@ -50,6 +50,23 @@ Tick a line only when it is built, tested and seen. A version is finished when i
 | [ ] One Putt | One putt a hole on flat ground | Mini golf with slopes and curves, everybody from one tee, through each other | `one_putt.gd`, course pieces |
 | [ ] Lights Out | Fetch from the lamp and back | A longer obstacle course, a watcher you see turning, a cookie jar each | `lights_out.gd` |
 
+### Outline of 0.9.0, before the work (files, and where the list left room)
+
+Shared: `alien.gd` gets `can_shove` (off = no shoving at all), `room_kit.gd` gets `solid_prop` (a toy to walk round), `bot.gd` gets `around`.
+Tests in `game/tests/smoke_test.gd`, texts in `web/site/index.html`, `README.md` and `docs/design/05-minigames.md`, new films and pictures.
+
+- **Snack Stack** (`snack_stack.gd`, now on `rounds.gd`). The list says "ordered recipe" and "best of 3", not who sees which recipe: everybody
+  gets the same one, so it is a fair race. Food no longer falls, it lies around the arena. The sock is now a bomb with a shadow that takes two layers.
+  The leaning stays, but only as something to look at: a bomb is the only thing that costs you food.
+- **Lava Carpet** (`lava_carpet.gd`). Lives are gone, because a race you are out of is no race: the lava throws you back onto the course and you lose time.
+  The floor behind everybody falls for good, so nobody stays far behind.
+- **Clone Audit** (`clone_audit.gd`). The stamps are gone, players hunt players. Without them nobody has to move, and nobody can be told
+  apart, so there is one new thing: a bell. When it rings every clone hops. Hop too, or you are the one that did not.
+- **One Putt** (`one_putt.gd`, new `putt_course.gd` for the shapes). Still one putt a hole, because that is its name. Holes have curved
+  edges, hills, banks and bowls; the ball rolls by the slope under it. Six new holes, a camera that follows your ball.
+- **Lights Out** (`lights_out.gd`). The course now goes away from the camera, so the watcher is always in sight at the end of it.
+  Caught = your cookies are gone and you go back a line. Nobody is out any more: each player has an own jar to fill.
+
 ## 0.10.0: look and lobby
 
 - [ ] Bedroom for a teenager or young adult: posters, desk with a screen, console, guitar, LED strip, plants, skateboard instead of baby toys. Bright stays. `room_kit.gd` and the models

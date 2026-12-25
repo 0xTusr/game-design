@@ -1,74 +1,95 @@
 class_name OnePutt
 extends Minigame
-## One Putt: six toy holes, one putt each, and everybody putts at the same moment. You sit in the ball.
-## Aim with the stick, stop the power meter, and once while rolling: a nudge. The balls hit each other.
-## The game rolls the balls itself, in two dimensions; the aliens only ride along (Alien.steered).
+## One Putt: mini golf with one putt a hole. Everybody tees off from the same spot at the same moment and rolls right
+## through the others. Six holes with bends, hills, banks and bowls: the ball goes where the floor lets it.
+## Aim with the stick, stop the power meter, and once while rolling: a nudge.
+## The game rolls the balls itself (PuttCourse has the shape of the floor); the aliens only ride along (Alien.steered).
 
 enum Step { AIM, ROLL, LOOK }
-## What a piece of a course does to a ball.
-enum Kind { WALL, POST, TRAIN, SPONGE, DISC, HILL }
+## What stands on a course: a post, a train that drives across, a post that goes round.
+enum Kind { POST, TRAIN, ORBIT }
 
 const HOLES: int = 6
-const AIM_SECONDS: float = 6.5
-const ROLL_LIMIT: float = 8.5
-const LOOK_SECONDS: float = 2.6
 const BALL: float = 0.62
 const CUP: float = 0.95
-const FASTEST: float = 17.0
-const SLOWEST: float = 3.0
-const DRAG: float = 2.3  # speed lost every second, whatever the speed
-const DRAG_SHARE: float = 0.42  # and this share of it
-const SPONGE_DRAG: float = 17.0
-const BOUNCE: float = 0.78
-const NUDGE: float = 3.4
-const TURN: float = 1.7  # how fast the arrow swings to where the stick points
-const METER: float = 0.62  # sweeps a second
-const DIP: float = 2.3  # the green slopes down to the cup from this far away
-const DIP_PULL: float = 15.0
-const CATCH_SPEED: float = 11.5  # faster than this and it flies over the cup
+const FLOOR: float = -2.4
+const DIP: float = 2.2  # this close the cup pulls a little
+const DIP_PULL: float = 13.0
+const NAMES: Array[String] = ["THE BEND", "OVER THE HILLS", "THE HORSESHOE", "MIND THE TRAIN", "THE VOLCANO", "THE BIG BOWL"]
+
+@export_group("One Putt")
+@export_range(3.0, 15.0, 0.5) var aim_seconds: float = 7.5
+## A ball that still rolls after this long is picked up.
+@export_range(4.0, 20.0, 0.5) var roll_limit: float = 11.0
+@export_range(1.0, 6.0, 0.1) var look_seconds: float = 2.6
+@export_range(1.0, 10.0, 0.1) var slowest: float = 4.0
+@export_range(10.0, 35.0, 0.5) var fastest: float = 23.0
+## Speed lost every second, whatever the speed, and the share of it that is lost on top.
+@export_range(0.2, 6.0, 0.05) var drag: float = 1.7
+@export_range(0.0, 1.0, 0.01) var drag_share: float = 0.33
+## How strongly a slope pulls.
+@export_range(0.0, 40.0, 0.5) var slope_pull: float = 15.0
+@export_range(0.2, 1.0, 0.02) var bounce: float = 0.8
+@export_range(0.0, 10.0, 0.1) var nudge: float = 3.6
+## Sweeps of the power meter a second.
+@export_range(0.2, 2.0, 0.02) var meter_speed: float = 0.52
+## Faster than this and the ball flies over the cup.
+@export_range(4.0, 25.0, 0.5) var catch_speed: float = 12.0
+## How fast the arrow swings to where the stick points.
+@export_range(0.4, 5.0, 0.1) var turn_speed: float = 1.7
+## Metres from the camera to your ball, and to the whole hole at the start.
+@export_range(10.0, 40.0, 0.5) var camera_near: float = 19.0
+@export_range(15.0, 50.0, 0.5) var camera_far: float = 29.0
+@export_range(0.0, 6.0, 0.1) var overview_seconds: float = 2.2
+@export_group("")
 
 
 class Piece extends RefCounted:
-	var kind: Kind = Kind.WALL
+	var kind: Kind = Kind.POST
 	var at: Vector2 = Vector2.ZERO
 	var size: Vector2 = Vector2.ONE  # half width and half depth; size.x is the radius of round ones
-	var push: Vector2 = Vector2.ZERO  # hill: which way it pulls. train: how far it drives
+	var push: Vector2 = Vector2.ZERO  # train: how far it drives. orbit: how far from the middle, and how fast
+	var phase: float = 0.0
+	var node: Node3D
+
+
+class Hole extends RefCounted:
+	var course: PuttCourse
+	var tee: Vector2 = Vector2.ZERO
+	var cup: Vector2 = Vector2.ZERO
+	var pieces: Array[Piece] = []
+	var hint: Vector2 = Vector2.ZERO  # an angle and a power that go in
 	var node: Node3D
 
 
 class Ball extends RefCounted:
 	var at: Vector2 = Vector2.ZERO
 	var speed: Vector2 = Vector2.ZERO
-	var home: Vector2 = Vector2.ZERO
 	var angle: float = 0.0
 	var power: float = -1.0  # -1 = not chosen yet
 	var place: int = 0  # 1 = first one in the cup, 0 = not in
 	var nudged: bool = false
 	var plan: Vector2 = Vector2.ZERO  # a computer player's angle and power
-	var plan_miss: float = INF
 
 
 var points: Dictionary = {}
 var hole: int = 0
 var step: Step = Step.AIM
 var clock: float = 0.0  # since this hole began
+var holes: Array[Hole] = []
 var _balls: Dictionary[int, Ball] = {}
-var _pieces: Array[Piece] = []
-var _course: Node3D
-var _cup: Vector2 = Vector2.ZERO
 var _cup_node: Node3D
 var _in_cup: int = 0
 var _look_from: float = 0.0
 var _gained: Dictionary = {}
-var _dreamer: int = 0
-var _built: int = -1
 var _seen_places: Dictionary = {}
 var _seen_points: Dictionary = {}
 var _shells: Dictionary = {}
 var _arrows: Dictionary = {}
 var _meters: Dictionary = {}
-var _hits: int = 0
-var _seen_hits: int = 0
+var _eye: Vector3 = Vector3.ZERO
+var _eye_far: float = 1.0
+var _back: Vector3 = Vector3(0.0, 0.80, 0.60)
 
 
 func allows_block() -> bool:
@@ -80,7 +101,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "One putt per hole, all at the same time! Aim, stop the power meter,\nand nudge once while you roll. In the cup: 5 points, first one in: 7."
+	return "Mini golf with one putt a hole! Aim, stop the power meter, and nudge once\nwhile you roll. Slopes pull your ball. In the cup: 5 points, first one in: 7."
 
 
 func controls() -> Array:
@@ -90,176 +111,169 @@ func controls() -> Array:
 
 
 func duration() -> float:
-	return float(HOLES) * (AIM_SECONDS + ROLL_LIMIT + LOOK_SECONDS) + 5.0
+	return float(HOLES) * (aim_seconds + roll_limit + look_seconds) + 5.0
 
 
 func clock_text() -> String:
 	if step == Step.AIM:
-		return str(ceili(maxf(AIM_SECONDS - clock, 0.0)))
+		return str(ceili(maxf(aim_seconds - clock, 0.0)))
 	return ""
 
 
 func shout() -> String:
-	if clock < 1.3 and step == Step.AIM:
-		return "LAST HOLE: x2!" if hole == HOLES - 1 else "HOLE %d" % (hole + 1)
-	return "PUTT!" if step == Step.ROLL and clock < AIM_SECONDS + 0.7 else ""
+	if clock < 1.7 and step == Step.AIM:
+		return "LAST HOLE: x2!" if hole == HOLES - 1 else "%d. %s" % [hole + 1, NAMES[hole]]
+	return "PUTT!" if step == Step.ROLL and clock < aim_seconds + 0.7 else ""
 
 
 func mood() -> String:
 	return "race"
 
 
-func half() -> Vector2:
-	return Vector2(by_crowd(9.0, 9.0, 9.4, 11.0), by_crowd(4.6, 4.8, 5.2, 6.4))
-
-
 func camera_from() -> Vector3:
-	return Vector3(0.0, 14.6, 11.4) * by_crowd(1.0, 1.0, 1.05, 1.23)
+	return camera_target() + _back * camera_far
 
 
 func camera_target() -> Vector3:
-	return Vector3(0.0, 0.0, 0.3)
+	return Vector3(0.0, 0.0, 0.6)
 
 
-## A wide arc round the tee, so nobody is in front of anybody.
+func room_size() -> float:
+	return 1.7
+
+
+## While everybody waits: side by side on the tee. The putt itself starts from one spot.
 func spawn_points() -> Array[Vector3]:
 	var spots: Array[Vector3] = []
-	var columns: int = 1 if crowd <= 4 else 2
-	var rows: int = ceili(float(crowd) / float(columns))
 	for index: int in crowd:
-		var row: float = float(index / columns) - float(rows - 1) / 2.0
-		var gap: float = minf(1.75, (half().y * 2.0 - 2.0) / maxf(float(rows - 1), 1.0))
-		var x: float = -half().x + 1.2 + 1.55 * float(index % columns) - 0.05 * row * row
-		spots.append(Vector3(x, 0.0, (row + (0.25 if index % columns == 1 else -0.25) * float(columns - 1)) * gap))
+		var line: int = index / 3
+		var many: int = mini(crowd - line * 3, 3)
+		spots.append(Vector3(-12.8 + 1.4 * float(line), 0.1, 3.0 + (float(index % 3) - float(many - 1) / 2.0) * 1.4))
 	return spots
 
 
 func build_world() -> void:
-	RoomKit.corner(self, Look.BEDROOM_FLOOR, RoomKit.WALL_Z, [Color("6f9fb4"), Color("7aabc0"), Color("f6e3a8")], [
-			["bunny", Vector3(-7.4, 0.0, -10.6), 10.0, 1.4, 0.1], ["books", Vector3(5.2, 0.0, -10.2), -12.0, 1.4, 0.15],
-			["mushroom_lamp", Vector3(12.0, 0.0, -9.6), 0.0, 1.5, 0.0], ["toy_box", Vector3(-13.6, 0.0, -7.4), 30.0, 1.3, 0.2],
-			["rings", Vector3(-3.4, 0.0, -10.4), 0.0, 1.2, 0.15], ["robot", Vector3(14.2, 0.0, 0.4), -60.0, 1.1, 0.2],
-			["block_star", Vector3(-14.2, 0.0, 2.0), 20.0, 1.2, 0.2], ["rocket", Vector3(9.4, 0.0, -10.4), 0.0, 1.1, 0.15]])
-	Look.add_mat(self, half().x, Color("8ecb86"), Color("83c07c"), 0, Color("5f9a62"), half().y)
-	RoomKit.fence(self, half().x, "blocks", [Color("e98aa0"), Color("f2cf5b"), Color("8fc7e8")] as Array[Color], half().y)
+	RoomKit.corner(self, FLOOR, RoomKit.WALL_Z - 3.0, [Color("6f9fb4"), Color("7aabc0"), Color("f6e3a8")], [
+			["bed", Vector3(-7.4, 0.0, -11.6), 6.0, 1.0, 0.15], ["books", Vector3(4.2, 0.0, -9.4), -12.0, 1.3, 0.15],
+			["mushroom_lamp", Vector3(9.4, 0.0, -9.6), 0.0, 1.3, 0.0], ["toy_box", Vector3(-11.6, 0.0, -7.4), 30.0, 1.1, 0.2],
+			["rings", Vector3(0.4, 0.0, -9.0), 0.0, 1.0, 0.15], ["robot", Vector3(11.6, 0.0, 1.4), -60.0, 1.0, 0.2],
+			["block_star", Vector3(-11.6, 0.0, 5.0), 20.0, 1.0, 0.2], ["rocket", Vector3(6.8, 0.0, -9.6), 0.0, 1.0, 0.15],
+			["duck", Vector3(-3.0, 0.0, 7.2), 160.0, 0.9, 0.3], ["ball", Vector3(6.0, 0.0, 7.4), 0.0, 0.9, 0.3]])
+	var ground := StaticBody3D.new()  # to stand on until the first putt
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(40.0, 1.0, 24.0)
+	shape.shape = box
+	shape.position.y = -0.5
+	ground.add_child(shape)
+	add_child(ground)
+	holes = _design()
+	for index: int in HOLES:
+		_build_hole(holes[index], index)
 	_cup_node = _build_cup()
-	_build_hole()
-
-
-func on_aliens_ready() -> void:
-	for alien: Alien in net_world.alien_list():
-		var seat: int = alien.player_index
-		alien.steered = true
-		alien.pressed.connect(_on_press)
-		points[seat] = 0
-		_seen_points[seat] = 0
-		_seen_places[seat] = 0
-		var ball := Ball.new()
-		ball.home = Vector2(alien.spawn_position.x, alien.spawn_position.z)
-		_balls[seat] = ball
-		_build_shell(alien)
-	_tee_up()
+	_show_hole()
 
 
 # ---- The six holes ------------------------------------------------------------------------
 
-func _build_hole() -> void:
-	_built = hole
-	if _course != null:
-		_course.queue_free()
-	_course = Node3D.new()
-	add_child(_course)
-	_pieces.clear()
-	var w: float = half().x
-	var d: float = half().y
-	_cup = Vector2(w - 2.4, 0.0)
-	match hole:
-		0:  # one brick in the way of the straight line
-			_piece(Kind.WALL, Vector2(0.6, 0.0), Vector2(0.45, d * 0.28), Color("e4574f"))
-			_piece(Kind.POST, Vector2(w - 5.2, -d * 0.62), Vector2(0.7, 0.7), Color("f2cf5b"))
-			_piece(Kind.POST, Vector2(w - 5.2, d * 0.62), Vector2(0.7, 0.7), Color("f2cf5b"))
-		1:  # a book to roll over: too soft and you come back
-			_piece(Kind.HILL, Vector2(-0.6, 0.0), Vector2(1.5, d), Color("7fb3e0"), Vector2(-9.5, 0.0))
-			_piece(Kind.HILL, Vector2(2.4, 0.0), Vector2(1.5, d), Color("6aa0d0"), Vector2(9.5, 0.0))
-		2:  # the train
-			_piece(Kind.TRAIN, Vector2(0.4, 0.0), Vector2(0.75, 1.35), Color("e4574f"), Vector2(0.0, d - 1.5))
-			_piece(Kind.WALL, Vector2(w - 4.6, d * 0.66), Vector2(0.4, d * 0.34), Color("8fc7e8"))
-			_piece(Kind.WALL, Vector2(w - 4.6, -d * 0.66), Vector2(0.4, d * 0.34), Color("8fc7e8"))
-		3:  # the record player turns you off your line
-			_piece(Kind.DISC, Vector2(0.4, 0.0), Vector2(d * 0.74, 1.0), Color("3c3560"), Vector2(2.3, 0.0))
-			_cup = Vector2(w - 2.4, -d * 0.45)
-		4:  # sponges: around, or straight through with all you have
-			_piece(Kind.SPONGE, Vector2(w * 0.22, 0.0), Vector2(1.0, d * 0.34), Color("f2cf5b"))
-			_piece(Kind.POST, Vector2(-1.8, -d * 0.62), Vector2(0.6, 0.6), Color("e98aa0"))
-			_piece(Kind.POST, Vector2(-1.8, d * 0.62), Vector2(0.6, 0.6), Color("e98aa0"))
-		5:  # the cup itself moves
-			_piece(Kind.POST, Vector2(0.0, 0.0), Vector2(0.75, 0.75), Color("b07ad8"))
-			_piece(Kind.POST, Vector2(3.0, d * 0.55), Vector2(0.7, 0.7), Color("f2cf5b"))
-			_piece(Kind.POST, Vector2(3.0, -d * 0.55), Vector2(0.7, 0.7), Color("f2cf5b"))
+func _design() -> Array[Hole]:
+	var list: Array[Hole] = []
+	# 1: an S. Off the walls, or cut the corner over the small hill inside it.
+	var one := _hole(Vector2(-12.0, 3.0), Vector2(11.6, -3.0), Vector2(0.064, 0.949))
+	one.course.arm(Vector2(-12.0, 3.0), Vector2(-3.0, 3.0), 2.5).arm(Vector2(-3.0, 3.0), Vector2(3.0, -3.0), 2.7).arm(Vector2(3.0, -3.0), Vector2(11.8, -3.0), 2.5)
+	one.course.mound(Vector2(0.0, 0.0), 2.4, 0.55)
+	one.course.route = PackedVector2Array([one.tee, Vector2(-3.0, 3.0), Vector2(3.0, -3.0), one.cup])
+	list.append(one)
+	# 2: two hills right across, and the green leans to one side.
+	var two := _hole(Vector2(-12.4, 0.0), Vector2(11.4, 1.6), Vector2(0.040, 0.629))
+	two.course.arm(Vector2(-12.4, 0.0), Vector2(4.0, 0.0), 2.6).arm(Vector2(4.0, 0.0), Vector2(10.4, 0.0), 4.2)
+	two.course.ridge(Vector2(-4.4, 0.0), Vector2.RIGHT, 2.6, 0.9).ridge(Vector2(2.4, 0.0), Vector2(1.0, 0.25), 2.6, 1.25)
+	two.course.ramp(Vector2(8.0, 4.0), Vector2(8.0, -4.6), 0.0, 0.75)
+	two.pieces.append(_piece(Kind.POST, Vector2(7.4, -0.6), Vector2(0.7, 0.7)))
+	two.course.route = PackedVector2Array([two.tee, two.cup])
+	list.append(two)
+	# 3: there and back. The bend stands up on the outside: fast enough and it carries you round.
+	var three := _hole(Vector2(-9.6, 4.2), Vector2(-5.6, -4.2), Vector2(0.116, 0.958))
+	three.course.arm(Vector2(-9.6, 4.2), Vector2(4.0, 4.2), 2.3).bend(Vector2(4.0, 0.0), 4.2, 90.0, -90.0, 2.3).arm(Vector2(4.0, -4.2), Vector2(-5.8, -4.2), 2.3)
+	three.course.bank(Vector2(4.0, 0.0), 3.8, 2.7, Vector2.RIGHT, 1.5)
+	three.course.ramp(Vector2(0.0, 3.4), Vector2(0.0, -3.4), 0.9, -0.8)
+	three.course.route = PackedVector2Array([three.tee, Vector2(4.0, 4.2), Vector2(8.2, 0.0), Vector2(4.0, -4.2), three.cup])
+	list.append(three)
+	# 4: a round square in the middle where the train crosses.
+	var four := _hole(Vector2(-12.6, 0.0), Vector2(11.8, 0.0), Vector2(0.049, 0.730))
+	four.course.arm(Vector2(-12.6, 0.0), Vector2(11.8, 0.0), 2.4).arm(Vector2(0.0, -2.2), Vector2(0.0, 2.2), 4.6)
+	four.course.mound(Vector2(-5.6, 1.6), 2.2, 0.6).mound(Vector2(-7.8, -1.7), 2.0, 0.6).mound(Vector2(6.8, -1.6), 2.2, 0.6)
+	four.pieces.append(_piece(Kind.TRAIN, Vector2(0.0, 0.0), Vector2(0.75, 1.4), Vector2(0.0, 4.6)))
+	four.course.route = PackedVector2Array([four.tee, four.cup])
+	list.append(four)
+	# 5: up the mountain and into its crater. Too soft and you roll back down, too hard and you are over it.
+	var five := _hole(Vector2(-12.4, 0.0), Vector2(5.6, 0.0), Vector2(0.173, 0.767))
+	five.course.arm(Vector2(-12.4, 0.0), Vector2(0.0, 0.0), 2.3).arm(Vector2(5.4, 0.0), Vector2(5.8, 0.0), 6.6)
+	five.course.mound(Vector2(5.6, 0.0), 6.0, 1.7).mound(Vector2(5.6, 0.0), 2.3, -0.75)
+	five.pieces.append(_piece(Kind.POST, Vector2(-3.4, -1.0), Vector2(0.55, 0.55)))
+	five.course.route = PackedVector2Array([five.tee, five.cup])
+	list.append(five)
+	# 6: into the big bowl, round and round, past the four posts that go round as well.
+	var six := _hole(Vector2(-12.4, 4.2), Vector2(4.6, 0.0), Vector2(-0.724, 0.794))
+	six.course.arm(Vector2(-12.4, 4.2), Vector2(3.0, 4.2), 2.2).arm(Vector2(4.5, 0.0), Vector2(4.7, 0.0), 7.0)
+	six.course.mound(Vector2(4.6, 0.0), 7.4, -0.8).ridge(Vector2(-6.4, 4.2), Vector2.RIGHT, 2.0, 0.6)
+	for index: int in 4:
+		var post: Piece = _piece(Kind.ORBIT, six.cup, Vector2(0.75, 0.75), Vector2(2.7, 1.1))
+		post.phase = PI / 2.0 * float(index)
+		six.pieces.append(post)
+	six.course.route = PackedVector2Array([six.tee, six.cup])
+	list.append(six)
+	return list
 
 
-func _piece(kind: Kind, at: Vector2, size: Vector2, color: Color, push: Vector2 = Vector2.ZERO) -> void:
+func _hole(tee: Vector2, cup: Vector2, hint: Vector2) -> Hole:
+	var one := Hole.new()
+	one.course = PuttCourse.new()
+	one.tee = tee
+	one.cup = cup
+	one.hint = hint
+	return one
+
+
+func _piece(kind: Kind, at: Vector2, size: Vector2, push: Vector2 = Vector2.ZERO) -> Piece:
 	var piece := Piece.new()
 	piece.kind = kind
 	piece.at = at
 	piece.size = size
 	piece.push = push
-	piece.node = Node3D.new()
-	piece.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	piece.node.position = Vector3(at.x, 0.0, at.y)
-	_course.add_child(piece.node)
-	_pieces.append(piece)
-	match kind:
-		Kind.WALL:
-			Look.add_box(piece.node, Vector3(size.x * 2.0, 0.9, size.y * 2.0), Vector3(0.0, 0.45, 0.0), color, false)
-		Kind.POST:
-			_drum(piece.node, size.x, 1.0, 0.5, Look.toy_material(color, 0.45))
-			_drum(piece.node, size.x * 0.7, 0.1, 1.03, Look.toy_material(color.lightened(0.35), 0.45))
-		Kind.TRAIN:
+	return piece
+
+
+func _build_hole(one: Hole, index: int) -> void:
+	one.course.bake()
+	one.node = Node3D.new()
+	add_child(one.node)
+	var greens: Array = [["8ecb86", "7dbd78"], ["9bd0a0", "88c190"], ["a5cf7c", "93c06c"], ["8fcfae", "7cc09d"], ["c9b98a", "bcab7c"], ["8fc3d8", "7db3ca"]][index]
+	var rim := Color(["e98aa0", "f2b84b", "8f9fe8", "e4574f", "d9776b", "b58ae0"][index] as String)
+	one.course.build(one.node, Color(greens[0] as String), Color(greens[1] as String), rim, FLOOR)
+	_drum(one.node, 1.5, 0.03, 0.02 + one.course.height(one.tee), Look.toy_material(rim.lightened(0.35), 0.7), Vector3(one.tee.x, 0.0, one.tee.y))
+	for piece: Piece in one.pieces:
+		piece.node = Node3D.new()
+		piece.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		piece.node.position = Vector3(piece.at.x, one.course.height(piece.at), piece.at.y)
+		one.node.add_child(piece.node)
+		if piece.kind == Kind.TRAIN:
 			var train: MeshInstance3D = RoomKit.prop(piece.node, "train", Vector3.ZERO, 0.0, 1.25)
 			var box: AABB = train.mesh.get_aabb()
 			if box.size.x > box.size.z:
 				train.rotation_degrees.y = 90.0
-			train.scale = Vector3.ONE * (size.y * 2.0 / maxf(box.size.x, box.size.z))
+			train.scale = Vector3.ONE * (piece.size.y * 2.0 / maxf(box.size.x, box.size.z))
 			for rail: float in [-0.45, 0.45]:
-				Look.add_box(_course, Vector3(0.14, 0.05, half().y * 2.0), Vector3(at.x + rail, 0.03, 0.0), Color("8a6f5c"), false)
-		Kind.SPONGE:
-			Look.add_box(piece.node, Vector3(size.x * 2.0, 0.10, size.y * 2.0), Vector3(0.0, 0.03, 0.0), color, false)
-			for spot: int in 16:
-				var hole_at := Vector3(sin(float(spot) * 2.4) * size.x * 0.8, 0.075, cos(float(spot) * 1.7 + 0.6) * size.y * 0.86)
-				_drum(piece.node, 0.09 + 0.05 * float(spot % 3), 0.03, hole_at.y, Look.toy_material(color.darkened(0.28), 0.9), hole_at)
-		Kind.DISC:
-			_drum(piece.node, size.x, 0.06, 0.03, Look.toy_material(color, 0.25))
-			for ring: int in 3:
-				var torus := TorusMesh.new()
-				torus.outer_radius = size.x * (0.9 - 0.2 * float(ring))
-				torus.inner_radius = torus.outer_radius - 0.05
-				var node := MeshInstance3D.new()
-				node.mesh = torus
-				node.material_override = Look.toy_material(color.lightened(0.25), 0.3)
-				node.scale.y = 0.3
-				node.position.y = 0.06
-				piece.node.add_child(node)
-			_drum(piece.node, size.x * 0.28, 0.05, 0.05, Look.toy_material(Color("ff8a5c"), 0.4))
-			Look.add_box(piece.node, Vector3(size.x * 0.2, 0.05, 0.12), Vector3(size.x * 0.16, 0.07, 0.0), Color("fff6dc"), false)
-		Kind.HILL:
-			var slope := PrismMesh.new()
-			slope.size = Vector3(size.x * 2.0, 0.62, size.y * 2.0)
-			slope.left_to_right = 1.0 if push.x < 0.0 else 0.0
-			var ramp := MeshInstance3D.new()
-			ramp.mesh = slope
-			ramp.material_override = Look.toy_material(color, 0.6)
-			ramp.position.y = 0.31
-			piece.node.add_child(ramp)
-			for row: int in 3:  # arrows, so you see which way it pulls
-				var mark := Label3D.new()
-				mark.text = "◀" if push.x < 0.0 else "▶"
-				mark.font_size = 120
-				mark.pixel_size = 0.006
-				mark.modulate = Color(1.0, 1.0, 1.0, 0.55)
-				mark.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
-				mark.position = Vector3(0.0, 0.66, (float(row) - 1.0) * size.y * 0.6)
-				piece.node.add_child(mark)
+				Look.add_box(one.node, Vector3(0.14, 0.05, 13.0), Vector3(piece.at.x + rail, 0.03, 0.0), Color("8a6f5c"), false)
+		else:
+			var color := Color("f2cf5b") if piece.kind == Kind.POST else Color("ff8a5c")
+			_drum(piece.node, piece.size.x, 1.1, 0.5, Look.toy_material(color, 0.45))
+			_drum(piece.node, piece.size.x * 0.7, 0.1, 1.08, Look.toy_material(color.lightened(0.35), 0.45))
+
+
+func _show_hole() -> void:
+	for index: int in HOLES:
+		holes[index].node.visible = index == hole
 
 
 func _drum(parent: Node3D, radius: float, height: float, y: float, paint: Material, at: Vector3 = Vector3.ZERO) -> void:
@@ -279,76 +293,76 @@ func _build_cup() -> Node3D:
 	var node := Node3D.new()
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(node)
-	_drum(node, DIP, 0.012, 0.006, Look.toy_material(Color("74b56e"), 0.8))
-	_drum(node, CUP + 0.14, 0.03, 0.02, Look.toy_material(Color("fff6dc"), 0.6))
-	_drum(node, CUP, 0.035, 0.025, Look.toy_material(Color("2a2140"), 0.9))
-	Look.add_box(node, Vector3(0.1, 2.6, 0.1), Vector3(CUP + 0.05, 1.3, -0.3), Color("fff6dc"), false)
-	Look.add_box(node, Vector3(1.0, 0.6, 0.06), Vector3(CUP + 0.55, 2.25, -0.3), Color("ff5a5a"), false)
+	_drum(node, CUP + 0.14, 0.05, 0.05, Look.toy_material(Color("fff6dc"), 0.6))
+	_drum(node, CUP, 0.055, 0.055, Look.toy_material(Color("2a2140"), 0.9))
+	Look.add_box(node, Vector3(0.1, 3.0, 0.1), Vector3(CUP + 0.05, 1.5, -0.3), Color("fff6dc"), false)
+	Look.add_box(node, Vector3(1.2, 0.7, 0.06), Vector3(CUP + 0.65, 2.6, -0.3), Color("ff5a5a"), false)
 	return node
 
 
-## The cup of the last hole goes up and down; the train drives. Everything is a function of the clock.
-func cup_at(when: float) -> Vector2:
-	return _cup + (Vector2(0.0, sin(when * 1.15) * half().y * 0.42) if hole == 5 else Vector2.ZERO)
-
-
-func train_at(piece: Piece, when: float) -> Vector2:
-	return piece.at + piece.push * sin(when * 1.5)
+## Everything that moves is a function of the clock.
+func place_of(piece: Piece, when: float) -> Vector2:
+	match piece.kind:
+		Kind.TRAIN:
+			return piece.at + piece.push * sin(when * 1.35)
+		Kind.ORBIT:
+			return piece.at + Vector2.from_angle(when * piece.push.y + piece.phase) * piece.push.x
+	return piece.at
 
 
 # ---- Rolling (host, and in the head of a computer player) -----------------------------------
 
-## One step of one ball against the course. True when it dropped into the cup.
-func _roll(ball_at: PackedVector2Array, when: float, delta: float) -> bool:
-	var at: Vector2 = ball_at[0]
-	var speed: Vector2 = ball_at[1]
-	var drag: float = DRAG
-	for piece: Piece in _pieces:
-		match piece.kind:
-			Kind.HILL:
-				if absf(at.x - piece.at.x) < piece.size.x:
-					speed += piece.push * delta
-			Kind.SPONGE:
-				var off: Vector2 = (at - piece.at).abs()
-				if off.x < piece.size.x and off.y < piece.size.y:
-					drag = SPONGE_DRAG
-			Kind.DISC:
-				var arm: Vector2 = at - piece.at
-				if arm.length() < piece.size.x:
-					at += Vector2(-arm.y, arm.x) * piece.push.x * delta
-	var to_cup: Vector2 = cup_at(when) - at
+## One step of one ball over the course. True when it dropped into the cup.
+func _roll(state: PackedVector2Array, when: float, delta: float) -> bool:
+	var here: Hole = holes[hole]
+	var at: Vector2 = state[0]
+	var speed: Vector2 = state[1]
+	speed -= here.course.slope(at) * slope_pull * delta
+	var to_cup: Vector2 = here.cup - at
 	if to_cup.length() < DIP:
 		speed += to_cup.normalized() * DIP_PULL * delta
 		if speed.length() < 4.0:  # and it does not circle for ever
 			speed = speed.lerp(to_cup.normalized() * speed.length(), 5.0 * delta)
-	var pace: float = speed.length()
-	speed = speed.move_toward(Vector2.ZERO, (drag + pace * DRAG_SHARE) * delta)
+	speed = speed.move_toward(Vector2.ZERO, (drag + speed.length() * drag_share) * delta)
 	at += speed * delta
-	for piece: Piece in _pieces:
-		if piece.kind > Kind.TRAIN:
-			continue
-		var middle: Vector2 = train_at(piece, when) if piece.kind == Kind.TRAIN else piece.at
+	for piece: Piece in here.pieces:
+		var middle: Vector2 = place_of(piece, when)
 		var way: Vector2 = at - middle
-		if piece.kind != Kind.POST:
+		var deep: float = BALL - way.length() + piece.size.x
+		if piece.kind == Kind.TRAIN:
 			way = at - (middle + way.clamp(-piece.size, piece.size))
-		var deep: float = (BALL + (piece.size.x if piece.kind == Kind.POST else 0.0)) - way.length()
+			deep = BALL - way.length()
 		if deep <= 0.0:
 			continue
 		var normal: Vector2 = way.normalized() if way.length() > 0.001 else Vector2.LEFT
 		at += normal * deep
-		var wall_speed: Vector2 = piece.push * cos(when * 1.5) * 1.5 if piece.kind == Kind.TRAIN else Vector2.ZERO
-		var into: float = (speed - wall_speed).dot(normal)
+		var its_speed: Vector2 = (middle - place_of(piece, when - 0.02)) / 0.02 if piece.kind != Kind.POST else Vector2.ZERO
+		var into: float = (speed - its_speed).dot(normal)
 		if into < 0.0:
-			speed -= normal * into * (1.0 + BOUNCE)
-	var edge: Vector2 = half() - Vector2.ONE * BALL
-	for axis: int in 2:
-		if absf(at[axis]) > edge[axis]:
-			at[axis] = signf(at[axis]) * edge[axis]
-			if speed[axis] * at[axis] > 0.0:
-				speed[axis] *= -BOUNCE
-	ball_at[0] = at
-	ball_at[1] = speed
-	return at.distance_to(cup_at(when)) < CUP * 0.85 and speed.length() < CATCH_SPEED
+			speed -= normal * into * (1.0 + bounce)
+	var over: float = here.course.edge(at) + BALL
+	if over > 0.0:
+		var normal: Vector2 = here.course.out(at)
+		at -= normal * over
+		var into: float = speed.dot(normal)
+		if into > 0.0:
+			speed -= normal * into * (1.0 + bounce)
+	state[0] = at
+	state[1] = speed
+	return at.distance_to(here.cup) < CUP * 0.85 and speed.length() < catch_speed
+
+
+func on_aliens_ready() -> void:
+	for alien: Alien in net_world.alien_list():
+		var seat: int = alien.player_index
+		alien.steered = true
+		alien.pressed.connect(_on_press)
+		points[seat] = 0
+		_seen_points[seat] = 0
+		_seen_places[seat] = 0
+		_balls[seat] = Ball.new()
+		_build_shell(alien)
+	_tee_up()
 
 
 func tick_host(delta: float) -> void:
@@ -356,14 +370,13 @@ func tick_host(delta: float) -> void:
 	match step:
 		Step.AIM:
 			_aim(delta)
-			if clock >= AIM_SECONDS:
+			if clock >= aim_seconds:
 				_putt()
 		Step.ROLL:
 			_roll_all(delta)
 		Step.LOOK:
-			if clock > _look_from + LOOK_SECONDS and hole < HOLES - 1:
+			if clock > _look_from + look_seconds and hole < HOLES - 1:
 				hole += 1
-				_build_hole()
 				_tee_up()
 	_show_aliens()
 
@@ -375,34 +388,38 @@ func _tee_up() -> void:
 	_gained.clear()
 	for seat: int in _balls:
 		var ball: Ball = _balls[seat]
-		ball.at = ball.home
+		ball.at = holes[hole].tee
 		ball.speed = Vector2.ZERO
-		ball.angle = (_cup - ball.home).angle()
+		ball.angle = (holes[hole].course.route[1] - ball.at).angle()
 		ball.power = -1.0
 		ball.place = 0
 		ball.nudged = false
-		ball.plan = Vector2(ball.angle, 0.6)
-		ball.plan_miss = INF
+		if Session.is_bot(seat):  # knows a good putt, but the hand is never as steady as the head
+			var level: int = Session.cpu_level(seat)
+			ball.plan = holes[hole].hint + Vector2(randfn(0.0, [0.26, 0.13, 0.05][level] as float), randfn(0.0, [0.2, 0.11, 0.045][level] as float))
+			ball.plan.y = clampf(ball.plan.y, 0.05, 1.0)
 
 
 func _aim(delta: float) -> void:
 	for seat: int in _balls:
 		var alien: Alien = alien_of(seat)
 		var ball: Ball = _balls[seat]
-		if alien != null and Session.is_bot(seat):
-			ball.angle = rotate_toward(ball.angle, ball.plan.x, TURN * delta)
-			continue
 		if alien == null or ball.power >= 0.0:
+			continue
+		if Session.is_bot(seat):
+			ball.angle = rotate_toward(ball.angle, ball.plan.x, turn_speed * 0.6 * delta)
+			if clock > aim_seconds - 2.4 + 0.25 * float(slot_of(seat) % 8) and absf(meter() - ball.plan.y) < 0.03:
+				ball.angle = ball.plan.x
+				ball.power = ball.plan.y
 			continue
 		var stick: Vector2 = alien.stick()
 		if stick.length() > 0.25:
-			ball.angle = rotate_toward(ball.angle, stick.angle(), TURN * minf(stick.length(), 1.0) * delta)
-	_dream()
+			ball.angle = rotate_toward(ball.angle, stick.angle(), turn_speed * minf(stick.length(), 1.0) * delta)
 
 
 ## 0 to 1 and back, the same for everybody.
 func meter() -> float:
-	return pingpong(clock * METER * 2.0, 1.0)
+	return pingpong(clock * meter_speed * 2.0, 1.0)
 
 
 func _on_press(alien: Alien, action: String) -> void:
@@ -411,66 +428,48 @@ func _on_press(alien: Alien, action: String) -> void:
 	var ball: Ball = _balls[alien.player_index]
 	if step == Step.AIM and action == "jump" and ball.power < 0.0:
 		ball.power = meter()
-	elif step == Step.ROLL and action in ["shove", "jump"] and not ball.nudged and ball.place == 0 and clock > AIM_SECONDS + 0.25:
+	elif step == Step.ROLL and action in ["shove", "jump"] and not ball.nudged and ball.place == 0 and clock > aim_seconds + 0.25:
 		var way: Vector2 = alien.stick()
 		if way.length() < 0.3:
 			way = ball.speed.normalized()
 		ball.nudged = true
-		ball.speed += way.normalized() * NUDGE
+		ball.speed += way.normalized() * nudge
 
 
 func _putt() -> void:
 	step = Step.ROLL
 	for seat: int in _balls:
 		var ball: Ball = _balls[seat]
-		if Session.is_bot(seat):
-			ball.angle = ball.plan.x
-			ball.power = ball.plan.y
 		if ball.power < 0.0:
 			ball.power = 0.5
-		ball.speed = Vector2.from_angle(ball.angle) * lerpf(SLOWEST, FASTEST, ball.power)
+			if Session.is_bot(seat):
+				ball.angle = ball.plan.x
+				ball.power = ball.plan.y
+		ball.speed = Vector2.from_angle(ball.angle) * lerpf(slowest, fastest, ball.power)
 
 
 func _roll_all(delta: float) -> void:
 	var moving: bool = false
-	var rolling: Array[Ball] = []
+	var rolling: int = 0
 	for seat: int in _balls:
 		var ball: Ball = _balls[seat]
 		if ball.place > 0 or alien_of(seat) == null:
 			continue
 		var state := PackedVector2Array([ball.at, ball.speed])
 		var dropped: bool = _roll(state, clock, delta)
+		var moved: float = state[0].distance_to(ball.at)
 		ball.at = state[0]
 		ball.speed = state[1]
 		if dropped:
 			_in_cup += 1
 			ball.place = _in_cup
-			ball.at = cup_at(clock)
+			ball.at = holes[hole].cup
 			ball.speed = Vector2.ZERO
 			continue
-		rolling.append(ball)
-		moving = moving or ball.speed.length() > 0.12
-	for first: int in rolling.size():
-		for second: int in first:
-			_knock(rolling[first], rolling[second])
-	if (not moving and clock > AIM_SECONDS + 0.6) or rolling.is_empty() or clock > AIM_SECONDS + ROLL_LIMIT:
+		rolling += 1
+		moving = moving or moved > 0.15 * delta
+	if (not moving and clock > aim_seconds + 0.6) or rolling == 0 or clock > aim_seconds + roll_limit:
 		_score_hole()
-
-
-func _knock(one: Ball, two: Ball) -> void:
-	var gap: Vector2 = one.at - two.at
-	var deep: float = BALL * 2.0 - gap.length()
-	if deep <= 0.0:
-		return
-	var normal: Vector2 = gap.normalized() if gap.length() > 0.001 else Vector2.UP
-	one.at += normal * deep / 2.0
-	two.at -= normal * deep / 2.0
-	var closing: float = (one.speed - two.speed).dot(normal)
-	if closing < 0.0:
-		one.speed -= normal * closing * 0.95
-		two.speed += normal * closing * 0.95
-		if closing < -1.5:
-			_hits += 1
 
 
 func _score_hole() -> void:
@@ -485,8 +484,8 @@ func _score_hole() -> void:
 			_gained[seat] = 7 if place == 1 else 5
 		else:
 			missed.append(seat)
-	var cup: Vector2 = cup_at(clock)
-	missed.sort_custom(func(a: int, b: int) -> bool: return _balls[a].at.distance_to(cup) < _balls[b].at.distance_to(cup))
+	var course: PuttCourse = holes[hole].course
+	missed.sort_custom(func(a: int, b: int) -> bool: return course.way_left(_balls[a].at) < course.way_left(_balls[b].at))
 	for index: int in missed.size():
 		_gained[missed[index]] = maxi(3 - index, 0)
 	for seat: int in _gained:
@@ -496,7 +495,7 @@ func _score_hole() -> void:
 
 
 func is_over() -> bool:
-	return hole == HOLES - 1 and step == Step.LOOK and clock > _look_from + LOOK_SECONDS
+	return hole == HOLES - 1 and step == Step.LOOK and clock > _look_from + look_seconds
 
 
 func scores() -> Dictionary:
@@ -512,20 +511,11 @@ func _show_aliens() -> void:
 		if alien == null:
 			continue
 		var ball: Ball = _balls[seat]
-		alien.global_position = Vector3(ball.at.x, _height(ball.at) - (0.55 if ball.place > 0 else 0.0), ball.at.y)
+		alien.global_position = Vector3(ball.at.x, holes[hole].course.height(ball.at) - (0.55 if ball.place > 0 else 0.0), ball.at.y)
 		if step == Step.AIM and not Session.is_bot(seat) and ball.power < 0.0 and Net.mode == Net.Mode.LOCAL:
 			alien.set_facing(Vector3(cos(ball.angle), 0.0, sin(ball.angle)))
 		elif ball.speed.length() > 0.3:
 			alien.set_facing(Vector3(ball.speed.x, 0.0, ball.speed.y))
-
-
-## How high the book lifts you.
-func _height(at: Vector2) -> float:
-	for piece: Piece in _pieces:
-		if piece.kind == Kind.HILL and absf(at.x - piece.at.x) < piece.size.x:
-			var along: float = (at.x - piece.at.x + piece.size.x) / (piece.size.x * 2.0)
-			return 0.62 * (along if piece.push.x < 0.0 else 1.0 - along)
-	return 0.0
 
 
 func collect_state() -> Dictionary:
@@ -535,7 +525,7 @@ func collect_state() -> Dictionary:
 		var ball: Ball = _balls[seat]
 		aims.append_array([snappedf(ball.angle, 0.005), snappedf(ball.power, 0.01)])
 		extra.append_array([seat, ball.place, int(ball.nudged)])
-	return {"h": hole, "s": step, "c": clock, "a": aims, "e": extra, "p": points, "g": _gained, "k": _hits}
+	return {"h": hole, "s": step, "c": clock, "a": aims, "e": extra, "p": points, "g": _gained}
 
 
 func apply_state(game_state: Dictionary) -> void:
@@ -544,7 +534,6 @@ func apply_state(game_state: Dictionary) -> void:
 	clock = game_state.get("c", clock) as float
 	points = game_state.get("p", points) as Dictionary
 	_gained = game_state.get("g", _gained) as Dictionary
-	_hits = game_state.get("k", _hits) as int
 	var aims: PackedFloat32Array = game_state.get("a", PackedFloat32Array())
 	var extra: PackedByteArray = game_state.get("e", PackedByteArray())
 	for index: int in mini(aims.size() / 2, extra.size() / 3):
@@ -558,44 +547,18 @@ func apply_state(game_state: Dictionary) -> void:
 
 # ---- Computer player -----------------------------------------------------------------------
 
-## They play the hole in their head: one try per tick, taking turns, and keep the best one.
-func _dream() -> void:
-	var bots: Array[int] = seats().filter(func(seat: int) -> bool: return Session.is_bot(seat))
-	if bots.is_empty():
-		return
-	_dreamer += 1
-	var seat: int = bots[_dreamer % bots.size()]
-	var ball: Ball = _balls[seat]
-	var level: int = Session.cpu_level(seat)
-	if clock > AIM_SECONDS - 0.4 - 0.5 * float(2 - level):
-		if ball.power < 0.0:  # the hand is never as steady as the head
-			ball.plan += Vector2(randfn(0.0, [0.17, 0.075, 0.03][level] as float), randfn(0.0, [0.14, 0.06, 0.025][level] as float))
-			ball.plan.y = clampf(ball.plan.y, 0.05, 1.0)
-			ball.power = ball.plan.y
-			ball.angle = ball.plan.x
-		return
-	var idea := Vector2((_cup - ball.home).angle() + randf_range(-1.0, 1.0), randf_range(0.3, 1.0))
-	if ball.plan_miss < INF and randf() < 0.6:
-		var spread: float = clampf(ball.plan_miss * 0.05, 0.02, 0.4)
-		idea = ball.plan + Vector2(randfn(0.0, spread), randfn(0.0, spread))
-	idea.y = clampf(idea.y, 0.05, 1.0)
-	var miss: float = _imagine(ball.home, idea)
-	if miss < ball.plan_miss:
-		ball.plan_miss = miss
-		ball.plan = idea
-
-
-## How close this putt comes to the cup, with nobody else in the way. 0 = in.
-func _imagine(from: Vector2, idea: Vector2) -> float:
-	var state := PackedVector2Array([from, Vector2.from_angle(idea.x) * lerpf(SLOWEST, FASTEST, idea.y)])
-	var when: float = AIM_SECONDS
-	for tick: int in 300:
-		when += 1.0 / 60.0
-		if _roll(state, when, 1.0 / 60.0):
+## How far from the cup this putt ends. 0 = in. Used to find the hint of a hole, and by the tests.
+func imagine(idea: Vector2, delta: float = 1.0 / 60.0) -> float:
+	var state := PackedVector2Array([holes[hole].tee, Vector2.from_angle(idea.x) * lerpf(slowest, fastest, idea.y)])
+	var when: float = aim_seconds
+	while when < aim_seconds + roll_limit:
+		when += delta
+		var before: Vector2 = state[0]
+		if _roll(state, when, delta):
 			return 0.0
-		if state[1].length() < 0.12:
+		if state[0].distance_to(before) < 0.15 * delta and when > aim_seconds + 0.6:
 			break
-	return state[0].distance_to(cup_at(when)) + 0.5
+	return holes[hole].course.way_left(state[0]) + 0.5
 
 
 func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
@@ -603,8 +566,8 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	# The nudge: when it is rolling out close to the cup, toward the cup.
 	var ball: Ball = _balls[alien.player_index]
-	var way: Vector2 = cup_at(clock + 0.2) - ball.at
-	if not ball.nudged and ball.place == 0 and ball.speed.length() < 2.5 and way.length() < bot.by_level(1.5, 2.6, 3.4) and way.length() > 0.5:
+	var way: Vector2 = holes[hole].cup - ball.at
+	if not ball.nudged and ball.place == 0 and ball.speed.length() < 2.5 and way.length() < bot.by_level(1.6, 2.8, 3.8) and way.length() > 0.5:
 		bot.steer(way.normalized())
 		if randf() < bot.by_level(0.02, 0.08, 0.2):
 			alien.queue_action("shove")
@@ -612,26 +575,57 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 
 # ---- The picture ---------------------------------------------------------------------------
 
+## Whose ball the camera follows: yours. With several people at one screen it shows the whole hole instead.
+func _watched() -> int:
+	var mine: Array[int] = []
+	for alien: Alien in net_world.alien_list():
+		if is_me(alien):
+			mine.append(alien.player_index)
+	if mine.size() == 1:
+		return mine[0]
+	return seats()[0] if mine.is_empty() and not seats().is_empty() else -1
+
+
 func _process(delta: float) -> void:
-	if _built != hole:
-		_build_hole()
+	if not holes[hole].node.visible:
+		_show_hole()
 	if not is_authority() and phase == Phase.PLAYING:
 		clock += delta
-	var cup: Vector2 = cup_at(clock)
-	_cup_node.position = Vector3(cup.x, 0.0, cup.y)
-	for piece: Piece in _pieces:
+	var here: Hole = holes[hole]
+	_cup_node.position = Vector3(here.cup.x, here.course.height(here.cup), here.cup.y)
+	for piece: Piece in here.pieces:
+		if piece.kind != Kind.POST:
+			var at: Vector2 = place_of(piece, clock)
+			piece.node.position = Vector3(at.x, here.course.height(at) + 0.03, at.y)
 		if piece.kind == Kind.TRAIN:
-			var at: Vector2 = train_at(piece, clock)
-			piece.node.position = Vector3(at.x, 0.05, at.y)
-			piece.node.rotation.y = 0.0 if cos(clock * 1.5) > 0.0 else PI
-		elif piece.kind == Kind.DISC:
-			piece.node.rotation.y = -clock * piece.push.x
-	if _hits != _seen_hits:
-		_seen_hits = _hits
-		Sfx.play("clack", -4.0)
-		add_shake(0.18)
+			piece.node.rotation.y = 0.0 if cos(clock * 1.35) > 0.0 else PI
+	_move_camera(delta)
 	for alien: Alien in net_world.alien_list():
 		_draw_player(alien, delta)
+
+
+## The whole hole first, then your ball with some of the way ahead of it.
+func _move_camera(delta: float) -> void:
+	var seat: int = _watched()
+	var goal: Vector3 = camera_target()
+	var far: float = camera_far
+	if phase == Phase.INTRO:
+		goal = Vector3(-7.0, 0.0, 1.5)
+		far = lerpf(camera_near, camera_far, 0.3)
+	elif seat >= 0 and phase == Phase.PLAYING and not (step == Step.AIM and clock < overview_seconds):
+		var at: Vector3 = alien_of(seat).picture_position()
+		var cup := Vector3(holes[hole].cup.x, 0.0, holes[hole].cup.y)
+		goal = at + ((cup - at) * 0.42).limit_length(6.0) * Vector3(1.0, 0.0, 1.0)
+		goal.z = clampf(goal.z, -3.2, 3.6)
+		far = camera_near
+	var share: float = 1.0 - exp(-(2.6 if step == Step.AIM else 4.5) * delta)
+	_eye = _eye.lerp(goal, share)
+	_eye_far = lerpf(_eye_far, far / camera_far, share)
+	_camera_home = _eye + _back * camera_far * _eye_far
+	var lens := _camera.attributes as CameraAttributesPractical
+	if lens != null:
+		lens.dof_blur_near_distance = maxf(camera_far * _eye_far - 11.0, 0.5)
+		lens.dof_blur_far_distance = camera_far * _eye_far + 12.0
 
 
 func _draw_player(alien: Alien, delta: float) -> void:
@@ -642,13 +636,17 @@ func _draw_player(alien: Alien, delta: float) -> void:
 	var moved: Vector3 = at - (shell.get_meta("was", at) as Vector3)
 	shell.set_meta("was", at)
 	if moved.length() > 0.001 and moved.length() < 1.0:
-		shell.global_basis = Basis(Vector3(moved.z, 0.0, -moved.x).normalized(), moved.length() / BALL) * shell.global_basis
+		shell.global_basis = (Basis(Vector3(moved.z, 0.0, -moved.x).normalized(), moved.length() / BALL) * shell.global_basis).orthonormalized()
 	shell.global_position = at + Vector3(0.0, 0.56, 0.0)
 	var mine: bool = is_me(alien)
+	# On the tee everybody sits in the same spot: there you see only your own ball.
+	var shown: bool = phase != Phase.PLAYING or mine or seat == _watched() or step != Step.AIM
+	alien.picture().visible = shown
+	shell.visible = shown
 	var aiming: bool = mine and step == Step.AIM and phase == Phase.PLAYING
 	var arrow: Node3D = _arrows[seat]
 	arrow.visible = aiming
-	arrow.position = Vector3(at.x, 0.12, at.z)
+	arrow.position = Vector3(at.x, at.y + 0.16, at.z)
 	arrow.rotation.y = lerp_angle(arrow.rotation.y, -ball.angle, 1.0 - exp(-22.0 * delta))
 	var bar: TimingBar = _meters[seat]
 	bar.visible = aiming
@@ -658,7 +656,7 @@ func _draw_player(alien: Alien, delta: float) -> void:
 		bar.global_basis = _camera.global_basis
 		bar.global_position = at + Vector3(0.0, 2.3, 0.0)
 		bar.show_power(power, "POWER" if ball.power < 0.0 else "SET!")
-	alien.set_tag(str(points.get(seat, 0)) if not aiming else "", seat_color(seat).lightened(0.35), 1.85)
+	alien.set_tag(str(points.get(seat, 0)) if shown and not aiming else "", seat_color(seat).lightened(0.35), 1.85)
 	if ball.place != (_seen_places[seat] as int):
 		_seen_places[seat] = ball.place
 		if ball.place > 0:
@@ -716,9 +714,3 @@ func _build_shell(alien: Alien) -> void:
 	var bar := TimingBar.new()
 	add_child(bar)
 	_meters[seat] = bar
-
-
-func _physics_process(delta: float) -> void:
-	super(delta)
-	if is_authority() and is_inside_tree() and phase != Phase.PLAYING:
-		_show_aliens()
