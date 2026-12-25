@@ -3,7 +3,7 @@
 One version, three ways to play it: the Windows zip and the Mac zip (GitHub) and the browser version (Cloudflare). They are made from the same
 files and carry the same number. Follow this list from top to bottom, every time.
 
-**A version is only finished after step 7** (founder, 2026-12-23): GitHub and the website always have the same version.
+**A version is only finished after step 8** (founder, 2026-12-23 and 2026-12-25): GitHub, the website and itch.io always have the same version.
 Pushing to GitHub does not update the website.
 
 | # | Step | Command | Good when |
@@ -16,6 +16,11 @@ Pushing to GitHub does not update the website.
 | 5 | Build the Windows and the Mac zip | `sh tools/build.sh` | Both joins passed, and it ends with `ok: both kinds of Mac` |
 | 6 | Commit on `main`, publish | `sh tools/publish.sh` | GitHub Actions is green (it also opens the Mac game on real Macs; look at the pictures it keeps) and the release has **both** zips |
 | 7 | Put the browser version online | `sh tools/web.sh deploy` | It ends with `Online: https://...` and the new version number, after testing the real website |
+| 8 | Put the same version on itch.io | `sh tools/itch.sh` (`look` behind it only shows what would go) | It ends with `On itch.io: https://...`, and the game starts on that page in Chrome |
+
+Step 8 needs itch.io's own tool, butler (`D:/tools/butler`), signed in once with `butler login` (the founder clicks Authorize). It sends the browser game, the Windows zip and the Mac zip,
+and only what changed. The text and pictures of the page: `docs/itch/page.md`. Changed how the game starts in the browser? `ITCH=1 sh tools/web.sh serve`, then
+`node web/itch.mjs <folder> http://localhost:8787` and `node web/itch_test.mjs <folder>` try it inside a frame of another website.
 
 Step 7 needs two things on this PC that are not on GitHub: the Cloudflare sign-in (expired? `.\web login`, the founder clicks Allow)
 and the website's address in `web/domain.txt`. Without that file it only goes to the `workers.dev` address.

@@ -53,4 +53,6 @@ Not downloaded: KayKit Block Bits (not on the author's GitHub; the itch.io page 
 | [Lighthouse](https://github.com/GoogleChrome/lighthouse) 13.9.1 | **INSTALLED** at `D:\tools\lighthouse` | Google, Apache 2.0. Checks speed, readability and search basics of the website |
 | [GEO Optimizer](https://github.com/Auriti-Labs/geo-optimizer-skill) 4.34.1 | **INSTALLED** at `D:\tools\geo` | MIT. Checks what AI crawlers can read. Its score also rewards files without proven use |
 | [Unlighthouse](https://github.com/harlan-zw/unlighthouse) | NOT NEEDED | MIT, runs Lighthouse over many pages; we have one |
+| [butler](https://itch.io/docs/butler/) 15.32.0 | **INSTALLED** at `D:/tools/butler` | itch.io's own upload tool, 10.9 MB, signed. `tools/itch.sh` uses it; it only sends what changed |
+| WebRTC in the browser (built into Godot's web export) with Cloudflare's free STUN server | USED since 0.12.1 | `game/scripts/straight_line.gd`. The Windows game would need an extra plugin, not used |
 | `tools/logo/` | OURS, working | Blender draws logo and icon from our aliens and Fredoka; `sizes.py` makes every size and the link preview |
