@@ -315,44 +315,44 @@ way_name = "Over the bed"
 
 [sub_resource type="Resource" id="t46"]
 script = ExtResource("2")
-at = Vector3(-8.663, 1.500, -10.000)
+at = Vector3(-8.171, 1.417, -9.958)
 kind = 5
 next = PackedInt32Array(47)
 
 [sub_resource type="Resource" id="t47"]
 script = ExtResource("2")
-at = Vector3(-11.300, 1.500, -10.000)
+at = Vector3(-10.281, 1.500, -10.000)
 kind = 1
 next = PackedInt32Array(48)
 
 [sub_resource type="Resource" id="t48"]
 script = ExtResource("2")
-at = Vector3(-13.937, 1.500, -10.000)
+at = Vector3(-12.409, 1.500, -10.000)
 kind = 3
 next = PackedInt32Array(49)
 goal_spot = true
 
 [sub_resource type="Resource" id="t49"]
 script = ExtResource("2")
-at = Vector3(-16.575, 1.500, -10.000)
+at = Vector3(-14.537, 1.500, -10.000)
 kind = 1
 next = PackedInt32Array(50)
 
 [sub_resource type="Resource" id="t50"]
 script = ExtResource("2")
-at = Vector3(-17.904, 1.197, -8.286)
+at = Vector3(-16.648, 1.500, -9.955)
 kind = 4
 next = PackedInt32Array(51)
 
 [sub_resource type="Resource" id="t51"]
 script = ExtResource("2")
-at = Vector3(-18.400, 0.704, -5.767)
+at = Vector3(-18.200, 1.500, -8.500)
 kind = 1
 next = PackedInt32Array(52)
 
 [sub_resource type="Resource" id="t52"]
 script = ExtResource("2")
-at = Vector3(-18.400, 0.100, -3.200)
+at = Vector3(-18.400, 0.000, -2.600)
 kind = 2
 next = PackedInt32Array(0)
 

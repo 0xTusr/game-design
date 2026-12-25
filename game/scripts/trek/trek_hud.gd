@@ -265,6 +265,6 @@ func _card(choice: Array) -> PanelContainer:
 		var help: Label = _text(column, choice[1] as String, 15, Color(1.0, 1.0, 1.0, 0.85))
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		help.custom_minimum_size.x = 190.0
+		help.custom_minimum_size.x = minf(190.0, 1140.0 / float(game.choices.size()) - 42.0)  # seven rivals fit too
 	_cards.add_child(card)
 	return card

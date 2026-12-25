@@ -18,7 +18,8 @@ WAYS = {
     "desk": ([(16.0, 0, 7.6), (19.0, 0, 3.6), (19.0, 0, -7.0), (10.0, 0, -10.4)], "g s g y g* p g s b g y g", ["back0"], dict(name="Round the desk")),
     "back0": ([(5.0, 0, -9.0), (2.8, 0, -9.0)], "g r", ["back"], {}),
     "back": ([(0.4, 0, -9.0), (-3.8, 0, -8.6)], "s g y", ["bed", "under"], dict(swept=True)),
-    "bed": ([(-6.2, .7, -9.6), (-8.4, 1.5, -10.0), (-17.4, 1.5, -10.0), (-18.4, .9, -6.6), (-18.4, .1, -3.2)], "g p g y* g b g r", ["rug"], dict(name="Over the bed")),
+    "bed": ([(-6.2, .7, -9.6), (-8.4, 1.5, -10.0), (-16.6, 1.5, -10.0), (-18.2, 1.5, -8.5)], "g p g y* g b g r", ["rug"],
+            dict(name="Over the bed", tail=[(-18.4, 0, -2.6)])),  # the last step is the slide,
     "under": ([(-4.6, 0, -6.4), (-7.6, 0, -4.4), (-14.0, 0, -4.4), (-15.9, 0, -1.2)], "R G y R G* R G", ["rug"], dict(name="Past the monsters")),
 }
 SWEPT = ("rug", "front")
@@ -72,7 +73,7 @@ def main():
     for name, (points, kinds, leads, extra) in WAYS.items():
         first[name] = len(tiles)
         kinds = kinds.split()
-        places = along(points, len(kinds))
+        places = along(points, len(kinds) - len(extra.get("tail", []))) + extra.get("tail", [])
         for i, (letter, at) in enumerate(zip(kinds, places)):
             tiles.append(dict(at=at, kind=KIND[letter[0].lower()], times=2 if letter[0] in "GR" else 1, goal="*" in letter, swept=name in SWEPT,
                               name=extra.get("name", "") if i == 0 else "", toll=extra.get("toll", 0) if i == 0 else 0,

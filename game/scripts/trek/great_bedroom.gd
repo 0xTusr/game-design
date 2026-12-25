@@ -24,17 +24,17 @@ func build_place() -> void:
 	_desk()
 	_cat()
 	# The rug everybody starts on, and the carpet along the front.
-	RoomKit.rug(self, Vector3(-13.2, -0.06, 5.2), 4.3, Color("6a55b8"), Color("8f7ad8"))
+	RoomKit.rug(self, Vector3(-13.2, -0.06, 4.6), 2.8, Color("6a55b8"), Color("8f7ad8"))
 	RoomKit.rug(self, Vector3(6.2, -0.06, 1.4), 2.3, Color("3f9b8a"), Color("6fc6b2"))
 	RoomKit.prop(self, "guitar", Vector3(-14.6, 0.0, 3.2), 24.0, 1.25)
 	RoomKit.prop(self, "speaker", Vector3(-11.4, 0.0, 2.6), -14.0, 1.25)
-	RoomKit.prop(self, "headphones", Vector3(-12.6, 0.0, 6.0), 30.0, 1.0)
+	RoomKit.prop(self, "headphones", Vector3(-12.6, 0.0, 5.4), 30.0, 1.0)
 	RoomKit.prop(self, "gamepad", Vector3(5.6, 0.0, 1.6), 18.0, 1.3)
 	RoomKit.prop(self, "soda", Vector3(7.2, 0.0, 0.2), 0.0, 0.9)
 	RoomKit.prop(self, "backpack", Vector3(5.0, 0.0, -4.6), -20.0, 1.5)
 	RoomKit.prop(self, "sneaker", Vector3(4.0, 0.0, 4.6), 34.0, 1.2)
 	RoomKit.prop(self, "sneaker", Vector3(6.2, 0.0, 5.6), 12.0, 1.2)
-	RoomKit.prop(self, "basketball", Vector3(-21.4, 0.0, 4.0), 0.0, 1.5)
+	RoomKit.prop(self, "basketball", Vector3(-22.6, 0.0, 4.8), 0.0, 1.5)
 	RoomKit.prop(self, "plant", Vector3(23.0, 0.0, 4.6), 0.0, 2.2)
 	RoomKit.prop(self, "plant", Vector3(4.6, 0.0, -13.0), 40.0, 1.9)
 	RoomKit.prop(self, "crate", Vector3(23.4, 0.0, -8.0), 14.0, 1.9)
@@ -55,8 +55,8 @@ func _bed() -> void:
 	for step: int in 2:  # two big books are the stairs
 		Look.add_box(self, Vector3(1.9, heights[step], 2.5), Vector3(-5.5 - 1.75 * float(step) + 0.2, heights[step] / 2.0 - 0.03, -9.75), [Color("e8574f"), Color("3f9b8a")][step] as Color, false)
 	# The slide goes from the edge of the bed to the floor.
-	var from := Vector3(-18.4, 1.2, -7.2)
-	var to := Vector3(-18.4, -0.02, -2.7)
+	var from := Vector3(-18.4, 1.38, -7.45)
+	var to := Vector3(-18.4, 0.0, -3.75)
 	var slide: Node3D = Look.add_box(self, Vector3(2.3, 0.14, from.distance_to(to)), (from + to) / 2.0, Color("ffb347"), false)
 	slide.look_at_from_position(slide.position, slide.position + (to - from), Vector3.UP)
 	for side: float in [-1.0, 1.0]:
