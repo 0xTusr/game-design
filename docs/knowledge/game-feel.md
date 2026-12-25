@@ -91,6 +91,12 @@ func rumble(device: int, weak: float, strong: float, seconds: float) -> void:
 ```
 Signature and 0..1 motors: [read: [Input docs](https://docs.godotengine.org/en/stable/classes/class_input.html)].
 
+## Cameras that do not tremble [ours, 2026-12-25]
+- The physics runs 60 times a second, the picture up to 120. A camera moved in the physics steps, or one that follows `global_position` or anything else that only changes there, trembles. Follow `picture_position()` or work the place back with `Engine.get_physics_interpolation_fraction()`.
+- A game only sets `_camera_home` (also `_camera_lean`, `_camera_roll`); `camera_hand.gd` places the camera after everything else, once a picture. Never add to `_camera.position` yourself: at 120 that counts twice.
+- Glide with `Spring.smooth` or `Glide`, not with `lerp`: a lerp starts with a jerk.
+- Measure: `godot --headless --path game --fixed-fps 120 res://tests/camera_probe.tscn` (a minute, must end `ALL PASSED`).
+
 ## Sound layering [judgement unless marked]
 Each hit = a short click (timing) + a low thump (weight, "more bass" [read, rule 5]) + a squeaky alien voice
 (comedy). Random pitch, 2 to 4 variants, limit voices per sound, duck music on knock-outs, and put music and

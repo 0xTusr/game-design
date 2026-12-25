@@ -307,3 +307,10 @@ You sit on the board on your tile. The board gets small, the bedroom around it g
 - **Big Catch:** no more ring to steer. You stop a marker at the right strength, and how exact you were decides what bites. Smaller zones, one miss loses the fish, trembling 80% less.
 - **Bathtime Crossing:** a sixth lane and a wider bath, bubbles bright pink with a ring of foam.
 - **Memory Maze:** only you see the tiles you found, and they stay lit until the round is over. One column more, no four right tiles in a square, half the pause between rounds. A wrong tile only counts when you are really on it, and then you fall for sure.
+
+## Changed in 0.14.0 (founder's list of 2026-12-25, evening)
+
+- **Slipper Derby:** you go forward by yourself and only steer left and right. New track: bends of 6.5 m or wider, rows of bumps, a hill and a ramp; the camera rides behind you. All numbers are exports.
+- **Battery Thieves:** batteries lie spread evenly, equally far from every goal, and goals start empty. Tape rolls past batteries. The magnet only pulls loose ones.
+- **Sock Bop:** players are 25% easier to hit (`hitbox_scale`), and holding your gloves up blocks a punch.
+- **Shelf Scramble:** shelves are solid on every screen, not only for the host.

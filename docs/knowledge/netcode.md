@@ -188,6 +188,9 @@ no rigid body rollback, cooldowns and state machines must be rollback aware. Try
 - To refuse with a reason, send it with `send_auth` and close about a second later, so the message can arrive.
 - The first time the game hosts, Windows asks about the firewall.
 
+- **Every solid thing and every rule that moves an alien must exist on every machine**, not only on the host. A shelf or a side wall that only the host knows makes a friend sink in and pop back (Shelf Scramble, 6.4 m of corrections, 0.7 m after the fix).
+- Rides that drive by themselves (Slipper Derby) go ahead too: `_ride_step` in `own_steps.gd` corrects place **and** direction.
+
 ## Our code: gaps
 Line numbers as read on 2026-12-22; files were being edited at the time.
 
