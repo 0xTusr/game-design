@@ -221,6 +221,16 @@ static func _looks_room(room: Node3D) -> void:
 		if index % 3 == 1:
 			Look.add_box(room, Vector3(3.9, 0.16, 0.9), place + Vector3(0.0, -0.12, 0.0), Color("a8744a"), false)
 		AlienHat.on_shelf(index + 1, room, place)
+	# And the glasses on the shelf above.
+	var pairs: int = AlienGlasses.FILES.size() - 1
+	for index: int in pairs:
+		var left: int = pairs / 2
+		var side: float = -1.0 if index < left else 1.0
+		var row: int = left if index < left else pairs - left
+		var step: float = float(index if index < left else index - left) - float(row - 1) * 0.5
+		if step == -float(row - 1) * 0.5:
+			Look.add_box(room, Vector3(5.0, 0.16, 0.9), Vector3(side * 6.25, 4.43, -6.4), Color("a8744a"), false)
+		AlienGlasses.on_shelf(index + 1, room, Vector3(side * 6.25 + step * (4.6 / float(row)), 4.68, -6.35), 0.145)
 
 
 static func _setup_room(room: Node3D) -> void:

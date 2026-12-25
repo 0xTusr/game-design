@@ -56,6 +56,7 @@ class Seat extends RefCounted:
 	var color_index: int = 0
 	var character: int = 0
 	var hat: int = 0
+	var glasses: int = 0
 	var controller: Alien.Controller = Alien.Controller.LOCAL
 	var input_player: int = 0
 	var peer_id: int = 0
@@ -123,7 +124,7 @@ func _seats() -> Array[Seat]:
 	if Net.mode == Net.Mode.LOCAL:
 		for index: int in Session.player_count:
 			var controller: Alien.Controller = Alien.Controller.REMOTE if Session.is_bot(index) else Alien.Controller.LOCAL
-			seats.append(_make_seat(index, Session.color_indices[index], Session.character_indices[index], Session.hat_of(index), controller, index, 0))
+			seats.append(_make_seat(index, Session.color_indices[index], Session.character_indices[index], Session.hat_of(index), Session.glasses_of(index), controller, index, 0))
 		return seats
 	var my_id: int = multiplayer.get_unique_id()
 	for peer: int in Net.players:
@@ -131,16 +132,17 @@ func _seats() -> Array[Seat]:
 		var controller: Alien.Controller = Alien.Controller.PUPPET
 		if Net.mode == Net.Mode.HOST:
 			controller = Alien.Controller.LOCAL if peer == my_id else Alien.Controller.REMOTE
-		seats.append(_make_seat(entry[0] as int, entry[1] as int, entry[2] as int, entry[3] as int, controller, 0, peer))
+		seats.append(_make_seat(entry[0] as int, entry[1] as int, entry[2] as int, entry[3] as int, entry[5] as int, controller, 0, peer))
 	return seats
 
 
-func _make_seat(seat: int, color_index: int, character: int, hat: int, controller: Alien.Controller, input_player: int, peer_id: int) -> Seat:
+func _make_seat(seat: int, color_index: int, character: int, hat: int, glasses: int, controller: Alien.Controller, input_player: int, peer_id: int) -> Seat:
 	var result := Seat.new()
 	result.seat = seat
 	result.color_index = color_index
 	result.character = character
 	result.hat = hat
+	result.glasses = glasses
 	result.controller = controller
 	result.input_player = input_player
 	result.peer_id = peer_id
@@ -159,12 +161,13 @@ func sync_aliens() -> void:
 			aliens.erase(entry.seat)
 		if aliens.has(entry.seat):
 			# Only what changed: a game may dress its aliens up (Clone Audit), and this also runs when somebody leaves.
-			var look: Array[int] = [entry.color_index, entry.character, entry.hat]
+			var look: Array[int] = [entry.color_index, entry.character, entry.hat, entry.glasses]
 			if _looks.get(entry.seat, []) != look:
 				_looks[entry.seat] = look
 				aliens[entry.seat].set_body_color(Session.PALETTE[entry.color_index])
 				aliens[entry.seat].set_character(entry.character)
 				aliens[entry.seat].set_hat(entry.hat)
+				aliens[entry.seat].set_glasses(entry.glasses)
 		else:
 			_spawn(entry)
 	for seat: int in aliens.keys():
@@ -182,7 +185,8 @@ func _spawn(entry: Seat) -> void:
 	alien.peer_id = entry.peer_id
 	alien.character = entry.character
 	alien.hat = entry.hat
-	_looks[entry.seat] = [entry.color_index, entry.character, entry.hat] as Array[int]
+	alien.glasses = entry.glasses
+	_looks[entry.seat] = [entry.color_index, entry.character, entry.hat, entry.glasses] as Array[int]
 	alien.body_color = Session.PALETTE[entry.color_index]
 	alien.spawn_position = spawn_points[entry.seat]
 	alien.position = spawn_points[entry.seat]

@@ -4,6 +4,10 @@ GODOT="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
 PROJECT="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
 LOGS="$(mktemp -d)"
 export GODOT PROJECT LOGS
+# A typing mistake in a test would let every part wait for its time limit: look for one first (3 s).
+for SCENE in smoke_test trek_test; do
+  "$GODOT" --headless --path "$PROJECT" --quit-after 2 res://tests/$SCENE.tscn -- --part=0 2>&1 | grep -A1 "Parse Error" && { echo "FAIL: $SCENE does not load"; rmdir "$LOGS"; exit 1; }
+done
 printf '%s\n' 6 5 4 1 2 3 7 | xargs -P 4 -I % sh -c 'SCENE=smoke_test; [ % = 7 ] && SCENE=trek_test; timeout 150 "$GODOT" --headless --path "$PROJECT" --fixed-fps 60 res://tests/$SCENE.tscn -- --part=% > "$LOGS/%.log" 2>&1'
 grep -hE "FAIL|SCRIPT ERROR|  at: .*gd:" "$LOGS"/*.log
 grep -c "PASS:\|PASS " "$LOGS"/*.log | sed 's|.*/|part |'

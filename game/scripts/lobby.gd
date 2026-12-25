@@ -1,7 +1,7 @@
 class_name Lobby
 extends Node3D
 ## The lobby: a big bedroom floor with four buildings you walk into. Behind each door is a room of its own:
-## BOARD GAMES, MINIGAMES (all of them in a row, or choose), WARDROBE (alien, colour, hat, name) and SETTINGS (CPUs, players).
+## BOARD GAMES, MINIGAMES (all of them in a row, or choose), WARDROBE (alien, colour, hat, glasses, name) and SETTINGS (CPUs, players).
 ## The experimental board has a button of its own, out in the hall.
 ## The rooms themselves are built in LobbyRooms, the round buttons on the floor are LobbyPads, the menus at the side LobbyPanels.
 ## When EVERYBODY stands on the same gold or purple button for a few seconds, it starts. Nobody waits for a computer player.
@@ -488,37 +488,41 @@ func open_wardrobe() -> void:
 func look_rows() -> Array:
 	return [
 		NameBox.make(),
-		LobbyPanel.faces(func() -> int: return _look()[1], func(kind: int) -> void: _wear(kind, _look()[0], _look()[2])),
-		Stepper.make(func() -> String: return AlienHat.TITLES[_look()[2]], func(way: int) -> void: _wear(_look()[1], _look()[0], AlienHat.next(_look()[2], way))),
+		LobbyPanel.faces(func() -> int: return _look()[1], func(kind: int) -> void: _change_look(1, kind)),
+		Stepper.make(func() -> String: return AlienHat.TITLES[_look()[2]], func(way: int) -> void: _change_look(2, AlienHat.next(_look()[2], way))),
+		Stepper.make(func() -> String: return AlienGlasses.TITLES[_look()[3]], func(way: int) -> void: _change_look(3, AlienGlasses.next(_look()[3], way))),
 		LobbyPanel.swatches(func() -> int: return _look()[0], _taken_colors, func(color: int) -> void:
 			if not _taken_colors().has(color):
-				_wear(_look()[1], color, _look()[2])),
+				_change_look(0, color)),
 	]
 
 
-## What we wear, or just asked the host for: colour, alien, hat.
+## What we wear, or just asked the host for: colour, alien, hat, glasses.
 func _look() -> Array[int]:
 	if not _asked_look.is_empty():
 		return _asked_look
 	if Net.mode == Net.Mode.LOCAL:
-		return [Session.color_indices[0], Session.character_indices[0], Session.hats[0]]
-	var mine: Array = Net.players.get(multiplayer.get_unique_id(), [0, 0, 0, 0, ""])
-	return [mine[1] as int, mine[2] as int, mine[3] as int]
+		return [Session.color_indices[0], Session.character_indices[0], Session.hats[0], Session.glasses[0]]
+	var mine: Array = Net.players.get(multiplayer.get_unique_id(), [0, 0, 0, 0, "", 0])
+	return [mine[1] as int, mine[2] as int, mine[3] as int, mine[5] as int]
 
 
-
-func _wear(kind: int, color: int, hat: int) -> void:
+## `what`: the place in _look().
+func _change_look(what: int, value: int) -> void:
+	var look: Array[int] = _look().duplicate()
+	look[what] = value
 	if Net.mode == Net.Mode.LOCAL:
-		Options.alien = kind
-		Options.color = color
-		Options.hat = hat
+		Options.color = look[0]
+		Options.alien = look[1]
+		Options.hat = look[2]
+		Options.glasses = look[3]
 		Options.save()
 		Session.wear_own_look()
 		net_world.sync_aliens()
 	else:
 		_changed_look = true
-		_asked_look = [color, kind, hat]
-		Net.request_look(kind, color, hat)
+		_asked_look = look
+		Net.request_look(look[1], look[0], look[2], look[3])
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: _asked_look = [])
 	var me: Alien = _mine()
 	if me != null:
@@ -545,11 +549,12 @@ func _look_in_mirror(delta: float) -> void:
 	if _mirror == null:
 		_mirror = AlienRig.new()
 		_rooms[LobbyRooms.Room.LOOKS].add_child(_mirror)
-	var wears: Array = [me.character, me.body_color, me.hat]
+	var wears: Array = [me.character, me.body_color, me.hat, me.glasses]
 	if wears != _mirror_wears:
 		_mirror_wears = wears.duplicate()
 		_mirror.set_kind(me.character)
 		_mirror.set_hat(me.hat)
+		_mirror.set_glasses(me.glasses)
 		_mirror.set_color(me.body_color)
 	var at: Vector3 = me.picture_position() - LobbyRooms.PLACES[LobbyRooms.Room.LOOKS]
 	var yaw: float = PI - me.facing_yaw()
@@ -578,6 +583,7 @@ func _exit_tree() -> void:
 		Options.color = mine[1]
 		Options.alien = mine[2]
 		Options.hat = mine[3]
+		Options.glasses = mine[5]
 		Options.save()
 
 

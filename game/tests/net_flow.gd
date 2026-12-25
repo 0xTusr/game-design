@@ -58,7 +58,7 @@ func _run_role() -> void:
 
 
 func _check(condition: bool, label: String) -> void:
-	print("[%s] %s  %s" % [_role, "PASS" if condition else "FAIL", label])
+	print("[%s] %s  %s  (%.1f s)" % [_role, "PASS" if condition else "FAIL", label, fposmod(Time.get_unix_time_from_system(), 1000.0)])
 	if not condition:
 		_failures += 1
 
@@ -148,6 +148,7 @@ func _add_cpus(lobby: Lobby) -> void:
 ## a minigame that is skipped, the last sale, the launch and home. The numbers must be the same on both screens.
 func _host_board() -> void:
 	var lobby := get_tree().current_scene as Lobby
+	await _wait_until(func() -> bool: return Session.seat_name(1) == "Here")  # the friend may still be loading the lobby
 	lobby.call_everybody(LobbyRooms.Room.BOARD)
 	await get_tree().create_timer(0.5).timeout
 	_check(lobby._shown == LobbyRooms.Room.BOARD, "the host calls everybody to the board games")
@@ -224,6 +225,7 @@ func _friend_board() -> void:
 ## The big board, where people take turns: the friend rolls, a minigame, the next round, the awards, the launch, home.
 func _host_trek() -> void:
 	var lobby := get_tree().current_scene as Lobby
+	await _wait_until(func() -> bool: return Session.seat_name(1) == "Here")  # the friend may still be loading the lobby
 	lobby.call_everybody(LobbyRooms.Room.BOARD)
 	await get_tree().create_timer(0.5).timeout
 	for alien: Alien in lobby._people():
@@ -302,6 +304,7 @@ func _friend() -> void:
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(_in_lobby), "in the lobby")
 	if _by in ["board", "trek"]:  # the friend's own screen shows the room the host put them in
+		Net._rpc_give_name.rpc_id(1, "Here")
 		var room := func() -> bool: return _in_lobby() and (get_tree().current_scene as Lobby)._shown == LobbyRooms.Room.BOARD
 		_check(await _wait_until(room), "called to the board games, and my camera is there")
 	if _cpus > 0:

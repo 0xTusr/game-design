@@ -29,6 +29,8 @@ static var color_indices: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7]
 static var character_indices: Array[int] = AlienRig.BY_SEAT.duplicate()
 ## The hat of each local seat (AlienHat.FILES, 0 = none).
 static var hats: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+## The glasses of each local seat (AlienGlasses.FILES, 0 = none).
+static var glasses: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 ## Points each seat has won from minigames so far this session.
 static var points: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 ## Party mix: the minigames still to come, played one after another (empty = no mix running).
@@ -126,6 +128,7 @@ static func wear_own_look() -> void:
 	if Options.alien >= 0:
 		character_indices[0] = Options.alien
 	hats[0] = Options.hat
+	glasses[0] = Options.glasses
 	if Options.color >= 0 and color_indices[0] != Options.color:
 		var other: int = color_indices.find(Options.color)
 		if other > 0:
@@ -159,6 +162,10 @@ static func cycle_character(player: int) -> void:
 ## Computer players come with a hat of their own.
 static func hat_of(seat: int) -> int:
 	return AlienHat.for_cpu(seat) if is_bot(seat) else hats[seat]
+
+
+static func glasses_of(seat: int) -> int:
+	return AlienGlasses.for_cpu(seat) if is_bot(seat) else glasses[seat]
 
 
 ## Adds a finished minigame's points to each seat's running total.

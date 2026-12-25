@@ -44,7 +44,7 @@ var stats: NetStats = NetStats.new()
 ## For the connection report, also after we left.
 var last_way_was_room: bool = false
 var last_near: String = ""
-## peer id -> [seat, colour index, character index, hat, name ("" = none)]. Peer id 1 is always the host.
+## peer id -> [seat, colour index, character index, hat, name ("" = none), glasses]. Peer id 1 is always the host.
 ## A computer player has no PC of its own: its id is below zero (see cpu_id). Never send anything to one.
 var players: Dictionary = {}
 var _look_told: bool = false  # client: the host knows what we want to look like
@@ -226,7 +226,7 @@ func add_cpu() -> bool:
 	for seat: int in range(MAX_PLAYERS - 1, -1, -1):
 		if not _seat_taken(seat):
 			Session.points[seat] = 0
-			players[cpu_id(seat)] = [seat, _free_color(), AlienRig.BY_SEAT[seat], AlienHat.for_cpu(seat), ""]
+			players[cpu_id(seat)] = [seat, _free_color(), AlienRig.BY_SEAT[seat], AlienHat.for_cpu(seat), "", AlienGlasses.for_cpu(seat)]
 			_broadcast_players()
 			return true
 	return false
@@ -317,7 +317,7 @@ func host_game() -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	_new_evening()
-	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0], Options.nick]}
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0], Options.nick, Session.glasses[0]]}
 	return OK
 
 
@@ -334,7 +334,7 @@ func host_room() -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	_new_evening()
-	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0], Options.nick]}
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0], Options.nick, Session.glasses[0]]}
 	_tell_page()
 	_tell_when_open(peer)
 	return OK
@@ -482,20 +482,22 @@ func wear_hat(id: int, hat: int) -> void:
 		_broadcast_players()
 
 
-## From the wardrobe in the lobby: alien, colour and hat at once.
-func request_look(kind: int, color: int, hat: int) -> void:
+## From the wardrobe in the lobby: alien, colour, hat and glasses at once.
+func request_look(kind: int, color: int, hat: int, glasses: int) -> void:
 	match mode:
 		Mode.HOST:
-			wear_look(1, kind, color, hat)
+			wear_look(1, kind, color, hat, glasses)
 		Mode.CLIENT:
-			_rpc_wear_look.rpc_id(1, kind, color, hat)
+			_rpc_wear_look.rpc_id(1, kind, color, hat, glasses)
 
 
 ## Host, in the lobby. A colour that another person wears stays theirs; a computer player swaps with you.
-func wear_look(id: int, kind: int, color: int, hat: int) -> void:
+func wear_look(id: int, kind: int, color: int, hat: int, glasses: int) -> void:
 	if mode != Mode.HOST or not joinable or not players.has(id):
 		return
 	if kind < 0 or kind >= AlienRig.KINDS.size() or color < 0 or color >= Session.PALETTE.size() or hat < 0 or hat >= AlienHat.FILES.size():
+		return
+	if glasses < 0 or glasses >= AlienGlasses.FILES.size():
 		return
 	var entry: Array = players[id]
 	for other: int in players:
@@ -508,6 +510,7 @@ func wear_look(id: int, kind: int, color: int, hat: int) -> void:
 	entry[1] = color
 	entry[2] = kind
 	entry[3] = hat
+	entry[5] = glasses
 	_broadcast_players()
 
 
@@ -745,7 +748,7 @@ func _on_peer_connected(id: int) -> void:
 	_heard[id] = Time.get_ticks_msec()
 	if room != null:
 		room.open_line(id)
-	players[id] = [seat, _free_color(), AlienRig.BY_SEAT[seat], 0, ""]
+	players[id] = [seat, _free_color(), AlienRig.BY_SEAT[seat], 0, "", 0]
 	_broadcast_players()
 
 
@@ -788,14 +791,14 @@ func _rpc_sync_players(roster: Dictionary, points: Array) -> void:
 	Session.points.assign(points)
 	if not _look_told and players.has(multiplayer.get_unique_id()):
 		_look_told = true
-		if Options.alien >= 0 or Options.color >= 0 or Options.hat > 0 or not Options.nick.is_empty():
-			_rpc_own_look.rpc_id(1, Options.alien, Options.color, Options.hat, Options.nick)
+		if Options.alien >= 0 or Options.color >= 0 or Options.hat > 0 or Options.glasses > 0 or not Options.nick.is_empty():
+			_rpc_own_look.rpc_id(1, Options.alien, Options.color, Options.hat, Options.nick, Options.glasses)
 	players_changed.emit()
 
 
 ## A friend who just came in says what they look like; the colour only when nobody has it yet.
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_own_look(alien: int, color: int, hat: int, nick: String) -> void:
+func _rpc_own_look(alien: int, color: int, hat: int, nick: String, glasses: int) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or not joinable or not players.has(id):
 		return
@@ -804,6 +807,8 @@ func _rpc_own_look(alien: int, color: int, hat: int, nick: String) -> void:
 		entry[2] = alien
 	if hat >= 0 and hat < AlienHat.FILES.size():
 		entry[3] = hat
+	if glasses >= 0 and glasses < AlienGlasses.FILES.size():
+		entry[5] = glasses
 	var free: bool = color >= 0 and color < Session.PALETTE.size()
 	for other: int in players:
 		if other < 0 and free and (players[other] as Array)[1] == color:
@@ -833,8 +838,8 @@ func _rpc_wear_hat(hat: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_wear_look(kind: int, color: int, hat: int) -> void:
-	wear_look(multiplayer.get_remote_sender_id(), kind, color, hat)
+func _rpc_wear_look(kind: int, color: int, hat: int, glasses: int) -> void:
+	wear_look(multiplayer.get_remote_sender_id(), kind, color, hat, glasses)
 
 
 @rpc("any_peer", "call_remote", "reliable")

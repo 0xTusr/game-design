@@ -251,10 +251,12 @@ func _test_lobby() -> void:
 	await _frames(70)
 	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the mirror opens your own panel")
 	_check(lobby._panel.find_children("*", "TextureRect", true, false).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
-	lobby._wear(2, 8, 5)
+	for what: Array in [[1, 2], [0, 8], [2, 5], [3, 4]]:
+		lobby._change_look(what[0] as int, what[1] as int)
+	_check(aliens[0].glasses == 4 and aliens[0].rig.glasses == 4 and Options.glasses == 4, "lobby: glasses go on at once, and are remembered")
 	_check(aliens[0].character == 2 and aliens[0].hat == 5 and aliens[0].body_color == Session.PALETTE[8] and aliens[1].hat == 0, "lobby: alien, colour and hat change at once, only yours")
 	await _frames(3)
-	_check(lobby._mirror != null and lobby._mirror_wears[2] == 5, "lobby: and in the mirror too")
+	_check(lobby._mirror != null and lobby._mirror_wears[2] == 5 and lobby._mirror.glasses == 4, "lobby: and in the mirror too")
 	lobby._panel.close()
 	await _frames(70)
 	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
@@ -264,6 +266,8 @@ func _test_lobby() -> void:
 	Options.alien = -1
 	Options.color = -1
 	Options.hat = 0
+	Session.glasses[0] = 0
+	Options.glasses = 0
 	var level: int = Options.cpu_level
 	on.call(0, Lobby.Pad.LEVEL)
 	await _frames(60)
@@ -587,7 +591,8 @@ func _test_characters() -> void:
 	for seat: int in PlayerInput.MAX_PLAYERS:
 		cpu_hats[AlienHat.for_cpu(seat)] = true
 	_check(cpu_hats.size() == PlayerInput.MAX_PLAYERS and not cpu_hats.has(0), "hats: every computer player has one of its own")
-	_check(AlienHat.TITLES.size() == AlienHat.FILES.size() and AlienHat.SEATS.size() == AlienRig.KINDS.size(), "hats: each has a name, and a place on every alien")
+	_check(AlienHat.TITLES.size() == AlienHat.FILES.size() and Array(AlienRig.KINDS).all(func(alien: String) -> bool: return load("res://assets/characters/fit/%s.tres" % alien) is AlienFit), "hats: each has a name, and every alien its own fit")
+	_check(AlienGlasses.TITLES.size() == AlienGlasses.FILES.size(), "glasses: each has a name")
 	var model := AlienRig.new()
 	add_child(model)
 	for kind: int in AlienRig.KINDS.size():
@@ -598,6 +603,16 @@ func _test_characters() -> void:
 			_check((model._worn != null) == (hat > 0), "hats: %s wears %s" % [AlienRig.TITLES[kind], AlienHat.TITLES[hat]])
 		model.set_kind((kind + 1) % AlienRig.KINDS.size())
 		_check(model._worn != null, "hats: it stays on when the alien changes (%s)" % AlienRig.TITLES[kind])
+		for pair: int in AlienGlasses.FILES.size():
+			model.set_kind(kind)
+			model.set_glasses(pair)
+			model.tick(1.0 / 60.0, Vector3.ZERO, 0.0, Alien.State.NORMAL, true, false)
+			var parts: Array = model._seen_through._parts if model._seen_through != null else []
+			var expected: int = 0 if pair == 0 else 1 if AlienGlasses.FILES[pair] == "monocle" else 3
+			_check(parts.size() == expected and parts.all(func(part: Node3D) -> bool: return part.is_inside_tree() and part.global_position.is_finite() and part.global_basis.determinant() != 0.0),
+					"glasses: %s wears %s" % [AlienRig.TITLES[kind], AlienGlasses.TITLES[pair]])
+		model.set_kind((kind + 1) % AlienRig.KINDS.size())
+		_check(model._seen_through != null, "glasses: they stay on when the alien changes (%s)" % AlienRig.TITLES[kind])
 	model.tick(1.0 / 60.0, Vector3.ZERO, 0.0, Alien.State.STUNNED, true, false)
 	var highest: float = 0.0
 	for frame: int in 70:
@@ -1535,9 +1550,12 @@ func _test_biscuit_tower() -> void:
 
 func _test_snack_stack() -> void:
 	Session.hats[0] = 3
+	Session.glasses[0] = 2
 	var game := await _open("snack_stack") as SnackStack
 	_check(game.alien_of(0).rig.hat == 0, "snack stack: the hat makes room for the snacks")
+	_check(game.alien_of(0).rig.glasses == 2, "snack stack: glasses stay on in a game")
 	Session.hats[0] = 0
+	Session.glasses[0] = 0
 	var first: Alien = game.alien_of(0)
 	var second: Alien = game.alien_of(1)
 	var stack: SnackStack.Stack = game._stacks[0]
@@ -1805,11 +1823,13 @@ func _test_tumble_room() -> void:
 
 func _test_clone_audit() -> void:
 	Session.hats[0] = 3
+	Session.glasses[0] = 2
 	var game := await _open("clone_audit") as CloneAudit
 	var first: Alien = game.alien_of(0)
 	game.net_world.sync_aliens()  # as when somebody leaves in the middle
-	_check(first.rig.hat == 0 and first.character == CloneAudit.KIND, "clone audit: no hat gives you away, not even when somebody leaves")
+	_check(first.rig.hat == 0 and first.rig.glasses == 0 and first.character == CloneAudit.KIND, "clone audit: no hat or glasses give you away, not even when somebody leaves")
 	Session.hats[0] = 0
+	Session.glasses[0] = 0
 	var second: Alien = game.alien_of(1)
 	game._bell_clock = 999.0
 	var away := func() -> void:

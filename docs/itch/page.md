@@ -4,10 +4,11 @@ What stands on it, so it can be changed here first. Updating the game there is a
 
 - **Title:** Party Invaders. **Address ends in:** `party-invaders`
 - **In one line:** A free party game for 2 to 8 friends: small aliens, one giant bedroom, 23 silly minigames.
-- **Kind:** HTML (playable in the browser), plus the Windows and Mac downloads. **Price:** none, no payments. **Release status:** In development
+- **Online since** 2026-12-25: `https://tushardev.itch.io/party-invaders`
+- **Kind:** HTML (playable in the browser), plus the Windows and Mac downloads. **Price:** $0 or donate, $2 suggested (founder, 2026-12-25); the founder set up the payments. **Release status:** In development
 - **Frame:** click to launch in fullscreen
 - **Genre:** Action. **Tags:** party-game, multiplayer, funny, 3d, minigames, board-game, physics, aliens, cute, controller
-- **Made with:** Godot. **Inputs:** keyboard, gamepad. **Multiplayer:** online, 2 to 8. **AI:** has to be answered truthfully: the code was written with an AI
+- **Made with:** Godot. **Inputs:** keyboard, gamepad. **Multiplayer:** online, 2 to 8. **AI:** yes, for code, graphics, sounds and text, with a line that explains how
 - **Pictures:** `cover.png` here; from `web/pictures/` (made by the browser test): the menu, Slick Rink Brawl, Paper Pilots, Lava Carpet, the Great Bedroom, Big Catch
 
 ## Text

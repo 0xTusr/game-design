@@ -39,6 +39,8 @@ static var color: int = -1
 static var nick: String = ""
 ## Your hat (AlienHat.FILES), 0 = none.
 static var hat: int = 0
+## Your glasses (AlienGlasses.FILES), 0 = none.
+static var glasses: int = 0
 ## How long a board game is.
 const ROUNDS: Array[int] = [4, 6, 8]
 static var rounds: int = 6
@@ -84,6 +86,7 @@ static func load_once() -> void:
 		alien = clampi(file.get_value("play", "alien", alien) as int, -1, AlienRig.KINDS.size() - 1)
 		color = clampi(file.get_value("play", "color", color) as int, -1, Session.PALETTE.size() - 1)
 		hat = clampi(file.get_value("play", "hat", hat) as int, 0, AlienHat.FILES.size() - 1)
+		glasses = clampi(file.get_value("play", "glasses", glasses) as int, 0, AlienGlasses.FILES.size() - 1)
 		nick = Session.clean_name(str(file.get_value("play", "nick", nick)))
 		rounds = file.get_value("play", "rounds", rounds) as int
 		if not ROUNDS.has(rounds):
@@ -138,6 +141,7 @@ static func save() -> void:
 	file.set_value("play", "alien", alien)
 	file.set_value("play", "color", color)
 	file.set_value("play", "hat", hat)
+	file.set_value("play", "glasses", glasses)
 	file.set_value("play", "nick", nick)
 	file.set_value("play", "rounds", rounds)
 	file.set_value("play", "board_speed", board_speed)

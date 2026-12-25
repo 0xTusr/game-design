@@ -6,17 +6,6 @@ extends Node3D
 ## Hat 0 is no hat. The order is what the network and the settings remember: new ones go at the end.
 const FILES: PackedStringArray = ["", "party", "crown", "cap", "flower", "sock", "cone", "cupcake", "duck", "plunger", "egg", "cup", "bow"]
 const TITLES: PackedStringArray = ["No hat", "Party hat", "Paper crown", "Propeller cap", "Flower pot", "Old sock", "Traffic cone", "Cupcake", "Rubber duck", "Plunger", "Egg shell", "Tea cup", "Gift bow"]
-## Per alien (AlienRig.KINDS): how far from the "hat" mark of the model, how it leans (degrees), how big.
-const SEATS: Array[Array] = [
-	[Vector3(0.0, 0.0, -0.10), Vector3(-7.0, 0.0, 0.0), 0.76],  # Gloop: between the eyes on stalks, which make room (EYES_APART)
-	[Vector3(0.0, 0.03, -0.02), Vector3(-4.0, 0.0, -7.0), 0.92],  # Sprout: the curl is tucked away under it
-	[Vector3(0.0, -0.02, -0.03), Vector3(-4.0, 0.0, 6.0), 0.82],  # Chomp: between the horns
-	[Vector3(0.0, -0.05, 0.0), Vector3(0.0, 0.0, -9.0), 0.86],  # Bubble: on the glass
-	[Vector3(0.0, 0.0, 0.0), Vector3(-6.0, 0.0, -6.0), 0.86],  # Archer: instead of the crown and the feather
-	[Vector3(0.0, -0.04, 0.0), Vector3(-4.0, 0.0, 6.0), 0.86],  # Knight: on the helmet, instead of the plume
-	[Vector3(0.0, 0.0, 0.0), Vector3(-6.0, 0.0, 5.0), 0.86],  # Mage: on the brim, instead of the point
-	[Vector3(0.0, -0.04, 0.0), Vector3(-6.0, 0.0, -6.0), 0.86],  # Thief: on the hood
-]
 const SHADER: Shader = preload("res://shaders/toy_prop.gdshader")
 const GRAVITY: float = 15.0
 const PROPELLER_AT := Vector3(0.0, 0.335, 0.0)
@@ -34,14 +23,13 @@ var _tilt_x := Spring.new()
 var _tilt_z := Spring.new()
 
 
-## A new hat for this kind of alien. Give it to the model's "hat" mark.
-static func make(index: int, kind: int) -> AlienHat:
+## A new hat, the way it fits this alien. Give it to the model's "hat" mark.
+static func make(index: int, fit: AlienFit) -> AlienHat:
 	var hat := AlienHat.new()
-	var seat: Array = SEATS[kind]
-	hat._home = seat[0]
+	hat._home = fit.hat_position + Vector3(0.0, fit.hat_lift.get(FILES[index], 0.0) as float, 0.0)
 	hat.position = hat._home
-	hat.rotation_degrees = seat[1]
-	hat.scale = Vector3.ONE * (seat[2] as float)
+	hat.rotation_degrees = fit.hat_rotation
+	hat.scale = Vector3.ONE * fit.hat_scale * (fit.hat_size.get(FILES[index], 1.0) as float)
 	hat._toy = Node3D.new()
 	hat.add_child(hat._toy)
 	hat._toy.add_child(_part(FILES[index]))
@@ -71,10 +59,15 @@ static func on_shelf(index: int, parent: Node3D, at: Vector3) -> void:
 
 
 static func _part(file: String) -> MeshInstance3D:
+	return toy("res://assets/hats/hat_%s.glb" % file)
+
+
+## The one mesh of a sculpted toy, with the paint that everything shares.
+static func toy(path: String) -> MeshInstance3D:
 	if _paint == null:
 		_paint = ShaderMaterial.new()
 		_paint.shader = SHADER
-	var scene := (load("res://assets/hats/hat_%s.glb" % file) as PackedScene).instantiate()
+	var scene := (load(path) as PackedScene).instantiate()
 	var found: MeshInstance3D = scene if scene is MeshInstance3D else scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var node := MeshInstance3D.new()
 	node.mesh = found.mesh

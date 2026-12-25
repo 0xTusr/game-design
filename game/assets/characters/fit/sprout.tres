@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AlienFit" format=3]
+
+[ext_resource type="Script" path="res://scripts/alien_fit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+hat_position = Vector3(0.06, -0.021, -0.015)
+hat_rotation = Vector3(-5, 0, -7)
+hat_scale = 1.16
+hat_lift = Dictionary[String, float]({"party": 0.011, "crown": -0.008, "cap": -0.007, "flower": 0.017, "cone": -0.019, "cupcake": 0.038, "duck": 0.037, "egg": -0.047, "bow": 0.045})
+glasses_position = Vector3(0, 0, 0.13)
+glasses_rotation = Vector3(0, 2, 0)
+glasses_scale = 1

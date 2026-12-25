@@ -135,6 +135,7 @@ func on_aliens_ready() -> void:
 		_painted[seat] = true  # own colours until the clock starts
 		alien.set_character(KIND)
 		alien.set_hat(0)
+		alien.set_glasses(0)
 		alien.nameless = true  # a name would give you away
 		alien.jump_scale = HOP / alien.jump_speed
 		alien.hit_scale = 0.6

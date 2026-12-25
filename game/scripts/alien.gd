@@ -107,6 +107,7 @@ const PUPPET_SNAP_DISTANCE: float = 4.0
 ## Which of the eight characters (see AlienRig.KINDS). Looks only: they all play the same.
 @export var character: int = 0
 @export var hat: int = 0
+@export var glasses: int = 0
 ## Set before the alien enters the scene tree.
 @export var controller: Controller = Controller.LOCAL
 
@@ -280,6 +281,7 @@ func _ready() -> void:
 	_visual.add_child(rig)
 	rig.set_kind(character)
 	rig.set_hat(hat)
+	rig.set_glasses(glasses)
 	rig.set_color(body_color)
 	set_trail(Color(1.0, 0.97, 0.92, 0.35))
 	_visual.rotation.y = facing_yaw()
@@ -302,6 +304,12 @@ func set_hat(index: int) -> void:
 	hat = index
 	if rig != null:
 		rig.set_hat(index)
+
+
+func set_glasses(index: int) -> void:
+	glasses = index
+	if rig != null:
+		rig.set_glasses(index)
 
 
 ## What the feet throw up when moving fast: dust, or ice chips.

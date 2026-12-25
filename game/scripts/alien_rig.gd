@@ -9,7 +9,7 @@ extends Node3D
 ## All characters share one skeleton (tools/characters/aliens.py). Every bone rests
 ## unrotated: +Z is forward, +X is the character's left, +Y is up.
 
-## The roster: one name in each list, one row in AlienHat.SEATS. The network and the settings remember the number, so new ones go at the END.
+## The roster: one name in each list, one file in assets/characters/fit/ (how hats and glasses sit). The network and the settings remember the number, so new ones go at the END.
 const KINDS: PackedStringArray = ["gloop", "sprout", "chomp", "bubble", "archer", "knight", "mage", "thief"]
 const TITLES: PackedStringArray = ["Gloop", "Sprout", "Chomp", "Bubble", "Archer", "Knight", "Mage", "Thief"]
 ## Who sits on which seat when nobody has chosen: an alien, somebody of the medieval four, an alien, and so on.
@@ -41,7 +41,14 @@ enum Mood { PLAY, WIN, LOSE }
 var kind: int = -1
 ## Which hat (AlienHat.FILES), 0 = none.
 var hat: int = 0
+## Which glasses (AlienGlasses.FILES), 0 = none.
+var glasses: int = 0
 var mood: Mood = Mood.PLAY
+## Showing off in the menu, a calm version of WIN that fades in and out: how much (0 to 1), how high off the ground (metres)
+## and how far turned (radians). The menu decides when.
+var cheer: float = 0.0
+var cheer_hop: float = 0.0
+var cheer_turn: float = 0.0
 ## Where the eyes want to look (world position); only used while `has_look_target`.
 var look_target: Vector3 = Vector3.ZERO
 var has_look_target: bool = false
@@ -53,6 +60,8 @@ var _ghost_skin: ShaderMaterial
 var _body_mesh: MeshInstance3D
 var _dome: MeshInstance3D
 var _worn: AlienHat
+var _seen_through: AlienGlasses
+var _fit: AlienFit
 var _eyes: Array[ShaderMaterial] = []
 var _bone: Dictionary[String, int] = {}
 var _rest: Dictionary[String, Vector3] = {}
@@ -120,6 +129,7 @@ func set_kind(new_kind: int) -> void:
 	model.position.y = -PIVOT_HEIGHT
 	model.scale = Vector3.ONE * MODEL_SCALE
 	_pivot.add_child(model)
+	_fit = load("res://assets/characters/fit/%s.tres" % KINDS[kind])
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_body_mesh = model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	_bone.clear()
@@ -141,6 +151,8 @@ func set_kind(new_kind: int) -> void:
 		dome_marker.add_child(_dome)
 	_worn = null  # it went with the old model
 	_put_on_hat()
+	_seen_through = null
+	_put_on_glasses()
 	set_color(_color)
 
 
@@ -148,6 +160,20 @@ func set_hat(index: int) -> void:
 	if index != hat:
 		hat = clampi(index, 0, AlienHat.FILES.size() - 1)
 		_put_on_hat()
+
+
+func set_glasses(index: int) -> void:
+	if index != glasses:
+		glasses = clampi(index, 0, AlienGlasses.FILES.size() - 1)
+		_put_on_glasses()
+
+
+func _put_on_glasses() -> void:
+	if _seen_through != null:
+		_seen_through.take_off()
+		_seen_through = null
+	if _skeleton != null and glasses > 0:
+		_seen_through = AlienGlasses.make(glasses, _skeleton, _fit)
 
 
 ## A new hat falls from above.
@@ -165,7 +191,7 @@ func _put_on_hat() -> void:
 	# Sprout's curl would stick out through the hat, so it is tucked in.
 	_skeleton.set_bone_pose_scale(_bone["tip1"], Vector3.ONE * (0.02 if hat > 0 else 1.0))
 	if hat > 0:
-		_worn = AlienHat.make(hat, kind)
+		_worn = AlienHat.make(hat, _fit)
 		_skeleton.find_child("hat", true, false).add_child(_worn)
 
 
@@ -320,6 +346,10 @@ func _animate_body(delta: float, push: Vector3, grounded: bool, carrying: bool) 
 		tall *= 1.0 + 0.10 * cos(_time * 13.0)
 	elif mood == Mood.LOSE and normal:
 		tall *= 0.93 + 0.02 * breath
+	elif cheer > 0.0 and normal:
+		hop = cheer_hop
+		turn = cheer_turn
+		tall *= 1.0 + hop * 0.25
 	if floating:
 		hop = sin(_time * 2.4) * 0.12
 	_pivot.position.y = PIVOT_HEIGHT * (tall if grounded else 1.0) + hop + (0.05 * absf(fallen))
@@ -343,6 +373,8 @@ func _animate_body(delta: float, push: Vector3, grounded: bool, carrying: bool) 
 	_animate_dangly(delta, push, step, run, floating)
 	if _worn != null:
 		_worn.tick(delta, push, 0.0 if grounded else -_vel_y.x, run, carrying)
+	if _seen_through != null:
+		_seen_through.tick()
 
 
 func _animate_legs(step: float, run: float, grounded: bool, limp: bool) -> void:
@@ -367,6 +399,8 @@ func _animate_arms(delta: float, step: float, run: float, grounded: bool, carryi
 		up_goal = 1.75
 	elif mood == Mood.LOSE:
 		up_goal = -0.35
+	elif cheer > 0.0:
+		up_goal = lerpf(up_goal, 1.4, cheer)
 	if _state == Alien.State.STUNNED:
 		up_goal = 1.0
 	elif _state == Alien.State.GHOST:
@@ -386,7 +420,7 @@ func _animate_arms(delta: float, step: float, run: float, grounded: bool, carryi
 		elif mood == Mood.WIN:
 			flap = sin(_time * 13.0 + side * 0.6) * 0.3
 		else:
-			flap = breath * 0.04
+			flap = lerpf(breath * 0.04, sin(_time * 6.0 + side * 0.6) * 0.14, cheer)
 		var forward: float = -shove * 1.35 - reach * 1.2
 		if _state == Alien.State.LUNGING:
 			forward = -1.7
@@ -417,6 +451,7 @@ func _animate_dangly(delta: float, push: Vector3, step: float, run: float, float
 	_turn("tip1", Vector3(ax * 0.6 + bob + droop, 0.0, az * 0.6 + idle) * loose)
 	_turn("tip2", Vector3(bx + bob, 0.0, bz + idle * 2.0))
 	var wag: float = sin(_time * (15.0 if mood == Mood.WIN else 3.0)) * (0.5 if mood == Mood.WIN else 0.12)
+	wag = lerpf(wag, sin(_time * 7.0) * 0.3, cheer)
 	wag += -step * 0.35 * run
 	var tail_lift: float = -0.25 if not floating else 0.3
 	_turn("tail1", Vector3(ax * 0.5 + tail_lift * run, wag, 0.0))
@@ -464,6 +499,12 @@ func _animate_face(delta: float, yaw: float, grounded: bool, carrying: bool) -> 
 		wide = 0.7
 		open = 0.25
 		look = Vector2(0.0, -0.7)
+	elif cheer > 0.0:
+		lid = lerpf(lid, 0.9, cheer)
+		low = lerpf(low, -0.45, cheer)
+		tilt = lerpf(tilt, 0.0, cheer)
+		wide = lerpf(wide, 1.15, cheer)
+		open = lerpf(open, 1.15, cheer)
 	elif _state == Alien.State.LUNGING or _shove_time < SHOVE_TIME:
 		lid = 0.45
 		tilt = 0.45

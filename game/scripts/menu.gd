@@ -18,6 +18,20 @@ const NO_ANSWER_SECONDS: float = 12.0
 static var _invite_used: bool = false
 static var _args_used: bool = false
 
+@export_group("Showing off", "dance_")
+## The aliens behind the menu show off one after the other. How long after one the next begins (seconds).
+@export_range(0.2, 6.0, 0.1) var dance_stagger: float = 1.7
+## How long one alien is at it, and how long all stand still before the first begins again.
+@export_range(0.5, 8.0, 0.1) var dance_length: float = 2.6
+@export_range(0.0, 10.0, 0.1) var dance_rest: float = 1.5
+## How many hops in that time, and how high (metres).
+@export_range(0, 6) var dance_hops: int = 2
+@export_range(0.0, 0.6, 0.01) var dance_height: float = 0.15
+## How far it turns left and right (degrees).
+@export_range(0.0, 60.0, 1.0) var dance_turn: float = 14.0
+## How gently it begins and ends (part of the time, each side).
+@export_range(0.05, 0.5, 0.01) var dance_ease: float = 0.28
+
 var _status: Label
 var _tries: int = 0
 var _address: LineEdit
@@ -276,10 +290,12 @@ func _build_backdrop() -> void:
 	RoomKit.lobby(room, 7.0)
 	_me = _add_dancer(room, Session.character_indices[0], Session.color_indices[0], Vector3(0.2, 0.0, 3.0))
 	_me.set_hat(Session.hats[0])
+	_me.set_glasses(Session.glasses[0])
 	var spots: Array[Vector3] = [Vector3(-1.15, 0.0, 1.2), Vector3(1.85, 0.0, 1.5), Vector3(0.45, 0.0, -0.6), Vector3(3.3, 0.0, 0.2), Vector3(-1.5, 0.0, -2.0), Vector3(2.75, 0.0, -2.2), Vector3(4.75, 0.0, -1.3)]
 	for step: int in range(1, AlienRig.KINDS.size()):
 		_dancers.append(_add_dancer(room, posmod(Session.character_indices[0] + step, AlienRig.KINDS.size()), Session.color_indices[step], spots[step - 1]))
 		_dancers[-1].set_hat(AlienHat.for_cpu(step) if _dancers[-1].kind < 4 else 0)  # the medieval four came with their own
+		_dancers[-1].set_glasses(AlienGlasses.for_cpu(step))
 
 
 func _add_dancer(room: Node3D, kind: int, color: int, at: Vector3) -> AlienRig:
@@ -298,8 +314,20 @@ func _process(delta: float) -> void:
 	var all: Array[AlienRig] = [_me]
 	all.append_array(_dancers)
 	for index: int in all.size():
-		all[index].mood = AlienRig.Mood.WIN if fmod(_clock + float(index) * 1.7, 6.8) < 1.7 else AlienRig.Mood.PLAY
+		_show_off(all[index], index, all.size())
 		all[index].tick(delta, all[index].position, PI, Alien.State.NORMAL, true, false)
+
+
+## One after the other, with a soft beginning and end: every number starts and stops at zero, so nothing jumps.
+func _show_off(rig: AlienRig, index: int, crowd: int) -> void:
+	var whole: float = dance_stagger * float(crowd) + maxf(dance_rest, dance_length - dance_stagger)
+	var part: float = fposmod(_clock - 0.8 - dance_stagger * float(index), whole) / dance_length
+	if _clock < 0.8 + dance_stagger * float(index) or part >= 1.0:
+		rig.cheer = 0.0
+		return
+	rig.cheer = smoothstep(0.0, dance_ease, part) * smoothstep(1.0, 1.0 - dance_ease, part)
+	rig.cheer_hop = rig.cheer * dance_height * (0.5 - 0.5 * cos(part * TAU * float(dance_hops)))
+	rig.cheer_turn = rig.cheer * deg_to_rad(dance_turn) * sin(part * TAU)
 
 
 func _handle_cmdline() -> void:

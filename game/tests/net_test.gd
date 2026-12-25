@@ -84,6 +84,7 @@ func _run_host() -> void:
 	_check(await _wait_until(func() -> bool: return (Net.players[peer] as Array)[1] != start_color), "client colour request is applied")
 	_check(await _wait_until(func() -> bool: return theirs.character != start_kind), "client alien request is applied")
 	_check(await _wait_until(func() -> bool: return theirs.hat == 5), "client hat request is applied")
+	_check(theirs.glasses == 3 and theirs.rig.glasses == 3, "client glasses request is applied")
 	_check(await _wait_until(func() -> bool: return Session.seat_name(1) == "Zoe/"), "client gets another name, cleaned by the host (%s)" % Session.seat_name(1))
 	await _host_games()
 	_check(await _wait_until(func() -> bool: return Net.players.size() == 1, 20.0), "host notices the client leaving")
@@ -125,16 +126,18 @@ func _run_client() -> void:
 	_lobby.net_world.set_test_move(Vector2.ZERO)
 	var my_id: int = multiplayer.get_unique_id()
 	var start_color: int = (Net.players[my_id] as Array)[1]
-	Net.request_look(mine.character, 9, 0)
+	Net.request_look(mine.character, 9, 0, 0)
 	_check(await _wait_until(func() -> bool: return (Net.players[my_id] as Array)[1] != start_color), "client sees its colour change")
 	var start_kind: int = mine.character
-	Net.request_look((start_kind + 1) % 4, 9, 0)
+	Net.request_look((start_kind + 1) % 4, 9, 0, 3)
 	_check(await _wait_until(func() -> bool: return mine.character != start_kind and mine.rig.kind == mine.character), "client sees its alien change")
 	Net._rpc_give_name.rpc_id(1, "[Zoe/]")  # straight past our own cleaning
 	_check(await _wait_until(func() -> bool: return Session.seat_name(1) == "Zoe/"), "client sees its name change")
 	Net._rpc_wear_hat.rpc_id(1, 99)  # there is no such hat
+	Net._rpc_wear_look.rpc_id(1, 0, 9, 0, 99)  # nor such glasses
 	Net.request_hat(5)
 	_check(await _wait_until(func() -> bool: return mine.hat == 5 and mine.rig.hat == 5), "client sees its hat change")
+	_check(mine.glasses == 3 and mine.rig.glasses == 3, "client sees its glasses change")
 	_ready_for_games = true
 	_rpc_client_ready.rpc_id(1)
 	_check(await _wait_until(func() -> bool: return _games_done, 90.0), "client played every minigame (%d)" % _games_played)
