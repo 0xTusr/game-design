@@ -99,6 +99,7 @@ func _send_rubbish(world: NetWorld) -> void:
 		6:
 			Net._rpc_cycle_color.rpc_id(1)
 			Net._rpc_cycle_character.rpc_id(1)
+			Net._rpc_wear_hat.rpc_id(1, _dice.randi_range(-2, 40))
 		7:
 			Net.rpc_id(1, "_rpc_move")
 		8:
@@ -246,6 +247,7 @@ func _get_in(limit: float = PATIENCE) -> bool:
 func _friend() -> void:
 	await get_tree().create_timer(0.5).timeout
 	_check(await _get_in(50.0), "let in")
+	var left: int = 0
 	var seen: PackedStringArray = []
 	get_tree().scene_changed.connect(func() -> void: seen.append(get_tree().current_scene.scene_file_path.get_file().get_basename()))
 	for index: int in _games.size():
@@ -264,6 +266,10 @@ func _friend() -> void:
 				await get_tree().create_timer(1.0 + _dice.randf()).timeout
 			elif moment == 2:
 				await _wait_until(func() -> bool: return not is_instance_valid(game) or game.phase == Minigame.Phase.FINISHED)
+			if not is_instance_valid(game):  # so slow that this game is over already: leaving now would miss the next one
+				print("[quitter] %s was over before I could leave" % file)
+				continue
+			left += 1
 			Net._back_to_menu("I left")
 			await get_tree().process_frame
 			await get_tree().process_frame
@@ -272,6 +278,8 @@ func _friend() -> void:
 		elif not await _wait_until(func() -> bool: return _in_lobby() or index + 1 < _games.size() and _game_is(_games[index + 1]), 80.0 if file == BOARD else PATIENCE):
 			_check(false, "%s: back in the lobby" % file)
 			return
+	if _role == "quitter":
+		_check(left >= maxi(_games.size() - 1, 1), "left and came back in %d of %d games" % [left, _games.size()])
 	_check(true, "all %d games survived" % _games.size())
 	await _wait_until(func() -> bool: return Net.mode == Net.Mode.LOCAL, 40.0)
 

@@ -1,6 +1,7 @@
 class_name RigShow
 extends Node3D
 ## Dev only: drives alien rigs through every action without physics, for checking animation.
+## `--hats --into=FOLDER` saves a picture of every hat on every alien instead.
 ## After `--`: --act=idle|run|air|shove|lunge|hit|carry|ghost|win|lose|tour, --kind=0..3 (or all).
 
 var _act: String = "tour"
@@ -18,6 +19,9 @@ func _ready() -> void:
 			only = int(arg.substr(7))
 	Look.add_lighting(self)
 	Look.add_box(self, Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 0.0), Color(0.86, 0.66, 0.46))
+	if OS.get_cmdline_user_args().has("--hats"):
+		_show_hats()
+		return
 	for index: int in 4:
 		if only >= 0 and index != only:
 			continue
@@ -83,3 +87,34 @@ func _physics_process(delta: float) -> void:
 		holder.position = at
 		holder.rotation.y = yaw
 		rig.tick(delta, at, yaw, state, grounded, act == "carry")
+
+
+func _show_hats() -> void:
+	var into: String = "user://"
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--into="):
+			into = arg.substr(7)
+	var half: int = AlienHat.FILES.size() / 2
+	for hat: int in range(1, AlienHat.FILES.size()):
+		for kind: int in AlienRig.KINDS.size():
+			var holder := Node3D.new()
+			add_child(holder)
+			holder.position = Vector3((float((hat - 1) % half) - float(half - 1) / 2.0) * 1.9, 0.0, float(kind) * 2.1 + (0.0 if hat <= half else 100.0))
+			holder.rotation.y = PI + 0.35 * (1.0 if kind % 2 == 0 else -1.0)
+			var rig := AlienRig.new()
+			holder.add_child(rig)
+			rig.set_kind(kind)
+			rig.set_color(Session.PALETTE[(kind + hat) % Session.PALETTE.size()])
+			rig.set_hat(hat)
+			for step: int in 30:
+				rig.tick(1.0 / 60.0, holder.position, holder.rotation.y, Alien.State.NORMAL, true, false)
+	var camera := Camera3D.new()
+	camera.fov = 34.0
+	add_child(camera)
+	Look.add_box(self, Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 100.0), Color(0.86, 0.66, 0.46))
+	for side: int in 2:
+		camera.look_at_from_position(Vector3(0.0, 8.5, 15.0 + 100.0 * side), Vector3(0.0, 0.6, 3.0 + 100.0 * side))
+		for frame: int in 20:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s/hats_%d.jpg" % [into, side + 1], 0.92)
+	get_tree().quit()

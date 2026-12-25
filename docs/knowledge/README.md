@@ -14,7 +14,7 @@ What we have learned about building this game, as small linked notes. Written by
 | Making or changing an arena, a room, a prop or a board world | [How to build a new map, step by step](map-building.md) | maps, props, workflow, recipe, performance | 2026-12-23 |
 | Touching online play: snapshots, prediction, latency | [Netcode for 2 to 8 friends, host authoritative](netcode.md) | netcode, enet, rpc, interpolation, prediction | 2026-12-23 |
 | Designing or balancing a minigame, or planning a playtest | [Party minigame design, lessons and checklist](party-design.md) | party, minigames, onboarding, pacing, comeback, elimination, playtesting | 2026-12-22 |
-| Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-22 |
+| Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-24 |
 | Touching the browser version: loading, caching, stutter, resolution, frame rate | [Fast and sharp in the browser](web-performance.md) | web, webgl, shaders, caching, loading, performance, cloudflare | 2026-12-23 |
 | Designing or animating a character | [Research: characters, animation and the cartoon look](../research/characters-animation-rendering.md) | characters, animation, style | 2026-12-22 |
 | Choosing fonts, sounds or free asset packs | [Research: first quality pass and free asset packs](../research/quality-and-assets.md) | assets, licences, rendering | 2026-12-22 |

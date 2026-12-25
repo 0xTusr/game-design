@@ -12,6 +12,12 @@ Version 0.5.1 hides the pointer while somebody plays and starts the browser vers
 Version 0.5.2 made the previews sharp and gave the website a logo, link previews and facts for search engines (`docs/knowledge/being-found.md`).
 Version 0.6.0 brought the whole first board, the Solo or Online start screen, and lives you can see in the browser.
 Version 0.6.1 brought CPUs in online lobbies: the host adds them with a pad or in the pause menu, up to 8 players together.
+Version 0.6.2 brought **twelve hats** (`design/07`). Choose one on the start page, on the HATS pad in the lobby or in the pause menu; everybody online sees it, computer players bring their own.
+
+**First now, before new features: the Mac version** (founder, 2026-12-24). Plan: `design/10-mac-version.md`.
+
+New ideas to choose from (awards, taunts, twists, new games): `IDEAS.md`. The founder picks by number.
+
 Being found also needs the founder: Google Search Console and Bing Webmaster Tools, a link on the GitHub page, a page on itch.io, friends who share it.
 
 Noticed by the founder on 2026-12-23, still open:
@@ -21,5 +27,5 @@ First a playtest with friends (the browser link is the easiest way), then in thi
 
 1. **What the playtest says**: which of the 22 games are fun, which rules are unclear, how hard the CPUs feel.
 2. **The board, played by people.** Built on 2026-12-23 with everything (`design/02`, `03`, `06`), tested only by CPUs and online tests. Watch the length of a match, whether the cat is fair, whether a new player understands gadgets. Then the real look of the house, then a second board.
-3. Hats and costumes, music.
+3. Music. Whole costumes only if people ask for them after the hats.
 4. **Rename to Party Invaders**, the rest: exe, zip, build scripts, GitHub workflow (the founder pastes that one in) and the download button, in one go with the next version. Game, window, invites and website have the new name since 2026-12-23.

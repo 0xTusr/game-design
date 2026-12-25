@@ -95,7 +95,7 @@ func _build_ui() -> void:
 	_show_page(_home_page)
 
 
-## Under your alien, on every page: which one, and its colour.
+## Under your alien, on every page: which one, its colour and its hat.
 func _build_own_alien() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -103,12 +103,13 @@ func _build_own_alien() -> void:
 	row.anchor_right = 0.75
 	row.anchor_top = 1.0
 	row.anchor_bottom = 1.0
-	row.offset_left = -190.0
-	row.offset_right = 190.0
+	row.offset_left = -290.0
+	row.offset_right = 290.0
 	row.offset_top = -88.0
 	row.offset_bottom = -44.0
 	row.add_child(Stepper.make(func() -> String: return AlienRig.TITLES[Session.character_indices[0]], _change_alien))
 	row.add_child(Stepper.make(func() -> String: return "Colour", _change_color))
+	row.add_child(Stepper.make(func() -> String: return AlienHat.TITLES[Session.hats[0]], _change_hat))
 	add_child(row)
 
 
@@ -122,9 +123,15 @@ func _change_color(way: int) -> void:
 	_dress()
 
 
+func _change_hat(way: int) -> void:
+	Options.hat = AlienHat.next(Session.hats[0], way)
+	_dress()
+
+
 func _dress() -> void:
 	Session.wear_own_look()
 	_me.set_kind(Session.character_indices[0])
+	_me.set_hat(Session.hats[0])
 	_me.set_color(Session.PALETTE[Session.color_indices[0]])
 	_me.kick(5.0)
 
@@ -334,9 +341,11 @@ func _build_backdrop() -> void:
 	Look.add_mat(room, 7.0, Color("d8c39c"), Color("c9b089"))
 	RoomKit.lobby(room, 7.0)
 	_me = _add_dancer(room, Session.character_indices[0], Session.color_indices[0], Vector3(0.2, 0.0, 3.0))
+	_me.set_hat(Session.hats[0])
 	var spots: Array[Vector3] = [Vector3(-0.95, 0.0, 0.9), Vector3(0.75, 0.0, -0.9), Vector3(3.2, 0.0, 0.6)]
 	for step: int in range(1, AlienRig.KINDS.size()):
 		_dancers.append(_add_dancer(room, posmod(Session.character_indices[0] + step, AlienRig.KINDS.size()), Session.color_indices[step], spots[step - 1]))
+		_dancers[-1].set_hat(AlienHat.for_cpu(step))
 
 
 func _add_dancer(room: Node3D, kind: int, color: int, at: Vector3) -> AlienRig:

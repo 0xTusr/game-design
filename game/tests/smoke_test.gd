@@ -198,6 +198,15 @@ func _test_lobby() -> void:
 	await _frames(70)
 	_check(lobby.offer[0] > 2 and lobby.offer[1] > 2 and lobby.offer[2] > 2, "lobby: one player on the shuffle pad deals three other games")
 	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
+	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.HAT_PAD] + Vector3(0.0, 0.1, 0.0)
+	await _frames(int(Lobby.HAT_SECONDS * 60.0) * 2 + 20)
+	_check(aliens[1].hat == 2 and aliens[1].rig.hat == 2 and aliens[0].hat == 0, "lobby: the hat pad hands out one hat after another, only to whoever stands on it (hat %d)" % aliens[1].hat)
+	lobby.swap_mode()
+	var in_both: bool = lobby._pads[Lobby.HAT_PAD].visible
+	lobby.swap_mode()
+	_check(in_both and lobby._pads[Lobby.HAT_PAD].visible, "lobby: hats for the board game and for the minigames")
+	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
+	Session.hats[1] = 0
 	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.CHOOSE_PAD] + Vector3(0.0, 0.1, 0.0)
 	await _frames(70)
 	_check(lobby._picker != null and aliens[0].frozen, "lobby: the choose pad opens the list of games")
@@ -441,6 +450,28 @@ func _test_characters() -> void:
 		bones.append(names)
 		_check(names.has("mouth") and rig.find_child("eye_L", true, false) != null, "characters: %s has a mouth and eyes" % AlienRig.TITLES[kind])
 		rig.queue_free()
+	var cpu_hats: Dictionary = {}
+	for seat: int in PlayerInput.MAX_PLAYERS:
+		cpu_hats[AlienHat.for_cpu(seat)] = true
+	_check(cpu_hats.size() == PlayerInput.MAX_PLAYERS and not cpu_hats.has(0), "hats: every computer player has one of its own")
+	_check(AlienHat.TITLES.size() == AlienHat.FILES.size() and AlienHat.SEATS.size() == AlienRig.KINDS.size(), "hats: each has a name, and a place on every alien")
+	var model := AlienRig.new()
+	add_child(model)
+	for kind: int in AlienRig.KINDS.size():
+		model.set_kind(kind)
+		for hat: int in AlienHat.FILES.size():
+			model.set_hat(hat)
+			model.tick(1.0 / 60.0, Vector3.ZERO, 0.0, Alien.State.NORMAL, true, false)
+			_check((model._worn != null) == (hat > 0), "hats: %s wears %s" % [AlienRig.TITLES[kind], AlienHat.TITLES[hat]])
+		model.set_kind((kind + 1) % AlienRig.KINDS.size())
+		_check(model._worn != null, "hats: it stays on when the alien changes (%s)" % AlienRig.TITLES[kind])
+	model.tick(1.0 / 60.0, Vector3.ZERO, 0.0, Alien.State.STUNNED, true, false)
+	var highest: float = 0.0
+	for frame: int in 70:
+		model.tick(1.0 / 60.0, Vector3.ZERO, 0.0, Alien.State.STUNNED if frame < 40 else Alien.State.NORMAL, true, false)
+		highest = maxf(highest, model._worn._up)
+	_check(highest > 0.5 and model._worn._up == 0.0, "hats: a hard shove sends it flying, and it comes back down (%.1f m)" % highest)
+	model.queue_free()
 	_check(bones[0] == bones[1] and bones[1] == bones[2] and bones[2] == bones[3], "characters: all four share one skeleton")
 
 	var host := Alien.new()
@@ -491,6 +522,28 @@ func _test_bots() -> void:
 	_check(lobby_aliens[1].global_position.distance_to(Lobby.PAD_SPOTS[1]) < Lobby.PAD_RADIUS[1] + 0.3, "bots: the CPU walks to the pad the human stands on")
 	lobby.queue_free()
 	await _frames(2)
+
+	Session.set_bots(7)
+	for board: bool in [true, false]:
+		Lobby.board_mode = board
+		lobby = LOBBY_SCENE.instantiate() as Lobby
+		lobby.auto_change_scene = false
+		get_tree().root.add_child(lobby)
+		await _frames(10)
+		var me: Alien = lobby.get_aliens()[0]
+		var spot: Vector3 = Lobby.PAD_SPOTS[Lobby.BOARD_PAD if board else 1] + Vector3(0.9, 0.0, 0.9)  # in everybody's way
+		me.global_position = spot + Vector3(0.0, 0.1, 0.0)
+		var hit: bool = false
+		for frame: int in 480:
+			lobby._countdown_left = Lobby.COUNTDOWN_SECONDS
+			await get_tree().physics_frame
+			hit = hit or me.state_id() == Alien.State.STUNNED
+		var away: float = Vector2(me.global_position.x - spot.x, me.global_position.z - spot.z).length()
+		_check(not hit and away < 0.4, "bots: seven CPUs come to the pad and nobody pushes you off it (%.1f m, %s)" % [away, "board" if board else "minigames"])
+		lobby.queue_free()
+		await _frames(2)
+	Lobby.board_mode = false
+	Session.set_bots(1)
 
 	var slick := SLICK_SCENE.instantiate() as SlickRink
 	slick.auto_leave = false
@@ -1187,7 +1240,10 @@ func _test_biscuit_tower() -> void:
 
 
 func _test_snack_stack() -> void:
+	Session.hats[0] = 3
 	var game := await _open("snack_stack") as SnackStack
+	_check(game.alien_of(0).rig.hat == 0, "snack stack: the hat makes room for the snacks")
+	Session.hats[0] = 0
 	game._clock = 99.0
 	game._drops.clear()
 	var first: Alien = game.alien_of(0)
@@ -1361,8 +1417,11 @@ func _test_tumble_room() -> void:
 
 
 func _test_clone_audit() -> void:
+	Session.hats[0] = 3
 	var game := await _open("clone_audit") as CloneAudit
 	var first: Alien = game.alien_of(0)
+	game.net_world._sync_aliens()  # as when somebody leaves in the middle
+	_check(first.rig.hat == 0 and first.character == CloneAudit.KIND, "clone audit: no hat gives you away, not even when somebody leaves")
 	var second: Alien = game.alien_of(1)
 	var away := func() -> void:
 		for clone: CloneAudit.Clone in game._clones:
@@ -1393,6 +1452,7 @@ func _test_clone_audit() -> void:
 	first.queue_action("shove")
 	await _frames(8)
 	_check(game.points[0] == 3 and clone.down > 0.0 and first.body_color != CloneAudit.GREY, "clones: shoving a clone costs a point and shows who you are")
+	Session.hats[0] = 0
 	await _close(game)
 
 

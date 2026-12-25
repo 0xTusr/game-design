@@ -13,6 +13,7 @@
 
 - Online with friends: one of you hosts and sends a link, the others click it. No account, nothing to install.
 - Alone against 1 to 7 computer players. Online the host can fill empty places with them.
+- Four aliens, ten colours and twelve silly hats.
 - Two ways to play: a board game with a minigame after every round, or just the minigames.
 - Keyboard, PlayStation and Xbox controllers.
 

@@ -56,12 +56,15 @@ const CHOOSE_PAD: int = 5
 const BOARD_PAD: int = 6
 const SWAP_PAD: int = 7
 const CPU_PAD: int = 8
+## Stand on it for another hat. Everybody for themselves, also online.
+const HAT_PAD: int = 9
+const HAT_SECONDS: float = 0.8
 const PAD_SPOTS: Array[Vector3] = [
 	Vector3(-4.55, 0.0, -4.5), Vector3(0.0, 0.0, -4.5), Vector3(4.55, 0.0, -4.5),
 	Vector3(0.0, 0.0, -0.1), Vector3(-4.75, 0.0, -0.4), Vector3(4.75, 0.0, -0.4),
-	Vector3(0.0, 0.0, -1.7), Vector3(5.7, 0.0, 2.35), Vector3(-5.7, 0.0, 2.35),
+	Vector3(0.0, 0.0, -1.7), Vector3(5.7, 0.0, 2.35), Vector3(-5.7, 0.0, 2.35), Vector3(-5.7, 0.0, 4.9),
 ]
-const PAD_RADIUS: Array[float] = [2.0, 2.0, 2.0, 2.0, 1.35, 1.35, 3.1, 1.05, 1.05]
+const PAD_RADIUS: Array[float] = [2.0, 2.0, 2.0, 2.0, 1.35, 1.35, 3.1, 1.05, 1.05, 1.05]
 ## Standing on the shuffle or choose pad this long is enough, and one player will do.
 const ONE_PLAYER_SECONDS: float = 0.8
 const SPAWNS: Array[Vector3] = [
@@ -94,6 +97,9 @@ var _countdown_left: float = -1.0
 var _countdown_pad: int = -1
 var _starting: bool = false
 var _changed_look: bool = false
+var _seen_hats: Dictionary[int, int] = {}
+var _hat_asked: int = -1  # chosen in the menu; the host's answer takes a moment
+var _hat_clocks: Dictionary[int, float] = {}  # seat -> seconds on the hat pad
 var _status: Label
 var _invite_note: Label
 var _invite_address: Label
@@ -132,6 +138,7 @@ func is_counting_down() -> bool:
 
 
 func _process(_delta: float) -> void:
+	_show_new_hats()
 	if _picker != null:
 		return
 	if Net.mode == Net.Mode.LOCAL:
@@ -157,6 +164,7 @@ func _physics_process(delta: float) -> void:
 	if _starting or Net.mode == Net.Mode.CLIENT or _picker != null:
 		return
 	_check_solo_pads(delta)
+	_check_hat_pad(delta)
 	var total: int = _people().size()
 	var best_pad: int = -1
 	var best_count: int = 0
@@ -253,7 +261,7 @@ func show_offer(now: PackedInt32Array) -> void:
 ## Only the pads that belong to what we are here for.
 func _show_pads() -> void:
 	for pad: int in _pads.size():
-		_pads[pad].visible = pad == SWAP_PAD or (pad == BOARD_PAD) == board_mode
+		_pads[pad].visible = pad in [SWAP_PAD, HAT_PAD] or (pad == BOARD_PAD) == board_mode
 	_pads[CPU_PAD].visible = Net.mode != Net.Mode.LOCAL
 	_pad_names[SWAP_PAD].text = _pad_name(SWAP_PAD)
 
@@ -305,6 +313,59 @@ func _check_solo_pads(delta: float) -> void:
 		open_picker()
 
 
+func _check_hat_pad(delta: float) -> void:
+	for alien: Alien in get_aliens():
+		var seat: int = alien.player_index
+		if Session.is_bot(seat) or not alien.is_on_floor() or not _is_on_pad(alien, HAT_PAD):
+			_hat_clocks.erase(seat)
+			continue
+		_hat_clocks[seat] = (_hat_clocks.get(seat, 0.0) as float) + delta
+		if _hat_clocks[seat] >= HAT_SECONDS:
+			_hat_clocks[seat] = 0.0
+			_give_hat(alien, AlienHat.next(alien.hat))
+
+
+func _give_hat(alien: Alien, hat: int) -> void:
+	if Net.mode != Net.Mode.LOCAL:
+		Net.wear_hat(alien.peer_id, hat)
+		return
+	Session.hats[alien.player_index] = hat
+	alien.set_hat(hat)
+	if alien.player_index == 0:
+		Options.hat = hat
+		Options.save()
+
+
+## Every screen: a new hat drops onto a head. Ours, on the pad: remember it.
+func _show_new_hats() -> void:
+	for alien: Alien in get_aliens():
+		var seat: int = alien.player_index
+		if _seen_hats.has(seat) and _seen_hats[seat] != alien.hat:
+			alien.rig.drop_hat()
+			if alien.is_mine():
+				Sfx.play("select", -4.0)
+				_changed_look = _changed_look or _is_on_pad(alien, HAT_PAD)
+		_seen_hats[seat] = alien.hat
+
+
+func _my_hat() -> int:
+	for alien: Alien in get_aliens():
+		if alien.player_index == Net.local_seat():
+			return alien.hat
+	return 0
+
+
+## In the pause menu, for everybody: your own hat.
+func _hat_choice() -> Stepper:
+	return Stepper.make(func() -> String: return AlienHat.TITLES[_hat_asked if _hat_asked >= 0 else _my_hat()], func(way: int) -> void:
+		_hat_asked = AlienHat.next(_hat_asked if _hat_asked >= 0 else _my_hat(), way)
+		if Net.mode == Net.Mode.LOCAL:
+			_give_hat(get_aliens()[0], _hat_asked)
+		else:
+			_changed_look = true
+			Net.request_hat(_hat_asked))
+
+
 func _is_on_pad(alien: Alien, pad: int) -> bool:
 	return _pads[pad].visible and Vector2(alien.global_position.x - PAD_SPOTS[pad].x, alien.global_position.z - PAD_SPOTS[pad].z).length() < PAD_RADIUS[pad]
 
@@ -337,6 +398,7 @@ func _exit_tree() -> void:
 		var mine: Array = Net.players[multiplayer.get_unique_id()]
 		Options.color = mine[1]
 		Options.alien = mine[2]
+		Options.hat = mine[3]
 		Options.save()
 
 
@@ -348,6 +410,7 @@ func _freeze_mine(still: bool) -> void:
 
 ## Computer players walk to the pad where most people are standing, and wait there.
 func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
+	bot.polite = true
 	if _starting:
 		return
 	var best: int = -1
@@ -365,7 +428,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	# Round the edge of the pad, the people's place is in the middle.
 	var angle: float = TAU * float(alien.player_index) / float(PlayerInput.MAX_PLAYERS)
-	bot.steer_to(_pads[best].global_position + Vector3(cos(angle), 0.0, sin(angle)) * 1.3, 0.15)
+	bot.steer_to(_pads[best].global_position + Vector3(cos(angle), 0.0, sin(angle)) * (PAD_RADIUS[best] - 0.6), 0.3)
 
 
 func _set_status(text: String) -> void:
@@ -407,7 +470,7 @@ func _start(path: String, fresh_points: bool) -> void:
 func _pad_name(index: int) -> String:
 	if index < GAME_PADS:
 		return GAME_NAMES[offer[index]] if offer.size() > index else ""
-	return ["PARTY MIX", "SHUFFLE", "CHOOSE\nGAMES", BOARD_NAMES[0], "MINI\nGAMES" if board_mode else "BOARD\nGAME", "ADD\nA CPU"][index - GAME_PADS]
+	return ["PARTY MIX", "SHUFFLE", "CHOOSE\nGAMES", BOARD_NAMES[0], "MINI\nGAMES" if board_mode else "BOARD\nGAME", "ADD\nA CPU", "HATS"][index - GAME_PADS]
 
 
 func _build_room() -> void:
@@ -430,7 +493,7 @@ func _build_pad(index: int) -> void:
 	shape.shape = cylinder
 	shape.position = Vector3(0.0, 0.5, 0.0)
 	area.add_child(shape)
-	var color: Color = [Color("efb040"), Color("8f7be0"), Color("58b98a"), Color("a884ec"), Color("f08a6a"), Color("6fb4e8")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE
+	var color: Color = [Color("efb040"), Color("8f7be0"), Color("58b98a"), Color("a884ec"), Color("f08a6a"), Color("6fb4e8"), Color("f2a7c3")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE
 	var paint: StandardMaterial3D = Look.glow_material(color, 0.06)
 	_pad_paints.append(paint)
 	for layer: Array in [[radius, 0.06, Look.toy_material(Color("fff6e6"), 0.8)], [radius - 0.12, 0.075, paint]]:
@@ -460,7 +523,7 @@ func _build_pad(index: int) -> void:
 		_pad_pictures.append(picture)
 	var label := Label3D.new()
 	label.text = _pad_name(index)
-	label.pixel_size = 0.0030 if index < GAME_PADS or index in [SWAP_PAD, CPU_PAD] else 0.0037
+	label.pixel_size = 0.0030 if index < GAME_PADS or index in [SWAP_PAD, CPU_PAD, HAT_PAD] else 0.0037
 	label.font_size = 128
 	label.outline_size = 0
 	label.line_spacing = -20.0
@@ -490,12 +553,18 @@ func _build_hud() -> void:
 	bar.show_everything = true
 	var pause := PauseMenu.new()
 	pause.settings_changed.connect(bar.refresh)
-	if Net.mode != Net.Mode.CLIENT:
-		pause.more_choices = _host_choices
+	pause.more_choices = _menu_choices
 	if Net.mode == Net.Mode.HOST:
 		_build_invite(layer)
 	add_child(pause)
 	add_child(layer)
+
+
+func _menu_choices() -> Array:
+	_hat_asked = -1
+	var rows: Array = _host_choices() if Net.mode != Net.Mode.CLIENT else []
+	rows.append(_hat_choice())
+	return rows
 
 
 ## What only the host can do: hand out the invite and put someone out.

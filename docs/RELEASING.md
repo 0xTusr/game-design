@@ -36,6 +36,9 @@ back at once. The Windows zip of every older version stays on GitHub.
 | `web-late` | All minigames again, but every shader is built at the last moment, as if the list were empty |
 | `web-firefox` | Two visits in the installed Firefox (skipped when there is none) |
 
+**Never build the website (`build`, `shaders`, `deploy`) while room tests run**: it swaps the files, the local server starts again and every room drops
+(2026-12-24, looked like four broken lobbies). `check.sh game` may run beside `shaders`; the rest one after another.
+
 Only the Windows game changed? `sh tools/check.sh game`. Only the website? `sh tools/check.sh web`. For a release: everything.
 
 A new minigame is picked up by all of these by itself, except its place on the website (step 2).

@@ -41,7 +41,7 @@ export const send = (method, params = {}, sessionId) => new Promise((done, bad) 
 	wire.send(JSON.stringify({ id: last, method, params, sessionId }));
 });
 
-const KEYS = { w: ["KeyW", 87], a: ["KeyA", 65], s: ["KeyS", 83], d: ["KeyD", 68], " ": ["Space", 32], Tab: ["Tab", 9] };
+const KEYS = { w: ["KeyW", 87], a: ["KeyA", 65], s: ["KeyS", 83], d: ["KeyD", 68], " ": ["Space", 32], Tab: ["Tab", 9], Escape: ["Escape", 27] };
 export class Tab {
 	// options: width, height; context: the browser of an earlier tab, with its cache; before: a script that runs before the page's own.
 	// home: the browser's own profile, that keeps files on the disk like somebody's real Chrome.

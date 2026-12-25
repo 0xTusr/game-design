@@ -1,0 +1,46 @@
+# Mac version
+
+Status: **plan, 2026-12-24. Not started.** The founder asked for it before new features. Until then Macs play in the browser, which works today.
+
+## Can we? Yes
+
+- Godot makes a Mac game from this Windows PC: one app for old (Intel) and new (M1 and later) Macs. [Godot docs](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html)
+- Our own code has one Windows-minded part: `guard.gd` asks an NVIDIA tool for the temperature. A Mac has none, and the code already copes with that.
+- Same online code as the Windows game, so **Mac and Windows friends can play together** by address and password. Browser rooms stay separate, as now.
+- GitHub lends real Macs for free to public projects, both kinds. So every version can be tested on a Mac without owning one.
+
+## The one catch: Apple's warning
+
+| | Free | Apple Developer Program |
+| --- | --- | --- |
+| Costs | 0 | 99 USD a year |
+| First start | Apple blocks it. System Settings, Privacy & Security, **Open Anyway**, once | Opens with one click |
+| Good for | Us and friends | Strangers from the website |
+
+**Proposal: start free**, with a picture guide in the zip. Pay only when strangers really download it. Nothing has to be rebuilt for that later.
+
+## What changes in the game (Mac only, Windows stays as it is)
+
+1. **Careful with heat.** A Mac does not tell us its temperature: start at 60 frames a second and medium sharpness. 120 only if somebody chooses it.
+2. Fullscreen: F11 belongs to macOS. Alt+Enter and the menu do it; the menu must not say F11 there.
+3. Very sharp Mac screens: check that `MOST_LINES` in `look.gd` holds the picture back.
+4. The app is called **Party Invaders** from its first day, no old name to clean up.
+5. Settings and logs: nothing to do, a built game already keeps them in the user folder, as macOS wants.
+
+## Steps
+
+| # | Step | Good when |
+| --- | --- | --- |
+| 1 | Get Godot's official Mac file (117 MB, to drive D) and add a "macOS" export | A zip comes out of `tools/build.sh` |
+| 2 | The changes above | Windows tests still all pass, pictures unchanged |
+| 3 | Test on GitHub's Macs, Intel and M-series: smoke test, start the real app, pictures of menu, lobby, board and a few games | Green, and the pictures look like Windows |
+| 4 | Windows and Mac in one lobby | A Mac joins a Windows host, and the other way round |
+| 5 | The founder tries it on a MacBook: sound, controller, fullscreen, heat after half an hour | Feels right |
+| 6 | Mac zip on every GitHub release, a Mac button on the website, `docs/RELEASING.md` | Both zips on one release |
+
+Needed from the founder: a yes to the download (step 1), one sign-in so this PC may change GitHub's test recipe (step 3), a MacBook evening (step 5).
+
+## What we cannot know yet
+
+- How fast it runs on a real MacBook Air (no fan). GitHub's Macs have no normal graphics card, so only step 5 shows it.
+- Whether macOS asks for more than Open Anyway, for example to let other computers connect to a host.

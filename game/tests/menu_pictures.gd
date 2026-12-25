@@ -8,6 +8,7 @@ var _into: String = "user://"
 
 func _ready() -> void:
 	Options.use_file = false
+	Options.hat = 5
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--into="):
 			_into = arg.substr(7)
@@ -36,7 +37,7 @@ func _run() -> void:
 		lobby.auto_change_scene = false
 		get_tree().root.add_child(lobby)
 		for friend: int in 6 if board else 0:  # the longest menu there is
-			Net.players[100 + friend] = [friend + 1, friend + 1, friend % 4]
+			Net.players[100 + friend] = [friend + 1, friend + 1, friend % 4, friend + 2]
 		for cpu: int in 1 if board else 2:
 			Net.add_cpu()
 		await get_tree().create_timer(1.2).timeout

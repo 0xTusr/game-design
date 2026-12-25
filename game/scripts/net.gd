@@ -39,7 +39,7 @@ var _alive_clock: float = 0.0
 var _joining: String = ""  # the address we are trying to reach
 ## Set while we play through the room server instead of straight from PC to PC.
 var room: RoomPeer
-## peer id -> [seat, colour index, character index]. Peer id 1 is always the host.
+## peer id -> [seat, colour index, character index, hat]. Peer id 1 is always the host.
 ## A computer player has no PC of its own: its id is below zero (see cpu_id). Never send anything to one.
 var players: Dictionary = {}
 var _look_told: bool = false  # client: the host knows what we want to look like
@@ -213,7 +213,7 @@ func add_cpu() -> bool:
 	for seat: int in range(MAX_PLAYERS - 1, -1, -1):
 		if not _seat_taken(seat):
 			Session.points[seat] = 0
-			players[cpu_id(seat)] = [seat, _free_color(), seat % AlienRig.KINDS.size()]
+			players[cpu_id(seat)] = [seat, _free_color(), seat % AlienRig.KINDS.size(), AlienHat.for_cpu(seat)]
 			_broadcast_players()
 			return true
 	return false
@@ -303,7 +303,7 @@ func host_game() -> Error:
 		return error
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
-	players = {1: [0, Session.color_indices[0], Session.character_indices[0]]}
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0]]}
 	return OK
 
 
@@ -319,7 +319,7 @@ func host_room() -> Error:
 	room = peer
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
-	players = {1: [0, Session.color_indices[0], Session.character_indices[0]]}
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0]]}
 	_tell_page()
 	_tell_when_open(peer)
 	return OK
@@ -442,6 +442,22 @@ func request_cycle_character() -> void:
 			_rpc_cycle_character.rpc_id(1)
 
 
+## Our own hat, from the menu in the lobby.
+func request_hat(hat: int) -> void:
+	match mode:
+		Mode.HOST:
+			wear_hat(1, hat)
+		Mode.CLIENT:
+			_rpc_wear_hat.rpc_id(1, hat)
+
+
+## Host, in the lobby.
+func wear_hat(id: int, hat: int) -> void:
+	if mode == Mode.HOST and joinable and players.has(id) and hat >= 0 and hat < AlienHat.FILES.size():
+		(players[id] as Array)[3] = hat
+		_broadcast_players()
+
+
 ## THE way to another scene, for all code. The old scene leaves only when nobody is in the middle of
 ## something: a scene that swaps itself out halfway through its own _physics_process goes on without
 ## a tree, and that crashes the game we hand out.
@@ -535,7 +551,7 @@ func _cycle_color_for(id: int) -> void:
 		next = (next + 1) % Session.PALETTE.size()
 		if not taken.has(next):
 			break
-	players[id] = [entry[0], next, entry[2]]
+	players[id] = [entry[0], next, entry[2], entry[3]]
 	_broadcast_players()
 
 
@@ -543,7 +559,7 @@ func _cycle_character_for(id: int) -> void:
 	if not players.has(id):
 		return
 	var entry: Array = players[id]
-	players[id] = [entry[0], entry[1], ((entry[2] as int) + 1) % AlienRig.KINDS.size()]
+	players[id] = [entry[0], entry[1], ((entry[2] as int) + 1) % AlienRig.KINDS.size(), entry[3]]
 	_broadcast_players()
 
 
@@ -571,7 +587,7 @@ func _on_peer_connected(id: int) -> void:
 		return
 	_forget_after_silence(id)
 	_heard[id] = Time.get_ticks_msec()
-	players[id] = [seat, _free_color(), seat % AlienRig.KINDS.size()]
+	players[id] = [seat, _free_color(), seat % AlienRig.KINDS.size(), 0]
 	_broadcast_players()
 
 
@@ -614,20 +630,22 @@ func _rpc_sync_players(roster: Dictionary, points: Array) -> void:
 	Session.points.assign(points)
 	if not _look_told and players.has(multiplayer.get_unique_id()):
 		_look_told = true
-		if Options.alien >= 0 or Options.color >= 0:
-			_rpc_own_look.rpc_id(1, Options.alien, Options.color)
+		if Options.alien >= 0 or Options.color >= 0 or Options.hat > 0:
+			_rpc_own_look.rpc_id(1, Options.alien, Options.color, Options.hat)
 	players_changed.emit()
 
 
 ## A friend who just came in says what they look like; the colour only when nobody has it yet.
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_own_look(alien: int, color: int) -> void:
+func _rpc_own_look(alien: int, color: int, hat: int) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or not joinable or not players.has(id):
 		return
 	var entry: Array = players[id]
 	if alien >= 0 and alien < AlienRig.KINDS.size():
 		entry[2] = alien
+	if hat >= 0 and hat < AlienHat.FILES.size():
+		entry[3] = hat
 	var free: bool = color >= 0 and color < Session.PALETTE.size()
 	for other: int in players:
 		if other < 0 and free and (players[other] as Array)[1] == color:
@@ -648,6 +666,11 @@ func _rpc_cycle_color() -> void:
 func _rpc_cycle_character() -> void:
 	if mode == Mode.HOST and joinable:
 		_cycle_character_for(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_wear_hat(hat: int) -> void:
+	wear_hat(multiplayer.get_remote_sender_id(), hat)
 
 
 @rpc("authority", "call_remote", "reliable")

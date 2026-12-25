@@ -70,7 +70,7 @@ func open() -> void:
 	var list := GridContainer.new()  # two next to each other when there are many (a full lobby)
 	list.columns = 2 if rows.size() > 4 else 1
 	list.add_theme_constant_override("h_separation", 10)
-	list.add_theme_constant_override("v_separation", 8)
+	list.add_theme_constant_override("v_separation", 8 if rows.size() <= 10 else 5)
 	for row: Variant in rows:
 		var made := row as Button if row is Button else null
 		if made == null:
@@ -80,7 +80,7 @@ func open() -> void:
 				action.call())
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if rows.size() > 4:
-			made.custom_minimum_size.y = 38.0
+			made.custom_minimum_size.y = 38.0 if rows.size() <= 10 else 32.0  # a full lobby on a screen of 720
 			made.add_theme_font_size_override("font_size", 17)
 		list.add_child(made)
 	column.add_child(list)

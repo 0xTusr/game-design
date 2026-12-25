@@ -17,12 +17,16 @@ const SKIN_SHADER: Shader = preload("res://shaders/toy_skin.gdshader")
 const GHOST_SHADER: Shader = preload("res://shaders/ghost_skin.gdshader")
 const EYE_SHADER: Shader = preload("res://shaders/cartoon_eye.gdshader")
 const TOP_SPEED: float = 6.0
+## How far Gloop's eyes lean away from a hat between them (radians).
+const EYES_APART: float = 0.34
 const SHOVE_TIME: float = 0.34
 const GRAB_TIME: float = 0.26
 
 enum Mood { PLAY, WIN, LOSE }
 
 var kind: int = -1
+## Which hat (AlienHat.FILES), 0 = none.
+var hat: int = 0
 var mood: Mood = Mood.PLAY
 ## Where the eyes want to look (world position); only used while `has_look_target`.
 var look_target: Vector3 = Vector3.ZERO
@@ -34,6 +38,7 @@ var _skin: ShaderMaterial
 var _ghost_skin: ShaderMaterial
 var _body_mesh: MeshInstance3D
 var _dome: MeshInstance3D
+var _worn: AlienHat
 var _eyes: Array[ShaderMaterial] = []
 var _bone: Dictionary[String, int] = {}
 var _rest: Dictionary[String, Vector3] = {}
@@ -118,7 +123,34 @@ func set_kind(new_kind: int) -> void:
 	if dome_marker != null:
 		_dome = _make_dome()
 		dome_marker.add_child(_dome)
+	_worn = null  # it went with the old model
+	_put_on_hat()
 	set_color(_color)
+
+
+func set_hat(index: int) -> void:
+	if index != hat:
+		hat = clampi(index, 0, AlienHat.FILES.size() - 1)
+		_put_on_hat()
+
+
+## A new hat falls from above.
+func drop_hat() -> void:
+	if _worn != null:
+		_worn.pop(2.6)
+
+
+func _put_on_hat() -> void:
+	if _worn != null:
+		_worn.queue_free()
+		_worn = null
+	if _skeleton == null:
+		return
+	# Sprout's curl would stick out through the hat, so it is tucked in.
+	_skeleton.set_bone_pose_scale(_bone["tip1"], Vector3.ONE * (0.02 if hat > 0 else 1.0))
+	if hat > 0:
+		_worn = AlienHat.make(hat, kind)
+		_skeleton.find_child("hat", true, false).add_child(_worn)
 
 
 func set_color(color: Color) -> void:
@@ -203,6 +235,8 @@ func _enter(state: Alien.State) -> void:
 			_freeze = 0.07
 			_height.x = 0.72
 			_spin = TAU
+			if _worn != null:
+				_worn.pop(5.2)
 		Alien.State.LUNGING:
 			kick(4.0)
 		Alien.State.GHOST:
@@ -280,6 +314,8 @@ func _animate_body(delta: float, push: Vector3, grounded: bool, carrying: bool) 
 	_animate_legs(step, run, grounded, stunned or floating)
 	_animate_arms(delta, step, run, grounded, carrying, shove, breath)
 	_animate_dangly(delta, push, step, run, floating)
+	if _worn != null:
+		_worn.tick(delta, push, 0.0 if grounded else -_vel_y.x, run, carrying)
 
 
 func _animate_legs(step: float, run: float, grounded: bool, limp: bool) -> void:
@@ -345,10 +381,11 @@ func _animate_dangly(delta: float, push: Vector3, step: float, run: float, float
 	var bz: float = clampf(_tip_z.wobble(az, 3.1, 0.2, delta), -0.9, 0.9)
 	var bob: float = cos(_phase * 2.0) * 0.10 * run
 	var droop: float = 0.45 if mood == Mood.LOSE else 0.0
+	var apart: float = EYES_APART if _worn != null and KINDS[kind] == "gloop" else 0.0
 	for side: float in [1.0, -1.0]:
 		var letter: String = "_L" if side > 0.0 else "_R"
-		_turn("top1" + letter, Vector3(ax * 0.55 + bob + droop * 0.6, 0.0, az * 0.55 - side * (idle + droop * 0.7)))
-		_turn("top2" + letter, Vector3(bx * 0.75 + bob, 0.0, bz * 0.75 - side * (idle * 1.5 + droop * 0.4)))
+		_turn("top1" + letter, Vector3(ax * 0.55 + bob + droop * 0.6, 0.0, az * 0.55 - side * (idle + droop * 0.7 + apart)))
+		_turn("top2" + letter, Vector3(bx * 0.75 + bob, 0.0, bz * 0.75 - side * (idle * 1.5 + droop * 0.4 - apart * 0.5)))
 	_turn("tip1", Vector3(ax * 0.6 + bob + droop, 0.0, az * 0.6 + idle))
 	_turn("tip2", Vector3(bx + bob, 0.0, bz + idle * 2.0))
 	var wag: float = sin(_time * (15.0 if mood == Mood.WIN else 3.0)) * (0.5 if mood == Mood.WIN else 0.12)

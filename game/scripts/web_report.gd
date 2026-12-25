@@ -94,7 +94,7 @@ func _aliens() -> Dictionary:
 		for seat: int in Net.world.aliens:
 			var alien: Alien = Net.world.aliens[seat]
 			if is_instance_valid(alien) and alien.is_inside_tree():
-				spots[str(seat)] = [snappedf(alien.global_position.x, 0.01), snappedf(alien.global_position.z, 0.01)]
+				spots[str(seat)] = [snappedf(alien.global_position.x, 0.01), snappedf(alien.global_position.z, 0.01), alien.hat]
 	return spots
 
 

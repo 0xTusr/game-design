@@ -1,6 +1,6 @@
 # Step 7: Characters, art and audio direction
 
-Status: **in progress.** The founder picked **all four aliens**; mood, hats and sound are still open.
+Status: **in progress.** The founder picked **all four aliens**. Hats are built (2026-12-24); mood, music and voices are still open.
 
 ## Given by the founder and friend (2026-12-22)
 
@@ -43,14 +43,29 @@ Still true from earlier: one shared small round chunky alien, told apart by colo
 3. Same animation for online players: **done**
 4. World: four themed maps with sculpted toys: **done**, themes in `docs/DECISIONS.md`, recipe in `docs/knowledge/map-building.md`
 5. Sound: next (none in the game yet)
-6. Hats
+6. Hats: **done**, see below
 
 ## Questions for the founder
 
 1. ~~Which alien?~~ All four (2026-12-22)
 2. Main mood: goofy, cute, or cheeky?
-3. Hats only, or full costumes later?
+3. ~~Hats only, or full costumes later?~~ Hats first (2026-12-24), costumes only if people ask for them
 4. How should they sound: gibberish voices, squeaks and pops, or no voice?
+
+## Hats (2026-12-24)
+
+The aliens landed in a child's bedroom, so they wear **what they find there**: party hat, paper crown, propeller cap, flower pot,
+old sock, traffic cone, cupcake, rubber duck, plunger, egg shell, tea cup, gift bow. All free from the start and only for show:
+nothing to unlock, because the game must never grind.
+
+- They act: a hard shove sends the hat flying and it lands on the head again, falling lifts it, a load squashes it, the propeller turns faster when you run.
+- Gloop's eyes make room, Sprout tucks its curl in, Bubble wears it on the glass.
+- Chosen in the menu, on the HATS pad in the lobby (each for themselves) or in the pause menu there. Kept on this PC, seen by everybody online.
+- Each computer player has its own, so you can tell them apart.
+- Off in Clone Audit (it would give you away) and Snack Stack (the snacks go there).
+
+Models `tools/characters/hats.py`, motion and places on the head `game/scripts/alien_hat.gd`. Look at all of them on all aliens:
+`game/scenes/dev/rig_show.tscn` with `-- --hats --into=FOLDER`. The rules and the choice of hats are Claude's.
 
 ## Maps v1 (2026-12-22)
 

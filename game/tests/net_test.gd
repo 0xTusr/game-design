@@ -82,6 +82,7 @@ func _run_host() -> void:
 	_check(await _wait_until(func() -> bool: return theirs.global_position.x > start_x + 1.5), "client input moves its alien on the host")
 	_check(await _wait_until(func() -> bool: return (Net.players[peer] as Array)[1] != start_color), "client colour request is applied")
 	_check(await _wait_until(func() -> bool: return theirs.character != start_kind), "client alien request is applied")
+	_check(await _wait_until(func() -> bool: return theirs.hat == 5), "client hat request is applied")
 	await _host_games()
 	_check(await _wait_until(func() -> bool: return Net.players.size() == 1, 20.0), "host notices the client leaving")
 	await get_tree().physics_frame
@@ -125,6 +126,9 @@ func _run_client() -> void:
 	var start_kind: int = mine.character
 	Net.request_cycle_character()
 	_check(await _wait_until(func() -> bool: return mine.character != start_kind and mine.rig.kind == mine.character), "client sees its alien change")
+	Net._rpc_wear_hat.rpc_id(1, 99)  # there is no such hat
+	Net.request_hat(5)
+	_check(await _wait_until(func() -> bool: return mine.hat == 5 and mine.rig.hat == 5), "client sees its hat change")
 	_ready_for_games = true
 	_rpc_client_ready.rpc_id(1)
 	_check(await _wait_until(func() -> bool: return _games_done, 90.0), "client played every minigame (%d)" % _games_played)

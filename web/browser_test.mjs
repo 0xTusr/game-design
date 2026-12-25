@@ -210,8 +210,15 @@ async function cpus() {
 	const friend = await Tab.open(`${SITE}/play/?room=${lobby.code}&args=--report`);
 	const all = (s) => s.players === players + 1 && Object.keys(s.aliens).length === players + 1;
 	check(await friend.until((s) => s.scene === "lobby" && all(s), 40) && await host.until(all, 5), `a friend sees the same ${players + 1} aliens`);
+	await friend.walk(-5.7, 4.9, 0.5);
+	const seat = (await friend.state()).seat;
+	const dressed = (s) => s.aliens[seat]?.[2] > 0;
+	check(await friend.until(dressed, 8) && await host.until(dressed, 5), "the hat pad gives the friend a hat, and the host sees it");
+	const hats = Object.entries((await host.state()).aliens).filter(([at]) => at > 0 && at != seat).map(([, a]) => a[2]);
+	check(hats.length === players - 1 && !hats.includes(0) && new Set(hats).size === hats.length, `every CPU wears a hat of its own (${hats})`);
+	await friend.walk(-3, 3.4);
 	await host.picture("cpus-1-lobby");
-	await host.press("Tab"); await sleep(500); await host.picture("cpus-2-menu"); await host.press("Tab");
+	await host.press("Tab"); await sleep(500); await host.picture("cpus-2-menu"); await host.press("Escape"); // Tab opens it, Esc closes it
 	await Promise.all([host.walk(-0.8, -1.7), friend.walk(0.8, -1.7)]);
 	const both = (test, seconds) => Promise.all([host, friend].map((t) => t.until(test, seconds)));
 	check((await both((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25)).every(Boolean), "two people on the pad are enough: the board starts");

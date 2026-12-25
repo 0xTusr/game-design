@@ -126,6 +126,7 @@ func on_aliens_ready() -> void:
 		var stack := Stack.new()
 		stack.holder = Node3D.new()
 		alien.picture().add_child(stack.holder)
+		alien.set_hat(0)  # the snacks go there
 		_stacks[seat] = stack
 		alien.safe_after_hit = 2.2
 		alien.hit_scale = 0.8

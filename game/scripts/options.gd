@@ -29,6 +29,8 @@ static var cpus: int = 3
 ## Your own alien: which one (AlienRig.KINDS) and its colour (Session.PALETTE). -1 = never chosen.
 static var alien: int = -1
 static var color: int = -1
+## Your hat (AlienHat.FILES), 0 = none.
+static var hat: int = 0
 ## How long a board game is.
 const ROUNDS: Array[int] = [4, 6, 8]
 static var rounds: int = 6
@@ -64,6 +66,7 @@ static func load_once() -> void:
 		set_players(1, file.get_value("play", "cpus", cpus) as int)
 		alien = clampi(file.get_value("play", "alien", alien) as int, -1, AlienRig.KINDS.size() - 1)
 		color = clampi(file.get_value("play", "color", color) as int, -1, Session.PALETTE.size() - 1)
+		hat = clampi(file.get_value("play", "hat", hat) as int, 0, AlienHat.FILES.size() - 1)
 		rounds = file.get_value("play", "rounds", rounds) as int
 		if not ROUNDS.has(rounds):
 			rounds = 6
@@ -108,6 +111,7 @@ static func save() -> void:
 	file.set_value("play", "cpus", cpus)
 	file.set_value("play", "alien", alien)
 	file.set_value("play", "color", color)
+	file.set_value("play", "hat", hat)
 	file.set_value("play", "rounds", rounds)
 	file.set_value("play", "skipped", skipped)
 	if OS.has_feature("web"):

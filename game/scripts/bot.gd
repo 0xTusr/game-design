@@ -12,6 +12,8 @@ const SHOVE_WAIT: Array[float] = [2.0, 1.0, 0.7]
 
 ## Share of full speed the bot uses (lower = a slower, easier opponent).
 var effort: float = 0.9
+## In the lobby: never shoves somebody aside, people stand there waiting for the start.
+var polite: bool = false
 
 var _alien: Alien
 var _move: Vector2 = Vector2.ZERO
@@ -75,7 +77,7 @@ func _fight_back(delta: float) -> void:
 
 ## Pushing but going nowhere for a moment (someone is standing in the way): shove them aside.
 func _shove_what_blocks_us(delta: float) -> void:
-	var trying: bool = _move.length() > 0.3 and not _alien.frozen and not _alien.steered and _alien.state_id() == Alien.State.NORMAL
+	var trying: bool = not polite and _move.length() > 0.3 and not _alien.frozen and not _alien.steered and _alien.state_id() == Alien.State.NORMAL
 	if trying and _alien.velocity.length() < 0.5:
 		_stuck_time += delta
 	else:
