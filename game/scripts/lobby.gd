@@ -59,10 +59,10 @@ const PADS: Dictionary[Pad, Array] = {
 	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.7, 0.0, -1.7), 2.9, Color("f0a21f")],
 	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(3.7, 0.0, -1.7), 2.9, Color("35a874")],
 	Pad.LOOK: [LobbyRooms.Room.LOOKS, Vector3(0.0, 0.0, -1.7), 2.4, Color("e8729f")],
-	Pad.ADD_CPU: [LobbyRooms.Room.SETUP, Vector3(-6.0, 0.0, -1.7), 1.7, Color("35a874")],
-	Pad.DROP_CPU: [LobbyRooms.Room.SETUP, Vector3(-2.0, 0.0, -1.7), 1.7, Color("ee6f49")],
-	Pad.LEVEL: [LobbyRooms.Room.SETUP, Vector3(2.0, 0.0, -1.7), 1.7, Color("9068e6")],
-	Pad.SETUP: [LobbyRooms.Room.SETUP, Vector3(6.0, 0.0, -1.7), 1.7, Color("3f9be0")],
+	Pad.ADD_CPU: [LobbyRooms.Room.SETUP, Vector3(-6.3, 0.0, -1.7), 1.6, Color("35a874")],
+	Pad.DROP_CPU: [LobbyRooms.Room.SETUP, Vector3(-2.1, 0.0, -1.7), 1.6, Color("ee6f49")],
+	Pad.LEVEL: [LobbyRooms.Room.SETUP, Vector3(2.1, 0.0, -1.7), 1.6, Color("9068e6")],
+	Pad.SETUP: [LobbyRooms.Room.SETUP, Vector3(6.3, 0.0, -1.7), 1.6, Color("3f9be0")],
 	Pad.CALL_BOARD: [LobbyRooms.Room.BOARD, Vector3(6.4, 0.0, 3.4), 1.35, Color("3f9be0")],
 	Pad.CALL_GAMES: [LobbyRooms.Room.GAMES, Vector3(7.0, 0.0, 3.6), 1.35, Color("3f9be0")],
 }
@@ -71,8 +71,8 @@ const SPAWNS: Array[Vector3] = [
 	Vector3(-1.6, 0.1, 6.2), Vector3(1.6, 0.1, 6.2), Vector3(-4.7, 0.1, 6.2), Vector3(4.7, 0.1, 6.2),
 ]
 ## Where the camera stands and what it looks at, for the hall and for a room.
-const HALL_VIEW: Array[Vector3] = [Vector3(0.0, 15.6, 24.6), Vector3(0.0, 1.4, -1.4)]
-const ROOM_VIEW: Array[Vector3] = [Vector3(0.0, 12.6, 18.8), Vector3(0.0, 0.9, -1.0)]
+const HALL_VIEW: Array[Vector3] = [Vector3(0.0, 15.6, 25.6), Vector3(0.0, 3.0, -1.4)]
+const ROOM_VIEW: Array[Vector3] = [Vector3(0.0, 13.6, 20.4), Vector3(0.0, 0.9, -0.7)]
 const MIRROR_VIEW: Array[Vector3] = [Vector3(2.5, 3.3, 4.6), Vector3(1.5, 1.5, -4.6)]
 
 ## Tests switch this off so the scene is not swapped out from under them.
@@ -119,8 +119,11 @@ var _mirror_wears: Array = []
 var _bot_spots: Dictionary[int, Vector3] = {}
 var _tour: int = -1
 var _status: Label
+## What the host says to everybody: who stands where, the countdown. Blank = each screen gives a hint for its own room.
+var _host_says: String = ""
 var _people_list: VBoxContainer
 var _invite_note: Label
+var _invite_card: Control
 var _invite_address: Label
 var _invite_reach: Label
 
@@ -150,7 +153,7 @@ func _ready() -> void:
 		if alien.is_mine() and not Session.is_bot(alien.player_index):
 			alien.show_ring()
 	if Net.mode == Net.Mode.CLIENT:
-		net_world.status_received.connect(func(text: String) -> void: _status.text = text)
+		net_world.status_received.connect(func(text: String) -> void: _host_says = text)
 		net_world.offer_received.connect(show_offer)
 	else:
 		_tell_offer()
@@ -211,7 +214,7 @@ func _people() -> Array[Alien]:
 
 func _waiting_text(pad: int, on_pad: int, total: int) -> String:
 	if pad < 0:
-		return "Walk into a building to choose what you play"
+		return " "  # nothing at all would not be sent to friends
 	if pad == Pad.BOARD and get_aliens().size() < 2:
 		return "A board game needs 2 to 8 players: invite a friend, or add a CPU in the settings"
 	return "%d of %d ready for %s. Everybody on the same button to start" % [on_pad, total, "the board game" if pad == Pad.BOARD else "all games in a row"]
@@ -300,6 +303,25 @@ func _follow_me(delta: float) -> void:
 	for index: int in 2:
 		_view[index] = _view[index].lerp(middle + goal[index] + side, part)
 	_camera.look_at_from_position(_view[0], _view[1])
+	Look.focus_at(_view[0].distance_to(_view[1]))
+	_status.text = _host_says if not _host_says.strip_edges().is_empty() else _hint()
+	(_status.get_parent() as Control).visible = _panel == null
+	if _invite_card != null:
+		_invite_card.visible = _panel == null
+
+
+## What to do in the room this screen shows.
+func _hint() -> String:
+	match _shown:
+		LobbyRooms.Room.BOARD:
+			return "Everybody on the big button: the board game starts"
+		LobbyRooms.Room.GAMES:
+			return "Everybody on SHUFFLE: all games in a row"
+		LobbyRooms.Room.LOOKS:
+			return "Step on the button in front of the mirror"
+		LobbyRooms.Room.SETUP:
+			return "Step on a button" if Net.mode != Net.Mode.CLIENT else "Only the host can change these"
+	return "Walk into a building to choose what you play"
 
 
 func _show_room(room: LobbyRooms.Room) -> void:
@@ -591,7 +613,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 # ---- start -----------------------------------------------------------------------------------
 
 func _set_status(text: String) -> void:
-	_status.text = text
+	_host_says = text
 	net_world.status_text = text
 
 
@@ -636,6 +658,7 @@ func _build_rooms() -> void:
 		else:
 			world.free()
 		LobbyRooms.build(index as LobbyRooms.Room, room)
+		Look.set_home(room, LobbyRooms.PLACES[index])
 	_camera = Look.add_camera(self, HALL_VIEW[0], HALL_VIEW[1])
 	for pad: Pad in PADS:
 		var plan: Array = PADS[pad]
@@ -671,13 +694,16 @@ func _build_hud() -> void:
 	dark.add_child(_curtain)
 	add_child(dark)
 	var layer := CanvasLayer.new()
-	_status = UiKit.label("", 22, Color.WHITE)
+	_status = UiKit.label("", 19, Color.WHITE)
 	_status.add_theme_constant_override("outline_size", 7)
 	_status.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
-	_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 62)
-	_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	layer.add_child(_status)
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel", ControlsBar.chip())
+	chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
+	chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	chip.add_child(_status)
+	layer.add_child(chip)
 	_build_people(layer)
 	var bar := ControlsBar.new()
 	layer.add_child(bar)
@@ -742,7 +768,7 @@ func _person_row() -> PanelContainer:
 	dot.custom_minimum_size = Vector2(12.0, 12.0)
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(dot)
-	for wide: float in [126.0, 34.0, 96.0]:
+	for wide: float in [116.0, 28.0, 90.0]:
 		var words: Label = UiKit.label("", 16, Color.WHITE if wide > 100.0 else Color("ffe08a"))
 		words.custom_minimum_size.x = wide
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if wide < 40.0 else HORIZONTAL_ALIGNMENT_LEFT
@@ -780,17 +806,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## The card top right: address and password, big enough to read out over a call.
 func _build_invite(layer: CanvasLayer) -> void:
-	var panel: PanelContainer = UiKit.panel()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", ControlsBar.chip(9.0))
+	_invite_card = panel
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	_invite_line(column, "INVITE YOUR FRIENDS", 20, Color("ffe08a"))
-	_invite_address = _invite_line(column, "", 26, Color.WHITE)
+	_invite_line(column, "INVITE YOUR FRIENDS", 14, Color("ffe08a"))
+	_invite_address = _invite_line(column, "", 20, Color.WHITE)
 	if Net.room == null or not Net.password.is_empty():
-		_invite_line(column, "Password   %s" % (Net.password if not Net.password.is_empty() else "(none)"), 26, Color.WHITE)
-	_invite_reach = _invite_line(column, "", 15, Color(1.0, 1.0, 1.0, 0.75))
-	_invite_note = _invite_line(column, "", 15, Color("ffe08a"))
+		_invite_line(column, "Password   %s" % (Net.password if not Net.password.is_empty() else "(none)"), 20, Color.WHITE)
+	_invite_reach = _invite_line(column, "", 13, Color(1.0, 1.0, 1.0, 0.75))
+	_invite_note = _invite_line(column, "", 13, Color("ffe08a"))
 	layer.add_child(panel)
 	Net.door.changed.connect(_refresh_invite)
 	_refresh_invite()

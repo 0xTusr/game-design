@@ -15,10 +15,12 @@ uniform vec4 window_light : source_color = vec4(0.0);
 // For a room that grows round the players (Paper Pilots): the pattern grows with it.
 uniform float grown = 1.0;
 uniform vec3 grown_at = vec3(0.0);
+// The middle of the room this floor is in, for rooms that are not at the middle of the world (the lobby's).
+uniform vec3 home = vec3(0.0);
 varying vec3 world;
 
 void vertex() {
-	world = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - grown_at) / grown;
+	world = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - home - grown_at) / grown;
 }
 
 // Signed distance to a jigsaw edge: a straight cut with a round knob in the middle.

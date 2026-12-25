@@ -95,8 +95,8 @@ func _chip_of(parts: Array[Control]) -> PanelContainer:
 
 
 ## The dark glass every small thing on the screen stands on.
-static func chip() -> StyleBoxFlat:
-	var box: StyleBoxFlat = _box(Color(0.075, 0.07, 0.15, 0.72), 11, 10.0, 4.0)
+static func chip(margin: float = 4.0) -> StyleBoxFlat:
+	var box: StyleBoxFlat = _box(Color(0.075, 0.07, 0.15, 0.72), 11, margin + 6.0, margin)
 	box.border_color = Color(1.0, 1.0, 1.0, 0.14)
 	box.set_border_width_all(1)
 	return box

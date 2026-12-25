@@ -82,7 +82,7 @@ async function live() { // the real website: does the game start there at all?
 	const heard = async (who, t) => { for (let i = 0; i < 80; i++) { const o = who.orders.find((o) => o.t === t); if (o) return o; await sleep(500); } return null; };
 	await click(302, 491); // Online
 	await sleep(1500);
-	await click(551, 364); // Minigames: that opens a room
+	await click(302, 357); // Open a room
 	const room = await heard(tab, "open");
 	if (check(room, `a real room opens (${room?.code})`)) {
 		const friend = await Tab.open(`${SITE}/play/?room=${room.code}`);

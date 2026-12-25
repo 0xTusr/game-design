@@ -205,14 +205,13 @@ func _solo_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Solo"))
 	var cards: Array[Control] = _two_cards(_play_board, _open_picker)
 	page.add_child(_row(cards))
-	page.add_child(UiKit.button("Walk into the lobby", _walk_in, GREEN))
 	page.add_child(_row([
 		Stepper.make(func() -> String: return "%d CPU%s" % [Options.cpus, "" if Options.cpus == 1 else "s"], func(way: int) -> void:
 			Options.set_players(1, wrapi(Options.cpus + way, 1, PlayerInput.MAX_PLAYERS))),
 		Stepper.make(func() -> String: return Options.CPU_NAMES[Options.cpu_level], func(way: int) -> void:
 			Options.cpu_level = posmod(Options.cpu_level + way, Options.CPU_NAMES.size())),
 	]))
-	page.add_child(_back_button())
+	page.add_child(_row([_back_button(), UiKit.button("Walk into the lobby", _walk_in, GREEN)]))
 	return cards[0]
 
 

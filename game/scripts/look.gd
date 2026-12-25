@@ -298,16 +298,20 @@ static func add_camera(parent: Node3D, from: Vector3 = Vector3(0.0, 12.0, 18.4),
 	parent.add_child(camera)
 	camera.look_at_from_position(from, target)
 	# A touch of blur in front of and behind the arena makes the room feel like a miniature.
-	var focus: float = from.distance_to(target)
 	_camera_attributes = CameraAttributesPractical.new()
-	_camera_attributes.dof_blur_far_distance = focus + 9.0
+	focus_at(from.distance_to(target))
 	_camera_attributes.dof_blur_far_transition = 9.0
-	_camera_attributes.dof_blur_near_distance = focus - 8.0
 	_camera_attributes.dof_blur_near_transition = 4.0
 	_camera_attributes.dof_blur_amount = 0.06
 	camera.attributes = _camera_attributes
 	apply_quality(parent.get_viewport())
 	return camera
+
+
+## What is this far from the camera is sharp. For a camera that moves closer, or away.
+static func focus_at(away: float) -> void:
+	_camera_attributes.dof_blur_far_distance = away + 9.0
+	_camera_attributes.dof_blur_near_distance = maxf(away - 8.0, 0.1)
 
 
 static func add_box(parent: Node3D, size: Vector3, center: Vector3, color: Color, solid: bool = true) -> Node3D:
@@ -336,6 +340,15 @@ static func add_mat(parent: Node3D, half: float, light: Color, dark: Color, styl
 	if line.a > 0.0:
 		material.set_shader_parameter("groove_color", line)
 	(mat.get_child(1) as MeshInstance3D).material_override = material
+
+
+## The floors of a room that is not at the middle of the world count from the middle of that room.
+static func set_home(room: Node3D, home: Vector3) -> void:
+	for node: Node in room.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		var paint: Material = mesh.material_override if mesh.material_override != null or mesh.mesh == null or mesh.mesh.get_surface_count() == 0 else mesh.mesh.surface_get_material(0)
+		if paint is ShaderMaterial and (paint as ShaderMaterial).shader == FLOOR_SHADER:
+			(paint as ShaderMaterial).set_shader_parameter("home", home)
 
 
 static func add_wood_floor(parent: Node3D, height: float) -> void:

@@ -1,7 +1,7 @@
 extends Node
 ## Saves a picture of every page of the menu, of every room of the lobby and of its panels:
 ##   godot --path game res://tests/menu_pictures.tscn -- --quiet --into=D:/ProjectParty/pictures
-## `--only=lobby` leaves the menu out. One window at a time.
+## `--only=lobby` leaves the menu out, `--only=menu` the lobby. One window at a time.
 
 var _into: String = "user://"
 
@@ -19,6 +19,9 @@ func _ready() -> void:
 func _run() -> void:
 	if not OS.get_cmdline_user_args().has("--only=lobby"):
 		await _menu()
+	if OS.get_cmdline_user_args().has("--only=menu"):
+		get_tree().quit()
+		return
 	Net.port = 25190
 	Net.password = "TEST1"
 	Net.host_game()
