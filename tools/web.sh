@@ -69,7 +69,7 @@ deploy() {
 case "$1" in
 	build) build ;;
 	serve) cd "$ROOT/web" && exec $RUN dev --port "${PORT:-8787}" --ip 127.0.0.1 ;;
-	shaders) node "$ROOT/web/shaders.mjs" "http://localhost:${PORT:-8787}" "$2" && build ;;
+	shaders) build; node "$ROOT/web/shaders.mjs" "http://localhost:${PORT:-8787}" "$2" && build ;;
 	login) $RUN login ;;
 	deploy) deploy ;;
 	live) live "$2" ;;
