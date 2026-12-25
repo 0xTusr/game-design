@@ -37,6 +37,9 @@ Version 0.12.0: the founder's list of 2026-12-25 (`ideas-update-3.md`): straight
 Version 0.12.1: smoother online (straight line between browsers, starts in pieces, an honest connection report). Waiting for: a new report from an evening with friends, **also from the host**.
 Waiting for: which of the placeholder prices and numbers feel right (`design/11`, "Tuning it in Godot").
 
+Version 0.14.0: the founder's polish list (`ideas-update-5.md`): cameras, animations, models, Slipper Derby on a new track. The list stops in the middle of a sentence at "a ramp": **waiting for the rest.**
+Being found (`ideas-update-6.md`, `knowledge/being-found.md`): three new pages, itch.io and GitHub texts. Look at the rankings again around 2027-01-08.
+
 **Done on 2026-12-25:** the itch.io page is public (`itch/page.md`). 
 Version 0.13.0, online everywhere since 2026-12-25: hats that fit every alien, glasses, a calmer menu (`ideas-update-4.md`), and one palette for everything after an audit (`design/12-brand.md`).
 

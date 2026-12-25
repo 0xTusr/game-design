@@ -52,6 +52,7 @@ Not downloaded: KayKit Block Bits (not on the author's GitHub; the itch.io page 
 | `web/measure.mjs`, `web/soak.mjs`, `web/firefox.mjs`, `web/shaders.mjs` | OURS, working | Speed, every game to its end, Firefox, and the shader list. See `knowledge/web-performance.md` |
 | [Lighthouse](https://github.com/GoogleChrome/lighthouse) 13.9.1 | **INSTALLED** at `D:\tools\lighthouse` | Google, Apache 2.0. Checks speed, readability and search basics of the website |
 | [GEO Optimizer](https://github.com/Auriti-Labs/geo-optimizer-skill) 4.34.1 | **INSTALLED** at `D:\tools\geo` | MIT. Checks what AI crawlers can read. Its score also rewards files without proven use |
+| [seo-audit-skill](https://github.com/seo-skills/seo-audit-skill), [geo-audit-skill](https://github.com/seo-skills/geo-audit-skill), [Seo-Promt-Master](https://github.com/umutxyp/Seo-Promt-Master) | CLONED, NOT RUN (`D:\tools\seo`) | MIT. The safety check on this PC does not let freshly cloned programs run. Read as checklists only (2026-12-25) |
 | [Unlighthouse](https://github.com/harlan-zw/unlighthouse) | NOT NEEDED | MIT, runs Lighthouse over many pages; we have one |
 | [butler](https://itch.io/docs/butler/) 15.32.0 | **INSTALLED** at `D:/tools/butler` | itch.io's own upload tool, 10.9 MB, signed. `tools/itch.sh` uses it; it only sends what changed |
 | WebRTC in the browser (built into Godot's web export) with Cloudflare's free STUN server | USED since 0.12.1 | `game/scripts/straight_line.gd`. The Windows game would need an extra plugin, not used |

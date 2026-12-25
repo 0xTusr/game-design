@@ -6,7 +6,7 @@ What we have learned about building this game, as small linked notes. Written by
 
 | When you are... | Read | Tags | Updated |
 | --- | --- | --- | --- |
-| Changing the website's texts or pictures, the logo, or how the game is shared | [Being found: search engines, AI answers and link previews](being-found.md) | web, seo, geo, logo, preview, marketing | 2026-12-23 |
+| Changing the website's texts or pictures, the logo, or how the game is shared | [Being found: search engines, AI answers and link previews](being-found.md) | web, seo, geo, logo, preview, marketing | 2026-12-25 |
 | Deciding how a scene should look: composition, colour, scale, readability | [Environment art for small fixed-camera toy arenas](environment-art.md) | environment, composition, readability, lighting, colour, set-dressing, scale | 2026-12-22 |
 | Making a move, hit or win feel better: shake, squash, timing, sound | [Game feel and juice for a tiny-alien party brawler](game-feel.md) | game-feel, juice, controls, camera, audio, accessibility, godot | 2026-12-22 |
 | Writing GDScript, physics or tests, or hunting an engine bug | [Godot 4.7 engineering rules for this game](godot-engineering.md) | godot, gdscript, physics, patterns, testing, performance | 2026-12-25 |
