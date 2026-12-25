@@ -25,8 +25,8 @@ const RISE_LAST: float = 2.3  # at the very end
 const RISE_WAIT: float = 3.0
 const HURRY_SECONDS: float = 20.0  # the sprint at the end
 const PULL_ABOVE: float = 0.9  # the leader pulls from this far above the middle
-const PULL_STRENGTH: float = 1.1
-const PULL_MOST: float = 3.6
+const PULL_STRENGTH: float = 0.7
+const PULL_MOST: float = 2.4
 const BOUNCE: float = 15.5
 const SLIDE_WIDTH: float = 1.5
 const GHOST_ABOVE: float = 3.9
@@ -120,6 +120,7 @@ func on_aliens_ready() -> void:
 	for alien: Alien in net_world.alien_list():
 		alien.respawn_on_fall = false
 		alien.jump_scale = JUMP_SCALE
+		alien.speed_scale = 1.1  # the gaps between the boards need a little more than walking pace
 		alien.hit_scale = 0.8
 		alien.stun_scale = 0.7
 		alien.safe_after_hit = 0.8

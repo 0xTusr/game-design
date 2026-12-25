@@ -172,6 +172,10 @@ func build_world() -> void:
 
 
 func on_aliens_ready() -> void:
+	# The giant's face is what you have to watch: the title and the clock go aside.
+	for label: Label in [_title_label, _timer_label] as Array[Label]:
+		label.anchor_left = 0.12
+		label.anchor_right = 0.12
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
 		points[seat] = 0
@@ -743,12 +747,10 @@ func _build_warning() -> void:
 	back.set_corner_radius_all(15)
 	_warn.add_theme_stylebox_override("panel", back)
 	_warn.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_warn.position = Vector2(-160.0, 126.0)
-	_warn.size = Vector2(320.0, 34.0)
 	_warn.offset_left = -160.0
 	_warn.offset_right = 160.0
-	_warn.offset_top = 126.0
-	_warn.offset_bottom = 160.0
+	_warn.offset_top = 8.0
+	_warn.offset_bottom = 42.0
 	_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_warn)
 	_warn_fill = Panel.new()
