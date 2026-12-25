@@ -33,6 +33,8 @@ func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _save("all")
 	board.skip_intro()
+	if _me:  # my turn first
+		board.turns.order = board.here()
 	for seat: int in board.here():
 		board.coins[seat] = 24
 		board.give_item(seat, 5)

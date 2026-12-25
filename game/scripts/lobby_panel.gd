@@ -5,6 +5,8 @@ extends CanvasLayer
 
 signal closed
 
+const ROWS_THAT_FIT: int = 9
+
 
 ## `rows`: finished buttons, or [text, what to do] for a button that also closes the panel.
 static func open(title: String, line: String, rows: Array) -> LobbyPanel:
@@ -23,6 +25,7 @@ static func open(title: String, line: String, rows: Array) -> LobbyPanel:
 	column.add_child(UiKit.label(title, 32, Color("ffe08a")))
 	if not line.is_empty():
 		column.add_child(UiKit.label(line, 16, Color(1.0, 1.0, 1.0, 0.8)))
+	var pair: HBoxContainer = null
 	for row: Variant in rows:
 		var ready_made := row as Control if row is Control else null
 		if ready_made == null:
@@ -30,6 +33,17 @@ static func open(title: String, line: String, rows: Array) -> LobbyPanel:
 			ready_made = UiKit.button((row as Array)[0] as String, func() -> void:
 				made.close()
 				action.call(), Color("4a3d86"))
+			if rows.size() > ROWS_THAT_FIT:  # a full lobby: two next to each other
+				ready_made.custom_minimum_size.x = 191.0
+				ready_made.add_theme_font_size_override("font_size", 16)
+				(ready_made as Button).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				(ready_made as Button).clip_text = true
+				if pair == null or pair.get_child_count() == 2:
+					pair = HBoxContainer.new()
+					pair.add_theme_constant_override("separation", 8)
+					column.add_child(pair)
+				pair.add_child(ready_made)
+				continue
 		column.add_child(ready_made)
 	var done: Button = UiKit.button("Done", made.close, Color("3f9e6b"))
 	column.add_child(done)

@@ -84,7 +84,7 @@ func _menu() -> void:
 	get_tree().root.add_child(menu)
 	await get_tree().create_timer(1.0).timeout
 	await _shoot("home")
-	for page: Array in [["solo", menu._solo_page], ["online", menu._online_page], ["address", menu._address_page], ["settings", menu._settings_page]]:
+	for page: Array in [["solo", menu._solo_page], ["boards", menu._boards_page], ["online", menu._online_page], ["address", menu._address_page], ["settings", menu._settings_page]]:
 		menu._show_page(page[1] as Callable)
 		await get_tree().create_timer(0.3).timeout
 		await _shoot(page[0] as String)
