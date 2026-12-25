@@ -78,6 +78,11 @@ func _ready() -> void:
 func _bring_symbols() -> void:
 	_letters = load("res://assets/fonts/Fredoka.ttf")
 	_letters.fallbacks = [load("res://assets/fonts/symbols.ttf") as Font]
+	# Bold words in a text with [b] have a font of their own, made from ours before this.
+	for called: String in ["bold_font", "italics_font", "bold_italics_font"]:
+		var made := ThemeDB.get_default_theme().get_font(called, "RichTextLabel") as FontVariation
+		if made != null:
+			made.fallbacks = _letters.fallbacks
 
 
 ## Speed test: `--bench` runs one scene at the normal 120 cap and reports how much work each

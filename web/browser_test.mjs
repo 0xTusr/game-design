@@ -258,7 +258,7 @@ async function cpus() {
 	await host.picture("cpus-1-lobby");
 	await host.press("Tab"); await sleep(500); await host.picture("cpus-2-menu"); await host.press("Escape"); // Tab opens it, Esc closes it
 	await sleep(300); await menu(host, "Everybody to the board games");
-	await Promise.all([host.walk(-60.8, -1.7), friend.walk(-59.2, -1.7)]);
+	await Promise.all([host.walk(-64.5, -1.7), friend.walk(-62.9, -1.7)]);
 	const both = (test, seconds) => Promise.all([host, friend].map((t) => t.until(test, seconds)));
 	check((await both((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25)).every(Boolean), "two people on the pad are enough: the board starts");
 	await sleep(1000); await host.press(" "); await friend.press(" ");

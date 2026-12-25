@@ -925,7 +925,7 @@ func _test_letters() -> void:
 	var symbols := load("res://assets/fonts/symbols.ttf") as FontFile
 	var known: String = letters.get_supported_chars() + symbols.get_supported_chars()
 	var missing: Dictionary = {}
-	for folder: String in ["res://scripts/", "res://scripts/board/", "res://scripts/minigames/"]:
+	for folder: String in ["res://scripts/", "res://scripts/board/", "res://scripts/trek/", "res://scripts/minigames/"]:
 		for file: String in DirAccess.get_files_at(folder):
 			if not file.ends_with(".gd"):
 				continue
@@ -936,6 +936,15 @@ func _test_letters() -> void:
 					if line.unicode_at(index) > 126 and not known.contains(line[index]):
 						missing[line[index]] = file
 	_check(missing.is_empty(), "letters: everything we write can be shown in a browser %s" % missing)
+	Perf._bring_symbols()
+	var table := RichTextLabel.new()
+	get_tree().root.add_child(table)
+	var bare: PackedStringArray = []
+	for called: String in ["normal_font", "bold_font"]:
+		if not table.get_theme_font(called).has_char("●".unicode_at(0)):
+			bare.append(called)
+	_check(bare.is_empty(), "letters: bold words in a table have the symbols too %s" % bare)
+	table.queue_free()
 
 
 ## A friend who cannot reach the host must read why, instead of "Connecting" for ever.

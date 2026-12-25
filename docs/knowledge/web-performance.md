@@ -92,3 +92,5 @@ There the code is what takes long, not the picture, so a lower level does not he
 
 - A browser build has no other fonts to borrow from. The dots and hearts for your lives (●, ♥) and the arrows of One Putt were invisible in the browser up to 0.5.2, while Windows showed them.
   Ours are in `game/assets/fonts/symbols.ttf` (made by `tools/fonts/symbols.py`, used only in the browser). The smoke test fails when a script writes something neither font has.
+- Bold words in a `RichTextLabel` (`[b]`) use a font Godot makes from ours, and that one forgets the extra symbols: the dots in every score table were little boxes with "25CF" up to 0.10.0.
+  `Perf._bring_symbols()` now gives them to those fonts too. A new folder with scripts goes into the list in `_test_letters()`.

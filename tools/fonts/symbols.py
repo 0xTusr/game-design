@@ -45,6 +45,9 @@ GLYPHS = {
     0x2605: ("star", shape(star())),
     0x25C0: ("left", shape([(80, MID), (520, MID + 250), (520, MID - 250)])),
     0x25B6: ("right", shape([(540, MID), (100, MID - 250), (100, MID + 250)])),
+    0x25C4: ("left_flat", shape([(60, MID), (560, MID + 190), (560, MID - 190)])),
+    0x25BA: ("right_flat", shape([(560, MID), (60, MID - 190), (60, MID + 190)])),
+    0x25B8: ("right_small", shape([(470, MID), (170, MID - 170), (170, MID + 170)])),
     0x25BC: ("down", shape([(310, MID - 220), (60, MID + 220), (560, MID + 220)])),
 }
 order = [".notdef"] + [name for name, _ in GLYPHS.values()]
