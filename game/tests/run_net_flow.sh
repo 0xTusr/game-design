@@ -3,7 +3,7 @@
 # and a whole board match with its minigames. In most of them two computer players join in (run_net_test.sh plays
 # every game without them).
 # A mistake that only prints an error in the editor crashes the game people play, so this one has to run in
-# the same kind of build. Six pairs of host and friend at a time, no windows, about a minute.
+# the same kind of build. Seven pairs of host and friend at a time, no windows, about a minute.
 # Through the room server: ROOMS=ws://127.0.0.1:8787 in front (start it with: sh tools/web.sh serve)
 GODOT="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
 OUT="${FLOW_OUT:-D:/ProjectParty/builds/flowtest}"
@@ -28,11 +28,12 @@ pair 3 pad hot_core,toy_traffic,brick_breach,tumble_room,clone_audit 2 &
 pair 4 picker one_putt,big_catch,lights_out,bath_crossing,memory_maze,paper_pilots 2 &
 pair 5 board "" 0 &
 pair 6 board "" 2 &
+pair 7 trek "" 0 &
 wait
 grep -hE "FAIL" "$LOGS"/*.log "$LOGS/end.txt" 2>/dev/null
 GOOD=$(cat "$LOGS"/*.log | grep -c "RESULT: ALL PASSED")
-echo "$(cat "$LOGS"/*.log | grep -c "PASS ") checks passed, $GOOD of 12 copies finished without a crash"
+echo "$(cat "$LOGS"/*.log | grep -c "PASS ") checks passed, $GOOD of 14 copies finished without a crash"
 CODE=0
-{ [ "$GOOD" -eq 12 ] && [ ! -f "$LOGS/end.txt" ]; } || { CODE=1; echo "Logs: $LOGS"; }
+{ [ "$GOOD" -eq 14 ] && [ ! -f "$LOGS/end.txt" ]; } || { CODE=1; echo "Logs: $LOGS"; }
 [ $CODE -eq 0 ] && rm -rf "${LOGS:?}"
 exit $CODE

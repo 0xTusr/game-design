@@ -46,16 +46,20 @@ const GAME_COLORS: Array[Color] = [
 	Color(0.93, 0.68, 0.2),
 ]
 ## The boards. Not in GAME_PATHS: a board game is chosen by itself, and plays minigames in between.
-const BOARD_PATHS: PackedStringArray = ["res://scenes/board/big_little_house.tscn"]
-const BOARD_NAMES: PackedStringArray = ["BIG LITTLE HOUSE"]
+const BOARD_PATHS: PackedStringArray = ["res://scenes/board/big_little_house.tscn", "res://scenes/board/great_bedroom.tscn"]
+const BOARD_NAMES: PackedStringArray = ["BIG LITTLE HOUSE", "THE GREAT BEDROOM"]
+const BOARD_LINES: PackedStringArray = ["Quick: everybody runs at once", "Big: forks, items, shops, in turns"]
 
 ## The buttons on the floor of the rooms.
-enum Pad { BOARD, MIX, CHOOSE, LOOK, ADD_CPU, DROP_CPU, LEVEL, SETUP, CALL_BOARD, CALL_GAMES }
+enum Pad { BOARD, MIX, CHOOSE, LOOK, ADD_CPU, DROP_CPU, LEVEL, SETUP, CALL_BOARD, CALL_GAMES, TREK }
 ## These start something when everybody stands on them. The others need one player.
-const TOGETHER: Array[Pad] = [Pad.BOARD, Pad.MIX]
+const TOGETHER: Array[Pad] = [Pad.BOARD, Pad.TREK, Pad.MIX]
+## Which board a button starts.
+const BOARD_OF: Dictionary[Pad, int] = {Pad.BOARD: 0, Pad.TREK: 1}
 ## Room, place in the room, half its width, colour.
 const PADS: Dictionary[Pad, Array] = {
-	Pad.BOARD: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.5, Color("9068e6")],
+	Pad.BOARD: [LobbyRooms.Room.BOARD, Vector3(-3.7, 0.0, -1.7), 2.9, Color("9068e6")],
+	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(3.7, 0.0, -1.7), 2.9, Color("e8729f")],
 	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.7, 0.0, -1.7), 2.9, Color("f0a21f")],
 	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(3.7, 0.0, -1.7), 2.9, Color("35a874")],
 	Pad.LOOK: [LobbyRooms.Room.LOOKS, Vector3(0.0, 0.0, -1.7), 2.4, Color("e8729f")],
@@ -191,12 +195,12 @@ func _physics_process(delta: float) -> void:
 		if count > best_count:
 			best_count = count
 			best_pad = pad
-	if total > 0 and best_count == total and (best_pad != Pad.BOARD or get_aliens().size() > 1):
+	if total > 0 and best_count == total and (not BOARD_OF.has(best_pad) or get_aliens().size() > 1):
 		if _countdown_pad != best_pad:
 			_countdown_pad = best_pad
 			_countdown_left = countdown_seconds
 		_countdown_left -= delta
-		_set_status("%s in %d ..." % ["The board game starts" if best_pad == Pad.BOARD else "All games in a row start", ceili(maxf(_countdown_left, 0.0))])
+		_set_status("%s in %d ..." % [_name_of(best_pad) + (" starts" if BOARD_OF.has(best_pad) else " start"), ceili(maxf(_countdown_left, 0.0))])
 		if _countdown_left <= 0.0:
 			_begin_match(best_pad as Pad)
 	else:
@@ -215,9 +219,13 @@ func _people() -> Array[Alien]:
 func _waiting_text(pad: int, on_pad: int, total: int) -> String:
 	if pad < 0:
 		return " "  # nothing at all would not be sent to friends
-	if pad == Pad.BOARD and get_aliens().size() < 2:
+	if BOARD_OF.has(pad) and get_aliens().size() < 2:
 		return "A board game needs 2 to 8 players: invite a friend, or add a CPU in the settings"
-	return "%d of %d ready for %s. Everybody on the same button to start" % [on_pad, total, "the board game" if pad == Pad.BOARD else "all games in a row"]
+	return "%d of %d ready for %s. Everybody on the same button to start" % [on_pad, total, _name_of(pad)]
+
+
+func _name_of(pad: int) -> String:
+	return BOARD_NAMES[BOARD_OF[pad]].capitalize() if BOARD_OF.has(pad) else "All games in a row"
 
 
 ## The host's numbers for the buttons, also for friends.
@@ -314,7 +322,7 @@ func _follow_me(delta: float) -> void:
 func _hint() -> String:
 	match _shown:
 		LobbyRooms.Room.BOARD:
-			return "Everybody on the big button: the board game starts"
+			return "Everybody on the same button. Left: quick, all at once. Right: big, in turns"
 		LobbyRooms.Room.GAMES:
 			return "Everybody on SHUFFLE: all games in a row"
 		LobbyRooms.Room.LOOKS:
@@ -440,6 +448,8 @@ func settings_rows() -> Array:
 			_tell_offer()),
 		Stepper.make(func() -> String: return "Board game: %d rounds" % Options.rounds, func(way: int) -> void:
 			Options.rounds = Options.ROUNDS[posmod(Options.ROUNDS.find(Options.rounds) + way, Options.ROUNDS.size())]),
+		Stepper.make(func() -> String: return "Big board: %s" % Options.BOARD_SPEED_NAMES[Options.board_speed].to_lower(), func(way: int) -> void:
+			Options.board_speed = posmod(Options.board_speed + way, Options.BOARD_SPEEDS.size())),
 		Stepper.make(func() -> String: return "How to play: %s" % ("show" if Options.guide else "skip"), func(_way: int) -> void: Options.guide = not Options.guide),
 		["Choose games", open_picker],
 	]
@@ -622,9 +632,9 @@ func _count_on_pad(pad: Pad) -> int:
 
 
 func _begin_match(pad: Pad) -> void:
-	if pad == Pad.BOARD:
+	if BOARD_OF.has(pad):
 		Session.reset_points()
-		_start(BOARD_PATHS[0], true)
+		_start(BOARD_PATHS[BOARD_OF[pad]], true)
 	else:
 		_start(Session.start_mix(Options.chosen_games()), true)
 
@@ -662,11 +672,11 @@ func _build_rooms() -> void:
 	_camera = Look.add_camera(self, HALL_VIEW[0], HALL_VIEW[1])
 	for pad: Pad in PADS:
 		var plan: Array = PADS[pad]
-		var picture: Texture2D = GamePicker.picture_of(BOARD_PATHS[0]) if pad == Pad.BOARD else null
+		var picture: Texture2D = GamePicker.picture_of(BOARD_PATHS[BOARD_OF[pad]]) if BOARD_OF.has(pad) else null
 		var made: LobbyPad = LobbyPad.make(plan[1] as Vector3, plan[2] as float, plan[3] as Color, picture)
 		_rooms[plan[0] as int].add_child(made)
 		_pads[pad] = made
-	for text: Array in [[Pad.BOARD, BOARD_NAMES[0]], [Pad.CHOOSE, "CHOOSE\nGAMES"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
+	for text: Array in [[Pad.BOARD, "BIG LITTLE\nHOUSE"], [Pad.TREK, "THE GREAT\nBEDROOM"], [Pad.CHOOSE, "CHOOSE\nGAMES"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
 			[Pad.SETUP, "MORE\nSETTINGS"], [Pad.CALL_BOARD, "CALL\nEVERYBODY"], [Pad.CALL_GAMES, "CALL\nEVERYBODY"]]:
 		_pads[text[0] as Pad].say(text[1] as String)
 	show_offer(PackedInt32Array([Options.chosen_games().size(), Options.cpu_level]))

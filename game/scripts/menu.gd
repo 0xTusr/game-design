@@ -11,6 +11,7 @@ const GOLD := Color("ffe08a")
 const ORANGE := Color("d98a3a")
 const GREEN := Color("3f9e6b")
 const PURPLE := Color("8a5be0")
+const PINK := Color("d1568a")
 const QUIET := Color("4a3d86")
 ## A host that has not answered by now is not going to.
 const NO_ANSWER_SECONDS: float = 12.0
@@ -203,7 +204,7 @@ func _two_cards(on_board: Callable, on_games: Callable) -> Array[Control]:
 
 func _solo_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Solo"))
-	var cards: Array[Control] = _two_cards(_play_board, _open_picker)
+	var cards: Array[Control] = _two_cards(func() -> void: _show_page(_boards_page), _open_picker)
 	page.add_child(_row(cards))
 	page.add_child(_row([
 		Stepper.make(func() -> String: return "%d CPU%s" % [Options.cpus, "" if Options.cpus == 1 else "s"], func(way: int) -> void:
@@ -212,6 +213,24 @@ func _solo_page(page: VBoxContainer) -> Control:
 			Options.cpu_level = posmod(Options.cpu_level + way, Options.CPU_NAMES.size())),
 	]))
 	page.add_child(_row([_back_button(), UiKit.button("Walk into the lobby", _walk_in, GREEN)]))
+	return cards[0]
+
+
+## Which board: the quick one or the big one.
+func _boards_page(page: VBoxContainer) -> Control:
+	_parent_page = _solo_page
+	page.add_child(_heading("Board game"))
+	var cards: Array[Control] = []
+	for index: int in Lobby.BOARD_PATHS.size():
+		cards.append(UiKit.card(Lobby.BOARD_NAMES[index].capitalize(), Lobby.BOARD_LINES[index], GamePicker.picture_of(Lobby.BOARD_PATHS[index]), _play_board.bind(index), [PURPLE, PINK][index] as Color))
+	page.add_child(_row(cards))
+	page.add_child(_row([
+		Stepper.make(func() -> String: return "%d rounds" % Options.rounds, func(way: int) -> void:
+			Options.rounds = Options.ROUNDS[posmod(Options.ROUNDS.find(Options.rounds) + way, Options.ROUNDS.size())]),
+		Stepper.make(func() -> String: return "Big board: %s" % Options.BOARD_SPEED_NAMES[Options.board_speed].to_lower(), func(way: int) -> void:
+			Options.board_speed = posmod(Options.board_speed + way, Options.BOARD_SPEEDS.size())),
+	]))
+	page.add_child(_back_button())
 	return cards[0]
 
 
@@ -235,10 +254,10 @@ func _walk_in() -> void:
 	_go(LOBBY_PATH)
 
 
-func _play_board() -> void:
+func _play_board(which: int) -> void:
 	come_back_to = "solo"
 	Session.reset_points()
-	_go(Lobby.BOARD_PATHS[0])
+	_go(Lobby.BOARD_PATHS[which])
 
 
 func _go(path: String) -> void:
@@ -404,7 +423,7 @@ func _handle_cmdline() -> void:
 		_play_games(Lobby.GAME_PATHS)
 		return
 	if OS.get_cmdline_user_args().has("--board") and not OS.get_cmdline_user_args().has("--host"):
-		_play_board()
+		_play_board(1 if OS.get_cmdline_user_args().has("--big") else 0)
 		return
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--page=solo":

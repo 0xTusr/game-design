@@ -1,0 +1,655 @@
+[gd_resource type="Resource" script_class="BoardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/trek/board_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/trek/tile_node_data.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/trek/item_definition.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/trek/event_definition.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/trek/board_theme_config.gd" id="5"]
+
+[sub_resource type="Resource" id="theme"]
+script = ExtResource("5")
+title = "THE GREAT BEDROOM"
+coin = "marble"
+
+[sub_resource type="Resource" id="t0"]
+script = ExtResource("2")
+at = Vector3(-18.600, 0.000, 1.200)
+kind = 0
+next = PackedInt32Array(1)
+swept = true
+
+[sub_resource type="Resource" id="t1"]
+script = ExtResource("2")
+at = Vector3(-18.600, 0.000, 3.925)
+kind = 1
+next = PackedInt32Array(2)
+swept = true
+
+[sub_resource type="Resource" id="t2"]
+script = ExtResource("2")
+at = Vector3(-18.600, 0.000, 6.651)
+kind = 5
+next = PackedInt32Array(3)
+swept = true
+
+[sub_resource type="Resource" id="t3"]
+script = ExtResource("2")
+at = Vector3(-17.825, 0.000, 8.645)
+kind = 1
+next = PackedInt32Array(4)
+goal_spot = true
+swept = true
+
+[sub_resource type="Resource" id="t4"]
+script = ExtResource("2")
+at = Vector3(-15.104, 0.000, 8.804)
+kind = 3
+next = PackedInt32Array(5)
+swept = true
+
+[sub_resource type="Resource" id="t5"]
+script = ExtResource("2")
+at = Vector3(-12.383, 0.000, 8.964)
+kind = 6
+next = PackedInt32Array(6)
+swept = true
+
+[sub_resource type="Resource" id="t6"]
+script = ExtResource("2")
+at = Vector3(-9.662, 0.000, 9.123)
+kind = 2
+next = PackedInt32Array(7)
+swept = true
+
+[sub_resource type="Resource" id="t7"]
+script = ExtResource("2")
+at = Vector3(-6.942, 0.000, 9.282)
+kind = 4
+next = PackedInt32Array(8)
+swept = true
+
+[sub_resource type="Resource" id="t8"]
+script = ExtResource("2")
+at = Vector3(-4.221, 0.000, 9.441)
+kind = 1
+next = PackedInt32Array(9)
+swept = true
+
+[sub_resource type="Resource" id="t9"]
+script = ExtResource("2")
+at = Vector3(-1.500, 0.000, 9.600)
+kind = 1
+next = PackedInt32Array(10, 15)
+swept = true
+
+[sub_resource type="Resource" id="t10"]
+script = ExtResource("2")
+at = Vector3(3.000, 0.000, 9.400)
+kind = 1
+next = PackedInt32Array(11)
+swept = true
+way_name = "Along the carpet"
+
+[sub_resource type="Resource" id="t11"]
+script = ExtResource("2")
+at = Vector3(5.500, 0.000, 9.200)
+kind = 3
+next = PackedInt32Array(12)
+goal_spot = true
+swept = true
+
+[sub_resource type="Resource" id="t12"]
+script = ExtResource("2")
+at = Vector3(8.000, 0.000, 9.000)
+kind = 2
+next = PackedInt32Array(13)
+swept = true
+
+[sub_resource type="Resource" id="t13"]
+script = ExtResource("2")
+at = Vector3(10.500, 0.000, 8.800)
+kind = 1
+next = PackedInt32Array(14)
+swept = true
+
+[sub_resource type="Resource" id="t14"]
+script = ExtResource("2")
+at = Vector3(13.000, 0.000, 8.600)
+kind = 4
+next = PackedInt32Array(21, 28)
+swept = true
+
+[sub_resource type="Resource" id="t15"]
+script = ExtResource("2")
+at = Vector3(0.600, 0.000, 6.600)
+kind = 3
+next = PackedInt32Array(16)
+toll = 4
+way_name = "Past the cat"
+
+[sub_resource type="Resource" id="t16"]
+script = ExtResource("2")
+at = Vector3(0.600, 0.000, 4.000)
+kind = 4
+next = PackedInt32Array(17)
+
+[sub_resource type="Resource" id="t17"]
+script = ExtResource("2")
+at = Vector3(0.600, 0.000, 1.400)
+kind = 1
+next = PackedInt32Array(18)
+
+[sub_resource type="Resource" id="t18"]
+script = ExtResource("2")
+at = Vector3(0.600, 0.000, -1.200)
+kind = 5
+next = PackedInt32Array(19)
+goal_spot = true
+
+[sub_resource type="Resource" id="t19"]
+script = ExtResource("2")
+at = Vector3(0.600, 0.000, -3.800)
+kind = 2
+next = PackedInt32Array(20)
+
+[sub_resource type="Resource" id="t20"]
+script = ExtResource("2")
+at = Vector3(0.600, 0.000, -6.400)
+kind = 3
+next = PackedInt32Array(42)
+
+[sub_resource type="Resource" id="t21"]
+script = ExtResource("2")
+at = Vector3(12.600, 0.000, 5.600)
+kind = 2
+next = PackedInt32Array(22)
+way_name = "Between the shelves"
+
+[sub_resource type="Resource" id="t22"]
+script = ExtResource("2")
+at = Vector3(10.971, 0.000, 3.563)
+kind = 1
+next = PackedInt32Array(23)
+
+[sub_resource type="Resource" id="t23"]
+script = ExtResource("2")
+at = Vector3(9.400, 0.000, 1.506)
+kind = 3
+next = PackedInt32Array(24)
+goal_spot = true
+
+[sub_resource type="Resource" id="t24"]
+script = ExtResource("2")
+at = Vector3(9.400, 0.000, -1.102)
+kind = 1
+next = PackedInt32Array(25)
+
+[sub_resource type="Resource" id="t25"]
+script = ExtResource("2")
+at = Vector3(9.400, 0.000, -3.710)
+kind = 2
+next = PackedInt32Array(26)
+
+[sub_resource type="Resource" id="t26"]
+script = ExtResource("2")
+at = Vector3(8.447, 0.000, -6.030)
+kind = 1
+next = PackedInt32Array(27)
+
+[sub_resource type="Resource" id="t27"]
+script = ExtResource("2")
+at = Vector3(7.000, 0.000, -8.200)
+kind = 5
+next = PackedInt32Array(40)
+
+[sub_resource type="Resource" id="t28"]
+script = ExtResource("2")
+at = Vector3(16.000, 0.000, 7.600)
+kind = 1
+next = PackedInt32Array(29)
+way_name = "Round the desk"
+
+[sub_resource type="Resource" id="t29"]
+script = ExtResource("2")
+at = Vector3(17.376, 0.000, 5.766)
+kind = 6
+next = PackedInt32Array(30)
+
+[sub_resource type="Resource" id="t30"]
+script = ExtResource("2")
+at = Vector3(18.751, 0.000, 3.932)
+kind = 1
+next = PackedInt32Array(31)
+
+[sub_resource type="Resource" id="t31"]
+script = ExtResource("2")
+at = Vector3(19.000, 0.000, 1.722)
+kind = 3
+next = PackedInt32Array(32)
+
+[sub_resource type="Resource" id="t32"]
+script = ExtResource("2")
+at = Vector3(19.000, 0.000, -0.571)
+kind = 1
+next = PackedInt32Array(33)
+goal_spot = true
+
+[sub_resource type="Resource" id="t33"]
+script = ExtResource("2")
+at = Vector3(19.000, 0.000, -2.864)
+kind = 5
+next = PackedInt32Array(34)
+
+[sub_resource type="Resource" id="t34"]
+script = ExtResource("2")
+at = Vector3(19.000, 0.000, -5.157)
+kind = 1
+next = PackedInt32Array(35)
+
+[sub_resource type="Resource" id="t35"]
+script = ExtResource("2")
+at = Vector3(18.579, 0.000, -7.159)
+kind = 6
+next = PackedInt32Array(36)
+
+[sub_resource type="Resource" id="t36"]
+script = ExtResource("2")
+at = Vector3(16.435, 0.000, -7.969)
+kind = 4
+next = PackedInt32Array(37)
+
+[sub_resource type="Resource" id="t37"]
+script = ExtResource("2")
+at = Vector3(14.290, 0.000, -8.779)
+kind = 1
+next = PackedInt32Array(38)
+
+[sub_resource type="Resource" id="t38"]
+script = ExtResource("2")
+at = Vector3(12.145, 0.000, -9.590)
+kind = 3
+next = PackedInt32Array(39)
+
+[sub_resource type="Resource" id="t39"]
+script = ExtResource("2")
+at = Vector3(10.000, 0.000, -10.400)
+kind = 1
+next = PackedInt32Array(40)
+
+[sub_resource type="Resource" id="t40"]
+script = ExtResource("2")
+at = Vector3(5.000, 0.000, -9.000)
+kind = 1
+next = PackedInt32Array(41)
+
+[sub_resource type="Resource" id="t41"]
+script = ExtResource("2")
+at = Vector3(2.800, 0.000, -9.000)
+kind = 2
+next = PackedInt32Array(42)
+
+[sub_resource type="Resource" id="t42"]
+script = ExtResource("2")
+at = Vector3(0.400, 0.000, -9.000)
+kind = 6
+next = PackedInt32Array(43)
+
+[sub_resource type="Resource" id="t43"]
+script = ExtResource("2")
+at = Vector3(-1.700, 0.000, -8.800)
+kind = 1
+next = PackedInt32Array(44)
+
+[sub_resource type="Resource" id="t44"]
+script = ExtResource("2")
+at = Vector3(-3.800, 0.000, -8.600)
+kind = 3
+next = PackedInt32Array(45, 53)
+
+[sub_resource type="Resource" id="t45"]
+script = ExtResource("2")
+at = Vector3(-6.200, 0.700, -9.600)
+kind = 1
+next = PackedInt32Array(46)
+way_name = "Over the bed"
+
+[sub_resource type="Resource" id="t46"]
+script = ExtResource("2")
+at = Vector3(-8.663, 1.500, -10.000)
+kind = 5
+next = PackedInt32Array(47)
+
+[sub_resource type="Resource" id="t47"]
+script = ExtResource("2")
+at = Vector3(-11.300, 1.500, -10.000)
+kind = 1
+next = PackedInt32Array(48)
+
+[sub_resource type="Resource" id="t48"]
+script = ExtResource("2")
+at = Vector3(-13.937, 1.500, -10.000)
+kind = 3
+next = PackedInt32Array(49)
+goal_spot = true
+
+[sub_resource type="Resource" id="t49"]
+script = ExtResource("2")
+at = Vector3(-16.575, 1.500, -10.000)
+kind = 1
+next = PackedInt32Array(50)
+
+[sub_resource type="Resource" id="t50"]
+script = ExtResource("2")
+at = Vector3(-17.904, 1.197, -8.286)
+kind = 4
+next = PackedInt32Array(51)
+
+[sub_resource type="Resource" id="t51"]
+script = ExtResource("2")
+at = Vector3(-18.400, 0.704, -5.767)
+kind = 1
+next = PackedInt32Array(52)
+
+[sub_resource type="Resource" id="t52"]
+script = ExtResource("2")
+at = Vector3(-18.400, 0.100, -3.200)
+kind = 2
+next = PackedInt32Array(0)
+
+[sub_resource type="Resource" id="t53"]
+script = ExtResource("2")
+at = Vector3(-4.600, 0.000, -6.400)
+kind = 2
+next = PackedInt32Array(54)
+times = 2
+way_name = "Past the monsters"
+
+[sub_resource type="Resource" id="t54"]
+script = ExtResource("2")
+at = Vector3(-6.504, 0.000, -5.131)
+kind = 1
+next = PackedInt32Array(55)
+times = 2
+
+[sub_resource type="Resource" id="t55"]
+script = ExtResource("2")
+at = Vector3(-8.570, 0.000, -4.400)
+kind = 3
+next = PackedInt32Array(56)
+
+[sub_resource type="Resource" id="t56"]
+script = ExtResource("2")
+at = Vector3(-10.858, 0.000, -4.400)
+kind = 2
+next = PackedInt32Array(57)
+times = 2
+
+[sub_resource type="Resource" id="t57"]
+script = ExtResource("2")
+at = Vector3(-13.146, 0.000, -4.400)
+kind = 1
+next = PackedInt32Array(58)
+times = 2
+goal_spot = true
+
+[sub_resource type="Resource" id="t58"]
+script = ExtResource("2")
+at = Vector3(-14.732, 0.000, -3.167)
+kind = 2
+next = PackedInt32Array(59)
+times = 2
+
+[sub_resource type="Resource" id="t59"]
+script = ExtResource("2")
+at = Vector3(-15.900, 0.000, -1.200)
+kind = 1
+next = PackedInt32Array(0)
+times = 2
+
+[sub_resource type="Resource" id="i0"]
+script = ExtResource("3")
+title = "Two dice"
+help = "Roll two dice"
+effect = 0
+price = 5
+power = 2
+spill = 0
+reach = 0
+model = "die"
+model_size = 0.55
+color = Color(0.957, 0.945, 1.000, 1)
+weight = 1.4
+
+[sub_resource type="Resource" id="i1"]
+script = ExtResource("3")
+title = "Three dice"
+help = "Roll three dice"
+effect = 0
+price = 10
+power = 3
+spill = 0
+reach = 0
+model = "die"
+model_size = 0.75
+color = Color(1.000, 0.827, 0.353, 1)
+weight = 0.8
+
+[sub_resource type="Resource" id="i2"]
+script = ExtResource("3")
+title = "Loaded die"
+help = "You pick the number"
+effect = 1
+price = 7
+power = 1
+spill = 0
+reach = 0
+model = "gear"
+model_size = 0.4
+color = Color(0.561, 0.816, 1.000, 1)
+weight = 1.0
+
+[sub_resource type="Resource" id="i3"]
+script = ExtResource("3")
+title = "Paper plane"
+help = "Flies you to five steps before the light"
+effect = 2
+price = 12
+power = 5
+spill = 0
+reach = 0
+model = "paper"
+model_size = 0.5
+color = Color(1.000, 1.000, 1.000, 1)
+weight = 0.7
+
+[sub_resource type="Resource" id="i4"]
+script = ExtResource("3")
+title = "Swap"
+help = "Change places with somebody"
+effect = 3
+price = 9
+power = 0
+spill = 0
+reach = 0
+model = "tape"
+model_size = 0.45
+color = Color(1.000, 0.604, 0.835, 1)
+weight = 0.9
+
+[sub_resource type="Resource" id="i5"]
+script = ExtResource("3")
+title = "Banana peel"
+help = "The next one on this tile stops there and drops 4 marbles"
+effect = 4
+price = 4
+power = 0
+spill = 4
+reach = 0
+model = "banana"
+model_size = 0.9
+color = Color(1.000, 0.882, 0.290, 1)
+weight = 1.2
+
+[sub_resource type="Resource" id="i6"]
+script = ExtResource("3")
+title = "Pillow"
+help = "Somebody within 10 steps flies 4 steps back and drops 5 marbles"
+effect = 5
+price = 6
+power = 4
+spill = 5
+reach = 10
+model = "pillow"
+model_size = 0.4
+color = Color(0.659, 0.847, 1.000, 1)
+weight = 1.2
+
+[sub_resource type="Resource" id="i7"]
+script = ExtResource("3")
+title = "Sticky hand"
+help = "Take an item from somebody, or 4 marbles"
+effect = 6
+price = 8
+power = 4
+spill = 0
+reach = 0
+model = "cat_paw"
+model_size = 0.1
+color = Color(0.553, 1.000, 0.620, 1)
+weight = 0.8
+
+[sub_resource type="Resource" id="i8"]
+script = ExtResource("3")
+title = "Magnet"
+help = "Pull 7 marbles out of somebody's pockets"
+effect = 7
+price = 8
+power = 7
+spill = 0
+reach = 0
+model = "gear"
+model_size = 0.45
+color = Color(1.000, 0.416, 0.353, 1)
+weight = 1.0
+
+[sub_resource type="Resource" id="i9"]
+script = ExtResource("3")
+title = "Coupon"
+help = "Works by itself: your next rocket part for half"
+effect = 8
+price = 6
+power = 0
+spill = 0
+reach = 0
+model = "books"
+model_size = 0.3
+color = Color(1.000, 0.702, 0.278, 1)
+weight = 0.8
+
+[sub_resource type="Resource" id="i10"]
+script = ExtResource("3")
+title = "Catnip"
+help = "The cat goes for somebody: 8 marbles"
+effect = 9
+price = 8
+power = 8
+spill = 0
+reach = 0
+model = "plant"
+model_size = 0.35
+color = Color(0.435, 0.827, 0.541, 1)
+weight = 0.9
+
+[sub_resource type="Resource" id="i11"]
+script = ExtResource("3")
+title = "Umbrella"
+help = "Works by itself: stops the next bad thing"
+effect = 10
+price = 5
+power = 0
+spill = 0
+reach = 0
+model = "lava_lamp"
+model_size = 0.35
+color = Color(0.651, 0.545, 1.000, 1)
+weight = 1.3
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("4")
+title = "LIGHTS OUT!"
+line = "Where were the rocket parts again?"
+effect = 0
+power = 0
+weight = 1.0
+color = Color(0.435, 0.482, 0.847, 1)
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("4")
+title = "THE CAT WAKES UP!"
+line = "She smells rocket parts"
+effect = 1
+power = 8
+weight = 1.2
+color = Color(1.000, 0.604, 0.416, 1)
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("4")
+title = "RUNAWAY SKATEBOARD!"
+line = "Everybody on the long carpet: off to the rug"
+effect = 2
+power = 3
+weight = 1.0
+color = Color(0.361, 0.765, 0.918, 1)
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("4")
+title = "MUSICAL CHAIRS!"
+line = "Two of you change places"
+effect = 3
+power = 0
+weight = 1.0
+color = Color(1.000, 0.561, 0.816, 1)
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("4")
+title = "IT MOVES!"
+line = "The rocket parts are somewhere else"
+effect = 4
+power = 0
+weight = 0.9
+color = Color(1.000, 0.827, 0.353, 1)
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("4")
+title = "POCKET MONEY!"
+line = "5 marbles for everybody"
+effect = 5
+power = 5
+weight = 1.0
+color = Color(0.561, 0.890, 0.627, 1)
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("4")
+title = "SALE!"
+line = "Rocket parts for half, this round"
+effect = 6
+power = 0
+weight = 0.8
+color = Color(1.000, 0.498, 0.431, 1)
+
+[sub_resource type="Resource" id="e7"]
+script = ExtResource("4")
+title = "THE VACUUM!"
+line = "3 marbles from everybody, for whoever has the least"
+effect = 7
+power = 3
+weight = 1.0
+color = Color(0.659, 0.706, 0.847, 1)
+
+[resource]
+script = ExtResource("1")
+theme = SubResource("theme")
+tiles = Array[ExtResource("2")]([SubResource("t0"), SubResource("t1"), SubResource("t2"), SubResource("t3"), SubResource("t4"), SubResource("t5"), SubResource("t6"), SubResource("t7"), SubResource("t8"), SubResource("t9"), SubResource("t10"), SubResource("t11"), SubResource("t12"), SubResource("t13"), SubResource("t14"), SubResource("t15"), SubResource("t16"), SubResource("t17"), SubResource("t18"), SubResource("t19"), SubResource("t20"), SubResource("t21"), SubResource("t22"), SubResource("t23"), SubResource("t24"), SubResource("t25"), SubResource("t26"), SubResource("t27"), SubResource("t28"), SubResource("t29"), SubResource("t30"), SubResource("t31"), SubResource("t32"), SubResource("t33"), SubResource("t34"), SubResource("t35"), SubResource("t36"), SubResource("t37"), SubResource("t38"), SubResource("t39"), SubResource("t40"), SubResource("t41"), SubResource("t42"), SubResource("t43"), SubResource("t44"), SubResource("t45"), SubResource("t46"), SubResource("t47"), SubResource("t48"), SubResource("t49"), SubResource("t50"), SubResource("t51"), SubResource("t52"), SubResource("t53"), SubResource("t54"), SubResource("t55"), SubResource("t56"), SubResource("t57"), SubResource("t58"), SubResource("t59")])
+items = Array[ExtResource("3")]([SubResource("i0"), SubResource("i1"), SubResource("i2"), SubResource("i3"), SubResource("i4"), SubResource("i5"), SubResource("i6"), SubResource("i7"), SubResource("i8"), SubResource("i9"), SubResource("i10"), SubResource("i11")])
+events = Array[ExtResource("4")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7")])
+start = 0

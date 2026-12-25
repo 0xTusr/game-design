@@ -34,6 +34,7 @@ D=one_putt,big_catch,lights_out,bath_crossing,memory_maze,paper_pilots
 (party 1 $A; duel 1 $A) & (party 2 $B; duel 2 $B) & (party 3 $C; duel 3 $C) & (party 4 $D; duel 4 $D) &
 # The board: people leave while it is on the screen, and while everybody is in a minigame.
 (party 5 big_little_house,big_little_house; duel 5 big_little_house) &
+(sleep 1; party 6 great_bedroom; duel 6 great_bedroom) &
 # The host vanishes, politely or not.
 (copy gone1-diehost --role=diehost --how=quit --friends=1 --port=25131 --games=hot_core & copy gone1-lonely --role=lonely --port=25131 --games=hot_core & wait) &
 (copy gone2-diehost --role=diehost --how=kill --friends=1 --port=25132 --games=slick_rink & copy gone2-lonely --role=lonely --port=25132 --games=slick_rink & wait) &

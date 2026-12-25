@@ -9,7 +9,7 @@ extends "res://tests/net_flow.gd"
 ##   lonely    the host vanishes in the middle of a game: is this friend back in the menu, with a reason?
 ##   diehost   the host for that: --how=quit leaves politely, --how=kill just stops
 
-const BOARD: String = "big_little_house"
+const BOARDS: PackedStringArray = ["big_little_house", "great_bedroom"]
 
 var _how: String = "quit"
 var _join_port: int = 0
@@ -128,8 +128,8 @@ func _host() -> void:
 			return
 		lobby._start(_path_of(file), false)
 		_check(await _wait_until(_game_is.bind(file)), "%s starts" % file)
-		if file == BOARD:
-			await _hurry_through_board()
+		if BOARDS.has(file):
+			await _hurry_through_board(file)
 			_check(await _wait_until(_all_here, 40.0), "the board: everybody is back in the lobby (%d of %d)" % [Net.people(), _friends + 1])
 			continue
 		var game := get_tree().current_scene as Minigame
@@ -160,11 +160,11 @@ func _host() -> void:
 
 
 func _path_of(file: String) -> String:
-	return Lobby.BOARD_PATHS[0] if file == BOARD else "res://scenes/minigames/%s.tscn" % file
+	return "res://scenes/board/%s.tscn" % file if BOARDS.has(file) else "res://scenes/minigames/%s.tscn" % file
 
 
 ## A whole board match, two rounds and their minigames, every stage as short as it can be while people come and go.
-func _hurry_through_board() -> void:
+func _hurry_through_board(file: String) -> void:
 	var stages: Dictionary = {}
 	var played: Dictionary = {}
 	var until: int = Time.get_ticks_msec() + 60000
@@ -188,7 +188,16 @@ func _hurry_through_board() -> void:
 					board.stage_left = minf(board.stage_left, BoardGame.CAT_TIMES[1])
 				else:
 					board.stage_left = minf(board.stage_left, 3.5 if board.stage == BoardGame.Stage.LAUNCH else 0.8)
-			elif not game is BoardGame and game.phase == Minigame.Phase.PLAYING:
+			elif game is TrekBoard and game.phase == Minigame.Phase.PLAYING:
+				var trek := game as TrekBoard
+				stages[trek.turns.state] = true
+				for seat: int in trek.here():
+					trek.coins[seat] = maxi(trek.coins[seat], 25)
+					if trek.items[seat].is_empty():
+						trek.give_item(seat, _dice.randi_range(0, trek.data.items.size() - 1))
+				if trek.turns.state != TurnManager.State.WALK:
+					trek.turns.left = minf(trek.turns.left, 2.5 if trek.turns.state == TurnManager.State.LAUNCH else 0.35)
+			elif not game.is_board() and game.phase == Minigame.Phase.PLAYING:
 				played[game.scene_file_path] = true
 				await get_tree().create_timer(1.2).timeout
 				if is_instance_valid(game) and game.phase == Minigame.Phase.PLAYING:
@@ -198,7 +207,7 @@ func _hurry_through_board() -> void:
 		await get_tree().process_frame
 	_check(_in_lobby() and not BoardMatch.running, "the board: it comes to an end")
 	if _friends > 1:  # with enough people left it is played to its end
-		_check(stages.has(BoardGame.Stage.LAUNCH) and played.size() == 2, "the board: two minigames and a launch (%s, %s)" % [stages.keys(), played.size()])
+		_check(stages.has(BoardGame.Stage.LAUNCH if file == BOARDS[0] else TurnManager.State.LAUNCH) and played.size() == 2, "the board: two minigames and a launch (%s, %s)" % [stages.keys(), played.size()])
 
 
 func _all_here() -> bool:
@@ -218,7 +227,7 @@ func _die_as_host() -> void:
 	(get_tree().current_scene as Lobby)._start(_path_of(_games[0]), false)
 	await _wait_until(_game_is.bind(_games[0]))
 	(get_tree().current_scene as Minigame).skip_intro()
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(4.0).timeout  # a busy PC needs a moment to load the game on the other side
 	if _how == "kill":
 		print("[diehost] RESULT: ALL PASSED")
 		OS.kill(OS.get_process_id())
@@ -274,9 +283,9 @@ func _friend() -> void:
 			Net._back_to_menu("I left")
 			await get_tree().process_frame
 			await get_tree().process_frame
-			_check(await _get_in(70.0 if file == BOARD else PATIENCE), "%s: left (%s) and came back" % [file, ["before GO", "while playing", "at the results"][moment]])
+			_check(await _get_in(70.0 if BOARDS.has(file) else PATIENCE), "%s: left (%s) and came back" % [file, ["before GO", "while playing", "at the results"][moment]])
 		# On a bad connection "to the lobby" and "to the next game" can arrive together: then there is no lobby to see.
-		elif not await _wait_until(func() -> bool: return _in_lobby() or index + 1 < _games.size() and _game_is(_games[index + 1]), 80.0 if file == BOARD else PATIENCE):
+		elif not await _wait_until(func() -> bool: return _in_lobby() or index + 1 < _games.size() and _game_is(_games[index + 1]), 80.0 if BOARDS.has(file) else PATIENCE):
 			_check(false, "%s: back in the lobby" % file)
 			return
 	if _role == "quitter":

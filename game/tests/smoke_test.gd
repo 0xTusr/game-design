@@ -287,6 +287,11 @@ func _test_lobby() -> void:
 	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same button")
 	await _frames(int(lobby.countdown_seconds) * 60 + 40)
 	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the board game starts, and afterwards you are back in its room")
+	lobby._starting = false
+	on.call(0, Lobby.Pad.TREK)
+	on.call(1, Lobby.Pad.TREK, 1.0)
+	await _frames(int(lobby.countdown_seconds) * 60 + 60)
+	_check(_start_path == Lobby.BOARD_PATHS[1], "lobby: the button next to it starts the big board")
 	Lobby.come_back_to = LobbyRooms.Room.HALL
 	lobby.queue_free()
 	await _frames(2)
@@ -1406,7 +1411,7 @@ func _test_menu_pages(menu: Menu) -> void:
 			_check(Options.cpus == 1, "menu: after 7 CPUs comes 1")
 			(button as Stepper)._go.call(-1)
 			_check(Options.cpus == 7 and Options.people == 1, "menu: and before 1 comes 7, against one person")
-	for page: Callable in [menu._home_page, menu._solo_page, menu._online_page, menu._address_page, menu._settings_page] as Array[Callable]:
+	for page: Callable in [menu._home_page, menu._solo_page, menu._boards_page, menu._online_page, menu._address_page, menu._settings_page] as Array[Callable]:
 		menu._show_page(page)
 		await _frames(3)
 		var tall: float = menu._holder.get_global_rect().end.y - menu._logo.get_global_rect().position.y

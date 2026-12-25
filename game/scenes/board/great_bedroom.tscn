@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/trek/great_bedroom.gd" id="1_board"]
+[ext_resource type="Resource" path="res://boards/great_bedroom.tres" id="2_data"]
+
+[node name="GreatBedroom" type="Node3D"]
+script = ExtResource("1_board")
+data = ExtResource("2_data")

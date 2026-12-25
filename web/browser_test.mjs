@@ -192,7 +192,9 @@ async function screen() {
 	check(await soon(tab, full, true), "the setting switches it on again");
 	await tab.click("Back"); await tab.click("Solo"); await sleep(400);
 	await tab.picture("solo");
-	await tab.click("Board game");
+	await tab.click("Board game"); await sleep(400);
+	await tab.picture("boards");
+	await tab.click("Big Little House");
 	await tab.until((s) => s.phase === GUIDE, 25);
 	await tab.press(" ");
 	await tab.until((s) => s.phase === PLAYING, 20);

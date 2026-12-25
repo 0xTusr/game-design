@@ -1,7 +1,7 @@
 extends Node
 ## The real way through an online evening, with real scene changes (the other network tests swap scenes by hand):
 ## lobby, a minigame, back to the lobby, the next one. Run by tests/run_net_flow.sh:
-##   --role=host | friend   --games=a,b,c   --by=pad | picker | board   --friends=N   --cpus=N (computer players the host adds)
+##   --role=host | friend   --games=a,b,c   --by=pad | picker | board | trek   --friends=N   --cpus=N (computer players the host adds)
 ## It lives directly under the root, so it survives the changes.
 
 const PATIENCE: float = 25.0
@@ -94,6 +94,9 @@ func _host() -> void:
 		await _add_cpus(get_tree().current_scene as Lobby)
 	if _by == "board":
 		await _host_board()
+		return
+	if _by == "trek":
+		await _host_trek()
 		return
 	for file: String in _games:
 		var lobby := get_tree().current_scene as Lobby
@@ -211,6 +214,69 @@ func _friend_board() -> void:
 	_check(not BoardMatch.running, "the match is over here too")
 
 
+## The big board, where people take turns: the friend rolls, a minigame, the next round, the awards, the launch, home.
+func _host_trek() -> void:
+	var lobby := get_tree().current_scene as Lobby
+	lobby.call_everybody(LobbyRooms.Room.BOARD)
+	await get_tree().create_timer(0.5).timeout
+	for alien: Alien in lobby._people():
+		alien.global_position = Lobby.spot(Lobby.Pad.TREK) + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)
+		alien.reset_physics_interpolation()
+	Options.rounds = 1
+	var T := TurnManager.State
+	_check(await _wait_until(_in_game.bind(Lobby.BOARD_PATHS[1].get_file().get_basename())), "the big board is there")
+	var board := get_tree().current_scene as TrekBoard
+	if board == null:
+		return
+	board.skip_intro()
+	await get_tree().create_timer(1.0).timeout
+	board.coins[1] = 55
+	board.parts[1] = 1
+	board.items[1] = PackedInt32Array([0, 11])
+	board.turns.order = [1, 0] as Array[int]
+	board.turns.index = -1
+	board._next_turn()
+	_check(await _wait_until(func() -> bool: return board.turns.state == T.SPIN and board.turns.whose() == 1, 8.0), "the friend rolls the die from their own screen")
+	_check(await _wait_until(func() -> bool: return board.turns.state != T.SPIN and board.tile_of[1] != board.data.start, 12.0), "and walks")
+	board._end_round()
+	_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "off to a minigame")
+	var game := get_tree().current_scene as Minigame
+	await _wait_until(func() -> bool: return game.net_world.aliens.size() == _friends + 1 + _cpus)
+	game.skip_intro()
+	await get_tree().create_timer(0.8).timeout
+	game._skip()
+	_check(await _wait_until(_in_game.bind(Lobby.BOARD_PATHS[1].get_file().get_basename())), "back for the awards")
+	var last := get_tree().current_scene as TrekBoard
+	last.skip_intro()
+	await get_tree().create_timer(0.6).timeout
+	_check(last.turns.state >= T.AWARDS and last.parts[1] >= 1, "the awards, with everybody's parts (%s)" % last.parts)
+	last._launch()
+	_check(last.launched == 1, "the launch")
+	await get_tree().create_timer(1.0).timeout
+	last.turns.left = 0.0
+	_check(await _wait_until(func() -> bool: return _in_lobby() and _complete(), 30.0), "after the results everybody is back in the lobby")
+	_check(not BoardMatch.running, "the match is over")
+	await get_tree().create_timer(1.0).timeout
+
+
+func _friend_trek() -> void:
+	var file: String = Lobby.BOARD_PATHS[1].get_file().get_basename()
+	_check(await _wait_until(_in_game.bind(file)), "the big board is here too")
+	var board := get_tree().current_scene as TrekBoard
+	if board == null:
+		return
+	_check(await _wait_until(func() -> bool: return board.turns.state == TurnManager.State.READY and board.turns.whose() == 1 and board.coins.get(1, 0) == 55), "it is my turn, with my marbles")
+	_check(board.items[1] == PackedInt32Array([0, 11]) and board.choices.size() == 3, "my items are in the menu (%d)" % board.choices.size())
+	await get_tree().create_timer(0.5).timeout
+	board.net_world.send_action("jump")
+	_check(await _wait_until(func() -> bool: return board.steps > 0 or not board.die_shown.is_empty(), 6.0), "the die shows a number here")
+	_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "a minigame here too")
+	_check(await _wait_until(_in_game.bind(file)), "and back")
+	var last := get_tree().current_scene as TrekBoard
+	_check(await _wait_until(func() -> bool: return last.turns.state == TurnManager.State.LAUNCH and last.launched == 1), "I fly, on my screen too")
+	_check(await _wait_until(_in_lobby, 30.0), "back in the lobby")
+
+
 ## Only this game is switched on, and everybody stands on the gold button until the countdown is over, as people do.
 func _walk_onto_pad(lobby: Lobby, path: String) -> void:
 	for other: String in Lobby.GAME_PATHS:
@@ -228,7 +294,7 @@ func _friend() -> void:
 	_check(await _wait_until(func() -> bool: return Net.players.has(multiplayer.get_unique_id())), "let in")
 	get_tree().change_scene_to_file(Net.MENU_PATH.replace("menu", "lobby/lobby"))
 	_check(await _wait_until(_in_lobby), "in the lobby")
-	if _by == "board":  # the friend's own screen shows the room the host put them in
+	if _by in ["board", "trek"]:  # the friend's own screen shows the room the host put them in
 		var room := func() -> bool: return _in_lobby() and (get_tree().current_scene as Lobby)._shown == LobbyRooms.Room.BOARD
 		_check(await _wait_until(room), "called to the board games, and my camera is there")
 	if _cpus > 0:
@@ -238,6 +304,9 @@ func _friend() -> void:
 		_check(cpu != null and not cpu.has_node("Bot") and Session.seat_name(7) == "CPU %d" % _cpus, "but only the host thinks for them")
 	if _by == "board":
 		await _friend_board()
+		_games = []
+	if _by == "trek":
+		await _friend_trek()
 		_games = []
 	for file: String in _games:
 		_check(await _wait_until(_in_game.bind(file)), "%s starts here too" % file)

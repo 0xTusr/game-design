@@ -1,0 +1,66 @@
+extends Node
+## Plays the big board with computer players in a window and saves pictures of the moments that matter:
+##   godot --path game res://tests/trek_pictures.tscn -- --local --quiet --crowd=4 --into=D:/ProjectParty/pictures [--me]
+## One window at a time. With --me seat 1 is a person who does nothing (to see the texts for a person).
+
+var _into: String = "user://"
+var _crowd: int = 4
+var _me: bool = false
+
+
+func _ready() -> void:
+	Options.use_file = false
+	Options.guide = false
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--into="):
+			_into = arg.substr(7)
+		elif arg.begins_with("--crowd="):
+			_crowd = arg.substr(8).to_int()
+	_me = OS.get_cmdline_user_args().has("--me")
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var T := TurnManager.State
+	Session.demo = not _me
+	Session.player_count = _crowd
+	Session.bot_count = _crowd - 1 if _me else _crowd
+	Options.rounds = 4
+	var board := (load("res://scenes/board/great_bedroom.tscn") as PackedScene).instantiate() as TrekBoard
+	board.auto_leave = false
+	board.with_minigames = false
+	get_tree().root.add_child(board)
+	await get_tree().create_timer(1.0).timeout
+	await _save("all")
+	board.skip_intro()
+	for seat: int in board.here():
+		board.coins[seat] = 24
+		board.give_item(seat, 5)
+		board.give_item(seat, 6)
+	var wanted: Dictionary[int, String] = {T.READY: "ready", T.SPIN: "spin", T.WALK: "walk", T.FORK: "fork", T.SHOP: "shop", T.CHOOSE: "choose", T.BUY: "buy", T.EVENT: "event", T.LAND: "land"}
+	var until: int = Time.get_ticks_msec() + 45000
+	Engine.time_scale = 1.6
+	while not wanted.is_empty() and Time.get_ticks_msec() < until and board.turns.state < T.AWARDS:
+		var state: TurnManager.State = board.turns.state
+		if wanted.has(state) and board.turns.length - board.turns.left > 0.7:
+			await _save(wanted[state])
+			wanted.erase(state)
+		await get_tree().process_frame
+	board.run_event(board.here()[0], board.data.events[0])
+	await get_tree().create_timer(1.6).timeout
+	await _save("dark")
+	board.round_number = 9
+	board.dark = false
+	board._begin_awards()
+	await get_tree().create_timer(3.0).timeout
+	await _save("award")
+	while board.turns.state != T.LAUNCH or board.turns.left > 1.6:
+		await get_tree().process_frame
+	await _save("launch")
+	get_tree().quit()
+
+
+func _save(word: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/trek_%s.jpg" % [_into, word], 0.9)
+	print("saved ", word)
