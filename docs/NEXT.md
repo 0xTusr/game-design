@@ -14,7 +14,11 @@ Version 0.6.0 brought the whole first board, the Solo or Online start screen, an
 Version 0.6.1 brought CPUs in online lobbies: the host adds them with a pad or in the pause menu, up to 8 players together.
 Version 0.6.2 brought **twelve hats** (`design/07`). Choose one on the start page, on the HATS pad in the lobby or in the pause menu; everybody online sees it, computer players bring their own.
 
+Version 0.6.3 brings the first **Mac download** (a test), next to the Windows one, on GitHub and on the website.
+
 **First now, before new features: the Mac version** (founder, 2026-12-24). Plan: `design/10-mac-version.md`.
+
+**After that: the idea from a friend for a bigger, turn-based board** (`ideas-friend-board-rework.md`). Noted, nothing decided. It changes how turns work, so talk about that first.
 
 New ideas to choose from (awards, taunts, twists, new games): `IDEAS.md`. The founder picks by number.
 
