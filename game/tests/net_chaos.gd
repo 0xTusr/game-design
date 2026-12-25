@@ -273,8 +273,10 @@ func _friend() -> void:
 		if _role == "quitter":
 			var game := get_tree().current_scene as Minigame
 			var moment: int = (index + _seed) % 3
+			var since: int = Time.get_ticks_msec()
 			if moment == 1:
-				await _wait_until(func() -> bool: return not is_instance_valid(game) or game.phase == Minigame.Phase.PLAYING)
+				await _wait_until(func() -> bool: return not is_instance_valid(game) or game.phase in [Minigame.Phase.PLAYING, Minigame.Phase.FINISHED])
+				print("[quitter] %s: GO came %d ms after it was built here" % [file, Time.get_ticks_msec() - since])
 				await get_tree().create_timer(1.0 + _dice.randf()).timeout
 			elif moment == 2:
 				await _wait_until(func() -> bool: return not is_instance_valid(game) or game.phase == Minigame.Phase.FINISHED)
