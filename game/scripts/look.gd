@@ -43,6 +43,9 @@ static func glow_material(color: Color, energy: float = 1.6) -> StandardMaterial
 const MOST_LINES: float = 1200.0
 ## The same for a Mac: its screens are very sharp and its fan small, or missing.
 const MAC_LINES: float = 900.0
+## Beams of light in the air. Not on a Mac: they need a graphics feature that some of them lack, and the game then
+## crashes at its first picture (seen on GitHub's Mac, 2026-12-24).
+static var beams: bool = not OS.has_feature("macos")
 ## 0 = low (weak PCs), 1 = high. Perf lowers it if a machine cannot hold 60 FPS.
 static var quality: int = 1
 ## The browser has more steps, because nobody knows the PC behind it. WebPace goes down and up between them.
@@ -119,7 +122,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.02
 	env.adjustment_contrast = 1.04
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = beams
 	env.volumetric_fog_density = 0.0  # only the box of air below catches the light
 	env.volumetric_fog_length = 48.0
 	env.volumetric_fog_anisotropy = 0.4
@@ -168,6 +171,8 @@ static func _add_window(parent: Node3D, color: Color, energy: float) -> void:
 	window.look_at_from_position(Vector3(15.0, 15.0, -9.0), Vector3(-0.5, 0.0, 0.6))
 	if simple:
 		window.light_energy = energy * SIMPLE_WINDOW
+		return
+	if not beams:
 		return
 	var air := FogVolume.new()
 	air.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
@@ -247,7 +252,7 @@ static func apply_quality(viewport: Viewport) -> void:
 	var high: bool = quality > 0
 	if _environment != null:
 		_environment.ssao_enabled = high
-		_environment.volumetric_fog_enabled = high
+		_environment.volumetric_fog_enabled = high and beams
 	if _camera_attributes != null:
 		_camera_attributes.dof_blur_far_enabled = high
 		_camera_attributes.dof_blur_near_enabled = high
