@@ -3,6 +3,8 @@ extends Node3D
 ## Draws a board game on every machine from what BoardGame says: tiles, flags, dice, the rocket stand,
 ## rolling marbles, the score list and the words over the heads. It never changes a rule or a number.
 
+## In the list with the numbers.
+const WIDEST_NAME: float = 124.0
 const COLORS: Dictionary[String, Color] = {
 	"g": Color("4fc266"), "r": Color("ee5049"), "p": Color("9a62e8"), "b": Color("4aa8f0"), "y": Color("ffc93c"),
 }
@@ -219,6 +221,7 @@ func _build_panel() -> void:
 		var row: Array = []
 		for column: int in 5:
 			row.append(_cell(grid, "", (21 if column < 4 else 15) - (0 if game.crowd <= 4 else 4), _readable(game.seat_color(seat)) if column == 0 else Color.WHITE))
+		(row[0] as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_rows[seat] = row
 	_hint = game._make_label(root, 27, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, -108.0))
 	# What the colours do, always in sight: that is most of what a new player has to know.
@@ -280,7 +283,10 @@ func _update_panel() -> void:
 			continue
 		var flags: int = game.flags.count(seat)
 		var numbers: Array[int] = [game.parts[seat], game.marbles[seat], flags]
-		(row[0] as Label).text = Session.seat_name(seat, true)
+		var who := row[0] as Label
+		who.text = Session.seat_name(seat, true)
+		var wide: float = who.get_theme_font("font").get_string_size(who.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, who.get_theme_font_size("font_size")).x
+		who.custom_minimum_size.x = minf(wide + 6.0, WIDEST_NAME)  # a very long name may not push the list into the title
 		for index: int in 3:
 			(row[index + 1] as Label).text = str(numbers[index])
 		(row[1] as Label).add_theme_color_override("font_color", GOLD if game.parts[seat] == best_parts else Color.WHITE)

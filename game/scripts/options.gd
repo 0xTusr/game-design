@@ -33,6 +33,8 @@ static var cpus: int = 3
 ## Your own alien: which one (AlienRig.KINDS) and its colour (Session.PALETTE). -1 = never chosen.
 static var alien: int = -1
 static var color: int = -1
+## What you are called, "" = no name typed yet.
+static var nick: String = ""
 ## Your hat (AlienHat.FILES), 0 = none.
 static var hat: int = 0
 ## How long a board game is.
@@ -58,6 +60,9 @@ static func load_once() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	if _is_quiet():
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+		Input.ignore_joypad_on_unfocused_application = true
 	var file := ConfigFile.new()
 	if file.load(FILE) == OK:
 		volume = file.get_value("play", "volume", volume)
@@ -73,6 +78,7 @@ static func load_once() -> void:
 		alien = clampi(file.get_value("play", "alien", alien) as int, -1, AlienRig.KINDS.size() - 1)
 		color = clampi(file.get_value("play", "color", color) as int, -1, Session.PALETTE.size() - 1)
 		hat = clampi(file.get_value("play", "hat", hat) as int, 0, AlienHat.FILES.size() - 1)
+		nick = Session.clean_name(str(file.get_value("play", "nick", nick)))
 		rounds = file.get_value("play", "rounds", rounds) as int
 		if not ROUNDS.has(rounds):
 			rounds = 6
@@ -85,9 +91,14 @@ static func load_once() -> void:
 	apply()
 
 
+## `-- --quiet`, for tests that take pictures while somebody uses this PC: never fullscreen, never in front of the keyboard or controller.
+static func _is_quiet() -> bool:
+	return OS.get_cmdline_user_args().has("--quiet")
+
+
 static func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
-	if DisplayServer.get_name() == "headless" or OS.has_feature("movie"):
+	if DisplayServer.get_name() == "headless" or OS.has_feature("movie") or _is_quiet():
 		return
 	# Borderless: switching to another program and back is instant.
 	var is_full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -119,6 +130,7 @@ static func save() -> void:
 	file.set_value("play", "alien", alien)
 	file.set_value("play", "color", color)
 	file.set_value("play", "hat", hat)
+	file.set_value("play", "nick", nick)
 	file.set_value("play", "rounds", rounds)
 	file.set_value("play", "skipped", skipped)
 	if OS.has_feature("web"):

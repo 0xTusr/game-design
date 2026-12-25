@@ -169,6 +169,19 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 	return grid
 
 
+## A box to type in that looks like it belongs to the buttons.
+static func dress_field(field: LineEdit) -> void:
+	var face: StyleBoxFlat = _face(Color(0.12, 0.08, 0.24, 0.92))
+	face.content_margin_left = 10.0
+	face.content_margin_right = 10.0
+	field.add_theme_stylebox_override("normal", face)
+	var lit: StyleBoxFlat = _face(Color.TRANSPARENT)
+	lit.draw_center = false
+	lit.border_color = Color("ffe08a")
+	lit.set_border_width_all(3)
+	field.add_theme_stylebox_override("focus", lit)
+
+
 static func _face(color: Color) -> StyleBoxFlat:
 	var face := StyleBoxFlat.new()
 	face.bg_color = color

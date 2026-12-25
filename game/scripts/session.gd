@@ -14,6 +14,9 @@ const SPAWNS: Array[Vector3] = [
 	Vector3(-1.0, 0.1, 3.0), Vector3(1.0, 0.1, 3.0), Vector3(-1.0, 0.1, -1.0), Vector3(1.0, 0.1, -1.0),
 ]
 
+## The longest name a player can have.
+const NAME_LENGTH: int = 12
+
 static var player_count: int = 2
 ## How many of the local players are computer-controlled. They always take the LAST seats. Online: Net.add_cpu().
 static var bot_count: int = 0
@@ -39,6 +42,8 @@ static func load_cmdline() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--players="):
 			player_count = clampi(int(arg.substr(10)), 1, PlayerInput.MAX_PLAYERS)
+		elif arg.begins_with("--name="):  # for this run only
+			Options.nick = clean_name(arg.substr(7))
 		elif arg == "--demo":
 			demo = true
 		elif arg.begins_with("--levels="):
@@ -81,7 +86,27 @@ static func cpu_level(seat: int) -> int:
 	return seat_levels[seat] if seat < seat_levels.size() else Options.cpu_level
 
 
-## "You", "Player 2", "CPU" ... or the short forms "P2" / "CPU" for tight spots.
+## Only letters our font has, and no [ or ]: a name also stands in texts where those mean colour and size.
+static func usable_letters(text: String) -> String:
+	var font: Font = load("res://assets/fonts/fredoka_bold.tres")
+	var fine: String = ""
+	for letter: String in text.left(64):
+		var code: int = letter.unicode_at(0)
+		if code >= 32 and code != 127 and letter != "[" and letter != "]" and font.has_char(code):
+			fine += letter
+	return fine
+
+
+## What somebody typed (or sent us) as a name we can show. "" = no name.
+static func clean_name(text: String) -> String:
+	var fine: String = usable_letters(text).strip_edges()
+	while fine.contains("  "):
+		fine = fine.replace("  ", " ")
+	fine = fine.left(NAME_LENGTH).strip_edges()
+	return "" if fine.to_lower() == "you" else fine  # "You" is what we call you ourselves: "You win!"
+
+
+## The name you typed; else "You", "Player 2", "CPU" ... or the short forms "P2" / "CPU" for tight spots.
 static func seat_name(seat: int, short: bool = false) -> String:
 	if is_bot(seat) and Net.mode != Net.Mode.LOCAL:
 		var cpus: Array[int] = Net.cpu_seats()
@@ -89,7 +114,10 @@ static func seat_name(seat: int, short: bool = false) -> String:
 	if is_bot(seat):
 		return "CPU" if bot_count == 1 else "CPU %d" % (seat - human_count() + 1)
 	if bot_count > 0 and human_count() == 1 and Net.mode == Net.Mode.LOCAL:
-		return "You"
+		return Options.nick if not Options.nick.is_empty() else "You"
+	var typed: String = Net.name_of(seat)
+	if not typed.is_empty():
+		return typed
 	return ("P%d" if short else "Player %d") % (seat + 1)
 
 

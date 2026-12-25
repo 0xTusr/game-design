@@ -34,7 +34,7 @@ async function take(tab, first = "?") { // first: the scene before the game star
 	told = performance.now() / 1000;
 	await tab.close();
 }
-const open = (args, how) => Tab.open(`${SITE}/play/?args=${args}`, false, { width: 1600, height: 900, before: "window.partyRecord = [];", ...how });
+const open = (args, how) => Tab.open(`${SITE}/play/?args=${args},--name=Mia`, false, { width: 1600, height: 900, before: "window.partyRecord = [];", ...how });
 
 async function again() {
 	for (let round = 0; round < 3; round++) {

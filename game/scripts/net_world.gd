@@ -249,6 +249,8 @@ func _send_input() -> void:
 	if not Net.is_online_ready() or alien_for_seat(Net.local_seat()) == null:
 		return
 	_send_move(Vector2i((my_move() * 127.0).round()))
+	if PlayerInput.is_typing():
+		return
 	for action: String in ["jump", "shove", "lunge", "grab", "block"] as Array[String]:
 		if Input.is_action_just_pressed(PlayerInput.action_name(0, action)):
 			send_action(action)
@@ -260,6 +262,8 @@ func _send_input() -> void:
 func my_move() -> Vector2:
 	if _test_move_active:
 		return _test_move
+	if PlayerInput.is_typing():
+		return Vector2.ZERO
 	return Input.get_vector(
 			PlayerInput.action_name(0, "left"), PlayerInput.action_name(0, "right"),
 			PlayerInput.action_name(0, "up"), PlayerInput.action_name(0, "down"))

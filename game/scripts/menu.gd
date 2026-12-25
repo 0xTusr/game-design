@@ -95,7 +95,7 @@ func _build_ui() -> void:
 	_show_page(_home_page)
 
 
-## Under your alien, on every page: which one, its colour and its hat.
+## Under your alien, on every page: your name, which one, its colour and its hat.
 func _build_own_alien() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -111,6 +111,16 @@ func _build_own_alien() -> void:
 	row.add_child(Stepper.make(func() -> String: return "Colour", _change_color))
 	row.add_child(Stepper.make(func() -> String: return AlienHat.TITLES[Session.hats[0]], _change_hat))
 	add_child(row)
+	var name_box: NameBox = NameBox.make()
+	name_box.anchor_left = 0.75
+	name_box.anchor_right = 0.75
+	name_box.anchor_top = 1.0
+	name_box.anchor_bottom = 1.0
+	name_box.offset_left = -150.0
+	name_box.offset_right = 150.0
+	name_box.offset_top = -140.0
+	name_box.offset_bottom = -96.0
+	add_child(name_box)
 
 
 func _change_alien(way: int) -> void:

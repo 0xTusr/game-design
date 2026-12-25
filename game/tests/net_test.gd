@@ -63,6 +63,7 @@ func _run() -> void:
 func _run_host() -> void:
 	Session.points = [3, 1, 0, 0, 0, 0, 0, 0]
 	Net.password = "Duck 42"
+	Options.nick = "Sam"
 	_check(RoomLink.host() == OK, "host starts listening")
 	_start_lobby()
 	await get_tree().physics_frame
@@ -83,6 +84,7 @@ func _run_host() -> void:
 	_check(await _wait_until(func() -> bool: return (Net.players[peer] as Array)[1] != start_color), "client colour request is applied")
 	_check(await _wait_until(func() -> bool: return theirs.character != start_kind), "client alien request is applied")
 	_check(await _wait_until(func() -> bool: return theirs.hat == 5), "client hat request is applied")
+	_check(await _wait_until(func() -> bool: return Session.seat_name(1) == "Zoe/"), "client gets another name, cleaned by the host (%s)" % Session.seat_name(1))
 	await _host_games()
 	_check(await _wait_until(func() -> bool: return Net.players.size() == 1, 20.0), "host notices the client leaving")
 	await get_tree().physics_frame
@@ -93,6 +95,7 @@ func _run_host() -> void:
 func _run_client() -> void:
 	await get_tree().create_timer(0.5).timeout
 	Net.password = "WRONG"
+	Options.nick = "sam"
 	RoomLink.join(_address)
 	_check(await _wait_until(func() -> bool: return Net.last_message.begins_with("Wrong password")), "a wrong password is refused, with the reason")
 	_check(Net.players.is_empty(), "the refused player never saw who is in the lobby")
@@ -111,6 +114,7 @@ func _run_client() -> void:
 	await get_tree().physics_frame
 	var seat: int = Net.local_seat()
 	_check(seat == 1, "client is given seat 2")
+	_check(await _wait_until(func() -> bool: return Session.seat_name(0) == "Sam" and Session.seat_name(1) == "sam 2"), "two people called Sam can be told apart (%s, %s)" % [Session.seat_name(0), Session.seat_name(1)])
 	var mine: Alien = _lobby.net_world.alien_for_seat(seat)
 	_check(mine != null and mine.controller == Alien.Controller.PUPPET, "client alien is a puppet")
 	if mine == null:
@@ -126,6 +130,8 @@ func _run_client() -> void:
 	var start_kind: int = mine.character
 	Net.request_cycle_character()
 	_check(await _wait_until(func() -> bool: return mine.character != start_kind and mine.rig.kind == mine.character), "client sees its alien change")
+	Net._rpc_give_name.rpc_id(1, "[Zoe/]")  # straight past our own cleaning
+	_check(await _wait_until(func() -> bool: return Session.seat_name(1) == "Zoe/"), "client sees its name change")
 	Net._rpc_wear_hat.rpc_id(1, 99)  # there is no such hat
 	Net.request_hat(5)
 	_check(await _wait_until(func() -> bool: return mine.hat == 5 and mine.rig.hat == 5), "client sees its hat change")

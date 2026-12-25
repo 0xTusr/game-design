@@ -41,6 +41,8 @@ var _last_frame: int = 0
 var _bad_for: float = 0.0
 var _good_for: float = 0.0
 var _label: Label
+## The menu is open: there everybody's connection is listed already.
+var menu_open: bool = false
 var _own_seat: int = 0
 
 
@@ -53,6 +55,7 @@ func _ready() -> void:
 	add_child(layer)
 	_label = Label.new()
 	_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	_label.position.y = 212.0  # under everything that stands top left: the points in the lobby, the list on the board
 	_label.add_theme_font_size_override("font_size", 17)
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
@@ -211,7 +214,7 @@ func _judge() -> void:
 	if _label == null:
 		return
 	var warn: bool = _bad_for >= 2.0 or _label.visible and _good_for < 3.0 and Options.connection == Show.WHEN_SLOW
-	_label.visible = Options.connection == Show.ALWAYS or Options.connection == Show.WHEN_SLOW and warn
+	_label.visible = not menu_open and (Options.connection == Show.ALWAYS or Options.connection == Show.WHEN_SLOW and warn)
 	if not _label.visible:
 		return
 	if why.is_empty() and Options.connection == Show.WHEN_SLOW:

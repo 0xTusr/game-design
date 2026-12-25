@@ -106,10 +106,20 @@ async function online() {
 	await host.click("Minigames");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code && host.says(s, s.code), 20);
 	if (!check(lobby, `the host gets a room code and sees it (${lobby?.code})`)) return host.close();
+	const named = async (tab, name) => { // the first time, the lobby asks; there is a funny name in the box already
+		if (!check(await tab.see("What is your name?", 10), "somebody without a name is asked for it")) return;
+		await tab.write(name); await sleep(300); await tab.press("Enter"); await sleep(300);
+	};
+	await named(host, "Wasd Qe");
 	const link = `${SITE}/play/?room=${lobby.code}&args=--report`;
 	let friend = await Tab.open(link);
 	check(await friend.until((s) => s.scene === "lobby" && s.players === 2, 40), "a friend with the link lands in the same lobby");
 	await sleep(500);
+	const at = (await friend.state()).aliens, before = JSON.stringify(at[(await friend.state()).seat]);
+	await friend.picture("online-1b-name");
+	await named(friend, "Sad Dawe");
+	check(JSON.stringify((await friend.state()).aliens[(await friend.state()).seat]) === before, "typing a name moves nobody");
+	check(await host.until((s) => s.texts.some(([t]) => t.includes("Sad Dawe") && t.includes("Wasd Qe")), 5), "both names stand in the host's lobby");
 	await friend.walk(1.5, 3.5);
 	await sleep(700);
 	const [a, b] = [await host.state(), await friend.state()];
@@ -199,7 +209,7 @@ async function ready(tab, who) {
 
 /** Two people and the host's CPUs in one room, all the way onto the board. */
 async function cpus() {
-	const host = await Tab.open(`${SITE}/play/?args=--report`);
+	const host = await Tab.open(`${SITE}/play/?args=--report,--name=Mia`);
 	await host.see("Solo", 40);
 	await host.click("Online"); await host.click("Board game");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code, 20);
@@ -208,7 +218,7 @@ async function cpus() {
 	check(await host.until((s) => s.players >= 3, 15), "standing on the pad adds CPUs, one after another");
 	await host.walk(-3, 4);
 	const { players } = await host.state();
-	const friend = await Tab.open(`${SITE}/play/?room=${lobby.code}&args=--report`);
+	const friend = await Tab.open(`${SITE}/play/?room=${lobby.code}&args=--report,--name=Zoe`);
 	const all = (s) => s.players === players + 1 && Object.keys(s.aliens).length === players + 1;
 	check(await friend.until((s) => s.scene === "lobby" && all(s), 40) && await host.until(all, 5), `a friend sees the same ${players + 1} aliens`);
 	await friend.walk(-7.5, 6.6, 0.5);

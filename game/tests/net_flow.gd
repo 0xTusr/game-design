@@ -17,6 +17,7 @@ var _failures: int = 0
 
 func _ready() -> void:
 	Options.use_file = false
+	Options.nick = ""
 	Options.skipped = []
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--role="):

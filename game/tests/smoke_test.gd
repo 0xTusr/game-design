@@ -14,6 +14,7 @@ var _start_path: String = ""
 
 func _ready() -> void:
 	Options.use_file = false
+	Options.nick = ""
 	Options.skipped = []
 	Options.set_players(1, 3)
 	_run.call_deferred()
@@ -560,6 +561,27 @@ func _test_bots() -> void:
 	Session.reset_points()
 	_check(Session.is_bot(1) and not Session.is_bot(0), "bots: the last seat is the computer's")
 	_check(Session.seat_name(0) == "You" and Session.seat_name(1) == "CPU", "bots: names read You and CPU")
+	Options.nick = "Sam"
+	_check(Session.seat_name(0) == "Sam" and Session.seat_name(1) == "CPU", "names: alone you are called what you typed")
+	Options.nick = ""
+	_check(Session.clean_name("  Captain   Sock the Third ") == "Captain Sock", "names: no more than %d letters, single spaces" % Session.NAME_LENGTH)
+	_check(Session.clean_name("[b]Zoë[/b]\n\t") == "bZoë/b" and Session.clean_name("you") == "", "names: nothing that means something else in our texts")
+	_check(Session.clean_name("\u4f60\u597d\u202eSam") == "Sam", "names: only letters we can draw")
+	for funny: String in NameBox.FUNNY:
+		_check(Session.clean_name(funny) == funny, "names: the funny name %s fits" % funny)
+	var box: NameBox = NameBox.make()
+	add_child(box)
+	box.field.edit()
+	await _frames(2)
+	_check(PlayerInput.is_typing(), "names: while you type, the keys are not for the alien")
+	box.field.text = "Zoe"
+	box.field.unedit()
+	box.field.text_submitted.emit("Zoe")
+	_check(not PlayerInput.is_typing() and Options.nick == "Zoe", "names: Enter and you are called that (%s, %s)" % [Options.nick, PlayerInput.is_typing()])
+	box.field.text = "Mia"
+	box.free()
+	_check(Options.nick == "Mia" and not PlayerInput.is_typing(), "names: closing the menu halfway keeps what you typed")
+	Options.nick = ""
 
 	var lobby := LOBBY_SCENE.instantiate() as Lobby
 	lobby.auto_change_scene = false
@@ -1216,9 +1238,9 @@ func _test_menu_with_pad() -> void:
 			if not button.find_children("*", "Label", true, false).filter(func(label: Node) -> bool: return (label as Label).text == "Online").is_empty():
 				(button as Button).grab_focus()
 		await _tap_pad(device, JOY_BUTTON_A)
-		_check(not menu.find_children("*", "LineEdit", true, false).is_empty(), "menu: X on controller %d selects" % (device + 1))
+		_check(menu.find_children("*", "LineEdit", true, false).size() > 1, "menu: X on controller %d selects" % (device + 1))
 		await _tap_pad(device, JOY_BUTTON_B)
-		_check(menu.find_children("*", "LineEdit", true, false).is_empty(), "menu: Circle on controller %d goes back" % (device + 1))
+		_check(menu.find_children("*", "LineEdit", true, false).size() == 1, "menu: Circle on controller %d goes back" % (device + 1))
 	await _test_picker(menu)
 	await _test_menu_pages(menu as Menu)
 	menu.queue_free()

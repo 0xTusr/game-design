@@ -10,7 +10,7 @@ const MENU_PATH: String = "res://scenes/menu.tscn"
 ## Extra buttons above the settings: [[text, what to do], ...].
 var choices: Array = []
 ## Asked each time the menu opens, for choices that come and go. Returns rows like `choices`; a row can also be
-## a finished button that does not close the menu (a Stepper).
+## something finished that does not close the menu (a Stepper, a NameBox).
 var more_choices: Callable = Callable()
 
 var _root: Control
@@ -24,6 +24,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	get_tree().paused = false
+	Net.stats.menu_open = false
 
 
 func _input(event: InputEvent) -> void:
@@ -44,6 +45,7 @@ func _input(event: InputEvent) -> void:
 
 func open() -> void:
 	get_tree().paused = Net.mode == Net.Mode.LOCAL
+	Net.stats.menu_open = true
 	_root = ColorRect.new()
 	(_root as ColorRect).color = Color(0.08, 0.05, 0.18, 0.55)
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -72,7 +74,7 @@ func open() -> void:
 	list.add_theme_constant_override("h_separation", 10)
 	list.add_theme_constant_override("v_separation", 8 if rows.size() <= 10 else 5)
 	for row: Variant in rows:
-		var made := row as Button if row is Button else null
+		var made := row as Control if row is Control else null
 		if made == null:
 			var action: Callable = (row as Array)[1]
 			made = UiKit.button((row as Array)[0] as String, func() -> void:
@@ -119,6 +121,7 @@ func open() -> void:
 
 func close() -> void:
 	get_tree().paused = false
+	Net.stats.menu_open = false
 	if _root != null:
 		_root.queue_free()
 		_root = null

@@ -100,6 +100,7 @@ func _send_rubbish(world: NetWorld) -> void:
 			Net._rpc_cycle_color.rpc_id(1)
 			Net._rpc_cycle_character.rpc_id(1)
 			Net._rpc_wear_hat.rpc_id(1, _dice.randi_range(-2, 40))
+			Net._rpc_give_name.rpc_id(1, "[color=red]".repeat(_dice.randi_range(0, 3000)))
 		7:
 			Net.rpc_id(1, "_rpc_move")
 		8:

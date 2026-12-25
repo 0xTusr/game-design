@@ -44,7 +44,7 @@ var stats: NetStats = NetStats.new()
 ## For the connection report, also after we left.
 var last_way_was_room: bool = false
 var last_near: String = ""
-## peer id -> [seat, colour index, character index, hat]. Peer id 1 is always the host.
+## peer id -> [seat, colour index, character index, hat, name ("" = none)]. Peer id 1 is always the host.
 ## A computer player has no PC of its own: its id is below zero (see cpu_id). Never send anything to one.
 var players: Dictionary = {}
 var _look_told: bool = false  # client: the host knows what we want to look like
@@ -219,7 +219,7 @@ func add_cpu() -> bool:
 	for seat: int in range(MAX_PLAYERS - 1, -1, -1):
 		if not _seat_taken(seat):
 			Session.points[seat] = 0
-			players[cpu_id(seat)] = [seat, _free_color(), seat % AlienRig.KINDS.size(), AlienHat.for_cpu(seat)]
+			players[cpu_id(seat)] = [seat, _free_color(), seat % AlienRig.KINDS.size(), AlienHat.for_cpu(seat), ""]
 			_broadcast_players()
 			return true
 	return false
@@ -310,7 +310,7 @@ func host_game() -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	_new_evening()
-	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0]]}
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0], Options.nick]}
 	return OK
 
 
@@ -327,7 +327,7 @@ func host_room() -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	_new_evening()
-	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0]]}
+	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0], Options.nick]}
 	_tell_page()
 	_tell_when_open(peer)
 	return OK
@@ -474,6 +474,49 @@ func wear_hat(id: int, hat: int) -> void:
 		_broadcast_players()
 
 
+## You typed another name.
+func request_name(text: String) -> void:
+	Options.nick = Session.clean_name(text)
+	Options.save()
+	match mode:
+		Mode.HOST:
+			give_name(1, Options.nick)
+		Mode.CLIENT:
+			if is_online_ready():
+				_rpc_give_name.rpc_id(1, Options.nick)
+
+
+## Host, in the lobby. What a friend sends is cleaned here once more: never trust it.
+func give_name(id: int, text: String) -> void:
+	if mode == Mode.HOST and joinable and players.has(id):
+		(players[id] as Array)[4] = _free_name(id, text)
+		_broadcast_players()
+
+
+## Two people called Sam become "Sam" and "Sam 2".
+func _free_name(id: int, text: String) -> String:
+	var wanted: String = Session.clean_name(text)
+	var taken: PackedStringArray = []
+	for other: int in players:
+		if other != id:
+			taken.append(((players[other] as Array)[4] as String).to_lower())
+	var free: String = wanted
+	var number: int = 2
+	while not free.is_empty() and taken.has(free.to_lower()):
+		free = "%s %d" % [wanted.left(Session.NAME_LENGTH - 2).strip_edges(), number]
+		number += 1
+	return free
+
+
+## The name a player online typed, "" when there is none.
+func name_of(seat: int) -> String:
+	for id: int in players:
+		var entry: Array = players[id]
+		if entry[0] == seat:
+			return entry[4]
+	return ""
+
+
 ## THE way to another scene, for all code. The old scene leaves only when nobody is in the middle of
 ## something: a scene that swaps itself out halfway through its own _physics_process goes on without
 ## a tree, and that crashes the game we hand out.
@@ -567,7 +610,7 @@ func _cycle_color_for(id: int) -> void:
 		next = (next + 1) % Session.PALETTE.size()
 		if not taken.has(next):
 			break
-	players[id] = [entry[0], next, entry[2], entry[3]]
+	entry[1] = next
 	_broadcast_players()
 
 
@@ -575,7 +618,7 @@ func _cycle_character_for(id: int) -> void:
 	if not players.has(id):
 		return
 	var entry: Array = players[id]
-	players[id] = [entry[0], entry[1], ((entry[2] as int) + 1) % AlienRig.KINDS.size(), entry[3]]
+	entry[2] = ((entry[2] as int) + 1) % AlienRig.KINDS.size()
 	_broadcast_players()
 
 
@@ -603,7 +646,7 @@ func _on_peer_connected(id: int) -> void:
 		return
 	_forget_after_silence(id)
 	_heard[id] = Time.get_ticks_msec()
-	players[id] = [seat, _free_color(), seat % AlienRig.KINDS.size(), 0]
+	players[id] = [seat, _free_color(), seat % AlienRig.KINDS.size(), 0, ""]
 	_broadcast_players()
 
 
@@ -646,14 +689,14 @@ func _rpc_sync_players(roster: Dictionary, points: Array) -> void:
 	Session.points.assign(points)
 	if not _look_told and players.has(multiplayer.get_unique_id()):
 		_look_told = true
-		if Options.alien >= 0 or Options.color >= 0 or Options.hat > 0:
-			_rpc_own_look.rpc_id(1, Options.alien, Options.color, Options.hat)
+		if Options.alien >= 0 or Options.color >= 0 or Options.hat > 0 or not Options.nick.is_empty():
+			_rpc_own_look.rpc_id(1, Options.alien, Options.color, Options.hat, Options.nick)
 	players_changed.emit()
 
 
 ## A friend who just came in says what they look like; the colour only when nobody has it yet.
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_own_look(alien: int, color: int, hat: int) -> void:
+func _rpc_own_look(alien: int, color: int, hat: int, nick: String) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or not joinable or not players.has(id):
 		return
@@ -669,6 +712,7 @@ func _rpc_own_look(alien: int, color: int, hat: int) -> void:
 		free = free and (other == id or (players[other] as Array)[1] != color)
 	if free:
 		entry[1] = color
+	entry[4] = _free_name(id, nick)
 	_broadcast_players()
 
 
@@ -687,6 +731,11 @@ func _rpc_cycle_character() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_wear_hat(hat: int) -> void:
 	wear_hat(multiplayer.get_remote_sender_id(), hat)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_give_name(text: String) -> void:
+	give_name(multiplayer.get_remote_sender_id(), text)
 
 
 @rpc("authority", "call_remote", "reliable")

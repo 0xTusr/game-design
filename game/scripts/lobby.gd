@@ -154,7 +154,7 @@ func is_counting_down() -> bool:
 func _process(delta: float) -> void:
 	_show_new_hats()
 	_press_pads(delta)
-	if _picker != null:
+	if _picker != null or PlayerInput.is_typing():
 		return
 	if Net.mode == Net.Mode.LOCAL:
 		var aliens: Array[Alien] = get_aliens()
@@ -643,12 +643,16 @@ func _build_hud() -> void:
 		_build_invite(layer)
 	add_child(pause)
 	add_child(layer)
+	if Net.mode != Net.Mode.LOCAL and Options.nick.is_empty():
+		add_child(NameBox.ask())
 
 
 func _menu_choices() -> Array:
 	_hat_asked = -1
 	var rows: Array = _host_choices() if Net.mode != Net.Mode.CLIENT else []
 	rows.append(_hat_choice())
+	if Net.mode != Net.Mode.LOCAL:
+		rows.push_front(NameBox.make(true, 38.0, 17))
 	return rows
 
 

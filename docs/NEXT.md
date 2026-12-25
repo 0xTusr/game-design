@@ -22,7 +22,7 @@ Version 0.6.3 brings the first **Mac download** (a test), next to the Windows on
 
 Version 0.7.0: **Paper Pilots** (the plane race), calmer aliens, rounds with a final in Slick Rink Brawl and Sock Bop, and online play that answers at once
 and can show and copy how good everybody's connection is (`knowledge/netcode.md`). Waiting for: a connection report from a real evening with friends.
-The game knows no names of people yet: over the heads it says "Player 2". Typing your own name would be the next small step.
+Version 0.7.1: everybody types their own name (`scripts/name_box.gd`).
 
 New ideas to choose from (awards, taunts, twists, new games): `IDEAS.md`. The founder picks by number.
 

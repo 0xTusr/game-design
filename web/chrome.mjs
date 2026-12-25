@@ -41,7 +41,7 @@ export const send = (method, params = {}, sessionId) => new Promise((done, bad) 
 	wire.send(JSON.stringify({ id: last, method, params, sessionId }));
 });
 
-const KEYS = { w: ["KeyW", 87], a: ["KeyA", 65], s: ["KeyS", 83], d: ["KeyD", 68], " ": ["Space", 32], Tab: ["Tab", 9], Escape: ["Escape", 27] };
+const KEYS = { w: ["KeyW", 87], a: ["KeyA", 65], s: ["KeyS", 83], d: ["KeyD", 68], " ": ["Space", 32], Tab: ["Tab", 9], Escape: ["Escape", 27], Enter: ["Enter", 13] };
 export class Tab {
 	// options: width, height; context: the browser of an earlier tab, with its cache; before: a script that runs before the page's own.
 	// home: the browser's own profile, that keeps files on the disk like somebody's real Chrome.
@@ -105,6 +105,13 @@ export class Tab {
 		await this.do("Input.dispatchMouseEvent", { ...at, type: "mouseReleased" });
 	}
 	key(key, down) { const [code, number] = KEYS[key]; return this.do("Input.dispatchKeyEvent", { type: down ? "rawKeyDown" : "keyUp", key, code, windowsVirtualKeyCode: number }); }
+	async write(text) { // letter by letter, with the letter itself, for a box to type in
+		for (const letter of text) {
+			const how = { key: letter, code: letter === " " ? "Space" : `Key${letter.toUpperCase()}`, windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0) };
+			await this.do("Input.dispatchKeyEvent", { ...how, type: "keyDown", text: letter }); await sleep(60);
+			await this.do("Input.dispatchKeyEvent", { ...how, type: "keyUp" }); await sleep(20);
+		}
+	}
 	async press(key, ms = 90) { await this.key(key, true); await sleep(ms); await this.key(key, false); }
 	// Walks our own alien to a place on the floor, like a person: looks where it is, holds the keys that lead there.
 	async walk(x, z, near = 0.7, seconds = 12) {

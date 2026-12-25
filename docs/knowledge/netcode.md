@@ -207,6 +207,9 @@ packet loses no animation; only 2 to 4 peers accepted, joins closed during match
 **A friend's screen runs before the first state arrives.** Anything the host sends (a seed, a path, tiles) is still empty then, and
 `_physics_process` and `_process` already run. Check for it first: Memory Maze read an empty list there, a crash in the game we hand out (found by `run_net_test.sh`).
 
+**Text from friends** (names): the host cleans it (`Session.clean_name`), whatever the friend's copy did. No `[ ]`, because results are BBCode, only letters our
+font has, 12 at most. While a box is being typed in, `PlayerInput.is_typing()` keeps the letters away from the alien: online the game goes on behind a menu.
+
 **Tests:** `run_net_test.sh` (basics), `run_net_flow.sh` (all games, real scene changes, release build), `run_net_chaos.sh`
 (leaving, coming back, kills, rubbish, 120 ms with 6% loss; `release` runs it in a release build, `SEED=n` varies it), `run_net_crowd.sh` (eight), `run_net_feel.sh` (how it feels, a minute).
 

@@ -23,6 +23,12 @@ const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 }
 
 
+## Somebody types in a box while the game goes on: the letters are not for the alien.
+static func is_typing() -> bool:
+	var field := (Engine.get_main_loop() as SceneTree).root.gui_get_focus_owner() as LineEdit
+	return field != null and field.is_editing()
+
+
 ## Alone at this machine (against CPUs or online): any controller works, whatever its number.
 ## Several people here: controller 1 is player 1, controller 2 is player 2, and so on.
 static func _device_of(player: int) -> int:

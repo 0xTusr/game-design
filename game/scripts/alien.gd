@@ -896,6 +896,9 @@ func _clear_action_flags() -> void:
 
 
 func _read_local_input() -> void:
+	if PlayerInput.is_typing():
+		_move_input = Vector2.ZERO
+		return
 	_move_input = Input.get_vector(
 			_actions["left"], _actions["right"], _actions["up"], _actions["down"])
 	# OR with anything already queued (tests and scripted actions use queue_action).
@@ -1111,7 +1114,7 @@ func _draw_name() -> void:
 	if _name == null:
 		return
 	_name.visible = on
-	_name.pixel_size = name_size
+	_name.pixel_size = name_size * minf(1.0, 11.0 / maxf(float(_name.text.length()), 1.0))  # a long name is a little smaller
 	_name.position.y = _tag_height if _tag != null and not _tag.text.is_empty() else name_height
 	_name.modulate = body_color.lightened(0.55)
 	var text: String = Session.seat_name(player_index)
