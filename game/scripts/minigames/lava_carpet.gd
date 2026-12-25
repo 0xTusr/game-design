@@ -1,47 +1,81 @@
 class_name LavaCarpet
 extends Minigame
-## Lava Carpet: the floor is lava. Cushions, books and blocks float on it, sink under your
-## weight and rise again when you leave. One after another they go under for good.
-## Touching the lava costs one of three lives and shoots you into the air, onto a free one.
+## Lava Carpet: a race over a carpet that falls to pieces. Six parts in a new order every time: loose tiles, a wave of
+## falling rows, stripes that take turns, walls with a way through, spouts of lava, and islands to jump. Behind everybody
+## the floor goes for good. Touch the lava and it throws you back onto the carpet: that costs time, never the race.
+## Every tile follows the clock, so all screens see the same without sending it.
 
-const GAME_SECONDS: float = 60.0
-const LIVES: int = 3
-const GRIDS: Array[Vector2i] = [Vector2i(3, 3), Vector2i(4, 3), Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4), Vector2i(6, 5)]  # for 2 to 8 players
-const SPACING := Vector2(3.5, 3.1)
-const HALF: float = 1.12  # half the width of a stone
-const THICK: float = 0.9
-const REST: float = 0.95  # height of its top above the lava
-const SINK_SPEED: float = 0.34
-const SINK_LATE: float = 0.35  # extra by the end
-const RISE_SPEED: float = 0.55
-const FIRST_DOOM: float = 8.0
-const DOOM_WARNING: float = 2.4
-const DOOM_LAST: float = 52.0  # by then only the last few are left
-## How far apart two middles may be for a plain jump to make it.
-const JUMP_REACH: float = 4.9
-const GONE: float = -2.5
+enum Part { LOOSE, WAVE, WALLS, SPOUTS, STRIPES, ISLANDS }
+
+const TILE: float = 2.5
+const TOP: float = 0.9  # height of the carpet above the lava
+const THICK: float = 0.8
+const COLUMNS: Array[int] = [4, 4, 5, 5, 6, 6, 7]  # for 2 to 8 players
+const START_ROWS: int = 3
+const PART_ROWS: int = 6
+const END_ROWS: int = 4
+const LAST_CALL: float = 12.0
+const WALL_HIGH: float = 2.3  # nobody jumps over that
+const DEEP: float = 2.2  # so far down it is out of sight
+const PAIRS: Array[Array] = [["5fa8d8", "86c2e6"], ["e9c46a", "f3d892"], ["7cc48d", "a0d8ac"], ["c58bd6", "d8abe4"], ["e98aa0", "f2adbc"], ["e8a06a", "f2bd92"]]
+
+@export_group("Lava Carpet")
+## Seconds a tile shakes and glows before it falls.
+@export_range(0.3, 3.0, 0.05) var warning: float = 1.0
+## Share of the tiles that are loose, in the part full of loose ones.
+@export_range(0.0, 0.9, 0.05) var loose_share: float = 0.5
+## Metres a second the floor falls away behind everybody, and seconds before that begins.
+@export_range(0.0, 5.0, 0.05) var chase_speed: float = 2.9
+@export_range(0.0, 20.0, 0.5) var chase_wait: float = 5.0
+## Seconds between two bursts of a spout, and how long a burst lasts.
+@export_range(1.5, 6.0, 0.1) var spout_every: float = 2.8
+@export_range(0.2, 2.0, 0.05) var spout_seconds: float = 0.7
+## How high the lava throws you.
+@export_range(8.0, 18.0, 0.5) var throw_up: float = 13.0
+@export_group("")
 
 
-class Stone extends RefCounted:
-	var home: Vector3
-	var sunk: float = 0.0
-	var doom: float = -1.0  # seconds since it started shaking, -1 = safe
-	var body: AnimatableBody3D
-	var skin: StandardMaterial3D
-	var picture: Node3D
-	var shown: float = 0.0
-	var seen_doom: bool = false
+class Tile extends RefCounted:
+	var row: int = 0
+	var column: int = 0
+	var color: Color
+	var period: float = 0.0  # 0 = never falls by itself
+	var offset: float = 0.0
+	var down: float = 2.0  # seconds it stays away
+	var gone_at: float = INF  # and from then on for ever
+	var wall: Node3D
+	var shape: CollisionShape3D
+	var wall_shape: CollisionShape3D
+	var index: int = 0
+	var shown: float = -1.0
+	var warned: bool = false
 
 
-var lives: Dictionary = {}
-var _stones: Array[Stone] = []
-var _elapsed: float = 0.0
-var _doom_clock: float = FIRST_DOOM
-var _out_at: Dictionary = {}
+class Spout extends RefCounted:
+	var at: Vector3
+	var offset: float = 0.0
+	var tile: Tile
+	var jet: MeshInstance3D
+	var spot: MeshInstance3D
+	var up: bool = false
+
+
+var clock: float = 0.0
+var finish_x: float = 0.0
+var order: Array[int] = []
+var _seed: int = 0
+var _tiles: Array[Tile] = []
+var _grid: Dictionary[Vector2i, Tile] = {}
+var _spouts: Array[Spout] = []
+var _cubes: MultiMesh
+var _finish_at: Dictionary = {}
+var _call_left: float = -1.0
+var _burns: Dictionary = {}  # seat -> how often it touched the lava
 var _burn_wait: Dictionary = {}
-var _seen_lives: Dictionary = {}
+var _seen_burns: Dictionary = {}
+var _seen_in: Dictionary = {}
+var _focus: float = 0.0
 var _bot_goal: Dictionary = {}
-var _thrown: Dictionary = {}  # seat -> the stone it is flying to after a burn
 
 
 func allows_catch() -> bool:
@@ -53,18 +87,11 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "The floor is lava! Everything sinks while you stand on it,\nso keep jumping. Three lives. Last one in wins."
-
-
-func controls() -> Array:
-	var mine: Alien = my_alien()
-	if mine != null and mine.is_ghost():
-		return [["move", "Fly"]]
-	return [["move", "Move"], ["jump", "Jump"], ["lunge", "Dive"], ["shove", "Shove"]]
+	return "Race to the finish! The carpet falls apart: a tile that glows is about to go.\nTouch the lava and it throws you back."
 
 
 func duration() -> float:
-	return GAME_SECONDS
+	return 80.0
 
 
 func mood() -> String:
@@ -72,349 +99,566 @@ func mood() -> String:
 
 
 func camera_from() -> Vector3:
-	return camera_target() + Vector3(0.0, 12.6, 16.0) * by_crowd(0.84, 0.92, 1.0, 1.26)
+	return Vector3(2.0, 13.4, 17.6) * by_crowd(1.0, 1.0, 1.04, 1.18)
 
 
 func camera_target() -> Vector3:
-	return Vector3(0.0, 0.4, 0.4)
+	return Vector3(3.2, 0.6, -0.2)
+
+
+func shout() -> String:
+	return "HURRY!" if _call_left > LAST_CALL - 1.5 else ""
+
+
+func columns() -> int:
+	return COLUMNS[crowd - 2]
+
+
+func half_z() -> float:
+	return TILE * float(columns()) / 2.0
+
+
+func rows() -> int:
+	return START_ROWS + Part.size() * (PART_ROWS + 1) + END_ROWS
+
+
+## The middle of a tile, on top of it.
+func place(row: int, column: int) -> Vector3:
+	return Vector3((float(row) - 1.0) * TILE, TOP, (float(column) - float(columns() - 1) / 2.0) * TILE)
 
 
 func spawn_points() -> Array[Vector3]:
-	var points: Array[Vector3] = []
-	var last: Vector2i = GRIDS[crowd - 2] - Vector2i.ONE
-	if crowd > 4:
-		for row: int in last.y + 1:
-			for column: int in last.x + 1:
-				points.append(_place(column, last.y - row) + Vector3(0.0, REST + 0.05, 0.0))
-		return far_apart(points, crowd)
-	var corners: Array[Vector2i] = [Vector2i(0, last.y), Vector2i(last.x, last.y), Vector2i(0, 0), last * Vector2i(1, 0)]
-	if crowd == 2:
-		corners = [Vector2i(0, 1), Vector2i(2, 1)]
-	elif crowd == 3:
-		corners[2] = Vector2i(1, 0)
-	for place: Vector2i in corners:
-		points.append(_place(place.x, place.y) + Vector3(0.0, REST + 0.05, 0.0))
-	return points
+	var spots: Array[Vector3] = []
+	var front: int = crowd if crowd <= 4 else ceili(float(crowd) / 2.0)
+	for index: int in crowd:
+		var line: int = 0 if index < front else 1
+		var many: int = front if line == 0 else crowd - front
+		var share: float = float(index - line * front) - float(many - 1) / 2.0
+		if line == 1 and many == front:
+			share += 0.4
+		spots.append(Vector3(1.6 - 2.0 * float(line), TOP + 0.05, share * minf(2.2, (half_z() * 2.0 - 1.4) / float(maxi(front - 1, 1)))))
+	return spots
 
 
-## Slightly out of line, the same on every machine.
-func _place(column: int, row: int) -> Vector3:
-	var nudge := Vector3(sin(float(column * 7 + row * 3)) * 0.25, 0.0, cos(float(column * 5 + row * 11)) * 0.2)
-	return Vector3((float(column) - float(GRIDS[crowd - 2].x - 1) / 2.0) * SPACING.x, 0.0, (float(row) - float(GRIDS[crowd - 2].y - 1) / 2.0) * SPACING.y) + nudge
+## The backdrop is a row of rooms that has to fit together exactly.
+func room_size() -> float:
+	return 1.0
 
 
 func build_world() -> void:
-	RoomKit.lava_room(self)
-	var colors: Array[Color] = [Color("5fa8d8"), Color("e9c46a"), Color("7cc48d"), Color("c58bd6"), Color("f0ece2"), Color("e98aa0")]
-	for row: int in GRIDS[crowd - 2].y:
-		for column: int in GRIDS[crowd - 2].x:
-			_build_stone(_place(column, row), colors[(column * 2 + row * 3) % colors.size()], (column + row * 2) % 3)
+	for side: int in 2:
+		var holder := Node3D.new()
+		holder.position = Vector3(20.0 + 90.0 * float(side), -0.01 * float(side), 0.0)
+		add_child(holder)
+		RoomKit.lava_room(holder)
+	if is_authority():
+		_build_course(randi())
 
 
 func on_aliens_ready() -> void:
 	for alien: Alien in net_world.alien_list():
-		lives[alien.player_index] = LIVES
-		_seen_lives[alien.player_index] = LIVES
 		alien.respawn_on_fall = false
-		alien.hit_scale = 0.85
-		alien.ghost_height = 3.2
-		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.7))
+		alien.stun_scale = 0.75
+		alien.hit_scale = 0.8
+		alien.safe_after_hit = 0.7
+		_burns[alien.player_index] = 0
+		_seen_burns[alien.player_index] = 0
 
 
-func on_playing_started() -> void:
-	for alien: Alien in net_world.alien_list():
-		alien.safe_after_hit = 0.0
+## The same number builds the same course on every machine.
+func _build_course(course_seed: int) -> void:
+	_seed = course_seed
+	var dice := RandomNumberGenerator.new()
+	dice.seed = course_seed
+	order.assign(range(Part.size()))
+	for index: int in range(order.size() - 1, 0, -1):
+		var other: int = dice.randi_range(0, index)
+		var kept: int = order[index]
+		order[index] = order[other]
+		order[other] = kept
+	for row: int in rows():
+		var inside: int = row - START_ROWS
+		var part: int = inside / (PART_ROWS + 1) if inside >= 0 else -1
+		var step: int = inside % (PART_ROWS + 1)
+		for column: int in columns():
+			if part < 0 or part >= order.size() or step == PART_ROWS:  # the start, the finish, and a row to catch your breath
+				_add_tile(row, column, Color("f0e2c4") if (row + column) % 2 == 0 else Color("e2cfa8"))
+			else:
+				var pair: Array = PAIRS[order[part]]
+				_plan_tile(order[part] as Part, row, column, step, Color(pair[(row + column) % 2] as String), dice)
+	for part: int in order.size():
+		var first: int = START_ROWS + part * (PART_ROWS + 1)
+		if order[part] == Part.WALLS:
+			_plan_walls(first, dice)
+		elif order[part] == Part.SPOUTS:
+			_plan_spouts(first, dice)
+	finish_x = place(rows() - END_ROWS, 0).x - TILE / 2.0
+	for tile: Tile in _tiles:
+		if tile.row < rows() - END_ROWS:
+			tile.gone_at = chase_wait + float(tile.row) * TILE / maxf(chase_speed, 0.01) + absf(float(tile.column) - float(columns() - 1) / 2.0) * 0.12
+	_cubes = MultiMesh.new()
+	_cubes.transform_format = MultiMesh.TRANSFORM_3D
+	_cubes.use_colors = true
+	_cubes.use_custom_data = true
+	_cubes.mesh = Look.rounded_box(Vector3(TILE - 0.08, THICK, TILE - 0.08), 0.18)
+	_cubes.instance_count = _tiles.size()
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://shaders/cubes.gdshader")
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _cubes
+	node.material_override = paint
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# Worked out once for the whole course: tiles only ever go down from here.
+	node.custom_aabb = AABB(Vector3(-6.0, -4.0, -half_z() - 1.0), Vector3(float(rows()) * TILE + 8.0, 8.0, half_z() * 2.0 + 2.0))
+	add_child(node)
+	RoomKit.finish_arch(self, finish_x, TOP, half_z())
+	_draw_tiles()
 
+
+func _plan_tile(part: Part, row: int, column: int, step: int, color: Color, dice: RandomNumberGenerator) -> void:
+	if part == Part.ISLANDS and (row + column) % 2 == 1:
+		return  # a hole from the start
+	var tile: Tile = _add_tile(row, column, color)
+	match part:
+		Part.LOOSE:
+			if dice.randf() < loose_share:
+				tile.period = dice.randf_range(4.6, 6.8)
+		Part.ISLANDS:
+			if dice.randf() < loose_share * 0.5:
+				tile.period = dice.randf_range(5.5, 7.5)
+		Part.WAVE:  # comes toward you: one jump over it
+			tile.period = 4.6
+			tile.down = 1.15
+			tile.offset = 0.75 * float(step)
+			return
+		Part.STRIPES:
+			tile.period = 5.2
+			tile.down = 1.9
+			tile.offset = 2.6 * float(column % 2) + 0.12 * float(step)
+			return
+	tile.offset = dice.randf() * 10.0
+
+
+## Three walls with one way through (two in a wide course), each time somewhere else.
+func _plan_walls(first: int, dice: RandomNumberGenerator) -> void:
+	var gap: int = dice.randi_range(0, columns() - 1)
+	for line: int in 3:
+		gap = posmod(gap + dice.randi_range(2, columns() - 2), columns())
+		var second: int = posmod(gap + columns() / 2, columns()) if columns() >= 5 else gap
+		for column: int in columns():
+			var tile: Tile = _grid[Vector2i(first + 1 + line * 2, column)]
+			if column == gap or column == second:
+				tile.period = 5.0
+				tile.down = 1.3
+				tile.offset = dice.randf() * 5.0
+				continue
+			tile.wall = Node3D.new()
+			tile.wall.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(tile.wall)
+			Look.add_box(tile.wall, Vector3(1.1, WALL_HIGH, TILE - 0.12), Vector3(0.0, WALL_HIGH / 2.0, 0.0), tile.color.darkened(0.12), false)
+			var body := StaticBody3D.new()
+			body.position = place(tile.row, column) + Vector3(0.0, WALL_HIGH / 2.0, 0.0)
+			tile.wall_shape = CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(1.1, WALL_HIGH, TILE)
+			tile.wall_shape.shape = box
+			body.add_child(tile.wall_shape)
+			add_child(body)
+
+
+func _plan_spouts(first: int, dice: RandomNumberGenerator) -> void:
+	for step: int in PART_ROWS:
+		var skip: int = dice.randi_range(0, columns() - 1)
+		for column: int in columns():
+			if column == skip or (column + step) % 2 == 1:
+				continue
+			var spout := Spout.new()
+			spout.tile = _grid[Vector2i(first + step, column)]
+			spout.at = place(first + step, column)
+			spout.offset = dice.randf() * spout_every
+			var ring := CylinderMesh.new()
+			ring.top_radius = 0.75
+			ring.bottom_radius = 0.75
+			ring.height = 0.05
+			spout.spot = MeshInstance3D.new()
+			spout.spot.mesh = ring
+			spout.spot.material_override = Look.glow_material(Color("ff6a1a"), 1.0)
+			spout.spot.position = spout.at + Vector3(0.0, 0.01, 0.0)
+			add_child(spout.spot)
+			var column_of_lava := CylinderMesh.new()
+			column_of_lava.top_radius = 0.34
+			column_of_lava.bottom_radius = 0.6
+			column_of_lava.height = 1.0
+			spout.jet = MeshInstance3D.new()
+			spout.jet.mesh = column_of_lava
+			spout.jet.material_override = Look.glow_material(Color("ff8a2a"), 1.8)
+			spout.jet.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			spout.jet.visible = false
+			add_child(spout.jet)
+			_spouts.append(spout)
+
+
+func _add_tile(row: int, column: int, color: Color) -> Tile:
+	var tile := Tile.new()
+	tile.row = row
+	tile.column = column
+	tile.color = color
+	tile.index = _tiles.size()
+	var body := StaticBody3D.new()
+	body.position = place(row, column) - Vector3(0.0, THICK / 2.0, 0.0)
+	tile.shape = CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(TILE, THICK, TILE)
+	tile.shape.shape = box
+	body.add_child(tile.shape)
+	add_child(body)
+	_tiles.append(tile)
+	_grid[Vector2i(row, column)] = tile
+	return tile
+
+
+# ---- Where things are at a given moment ---------------------------------------------------
+
+## How far down this tile is: 0 = you can stand on it. Below 0 = it shakes, and -1 is the last moment.
+func depth(tile: Tile, when: float) -> float:
+	if when > tile.gone_at:
+		return minf((when - tile.gone_at) * 7.0, DEEP)
+	if tile.period > 0.0:
+		var at: float = fposmod(when + tile.offset, tile.period)
+		var falls: float = tile.period - tile.down
+		if at > falls:
+			return clampf(minf((at - falls) * 7.0, (tile.period - at) * 6.0), 0.01, DEEP)
+		if at > falls - warning:
+			return -(at - falls + warning) / warning
+	if when > tile.gone_at - warning:
+		return -(when - tile.gone_at + warning) / warning
+	return 0.0
+
+
+func is_floor(row: int, column: int, when: float) -> bool:
+	var tile: Tile = _grid.get(Vector2i(row, column))
+	return tile != null and tile.wall == null and depth(tile, when) <= 0.0
+
+
+func tile_at(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x / TILE + 1.0), roundi(at.z / TILE + float(columns() - 1) / 2.0))
+
+
+## Seconds since this spout began to burst. Below 0 = it bubbles, that many seconds before.
+func spout_age(spout: Spout, when: float) -> float:
+	var at: float = fposmod(when + spout.offset, spout_every)
+	return at if at < spout_seconds else at - spout_every
+
+
+# ---- Rules (host) -------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if phase == Phase.PLAYING:
+		clock += delta
+	for tile: Tile in _tiles:
+		var away: bool = depth(tile, clock) > 0.12
+		if tile.shape.disabled != away:
+			tile.shape.disabled = away
+			if tile.wall_shape != null:
+				tile.wall_shape.disabled = away
 	super(delta)
-	if is_authority() and is_inside_tree():
-		_move_stones(delta)
 
 
 func tick_host(delta: float) -> void:
-	_elapsed += delta
-	_doom_clock -= delta
-	if _doom_clock <= 0.0:
-		_doom_clock = (DOOM_LAST - FIRST_DOOM) / float(maxi(_stones.size() - _stones_left(), 1))
-		_doom_one()
+	if _call_left >= 0.0:
+		_call_left = maxf(_call_left - delta, 0.0)
+	var front: float = 0.0
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
+		var at: Vector3 = alien.global_position
+		front = maxf(front, minf(at.x, finish_x))
 		_burn_wait[seat] = maxf((_burn_wait.get(seat, 0.0) as float) - delta, 0.0)
-		if alien.is_on_floor():
-			_thrown.erase(seat)
-		if not alien.is_ghost() and alien.global_position.y < 0.12 and (_burn_wait[seat] as float) <= 0.0:
+		if at.y < 0.15 and (_burn_wait[seat] as float) <= 0.0:
 			_burn(alien)
-
-
-func _move_stones(delta: float) -> void:
-	var speed: float = SINK_SPEED + SINK_LATE * clampf(_elapsed / GAME_SECONDS, 0.0, 1.0)
-	for stone: Stone in _stones:
-		var load: int = 0
-		if phase == Phase.PLAYING:
-			for alien: Alien in net_world.alien_list():
-				load += int(_is_on(alien, stone))
-		if stone.doom >= 0.0:
-			stone.doom += delta
-		if stone.doom > DOOM_WARNING:
-			stone.sunk += 1.1 * delta
-		elif load > 0:
-			stone.sunk += speed * float(load) * delta
-		else:
-			stone.sunk = maxf(stone.sunk - RISE_SPEED * delta, 0.0)
-		stone.sunk = minf(stone.sunk, REST - GONE)
-		stone.body.global_position = stone.home + Vector3(0.0, _top_of(stone) - THICK / 2.0, 0.0)
-
-
-func _top_of(stone: Stone) -> float:
-	return REST - stone.sunk
-
-
-func _is_on(alien: Alien, stone: Stone) -> bool:
-	if alien.is_ghost() or not alien.is_on_floor():
-		return false
-	var offset: Vector3 = alien.global_position - stone.home
-	return absf(offset.x) < HALF + 0.4 and absf(offset.z) < HALF + 0.4 and absf(alien.global_position.y - _top_of(stone)) < 0.4
-
-
-## One more than there are players.
-func _stones_left() -> int:
-	return crowd + 1
-
-
-func _usable(stone: Stone) -> bool:
-	return stone.doom < 0.0
-
-
-## Sink one for good, but never one that would leave the rest out of jumping reach.
-func _doom_one() -> void:
-	var open: Array[Stone] = _stones.filter(_usable)
-	if open.size() <= _stones_left():
-		return
-	open.shuffle()
-	for candidate: Stone in open:
-		var rest: Array[Stone] = open.duplicate()
-		rest.erase(candidate)
-		if _all_in_reach(rest):
-			candidate.doom = 0.0
-			return
-
-
-func _all_in_reach(group: Array[Stone]) -> bool:
-	var found: Array[Stone] = [group[0]]
-	var index: int = 0
-	while index < found.size():
-		for other: Stone in group:
-			if not found.has(other) and other.home.distance_to(found[index].home) <= JUMP_REACH:
-				found.append(other)
-		index += 1
-	return found.size() == group.size()
+			continue
+		if _finish_at.has(seat):
+			alien.global_position.x = maxf(at.x, finish_x + 0.4)
+			continue
+		if at.x > finish_x + 0.3:
+			_finish_at[seat] = duration() - time_left
+			if _call_left < 0.0:
+				_call_left = LAST_CALL
+			continue
+		for spout: Spout in _spouts:
+			var age: float = spout_age(spout, clock)
+			var off := Vector2(at.x - spout.at.x, at.z - spout.at.z)
+			if age >= 0.0 and off.length() < 1.0 and at.y < TOP + 2.4 and depth(spout.tile, clock) <= 0.0:
+				alien.hit_by_world(Vector3(-6.0, 0.0, signf(off.y + 0.01) * 4.0))
+	# On one screen nobody may be left behind the camera.
+	if Net.mode == Net.Mode.LOCAL and Session.human_count() > 1 and not Session.demo:
+		for alien: Alien in net_world.alien_list():
+			if not Session.is_bot(alien.player_index) and alien.global_position.x < front - 15.0:
+				_throw(alien, _landing(front - 8.0, alien.global_position.z))
 
 
 func _burn(alien: Alien) -> void:
 	var seat: int = alien.player_index
-	lives[seat] = (lives[seat] as int) - 1
+	_burns[seat] = (_burns.get(seat, 0) as int) + 1
 	_burn_wait[seat] = 0.8
-	if (lives[seat] as int) <= 0:
-		_out_at[seat] = _elapsed
-		alien.global_position.y = 0.5
-		alien.enter_ghost()
-		return
-	# Up and over to the best free stone: time in the air decides how fast sideways.
-	var goal: Stone = _best_landing(alien)
-	_thrown[seat] = goal
-	var rise: float = 13.0
-	var seconds: float = rise / Alien.GRAVITY + sqrt(2.0 * maxf(rise * rise / (2.0 * Alien.GRAVITY) - _top_of(goal), 0.1) / Alien.GRAVITY)
-	var way: Vector3 = (goal.home - alien.global_position) * Vector3(1.0, 0.0, 1.0) / seconds
+	_throw(alien, _landing(alien.global_position.x - TILE, alien.global_position.z))
+
+
+## The nearest tile to here that will still be there when somebody lands on it, not in front of here if there is a choice.
+func _landing(x: float, z: float) -> Vector3:
+	var best: Vector3 = place(rows() - END_ROWS, columns() / 2)
+	var best_cost: float = INF
+	for tile: Tile in _tiles:
+		if tile.wall != null or tile.gone_at < clock + 2.6:
+			continue
+		var at: Vector3 = place(tile.row, tile.column)
+		var cost: float = absf(at.x - x) * (2.0 if at.x > x + 0.5 else 1.0) + absf(at.z - z) * 0.6
+		if cost >= best_cost:
+			continue
+		var stays: bool = true
+		for step: int in 5:
+			stays = stays and depth(tile, clock + 1.0 + 0.3 * float(step)) <= 0.0
+		for spout: Spout in _spouts:
+			stays = stays and spout.tile != tile
+		if stays:
+			best_cost = cost
+			best = at
+	return best
+
+
+## Up and over: the time in the air decides how fast sideways.
+func _throw(alien: Alien, goal: Vector3) -> void:
+	var seconds: float = throw_up / Alien.GRAVITY + sqrt(2.0 * maxf(throw_up * throw_up / (2.0 * Alien.GRAVITY) - TOP, 0.1) / Alien.GRAVITY)
+	var way: Vector3 = (goal - alien.global_position) * Vector3(1.0, 0.0, 1.0) / seconds
 	alien.drop_guard()
-	alien.stun_scale = seconds / Alien.STUN_TIME
-	alien.global_position.y = 0.15
+	alien.stun_scale = seconds / alien.stun_seconds
+	alien.global_position.y = 0.2
 	alien.receive_shove(way / alien.hit_scale)
-	alien.velocity.y = rise
+	alien.velocity.y = throw_up
 	alien._pause = 0.0
 	alien._safe_left = seconds + 0.6
-	alien.stun_scale = 1.0
-
-
-func _best_landing(alien: Alien) -> Stone:
-	var best: Stone = _stones[0]
-	var best_score: float = INF
-	for stone: Stone in _stones:
-		if not _usable(stone):
-			continue
-		var score: float = stone.home.distance_to(alien.global_position) * 0.3 + stone.sunk * 4.0
-		for other: Alien in net_world.alien_list():
-			# Also the ones still in the air: or everybody lands on the same cushion and sinks it.
-			score += 3.0 if other != alien and (_is_on(other, stone) or _thrown.get(other.player_index) == stone) else 0.0
-		if score < best_score:
-			best_score = score
-			best = stone
-	return best
+	alien.stun_scale = 0.75
 
 
 func scores() -> Dictionary:
 	var result: Dictionary = {}
 	for seat: int in seats():
-		result[seat] = _out_at[seat] if _out_at.has(seat) else GAME_SECONDS + 10.0 * float(lives.get(seat, 0) as int)
+		result[seat] = 1000.0 - (_finish_at[seat] as float) if _finish_at.has(seat) else maxf(alien_of(seat).global_position.x, 0.0)
 	return result
 
 
 func is_over() -> bool:
-	return seats().size() > 1 and _out_at.size() >= seats().size() - 1
+	return _finish_at.size() >= seats().size() or _call_left == 0.0
 
 
 func collect_state() -> Dictionary:
-	var sunk := PackedFloat32Array()
-	var doomed := PackedByteArray()
-	for stone: Stone in _stones:
-		sunk.append(stone.sunk)
-		doomed.append(int(stone.doom >= 0.0))
-	var left := PackedInt32Array()
-	for seat: int in seats():
-		left.append_array([seat, lives[seat] as int])
-	return {"k": sunk, "d": doomed, "l": left}
+	return {"s": _seed, "c": clock, "k": _call_left, "f": _finish_at, "b": _burns}
 
 
 func apply_state(game_state: Dictionary) -> void:
-	var sunk: PackedFloat32Array = game_state.get("k", PackedFloat32Array())
-	var doomed: PackedByteArray = game_state.get("d", PackedByteArray())
-	for index: int in mini(mini(sunk.size(), doomed.size()), _stones.size()):
-		_stones[index].sunk = sunk[index]
-		_stones[index].doom = 0.0 if doomed[index] == 1 else -1.0
-	var left: PackedInt32Array = game_state.get("l", PackedInt32Array())
-	for at: int in range(0, left.size() - 1, 2):
-		lives[left[at]] = left[at + 1]
+	var course_seed: int = game_state.get("s", 0)
+	if order.is_empty() and course_seed != 0:
+		_build_course(course_seed)
+	var said: float = game_state.get("c", clock)
+	clock = lerpf(clock, said, 0.2) if absf(clock - said) < 0.5 else said
+	_call_left = game_state.get("k", _call_left) as float
+	_finish_at = game_state.get("f", _finish_at) as Dictionary
+	_burns = game_state.get("b", _burns) as Dictionary
 
 
-## Computer player: stay while it is safe, then jump to the best neighbour.
+# ---- Computer player -----------------------------------------------------------------------
+
+## Picks a tile a step or two further that will be there when it arrives, goes there, jumps where there is a hole between.
 func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if phase != Phase.PLAYING:
 		return
-	bot.effort = bot.by_level(0.86, 1.0, 1.0)
 	var seat: int = alien.player_index
-	if alien.is_ghost():
+	var at: Vector3 = alien.global_position
+	bot.effort = bot.by_level(0.82, 0.93, 1.0)
+	if _finish_at.has(seat):
+		bot.steer_to(Vector3(finish_x + 5.0, 0.0, spawn_points()[slot_of(seat)].z), 0.4)
 		return
-	var here: Stone = null
-	for stone: Stone in _stones:
-		if _is_on(alien, stone):
-			here = stone
-	var goal: Stone = _bot_goal.get(seat)
-	if here != null and (goal == null or here == goal or not _usable(goal)):
-		var leave_at: float = bot.by_level(0.64, 0.30, 0.22) + 0.08 * float(slot_of(seat) % 4)
-		if _usable(here) and here.sunk < leave_at:
-			_bot_goal.erase(seat)
-			bot.steer_to(here.home, 0.4)
-			_bot_shove_guest(bot, alien, here)
-			return
-		goal = _bot_pick(alien, here, bot.by_level(4.0, 1.2, 0.3))
+	if alien.is_stunned():
+		_bot_goal.erase(seat)
+		return
+	var here: Vector2i = tile_at(at)
+	if not alien.is_on_floor():
+		if _bot_goal.has(seat):
+			var over: Vector2i = _bot_goal[seat]
+			bot.steer_to(place(over.x, over.y), 0.15)
+		return
+	var ahead: float = bot.by_level(0.25, 0.8, 1.0)  # how well it reads the shaking
+	var goal: Vector2i = _bot_goal.get(seat, Vector2i(-9, 0))
+	if goal.x < 0 or here == goal or not _will_hold(goal, at, ahead):
+		goal = _bot_pick(here, at, ahead, bot.by_level(1.4, 0.5, 0.2))
 		_bot_goal[seat] = goal
-	if goal == null:
-		goal = _best_landing(alien)
-	bot.steer_to(goal.home, 0.3)
-	if here != null and here != goal:
-		var way: Vector3 = ((goal.home - here.home) * Vector3(1.0, 0.0, 1.0)).normalized()
-		var out: float = ((alien.global_position - here.home) * Vector3(1.0, 0.0, 1.0)).dot(way)
-		var edge: float = HALF / maxf(absf(way.x), absf(way.z))
-		if out > edge - 0.35:
-			bot.press("jump", 0.1)
+	var spot: Vector3 = place(goal.x, goal.y)
+	var way: Vector3 = ((spot - at) * Vector3(1.0, 0.0, 1.0))
+	if goal == here:
+		bot.steer_to(spot, 0.5)
+		return
+	bot.steer(Vector2(way.x, way.z).normalized())
+	# A hole in front of its feet?
+	var foot: Vector2i = tile_at(at + way.normalized() * 0.75)
+	if foot != here and not is_floor(foot.x, foot.y, clock + 0.12):
+		bot.press("jump", 0.2)
 
 
-## `luck`: how much of the choice is a guess.
-func _bot_pick(alien: Alien, here: Stone, luck: float) -> Stone:
-	var best: Stone = null
-	var best_score: float = INF
-	for stone: Stone in _stones:
-		var distance: float = stone.home.distance_to(here.home)
-		if stone == here or not _usable(stone) or distance > JUMP_REACH:
-			continue
-		var score: float = distance * 0.5 + stone.sunk * 3.0 + randf() * luck
-		for other: Alien in net_world.alien_list():
-			score += 1.5 if other != alien and (_is_on(other, stone) or _bot_goal.get(other.player_index) == stone) else 0.0
-		if score < best_score:
-			best_score = score
-			best = stone
+func _will_hold(goal: Vector2i, at: Vector3, ahead: float) -> bool:
+	var tile: Tile = _grid.get(goal)
+	if tile == null or tile.wall != null:
+		return false
+	var there: float = clock + place(goal.x, goal.y).distance_to(at) / 4.6 * ahead
+	for spout: Spout in _spouts:
+		if spout.tile == tile:
+			var age: float = spout_age(spout, there)
+			if age > -0.45 * ahead or age > -spout_every + spout_seconds and spout_age(spout, clock) >= 0.0:
+				return false
+	return depth(tile, there) <= 0.0 and depth(tile, there + 0.45 * ahead) <= 0.0
+
+
+func _bot_pick(here: Vector2i, at: Vector3, ahead: float, luck: float) -> Vector2i:
+	var best: Vector2i = here
+	var best_cost: float = 3.0 + (8.0 if not _will_hold(here, at, maxf(ahead, 0.6)) else 0.0)
+	for row: int in range(-1, 3):
+		for side: int in range(-2, 3):
+			var goal: Vector2i = here + Vector2i(row, side)
+			if goal == here or absi(side) + absi(row) > 3 or not _will_hold(goal, at, ahead):
+				continue
+			var between: Vector3 = (place(goal.x, goal.y) + at) / 2.0
+			var middle: Vector2i = tile_at(between)
+			var wall: Tile = _grid.get(middle)
+			if wall != null and wall.wall != null:
+				continue
+			if absi(row) == 2 and side != 0:  # not through the corner of a wall
+				var corner: Tile = _grid.get(here + Vector2i(signi(row), side))
+				var straight: Tile = _grid.get(here + Vector2i(signi(row), 0))
+				if corner != null and corner.wall != null or straight != null and straight.wall != null:
+					continue
+			var cost: float = 3.0 - float(row) * 2.0 + absf(float(side)) * 0.9 + randf() * luck
+			cost += _way_through(goal) * 0.7
+			if cost < best_cost:
+				best_cost = cost
+				best = goal
 	return best
 
 
-func _bot_shove_guest(bot: Bot, alien: Alien, here: Stone) -> void:
-	for other: Alien in net_world.alien_list():
-		if other != alien and _is_on(other, here):
-			var offset: Vector3 = (other.global_position - alien.global_position) * Vector3(1.0, 0.0, 1.0)
-			bot.steer(Vector2(offset.x, offset.z).normalized() * 0.5)
-			if alien.facing().dot(offset.normalized()) > 0.6:
-				bot.press("shove", 1.3)
+## How many tiles sideways the nearest opening is, when the next row is a wall.
+func _way_through(goal: Vector2i) -> float:
+	var best: float = 9.0
+	for line: int in 2:
+		var walled: bool = false
+		for column: int in columns():
+			var tile: Tile = _grid.get(Vector2i(goal.x + 1 + line, column))
+			walled = walled or tile != null and tile.wall != null
+		if not walled:
+			continue
+		for column: int in columns():
+			var tile: Tile = _grid.get(Vector2i(goal.x + 1 + line, column))
+			if tile != null and tile.wall == null:
+				best = minf(best, absf(float(column - goal.y)))
+		return best
+	return 0.0
 
 
-# ---- The picture ---------------------------------------------------------------------
+# ---- The picture ---------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	var time: float = Time.get_ticks_msec() * 0.001
-	for index: int in _stones.size():
-		var stone: Stone = _stones[index]
-		stone.shown = lerpf(stone.shown, stone.sunk, 1.0 - exp(-18.0 * delta))
-		var shaking: bool = stone.doom >= 0.0
-		var bob: float = sin(time * 1.6 + float(index) * 1.9) * 0.035
-		var shiver: float = sin(time * 47.0 + float(index)) * 0.05 if shaking else 0.0
-		stone.picture.position = stone.home + Vector3(shiver, REST - stone.shown - THICK / 2.0 + bob, 0.0)
-		stone.picture.rotation = Vector3(sin(time * 1.1 + float(index)) * 0.02, 0.0, cos(time * 1.3 + float(index)) * 0.02 + shiver * 0.4)
-		stone.picture.visible = stone.shown < REST - GONE - 0.1
-		stone.skin.emission_energy_multiplier = (0.5 + 0.5 * sin(time * 16.0)) * 1.1 if shaking else 0.0
-		if shaking and not stone.seen_doom:
-			stone.seen_doom = true
-			Sfx.play("tick", -6.0, 0.6)
-			Fx.ring(self, stone.home + Vector3(0.0, REST, 0.0), Color("ff7a3a"), 1.8, 0.5)
+	_follow(delta)
+	_draw_tiles()
+	_draw_spouts()
+	for seat: int in _finish_at:
+		if not _seen_in.has(seat):
+			_seen_in[seat] = true
+			var alien: Alien = alien_of(seat)
+			if alien != null:
+				Fx.popup(self, alien.picture_position() + Vector3(0.0, 1.6, 0.0), ORDINALS[clampi(_seen_in.size() - 1, 0, ORDINALS.size() - 1)].to_upper() + "!", seat_color(seat).lightened(0.3), 120)
+				Fx.burst(self, alien.picture_position(), seat_color(seat), 30, 8.0)
+				Sfx.play("score", -2.0)
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
-		var left: int = lives.get(seat, 0)
-		if left < (_seen_lives.get(seat, left) as int):
-			_seen_lives[seat] = left
-			var at: Vector3 = alien.picture_position()
-			Sfx.play("smash", -3.0, 1.3)
-			Sfx.play("jump", 0.0, 1.6)
-			Fx.burst(self, at, Color("ff8a2a"), 26, 9.0)
+		var now: int = _burns.get(seat, 0)
+		if now == (_seen_burns.get(seat, 0) as int):
+			continue
+		_seen_burns[seat] = now
+		var at: Vector3 = alien.picture_position()
+		var near: float = 0.0 if absf(at.x - _focus) < 14.0 else -14.0
+		Sfx.play("smash", -5.0 + near, 1.3)
+		Fx.burst(self, at, Color("ff8a2a"), 26, 9.0)
+		if is_me(alien) or crowd <= 4:
 			Fx.popup(self, at + Vector3(0.0, 1.5, 0.0), "HOT HOT HOT!", Color("ffb04a"), 90)
+		if is_me(alien):
 			add_shake(0.45)
-			alien.rumble(0.7, 0.9, 0.25)
-		alien.set_tag("" if alien.is_ghost() else "●".repeat(left), seat_color(seat).lightened(0.35))
+		alien.rumble(0.7, 0.9, 0.25)
 
 
-func _build_stone(home: Vector3, color: Color, style: int) -> void:
-	var stone := Stone.new()
-	stone.home = home
-	stone.picture = Node3D.new()
-	stone.picture.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	stone.picture.position = home
-	add_child(stone.picture)
-	stone.skin = Look.toy_material(color, 0.8 if style == 0 else 0.45)
-	stone.skin.emission_enabled = true
-	stone.skin.emission = Color("ff3a10")
-	stone.skin.emission_energy_multiplier = 0.0
-	match style:
-		0:  # cushion with a button
-			_add_part(stone, Vector3(HALF * 2.0, THICK, HALF * 2.0), Vector3.ZERO, 0.36, stone.skin)
-			_add_part(stone, Vector3(0.36, 0.1, 0.36), Vector3(0.0, THICK / 2.0, 0.0), 0.05, Look.toy_material(color.darkened(0.25)))
-		1:  # thick book
-			_add_part(stone, Vector3(HALF * 2.0, 0.2, HALF * 2.0), Vector3(0.0, THICK / 2.0 - 0.1, 0.0), 0.08, stone.skin)
-			_add_part(stone, Vector3(HALF * 2.0 - 0.2, 0.5, HALF * 2.0 - 0.2), Vector3.ZERO, 0.04, Look.toy_material(Color("f7efdd"), 0.9))
-			_add_part(stone, Vector3(HALF * 2.0, 0.2, HALF * 2.0), Vector3(0.0, 0.1 - THICK / 2.0, 0.0), 0.08, stone.skin)
-		_:  # wooden block with a painted square
-			_add_part(stone, Vector3(HALF * 2.0, THICK, HALF * 2.0), Vector3.ZERO, 0.14, stone.skin)
-			_add_part(stone, Vector3(HALF * 1.3, 0.06, HALF * 1.3), Vector3(0.0, THICK / 2.0, 0.0), 0.03, Look.toy_material(color.lightened(0.45), 0.5))
-	if is_authority():
-		stone.body = AnimatableBody3D.new()
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(HALF * 2.0, THICK, HALF * 2.0)
-		shape.shape = box
-		stone.body.add_child(shape)
-		stone.body.position = home + Vector3(0.0, REST - THICK / 2.0, 0.0)
-		add_child(stone.body)
-	_stones.append(stone)
+func _draw_tiles() -> void:
+	if _cubes == null:
+		return
+	var time: float = Time.get_ticks_msec() * 0.001
+	for tile: Tile in _tiles:
+		var deep: float = depth(tile, clock)
+		var at: Vector3 = place(tile.row, tile.column) - Vector3(0.0, THICK / 2.0, 0.0)
+		var near: bool = absf(at.x - _focus) < 26.0
+		if deep == 0.0 and tile.shown == 0.0 or not near and tile.shown == deep:
+			continue
+		var turn := Basis.IDENTITY
+		if deep < 0.0:
+			var shiver: float = 0.05 * -deep
+			at += Vector3(sin(time * 47.0 + float(tile.index)), 0.0, cos(time * 53.0 + float(tile.index))) * shiver
+			turn = Basis(Vector3.RIGHT, sin(time * 41.0 + float(tile.index)) * shiver * 0.7)
+			if not tile.warned and near:
+				tile.warned = true
+				Sfx.play("tick", -20.0, 0.6)
+		elif deep > 0.0:
+			at.y -= deep
+			turn = Basis(Vector3(1.0, 0.0, 0.4).normalized(), deep * 0.16 * (1.0 if tile.index % 2 == 0 else -1.0))
+			tile.warned = false
+		tile.shown = deep
+		_cubes.set_instance_transform(tile.index, Transform3D(turn, at))
+		var heat: float = clampf(-deep, 0.0, 1.0) if deep <= 0.0 else 0.8
+		_cubes.set_instance_color(tile.index, tile.color.lerp(Color("ff5a1a"), heat * 0.85))
+		_cubes.set_instance_custom_data(tile.index, Color(heat * (0.35 + 0.35 * sin(time * 17.0)), 0.0, 0.0, 0.0))
+		if tile.wall != null:
+			tile.wall.position = at + Vector3(0.0, THICK / 2.0, 0.0)
+			tile.wall.visible = deep < DEEP
 
 
-func _add_part(stone: Stone, size: Vector3, at: Vector3, corner: float, paint: Material) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = Look.rounded_box(size, corner)
-	node.material_override = paint
-	node.position = at
-	stone.picture.add_child(node)
+func _draw_spouts() -> void:
+	for spout: Spout in _spouts:
+		var there: bool = depth(spout.tile, clock) <= 0.0 and absf(spout.at.x - _focus) < 26.0
+		var age: float = spout_age(spout, clock)
+		spout.spot.visible = there
+		spout.jet.visible = there and age >= 0.0
+		if not there:
+			continue
+		var soon: float = clampf(1.0 + age / 0.95, 0.0, 1.0) if age < 0.0 else 1.0
+		spout.spot.scale = Vector3(0.45 + 0.6 * soon, 1.0, 0.45 + 0.6 * soon)
+		(spout.spot.material_override as StandardMaterial3D).emission_energy_multiplier = 0.3 + 1.8 * soon
+		if age >= 0.0:
+			var tall: float = 3.4 * sin(clampf(age / spout_seconds, 0.0, 1.0) * PI) ** 0.5
+			spout.jet.scale = Vector3(1.0, maxf(tall, 0.05), 1.0)
+			spout.jet.position = spout.at + Vector3(0.0, tall / 2.0, 0.0)
+		if spout.up != (age >= 0.0):
+			spout.up = age >= 0.0
+			if spout.up:
+				Fx.burst(self, spout.at + Vector3(0.0, 1.0, 0.0), Color("ff9a3a"), 12, 7.0)
+				Sfx.play("jump", -15.0, 0.6)
+
+
+## Online you follow yourself; on one screen the camera follows the group, near its front.
+func _follow(delta: float) -> void:
+	var most: float = -INF
+	var total: float = 0.0
+	var count: int = 0
+	for alien: Alien in net_world.alien_list():
+		var watched: bool = alien.is_mine() if Net.mode != Net.Mode.LOCAL else (Session.demo or not Session.is_bot(alien.player_index))
+		if watched:
+			var x: float = minf(alien.picture_position().x, finish_x + 3.0)
+			most = maxf(most, x)
+			total += x
+			count += 1
+	if count == 0:
+		return
+	_focus = lerpf(_focus, maxf(total / float(count), most - 5.0), 1.0 - exp(-6.0 * delta))
+	_camera_home.x = camera_from().x + _focus
+	_confetti.position.x = _focus

@@ -164,6 +164,7 @@ var shove_reach: float = SHOVE_RANGE
 var shove_lane: float = 0.0
 ## Seconds between pressing shove and the hit. Above 0 it can be seen coming, and dodged.
 var windup: float = 0.0
+var can_shove: bool = true
 var can_block: bool = false
 var can_catch: bool = false
 var jump_scale: float = 1.0
@@ -597,7 +598,7 @@ func shove() -> void:
 	if _victim != null:
 		_let_go(true)
 		return
-	if _state != State.NORMAL or _shove_cooldown > 0.0:
+	if _state != State.NORMAL or _shove_cooldown > 0.0 or not can_shove:
 		return
 	_shove_cooldown = SHOVE_COOLDOWN + windup
 	_shove_buffer = 0.0

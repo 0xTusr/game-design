@@ -92,7 +92,7 @@ func press(action: String) -> void:
 				dashing = Alien.LUNGE_TIME
 				_rise(2.0)
 		"shove":
-			if now >= _shove_ready and _alien.windup <= 0.0 and _alien.heard_free():
+			if now >= _shove_ready and _alien.windup <= 0.0 and _alien.can_shove and _alien.heard_free():
 				_shove_ready = now + int(Alien.SHOVE_COOLDOWN * 1000.0)
 				_shove_known = now + trip + 200
 				_alien.show_own_shove()

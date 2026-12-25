@@ -95,7 +95,7 @@ not a copy of a known game. Rules and numbers are Claude's proposals, **not lock
 | Trace a line | Trace Race | You trace rings on a floor of cubes; cubes can be stolen |
 | Karts or goofy rideables, laps | **Slipper Derby** | You ride a slipper, a duck, a rocket or a train, and can shove from the saddle |
 | Keep jumping while the screen rises | **Shelf Scramble** | A giant bookcase. The leader drags the view up, ghosts drop dice |
-| Floor is lava | **Lava Carpet** | Everything floats: cushions sink under your weight and rise when you leave |
+| Floor is lava | **Lava Carpet** | Since 0.9.0 a race: six parts in a new order every time, and the carpet falls away behind you |
 | Different board maps | `06-board-maps.md` | Seven worlds, one signature trick each |
 
 ### 4. Sock Bop (60 s)
@@ -148,18 +148,18 @@ Every map builds itself for the exact number. In general the floor and the camer
 | --- | --- |
 | Battery Thieves | Bases on an oval, a pile of loose batteries in the middle |
 | Trace Race | Up to 17 x 11 cubes, buckets come faster |
-| Lava Carpet | Up to 6 x 5 cushions |
+| Lava Carpet | The carpet is 7 tiles wide instead of 4 |
 | Shelf Scramble | A third way up |
 | Slipper Derby | Starts three wide, wider track, up to 8 puddles |
 | Bedroom Dash | Course 5 or 6 lanes wide, two rows at the start, two pillows and two rulers side by side, arms that mesh |
 | Biscuit Tower | One more ring of biscuits from six on |
-| Snack Stack | Plates round the edge, almost twice the food |
+| Snack Stack | Twice the food, a bigger mat, more bombs |
 | Card Flip | Up to 8 x 5 cards, 20 different toys |
 | Hot Core | Fuses up to twice as fast, so nobody waits long |
 | Toy Traffic | 8 lanes instead of 6, more parcels, half the players start across the road |
 | Brick Breach | A room with one wall for each player (an octagon for eight), more balls |
 | Tumble Room | Pillars in a ring, always one fewer than there are players |
-| Clone Audit | 5 stamps, 20 clones |
+| Clone Audit | 22 clones on a bigger floor |
 
 ### Checked against `docs/knowledge/party-design.md`
 One verb each; a warning before every danger; nobody sits out for long (Sock Bop and the Derby have no
@@ -175,13 +175,13 @@ a card memory game, and everything still left from the first idea list.
 | **Laser Hop** | Laser jump rope | Jump the red beam, stay down for the blue one. 3 lives | The tower slows, stops and turns round | Last one in |
 | **Bedroom Dash** | Obstacle course | Six parts in a new order every time: hurdles, gaps, sweepers, moving stones, pillows, balls | Checkpoints, and a 12 s last call after the first finisher | First to finish, then distance |
 | **Biscuit Tower** | Falling floors, Floor Is Malware (8) | Five floors of three-cornered biscuits. First visit cracks one, the second breaks it | A star breaks the floor under a rival | Last one on the tower |
-| **Snack Stack** | Sandwich stacker | Catch falling food on your head, bring it to your plate | The stack leans when you brake or turn; tall ones are worth far more; a sock knocks three off | Most points |
+| **Snack Stack** | Sandwich stacker | Gather the food of the recipe in the right order and carry it to your own plate. Rebuilt in 0.9.0 | No shoving; bombs with a shadow blow two layers off | Best of three rounds |
 | **Card Flip** | Card memory | Run onto a card and flip it, find the twin | Turn over the twin of a rival's open card and both turn back, for nobody | Most pairs |
 | **Hot Core** | Hot Core Potato (5) | Shove or throw the ticking core on, in an eight-sided room. 2 or 3 lives | A dive just in time sends a thrown core back | Last one in |
 | **Toy Traffic** | Space Traffic Control (6) | Grab parcels between toy cars, no jumping | A big parcel that is worth more every moment; every 10 s all traffic turns round; shove a rival under a duck to steal a parcel | Most parcels |
 | **Brick Breach** | Breach & Break (1) | Guard your wall of bricks, shove the balls away | Smashed balls carry your colour, never hurt your own wall, and knock people over | Last wall, then bricks left |
 | **Tumble Room** | Gravity Roulette (3) | An arrow picks which wall is "down"; the wall has pins. 3 lives | One pillar fewer than there are players, in new places every five seconds | Last one in |
-| **Clone Audit** | Clone Audit (4) | All players look like the 13 to 17 clones. Stamps +1, catch a rival +3 | Shove a clone and everybody sees who you are | Most points |
+| **Clone Audit** | Clone Audit (4) | Hide and seek: all players look like the 15 to 22 clones, find the real ones. Rebuilt in 0.9.0 | Found +3 / -1 and hidden for 2 s; a clone by mistake -1 and stunned; the bell makes every clone hop, you have to do it yourself | Most points |
 
 Idea 2 (Scrap Arena) is covered by Sock Bop. With that, the first list is done.
 
@@ -191,14 +191,15 @@ Founder's rule (2026-12-22): **before building a mode, check it against every ga
 
 | Game | From the idea | Heart of it | Trouble you make | Who wins |
 | --- | --- | --- | --- | --- |
-| **One Putt** | Battle golf with one putt | Six holes, everybody aims and stops a power meter at the same time | Balls knock each other, one nudge while rolling | Cup 5, first in 7, nearest 3/2/1, last hole double |
+| **One Putt** | Battle golf with one putt | Six holes with bends, hills, banks and bowls; everybody aims and stops a power meter at the same time, from the same tee. Rebuilt in 0.9.0 | Balls roll through each other, one nudge while rolling | Cup 5, first in 7, nearest 3/2/1, last hole double |
 | **Big Catch** | Fishing, timing bar | Stop the marker at the right strength: exact hooks a big one, just good a small one or a boot. Then hit the zone to land it; one miss and it is gone | An exact cast makes your neighbours' bars tremble a little | Points; a golden whale for everybody in the last 18 s |
-| **Lights Out** | Move while they are not looking | Fetch a cookie (+2) and carry it home (+3) while the giant sleeps | Shove somebody into the light | Points; caught three times = ghost |
+| **Lights Out** | Move while they are not looking | A long course to the cookies and back home to your own jar, past a giant that turns round slowly. Rebuilt in 0.9.0 | Shove somebody into the light; squeaky ducks wake the giant | Cookies in your jar, eight ends the game |
 | **Bathtime Crossing** | Frogger style | Hop over rings, sponges, soap, bubbles and boats from mat to mat | Shoves, and two on a sponge sink it twice as fast | Crossings, 2 on the shining mat |
 | **Memory Maze** | Path shown for five seconds | Walk the path from memory, three rounds. What you find stays lit for you alone | Shove the leader onto a wrong tile | 5/3/2/1 per round |
 
 What changed against the design below: aims in One Putt are not shown to others; no towel pegs in the bath, a crossing is a crossing;
 Lights Out has three lives, not two, because with two lives eight players were all out after 24 s; the maze tray is 8 long and 4 to 7 wide.
+**Rebuilt in 0.9.0** (Snack Stack, Lava Carpet, Clone Audit, One Putt, Lights Out): what stands below about these five is how they began. How they are now: the tables above and `docs/PLAN-1.0.md`.
 One Putt has a dip round the cup: without it under 1 in 100 random putts went in, now 2 to 17 (two players).
 
 ## The designs of these five (as noted before building)

@@ -1,57 +1,93 @@
 class_name SnackStack
-extends Minigame
-## Snack Stack: food rains down; catch it on your head. The taller the sandwich the more it
-## wobbles: stop too suddenly or get shoved and the top slides off. Bring it to your own plate
-## to serve it. One tall sandwich is worth far more than two small ones. Do not catch the sock.
+extends Rounds
+## Snack Stack: a race to build a sandwich by the recipe. Everybody has the same one. Fetch the food in the right
+## order, it lies all over the arena, and bring the finished sandwich to your own plate. Whoever does that first wins
+## the round, and two rounds win the game. Bombs fall on their shadow and cost you the top of your stack.
 
-enum Food { LETTUCE, TOMATO, CHEESE, HAM, EGG, GOLD, SOCK }
+enum Food { BREAD, LETTUCE, TOMATO, CHEESE, HAM, EGG }
 
-const GAME_SECONDS: float = 65.0
-const FALL_FROM: float = 9.5
-const FALL_SPEED: float = 4.2
-const FALL_LATE: float = 1.8  # faster by the end
+const NAMES: Array[String] = ["Bread", "Lettuce", "Tomato", "Cheese", "Ham", "Egg"]
+const COLORS: Array[Color] = [Color("e0a964"), Color("8acb66"), Color("ee5a4c"), Color("ffc93c"), Color("f39db0"), Color("fff3d6")]
 const HEAD: float = 1.12  # height of the first layer above the feet
 const LAYER: float = 0.19
-const CATCH: float = 0.78
-const PLATE: float = 1.05
-const MOST: int = 14
-const TIPS: float = 0.42  # leaning further than this, the top slides off
-const SERVE_WAIT: float = 0.25
+const TAKE: float = 0.95  # this close and you have it
+const PLATE: float = 1.15
+const FALL_FROM: float = 11.0
+
+@export_group("Snack Stack")
+## Layers of the first recipe, with both slices of bread. Every next round has one more.
+@export_range(4, 9) var recipe_length: int = 6
+## Seconds until a piece of food that was taken lies somewhere else.
+@export_range(0.0, 6.0, 0.1) var food_back: float = 1.2
+## Seconds between two bombs, at the start of a round and at its end (for four players, more players get more).
+@export_range(0.3, 8.0, 0.1) var bomb_every: float = 2.6
+@export_range(0.3, 8.0, 0.1) var bomb_every_late: float = 1.3
+## Seconds you see its shadow before it lands.
+@export_range(0.5, 4.0, 0.1) var bomb_fall: float = 1.6
+@export_range(0.8, 4.0, 0.1) var bomb_radius: float = 1.9
+## Layers a bomb takes off your sandwich.
+@export_range(1, 9) var bomb_takes: int = 2
+## Share of the bombs that come down close to somebody. The rest fall anywhere.
+@export_range(0.0, 1.0, 0.05) var bomb_aims: float = 0.55
+## Every layer on your head makes you this much slower.
+@export_range(0.0, 0.08, 0.005) var slow_per_layer: float = 0.012
+## How far the camera stands back. 1 = just the arena.
+@export_range(0.7, 1.6, 0.02) var camera_out: float = 1.0
+@export_group("")
 
 
-class Drop extends RefCounted:
-	var id: int = 0
+class Piece extends RefCounted:
 	var kind: int = 0
-	var at: Vector3 = Vector3.ZERO
-	var picture: Node3D
-	var mark: MeshInstance3D
+	var at: Vector2 = Vector2.ZERO
+	var away: float = 0.0  # seconds until it is back
+	var node: Node3D
+	var halo: MeshInstance3D
+
+
+class Bomb extends RefCounted:
+	var id: int = 0
+	var at: Vector2 = Vector2.ZERO
+	var age: float = 0.0
+	var node: Node3D
+	var shadow: MeshInstance3D
 
 
 class Stack extends RefCounted:
-	var layers := PackedByteArray()
+	var count: int = 0  # layers so far: always the first ones of the recipe
+	var since: float = 0.0  # when it got its last layer
+	var holder: Node3D
+	var next: Node3D  # what comes next, floating over your own head
+	var shown: int = 0
+	var shown_next: int = -1
 	var lean: Vector2 = Vector2.ZERO
 	var lean_speed: Vector2 = Vector2.ZERO
 	var last_velocity: Vector2 = Vector2.ZERO
-	var points: int = 0
-	var at_plate: float = 0.0
-	var holder: Node3D
-	var shown := PackedByteArray()
-	var shown_lean: Vector2 = Vector2.ZERO
-	var shown_points: int = 0
 
 
+var recipe := PackedByteArray()
+## Whoever brought a whole sandwich to the plate this round, -1 = nobody yet.
+var served: int = -1
 var _stacks: Dictionary[int, Stack] = {}
-var _drops: Array[Drop] = []
+var _pieces: Array[Piece] = []
+var _bombs: Array[Bomb] = []
+var _things: Array[Array] = []  # what stands in the way: [middle, radius]
 var _next_id: int = 0
-var _clock: float = 0.6
-var _elapsed: float = 0.0
+var _bomb_clock: float = 3.0
 var _plates: Array[Vector3] = []
-var _plate_labels: Dictionary[int, Label3D] = {}
-var _marks_paint: Array[StandardMaterial3D] = []
+var _card: VBoxContainer
+var _card_rows: Array[Label] = []
+var _card_shows: String = ""
+var _seen_served: int = -1
+var _bot_wait: Dictionary = {}
 
 
-func allows_catch() -> bool:
-	return true
+func _init() -> void:
+	best_of_three = true
+	round_seconds = 50.0
+
+
+func allows_block() -> bool:
+	return false
 
 
 func title() -> String:
@@ -59,11 +95,11 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Catch food on your head, then take it to YOUR plate.\nTaller is worth much more, but it wobbles. Not the sock!"
+	return "Build the sandwich on the card! Fetch the food in the right order,\nthen run to YOUR plate. Bombs cost you the top. Best of three."
 
 
-func duration() -> float:
-	return GAME_SECONDS
+func controls() -> Array:
+	return [["move", "Move"], ["lunge", "Dive"], ["jump", "Jump"]]
 
 
 func mood() -> String:
@@ -71,340 +107,509 @@ func mood() -> String:
 
 
 func camera_from() -> Vector3:
-	return Vector3(0.0, 11.6, 16.6) * by_crowd(1.0, 1.0, 1.0, 1.24)
+	return Vector3(0.0, 15.4, 17.6) * by_crowd(0.98, 1.02, 1.06, 1.26) * camera_out
 
 
 func camera_target() -> Vector3:
-	return Vector3(0.0, 1.0, -0.2)
+	return Vector3(0.0, 0.4, 0.5)
+
+
+func room_size() -> float:
+	return by_crowd(1.2, 1.2, 1.25, 1.5)
+
+
+func start_ring() -> float:
+	return by_crowd(1.6, 1.8, 2.0, 3.0)
 
 
 func spawn_points() -> Array[Vector3]:
-	return _plate_spots()
+	return ring_of_spots(start_ring())
 
 
-## Half the width and depth of the kitchen floor.
+## Half the width and depth of the picnic mat.
 func half() -> Vector2:
-	return Vector2(by_crowd(6.6, 6.6, 6.6, 8.6), by_crowd(4.8, 4.8, 4.8, 6.4))
+	return Vector2(by_crowd(9.2, 9.8, 10.4, 12.6), by_crowd(6.6, 7.0, 7.4, 8.8))
 
 
 func _plate_spots() -> Array[Vector3]:
-	if crowd > 4:  # all round the edge, so everybody has two neighbours
-		return oval_of_spots(half().x - 1.4, half().y - 1.4)
-	var spots: Array[Vector3] = [Vector3(-5.3, 0.1, 3.5), Vector3(5.3, 0.1, 3.5), Vector3(-5.3, 0.1, -3.5), Vector3(5.3, 0.1, -3.5)]
 	if crowd == 2:
-		return [Vector3(-5.3, 0.1, 0.0), Vector3(5.3, 0.1, 0.0)]
-	if crowd == 3:
-		return [Vector3(-5.3, 0.1, 3.0), Vector3(5.3, 0.1, 3.0), Vector3(0.0, 0.1, -3.6)]
-	return spots
-
-
-## What a sandwich of so many layers is worth.
-static func worth(layers: int) -> int:
-	return layers + layers * layers / 6
+		return [Vector3(1.6 - half().x, 0.1, 0.0), Vector3(half().x - 1.6, 0.1, 0.0)]
+	if crowd == 4:
+		var w: float = half().x - 1.6
+		var d: float = half().y - 1.6
+		return [Vector3(-w, 0.1, d), Vector3(-w, 0.1, -d), Vector3(w, 0.1, -d), Vector3(w, 0.1, d)]
+	return oval_of_spots(half().x - 1.5, half().y - 1.5)
 
 
 func build_world() -> void:
-	RoomKit.corner(self, Look.BEDROOM_FLOOR, RoomKit.WALL_Z, [Color("c98f6a"), Color("d39b76"), Color("fff0c8")], [
-			["bunny", Vector3(-5.2, 0.0, -10.0), 12.0, 1.3, 0.1], ["duck", Vector3(0.4, 0.0, -10.0), 0.0, 1.3, 0.1],
-			["robot", Vector3(5.6, 0.0, -10.2), -12.0, 1.2, 0.1], ["mushroom_lamp", Vector3(10.4, 0.0, -9.2), 0.0, 1.4, 0.0],
-			["toy_box", Vector3(-11.6, 0.0, -7.0), 34.0, 1.2, 0.2], ["rings", Vector3(-10.6, 0.0, 0.6), 0.0, 1.1, 0.2],
-			["books", Vector3(11.0, 0.0, -2.0), -24.0, 1.1, 0.2], ["ball", Vector3(10.4, 0.0, 3.6), 0.0, 1.0, 0.25]])
+	RoomKit.corner(self, Look.BEDROOM_FLOOR, RoomKit.WALL_Z - 2.0, [Color("c98f6a"), Color("d39b76"), Color("fff0c8")], [
+			["bunny", Vector3(-5.2, 0.0, -10.4), 12.0, 1.4, 0.1], ["duck", Vector3(0.4, 0.0, -10.4), 0.0, 1.4, 0.1],
+			["robot", Vector3(5.6, 0.0, -10.6), -12.0, 1.3, 0.1], ["mushroom_lamp", Vector3(10.4, 0.0, -9.6), 0.0, 1.4, 0.0],
+			["toy_box", Vector3(-11.6, 0.0, -7.0), 34.0, 1.2, 0.2], ["rings", Vector3(-11.6, 0.0, 0.6), 0.0, 1.1, 0.2],
+			["books", Vector3(12.0, 0.0, -2.0), -24.0, 1.1, 0.2], ["ball", Vector3(11.4, 0.0, 3.6), 0.0, 1.0, 0.25]])
 	Look.add_mat(self, half().x, Color("fbf0dc"), Color("e98a7d"), 0, Color("d9776b"), half().y)
 	RoomKit.fence(self, half().x, "cushions", [Color("f2b84b"), Color("e98a7d"), Color("8fc7a2")] as Array[Color], half().y)
-	for bad: int in 2:
-		var paint := StandardMaterial3D.new()
-		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		paint.albedo_color = Color(0.85, 0.2, 0.25, 0.55) if bad == 1 else Color(0.25, 0.15, 0.1, 0.4)
-		_marks_paint.append(paint)
+	_plates = _plate_spots()
+	var toys: Array[String] = ["block_star", "tape", "block_dot", "rings", "ball", "die"]
+	var many: int = int(by_crowd(2.0, 3.0, 4.0, 6.0))
+	for index: int in many:  # things to run round, in an oval between the middle and the plates
+		var turn: float = TAU * (float(index) + (0.0 if crowd == 4 else 0.25)) / float(many)
+		var at := Vector3(cos(turn) * half().x * 0.52, 0.0, sin(turn) * half().y * 0.52)
+		RoomKit.solid_prop(self, toys[index], at, 0.9, 1.7)
+		_things.append([at, 0.9])
+	_build_card()
 
 
 func on_aliens_ready() -> void:
-	_plates = _plate_spots()
+	super()
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
 		var stack := Stack.new()
 		stack.holder = Node3D.new()
 		alien.picture().add_child(stack.holder)
+		stack.next = Node3D.new()
+		stack.next.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(stack.next)
 		alien.set_hat(0)  # the snacks go there
+		alien.can_shove = false
 		_stacks[seat] = stack
-		alien.safe_after_hit = 2.2
-		alien.hit_scale = 0.8
-		alien.was_shoved.connect(_on_shoved)
 		_build_plate(seat)
+	if is_authority():
+		begin_round()
 
 
-func tick_host(delta: float) -> void:
-	_elapsed += delta
-	_clock -= delta
-	if _clock <= 0.0:
-		_clock = lerpf(0.52, 0.30, _elapsed / GAME_SECONDS) * by_crowd(1.5, 1.2, 1.0, 0.55)
-		_drop_one()
-	_move_drops(delta)
+# ---- Rules (host) -------------------------------------------------------------------------
+
+func begin_round() -> void:
+	served = -1
+	_bombs.clear()
+	_bomb_clock = 3.0
+	for seat: int in _stacks:
+		_stacks[seat].count = 0
+		_stacks[seat].since = 0.0
+	recipe = _new_recipe(clampi(recipe_length + round_now - 1, 4, 10))
+	# Food nobody needs would only be in the way.
+	var kinds: Array[int] = []
+	for kind: int in Food.size():
+		for copy: int in mini(recipe.count(kind), 2) * int(by_crowd(2.0, 2.0, 3.0, 4.0)):
+			kinds.append(kind)
+	for index: int in maxi(kinds.size(), _pieces.size()):
+		if index >= _pieces.size():
+			_pieces.append(Piece.new())
+		var piece: Piece = _pieces[index]
+		if index >= kinds.size():
+			piece.away = INF
+			continue
+		if piece.kind != kinds[index] and piece.node != null:
+			piece.node.queue_free()
+			piece.halo.queue_free()
+			piece.node = null
+		piece.kind = kinds[index]
+		piece.away = 0.0
+		piece.at = Vector2.INF
+	for piece: Piece in _pieces:
+		if piece.away == 0.0:
+			piece.at = _free_spot()
+
+
+## Bread, all kinds of things that are never twice the same in a row, and bread.
+func _new_recipe(length: int) -> PackedByteArray:
+	var list := PackedByteArray([Food.BREAD])
+	var bag: Array[int] = []
+	while list.size() < length - 1:
+		if bag.is_empty():
+			bag = [Food.LETTUCE, Food.TOMATO, Food.CHEESE, Food.HAM, Food.EGG]
+			bag.shuffle()
+			if bag[-1] == list[-1]:
+				bag.reverse()
+		list.append(bag.pop_back())
+	list.append(Food.BREAD)
+	return list
+
+
+func _free_spot() -> Vector2:
+	var best: Vector2 = Vector2.ZERO
+	var best_room: float = -INF
+	for attempt: int in 14:
+		var at := Vector2(randf_range(1.0 - half().x, half().x - 1.0), randf_range(1.0 - half().y, half().y - 1.0))
+		var room: float = 3.0
+		for piece: Piece in _pieces:
+			if piece.away <= 0.0:
+				room = minf(room, piece.at.distance_to(at))
+		for thing: Array in _things:
+			room = minf(room, Vector2((thing[0] as Vector3).x, (thing[0] as Vector3).z).distance_to(at) - 1.0)
+		for plate: Vector3 in _plates:
+			room = minf(room, Vector2(plate.x, plate.z).distance_to(at) - 0.8)
+		for alien: Alien in net_world.alien_list():  # never right under somebody's feet
+			room = minf(room, Vector2(alien.global_position.x, alien.global_position.z).distance_to(at) - 0.7)
+		if room > best_room:
+			best_room = room
+			best = at
+	return best
+
+
+func tick_round(delta: float) -> void:
+	for piece: Piece in _pieces:
+		if piece.away > 0.0:
+			piece.away -= delta
+			if piece.away <= 0.0:
+				piece.away = 0.0
+				piece.at = _free_spot()
 	for alien: Alien in net_world.alien_list():
-		_wobble(alien, delta)
-		_serve(alien, delta)
+		if not alien.is_ghost() and not alien.is_stunned():
+			_gather(alien)
+	_bomb_clock -= delta
+	if _bomb_clock <= 0.0:
+		_bomb_clock = lerpf(bomb_every, bomb_every_late, clampf(round_time / round_length(), 0.0, 1.0)) / by_crowd(0.7, 0.85, 1.0, 1.7) * randf_range(0.8, 1.2)
+		_drop_bomb()
+	for bomb: Bomb in _bombs.duplicate():
+		bomb.age += delta
+		if bomb.age >= bomb_fall:
+			_bombs.erase(bomb)
+			_explode(bomb)
 
 
-func _drop_one() -> void:
-	var drop := Drop.new()
-	drop.id = _next_id
-	_next_id += 1
-	var pick: float = randf()
-	drop.kind = Food.SOCK if pick < 0.16 else (Food.GOLD if pick < 0.24 else randi() % 5)
-	drop.at = Vector3(randf_range(1.0 - half().x, half().x - 1.0), FALL_FROM, randf_range(0.9 - half().y, half().y - 0.9))
-	_drops.append(drop)
-
-
-func _move_drops(delta: float) -> void:
-	var speed: float = FALL_SPEED + FALL_LATE * _elapsed / GAME_SECONDS
-	for drop: Drop in _drops.duplicate():
-		drop.at.y -= speed * delta
-		for alien: Alien in net_world.alien_list():
-			var stack: Stack = _stacks[alien.player_index]
-			var top: float = alien.global_position.y + HEAD + LAYER * float(stack.layers.size())
-			var away: float = Vector2(drop.at.x - alien.global_position.x, drop.at.z - alien.global_position.z).length()
-			if not alien.is_stunned() and away < CATCH and drop.at.y < top and drop.at.y > top - 0.7:
-				_catch(stack, drop.kind)
-				_drops.erase(drop)
-				break
-		if drop.at.y < 0.05:
-			_drops.erase(drop)
-
-
-func _catch(stack: Stack, kind: int) -> void:
-	if kind == Food.SOCK:
-		stack.layers.resize(maxi(stack.layers.size() - 3, 0))
-	elif stack.layers.size() < MOST:
-		stack.layers.append(kind)
-	stack.lean_speed += Vector2.from_angle(randf() * TAU) * 0.7
-
-
-## The top lags behind when you speed up, stop or turn, and more so with every layer.
-func _wobble(alien: Alien, delta: float) -> void:
-	var stack: Stack = _stacks[alien.player_index]
-	var flat := Vector2(alien.velocity.x, alien.velocity.z)
-	var jolt: Vector2 = (flat - stack.last_velocity).limit_length(2.0)
-	stack.last_velocity = flat
-	var tall: float = float(stack.layers.size())
-	alien.carrying = tall > 0.0
-	alien.speed_scale = 1.0 - 0.018 * tall
-	stack.lean_speed -= jolt * (0.08 + 0.026 * tall)
-	stack.lean_speed += (-stack.lean * 42.0 - stack.lean_speed * 3.4) * delta
-	stack.lean += stack.lean_speed * delta
-	if tall >= 4.0 and stack.lean.length() > TIPS:
-		_topple(alien, ceili(tall / 3.0))
-
-
-func _topple(alien: Alien, count: int) -> void:
-	var stack: Stack = _stacks[alien.player_index]
-	stack.layers.resize(maxi(stack.layers.size() - count, 0))
-	stack.lean = Vector2.ZERO
-	stack.lean_speed = Vector2.ZERO
-
-
-func _on_shoved(alien: Alien) -> void:
-	if is_authority() and phase == Phase.PLAYING:
-		_topple(alien, ceili(float((_stacks[alien.player_index] as Stack).layers.size()) * 0.4))
-
-
-func _serve(alien: Alien, delta: float) -> void:
+func _gather(alien: Alien) -> void:
 	var seat: int = alien.player_index
 	var stack: Stack = _stacks[seat]
-	var away: Vector3 = (alien.global_position - _plates[slot_of(seat)]) * Vector3(1.0, 0.0, 1.0)
-	if away.length() > PLATE or stack.layers.is_empty() or alien.is_stunned():
-		stack.at_plate = 0.0
+	alien.speed_scale = 1.0 - slow_per_layer * float(stack.count)
+	alien.carrying = stack.count > 0
+	var at := Vector2(alien.global_position.x, alien.global_position.z)
+	if stack.count >= recipe.size():
+		var plate: Vector3 = _plates[slot_of(seat)]
+		if at.distance_to(Vector2(plate.x, plate.z)) < PLATE and served < 0:
+			served = seat
+			round_time = round_length()  # that is this round
 		return
-	stack.at_plate += delta
-	if stack.at_plate > SERVE_WAIT:
-		stack.points += worth(_layers_of(stack))
-		stack.layers.clear()
-		stack.at_plate = 0.0
+	for piece: Piece in _pieces:
+		if piece.away <= 0.0 and piece.kind == recipe[stack.count] and piece.at.distance_to(at) < TAKE and alien.global_position.y < 1.2:
+			piece.away = maxf(food_back, 0.01)
+			stack.count += 1
+			stack.since = round_time
+			return
 
 
-## Golden bread counts as three layers.
-func _layers_of(stack: Stack) -> int:
-	return stack.layers.size() + stack.layers.count(Food.GOLD) * 2
+func _drop_bomb() -> void:
+	var bomb := Bomb.new()
+	bomb.id = _next_id
+	_next_id += 1
+	bomb.at = Vector2(randf_range(0.8 - half().x, half().x - 0.8), randf_range(0.8 - half().y, half().y - 0.8))
+	if randf() < bomb_aims:
+		var near: Alien = net_world.alien_list().pick_random()
+		bomb.at = Vector2(near.global_position.x, near.global_position.z) + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 2.2)
+		bomb.at = bomb.at.clamp(Vector2(0.8, 0.8) - half(), half() - Vector2(0.8, 0.8))
+	_bombs.append(bomb)
 
 
-## What is still on your head counts too, one point a layer.
-func scores() -> Dictionary:
-	var result: Dictionary = {}
-	for seat: int in seats():
-		result[seat] = float(_stacks[seat].points + _stacks[seat].layers.size())
-	return result
+func _explode(bomb: Bomb) -> void:
+	for alien: Alien in net_world.alien_list():
+		var off := Vector2(alien.global_position.x, alien.global_position.z) - bomb.at
+		if off.length() > bomb_radius:
+			continue
+		var way: Vector2 = off.normalized() if off.length() > 0.05 else Vector2.DOWN
+		if alien.hit_by_world(Vector3(way.x, 0.0, way.y) * 7.5):
+			var stack: Stack = _stacks[alien.player_index]
+			stack.count = maxi(stack.count - bomb_takes, 0)
+			stack.since = round_time
+
+
+## Nobody served? The highest sandwich wins, and of two just as high the one that was there first.
+func edge_of(seat: int) -> float:
+	if seat == served:
+		return 0.99
+	var stack: Stack = _stacks[seat]
+	return 0.9 * float(stack.count) / float(recipe.size() + 1) + 0.04 * (1.0 - clampf(stack.since / (round_length() + 1.0), 0.0, 1.0))
 
 
 func collect_state() -> Dictionary:
-	var heads: Dictionary = {}
+	var state: Dictionary = super()
+	var counts := PackedByteArray()
 	for seat: int in _stacks:
-		var stack: Stack = _stacks[seat]
-		heads[seat] = [stack.layers, stack.lean, stack.points]
-	var ids := PackedInt32Array()
-	var places := PackedVector3Array()
-	for drop: Drop in _drops:
-		ids.append(drop.id * 8 + drop.kind)
-		places.append(drop.at)
-	return {"h": heads, "i": ids, "d": places, "t": _elapsed}
+		counts.append_array([seat, _stacks[seat].count])
+	var kinds := PackedByteArray()
+	var places := PackedVector2Array()
+	for piece: Piece in _pieces:
+		kinds.append(piece.kind + (0 if piece.away <= 0.0 else 100))
+		places.append(piece.at)
+	var falling := PackedVector3Array()
+	var ages := PackedFloat32Array()
+	for bomb: Bomb in _bombs:
+		falling.append(Vector3(bomb.at.x, float(bomb.id), bomb.at.y))
+		ages.append(bomb.age)
+	state.merge({"r": recipe, "n": counts, "i": kinds, "a": places, "b": falling, "g": ages, "v": served})
+	return state
 
 
 func apply_state(game_state: Dictionary) -> void:
-	_elapsed = game_state.get("t", _elapsed) as float
-	var heads: Dictionary = game_state.get("h", {})
-	for seat: int in heads:
-		if _stacks.has(seat):
-			var row: Array = heads[seat]
-			_stacks[seat].layers = row[0] as PackedByteArray
-			_stacks[seat].lean = row[1] as Vector2
-			_stacks[seat].points = row[2] as int
-	var ids: PackedInt32Array = game_state.get("i", PackedInt32Array())
-	var places: PackedVector3Array = game_state.get("d", PackedVector3Array())
-	var kept: Array[Drop] = []
-	for index: int in mini(ids.size(), places.size()):
-		var found: Drop = null
-		for drop: Drop in _drops:
-			if drop.id == ids[index] / 8:
-				found = drop
+	super(game_state)
+	recipe = game_state.get("r", recipe) as PackedByteArray
+	served = game_state.get("v", served) as int
+	var counts: PackedByteArray = game_state.get("n", PackedByteArray())
+	for index: int in range(0, counts.size() - 1, 2):
+		if _stacks.has(counts[index] as int):
+			_stacks[counts[index] as int].count = counts[index + 1]
+	var kinds: PackedByteArray = game_state.get("i", PackedByteArray())
+	var places: PackedVector2Array = game_state.get("a", PackedVector2Array())
+	for index: int in mini(kinds.size(), places.size()):
+		if index >= _pieces.size():
+			_pieces.append(Piece.new())
+		var piece: Piece = _pieces[index]
+		if piece.kind != kinds[index] % 100 and piece.node != null:
+			piece.node.queue_free()
+			piece.halo.queue_free()
+			piece.node = null
+		piece.kind = kinds[index] % 100
+		piece.away = 1.0 if kinds[index] >= 100 else 0.0
+		piece.at = places[index]
+	var falling: PackedVector3Array = game_state.get("b", PackedVector3Array())
+	var ages: PackedFloat32Array = game_state.get("g", PackedFloat32Array())
+	var kept: Array[Bomb] = []
+	for index: int in mini(falling.size(), ages.size()):
+		var found: Bomb = null
+		for bomb: Bomb in _bombs:
+			if bomb.id == int(falling[index].y):
+				found = bomb
 		if found == null:
-			found = Drop.new()
-			found.id = ids[index] / 8
-			found.kind = ids[index] % 8
-		found.at = places[index]
+			found = Bomb.new()
+			found.id = int(falling[index].y)
+		found.at = Vector2(falling[index].x, falling[index].z)
+		found.age = ages[index]
 		kept.append(found)
-	_drops = kept
+	_bombs = kept
 
 
 # ---- Computer player -----------------------------------------------------------------------
 
-func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
-	if phase != Phase.PLAYING:
+func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
+	if phase != Phase.PLAYING or rest != Rest.NONE:
 		return
 	var seat: int = alien.player_index
 	var stack: Stack = _stacks[seat]
-	var tall: int = stack.layers.size()
-	# Careful with a tall one: that is the whole skill of this game.
-	bot.effort = lerpf(0.95, bot.by_level(0.95, 0.72, 0.66), clampf(float(tall) / 8.0, 0.0, 1.0)) * bot.by_level(0.8, 0.95, 1.0)
-	var plate: Vector3 = _plates[slot_of(seat)]
-	var way_home: float = alien.global_position.distance_to(plate) / 4.0
-	if tall >= int(bot.by_level(2.0, 4.0, 6.0)) or (tall > 0 and time_left < way_home + 2.5):
-		bot.steer_to(plate, 0.3)
-		return
-	for other: Alien in net_world.alien_list():
-		var offset: Vector3 = (other.global_position - alien.global_position) * Vector3(1.0, 0.0, 1.0)
-		if other != alien and _stacks[other.player_index].layers.size() >= 4 and offset.length() < bot.by_level(1.4, 2.0, 2.6) and tall <= 2 and other.can_be_hit() and bot.is_ready("shove"):
-			bot.steer(Vector2(offset.x, offset.z).normalized())
-			if offset.length() < 1.5 and alien.facing().dot(offset.normalized()) > 0.6:
-				bot.press("shove", 6.0)
+	var at := Vector2(alien.global_position.x, alien.global_position.z)
+	bot.effort = bot.by_level(0.72, 0.88, 1.0)
+	for bomb: Bomb in _bombs:  # out of the shadow
+		var off: Vector2 = at - bomb.at
+		if off.length() < bomb_radius + 0.35 and bomb.age > bot.by_level(1.15, 0.7, 0.35):
+			if off.length() < bomb_radius * 0.6 and bomb.age > bomb_fall - 0.2 and randf() < bot.by_level(0.0, 0.05, 0.2):
+				alien.queue_action("lunge")
+			bot.steer(off.normalized() if off.length() > 0.1 else Vector2.RIGHT)
 			return
-	var best: Drop = null
-	var best_score: float = INF
-	for drop: Drop in _drops:
-		var away: float = Vector2(drop.at.x - alien.global_position.x, drop.at.z - alien.global_position.z).length()
-		var seconds: float = maxf(drop.at.y - HEAD - LAYER * float(tall), 0.0) / FALL_SPEED
-		if drop.kind == Food.SOCK:
-			if away < 1.3 and seconds < bot.by_level(0.25, 0.6, 0.9):  # step aside
-				bot.steer(Vector2(alien.global_position.x - drop.at.x + 0.01, alien.global_position.z - drop.at.z))
-				return
-			continue
-		if away / 4.6 > seconds + 0.15:
-			continue
-		var crowded: float = 0.0
-		for other: Alien in net_world.alien_list():
-			if other != alien and Vector2(drop.at.x - other.global_position.x, drop.at.z - other.global_position.z).length() < away:
-				crowded += bot.by_level(0.2, 1.2, 2.0)  # somebody else is closer
-		var score: float = seconds + away * 0.35 + crowded - (1.2 if drop.kind == Food.GOLD else 0.0)
-		if score < best_score:
-			best_score = score
-			best = drop
-	if best != null:
-		bot.steer_to(best.at, 0.3)
-	else:
-		bot.steer_to(plate * 0.3, 0.6)
+	# Somebody has to read the card first.
+	var known: Vector2 = _bot_wait.get(seat, Vector2(-1.0, 0.0))
+	if int(known.x) != stack.count + 100 * round_now:
+		known = Vector2(float(stack.count + 100 * round_now), randf_range(0.5, 1.0) * bot.by_level(1.1, 0.45, 0.1))
+	known.y -= delta
+	_bot_wait[seat] = known
+	if known.y > 0.0:
+		return
+	var goal: Vector2 = Vector2(_plates[slot_of(seat)].x, _plates[slot_of(seat)].z)
+	if stack.count < recipe.size():
+		var best: float = INF
+		for piece: Piece in _pieces:
+			if piece.away > 0.0 or piece.kind != recipe[stack.count]:
+				continue
+			var cost: float = piece.at.distance_to(at)
+			for other: Alien in net_world.alien_list():  # somebody else will be there first
+				var rival: Stack = _stacks[other.player_index]
+				if other != alien and rival.count < recipe.size() and recipe[rival.count] == piece.kind \
+						and Vector2(other.global_position.x, other.global_position.z).distance_to(piece.at) < cost - 0.5:
+					cost += bot.by_level(0.0, 2.0, 5.0)
+			if cost < best:
+				best = cost
+				goal = piece.at
+		if best == INF:
+			goal = at * 0.6  # all gone: wait near the middle for the next one
+	var way := Vector3(goal.x - at.x, 0.0, goal.y - at.y)
+	if way.length() < 0.3:
+		return
+	way = bot.around(way.normalized(), _things)
+	bot.steer(Vector2(way.x, way.z))
 
 
 # ---- The picture ---------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	_draw_drops()
+	_draw_pieces(delta)
+	_draw_bombs()
+	_draw_card()
 	for alien: Alien in net_world.alien_list():
 		var stack: Stack = _stacks.get(alien.player_index)
 		if stack != null:
 			_draw_stack(alien, stack, delta)
+	if served != _seen_served:
+		_seen_served = served
+		if served >= 0:
+			var plate: Vector3 = _plates[slot_of(served)]
+			Fx.burst(self, plate + Vector3.UP * 0.5, seat_color(served), 40, 9.0)
+			Fx.popup(self, plate + Vector3(0.0, 2.0, 0.0), "ORDER UP!", Color("ffe08a"), 130)
+			Sfx.play("score", 0.0)
 
 
-func _draw_drops() -> void:
-	var alive: Dictionary = {}
-	for drop: Drop in _drops:
-		alive[drop] = true
-		if drop.picture == null:
-			drop.picture = Node3D.new()
-			drop.picture.set_meta("drop", drop)
-			drop.picture.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			add_child(drop.picture)
-			drop.picture.add_to_group("snack_drops")
-			_food(drop.picture, drop.kind, 1.25)
-			var plane := PlaneMesh.new()
-			plane.size = Vector2.ONE
-			drop.mark = MeshInstance3D.new()
-			var round_mark := CylinderMesh.new()
-			round_mark.top_radius = 0.6
-			round_mark.bottom_radius = 0.6
-			round_mark.height = 0.01
-			drop.mark.mesh = round_mark
-			drop.mark.material_override = _marks_paint[int(drop.kind == Food.SOCK)]
-			drop.mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			drop.mark.position = Vector3(drop.at.x, 0.03, drop.at.z)
-			drop.mark.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			add_child(drop.mark)
-		drop.picture.position = drop.at
-		drop.picture.rotation.y = drop.at.y * 0.8
-		drop.mark.scale = Vector3.ONE * lerpf(1.15, 0.45, clampf(drop.at.y / FALL_FROM, 0.0, 1.0))
-	for node: Node in get_tree().get_nodes_in_group("snack_drops"):
-		var drop: Drop = node.get_meta("drop")
-		if node.get_parent() == self and not alive.has(drop) and not node.is_queued_for_deletion():
-			if drop.at.y < 0.4:
-				Fx.burst(self, Vector3(drop.at.x, 0.1, drop.at.z), Color("e8b48a"), 6, 2.5)
-				Sfx.play("land", -14.0, 0.8)
-			drop.mark.queue_free()
-			node.queue_free()
+## Does somebody at this screen need this kind of food right now?
+func _wanted(kind: int) -> bool:
+	for alien: Alien in net_world.alien_list():
+		if is_me(alien):
+			var count: int = _stacks[alien.player_index].count
+			if count < recipe.size() and recipe[count] == kind:
+				return true
+	return false
+
+
+func _draw_pieces(delta: float) -> void:
+	var time: float = Time.get_ticks_msec() * 0.001
+	for index: int in _pieces.size():
+		var piece: Piece = _pieces[index]
+		if piece.node == null:
+			piece.node = Node3D.new()
+			piece.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(piece.node)
+			_food(piece.node, piece.kind, 1.15)
+			piece.halo = _halo()
+		var here: bool = piece.away <= 0.0 and piece.at.is_finite()
+		if piece.node.visible and not here:
+			Fx.burst(self, piece.node.position, COLORS[piece.kind], 6, 3.5)
+		if here and not piece.node.visible:
+			piece.node.scale = Vector3.ONE * 0.05
+		piece.node.visible = here
+		var wanted: bool = here and _wanted(piece.kind)
+		piece.halo.visible = wanted
+		if not here:
+			continue
+		var place := Vector3(piece.at.x, 0.42 + 0.1 * sin(time * 3.0 + float(index)) + (0.18 if wanted else 0.0), piece.at.y)
+		piece.node.position = place
+		piece.node.rotation = Vector3(0.32, time * (1.6 if wanted else 0.5) + float(index), 0.0)
+		piece.node.scale = piece.node.scale.lerp(Vector3.ONE * (1.2 if wanted else 0.85), 1.0 - exp(-9.0 * delta))
+		piece.halo.position = Vector3(piece.at.x, 0.05, piece.at.y)
+		piece.halo.scale = Vector3.ONE * (1.0 + 0.1 * sin(time * 6.0))
+
+
+func _halo() -> MeshInstance3D:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.72
+	torus.outer_radius = 0.92
+	var node := MeshInstance3D.new()
+	node.mesh = torus
+	node.material_override = Look.glow_material(Color("fff0a0"), 1.5)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	node.visible = false
+	add_child(node)
+	return node
+
+
+func _draw_bombs() -> void:
+	for bomb: Bomb in _bombs:
+		if bomb.node == null:
+			bomb.node = _build_bomb()
+			bomb.node.set_meta("bomb", bomb)
+			bomb.node.add_to_group("snack_bombs")
+			var disc := CylinderMesh.new()
+			disc.top_radius = 1.0
+			disc.bottom_radius = 1.0
+			disc.height = 0.01
+			var paint := StandardMaterial3D.new()
+			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bomb.shadow = MeshInstance3D.new()
+			bomb.shadow.mesh = disc
+			bomb.shadow.material_override = paint
+			bomb.shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bomb.shadow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(bomb.shadow)
+		var share: float = clampf(bomb.age / bomb_fall, 0.0, 1.0)
+		bomb.node.position = Vector3(bomb.at.x, lerpf(FALL_FROM, 0.5, share * share), bomb.at.y)
+		bomb.node.rotation = Vector3(0.0, share * 5.0, share * 2.0)
+		bomb.shadow.position = Vector3(bomb.at.x, 0.03, bomb.at.y)
+		bomb.shadow.scale = Vector3(1.0, 1.0, 1.0) * bomb_radius * lerpf(0.35, 1.0, share)
+		(bomb.shadow.material_override as StandardMaterial3D).albedo_color = Color(0.85, 0.15, 0.2, 0.25 + 0.35 * share)
+	for node: Node in get_tree().get_nodes_in_group("snack_bombs"):
+		var bomb: Bomb = node.get_meta("bomb")
+		if node.get_parent() != self or _bombs.has(bomb) or node.is_queued_for_deletion():
+			continue
+		if rest == Rest.NONE:
+			var at := Vector3(bomb.at.x, 0.4, bomb.at.y)
+			Fx.burst(self, at, Color("ff8a3a"), 26, 10.0)
+			Fx.burst(self, at, Color("4a4458"), 14, 6.0)
+			Fx.ring(self, at, Color("ffd08a"), bomb_radius, 0.35)
+			Sfx.play("smash", -3.0, 0.7)
+			add_shake(0.3)
+		bomb.shadow.queue_free()
+		node.queue_free()
+
+
+func _build_bomb() -> Node3D:
+	var node := Node3D.new()
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(node)
+	var ball := SphereMesh.new()
+	ball.radius = 0.55
+	ball.height = 1.1
+	var body := MeshInstance3D.new()
+	body.mesh = ball
+	body.material_override = Look.toy_material(Color("3a3450"), 0.25)
+	node.add_child(body)
+	_disc(node, 0.2, 0.3, Color("8a83a8"))
+	(node.get_child(1) as Node3D).position.y = 0.55
+	var spark := SphereMesh.new()
+	spark.radius = 0.16
+	spark.height = 0.32
+	var glow := MeshInstance3D.new()
+	glow.mesh = spark
+	glow.material_override = Look.glow_material(Color("ffb03a"), 3.0)
+	glow.position.y = 0.86
+	node.add_child(glow)
+	return node
 
 
 func _draw_stack(alien: Alien, stack: Stack, delta: float) -> void:
-	var top: Vector3 = alien.picture_position() + Vector3(0.0, HEAD + 0.4 + LAYER * float(stack.layers.size()), 0.0)
-	if stack.layers != stack.shown:
-		var grew: bool = stack.layers.size() > stack.shown.size()
-		if grew:
-			Sfx.play("pick", -5.0, 0.9 + 0.06 * float(stack.layers.size()))
-			Fx.popup(self, top, str(stack.layers.size()), Color("ffe9a8"), 70)
-		elif stack.points == stack.shown_points and not stack.shown.is_empty():
+	var top: Vector3 = alien.picture_position() + Vector3(0.0, HEAD + 0.4 + LAYER * float(stack.count), 0.0)
+	var mine: bool = is_me(alien)
+	if stack.count != stack.shown:
+		if stack.count > stack.shown:
+			Sfx.play("pick", -4.0 if mine else -14.0, 0.9 + 0.06 * float(stack.count))
+			if mine:
+				Fx.popup(self, top, "%d of %d" % [stack.count, recipe.size()], Color("ffe9a8"), 70)
+			stack.lean_speed += Vector2.from_angle(randf() * TAU) * 1.2
+		elif stack.count > 0 or rest == Rest.NONE and round_time > 0.5:
 			Fx.burst(self, top, Color("f2c98a"), 16, 6.0)
 			Fx.popup(self, top, "SPLAT!", Color("ff9a7a"), 90)
-			Sfx.play("smash", -4.0, 0.9)
-			alien.rumble(0.4, 0.4, 0.15)
-		stack.shown = stack.layers.duplicate()
+			alien.rumble(0.5, 0.6, 0.2)
+		stack.shown = stack.count
 		for child: Node in stack.holder.get_children():
 			child.free()
-		for index: int in stack.layers.size():
+		for index: int in mini(stack.count, recipe.size()):
 			var layer := Node3D.new()
 			stack.holder.add_child(layer)
-			_food(layer, stack.layers[index], 1.0)
+			_food(layer, recipe[index], 1.0)
 			layer.rotation.y = float(index) * 1.3
-	if stack.points != stack.shown_points:
-		var gained: int = stack.points - stack.shown_points
-		stack.shown_points = stack.points
-		var plate: Vector3 = _plates[slot_of(alien.player_index)]
-		Fx.popup(self, plate + Vector3(0.0, 1.6, 0.0), "+%d" % gained, seat_color(alien.player_index).lightened(0.3), 100 + gained * 3)
-		Fx.burst(self, plate, seat_color(alien.player_index), 12 + gained, 6.0)
-		Sfx.play("score", -2.0)
-	_plate_labels[alien.player_index].text = str(stack.points)
-	stack.shown_lean = stack.shown_lean.lerp(stack.lean, 1.0 - exp(-25.0 * delta))
-	var turn: float = -alien.picture().rotation.y
-	var lean: Vector3 = Vector3(stack.shown_lean.x, 0.0, stack.shown_lean.y).rotated(Vector3.UP, turn)
-	var count: int = stack.holder.get_child_count()
-	for index: int in count:
-		var share: float = float(index + 1) / float(maxi(count, 4))
-		var layer := stack.holder.get_child(index) as Node3D
-		layer.position = Vector3(0.0, HEAD + LAYER * float(index), 0.0) + lean * share * share * (1.0 + 0.16 * float(count))
+	# It leans when you brake or turn. Only to look at: nothing falls off by itself.
+	var flat := Vector2(alien.picture_position().x, alien.picture_position().z)
+	var speed: Vector2 = (flat - stack.last_velocity) / maxf(delta, 0.001)
+	stack.last_velocity = flat
+	stack.lean_speed += (-speed.limit_length(6.0) * 0.55 - stack.lean * 60.0 - stack.lean_speed * 7.0) * delta
+	stack.lean = (stack.lean + stack.lean_speed * delta).limit_length(0.5)
+	var lean: Vector3 = Vector3(stack.lean.x, 0.0, stack.lean.y).rotated(Vector3.UP, -alien.picture().rotation.y)
+	for index: int in stack.holder.get_child_count():
+		var share: float = float(index + 1) / 6.0
+		(stack.holder.get_child(index) as Node3D).position = Vector3(0.0, HEAD + LAYER * float(index), 0.0) + lean * share * share * 1.6
+	_draw_next(alien, stack, mine and phase == Phase.PLAYING and rest == Rest.NONE, top)
+
+
+## Over your own head: what to fetch now. In the end an arrow to your plate.
+func _draw_next(alien: Alien, stack: Stack, wanted: bool, top: Vector3) -> void:
+	var full: bool = stack.count >= recipe.size() and not recipe.is_empty()
+	var kind: int = -1 if full or recipe.is_empty() else recipe[stack.count]
+	stack.next.visible = wanted and kind >= 0
+	alien.set_tag("TO YOUR PLATE!" if wanted and full else stars_of(alien.player_index), seat_color(alien.player_index).lightened(0.4), 1.9 + LAYER * float(stack.count))
+	if not stack.next.visible:
+		return
+	if kind != stack.shown_next:
+		stack.shown_next = kind
+		for child: Node in stack.next.get_children():
+			child.free()
+		_food(stack.next, kind, 0.8)
+	stack.next.position = top + Vector3(0.0, 0.85 + 0.08 * sin(Time.get_ticks_msec() * 0.006), 0.0)
+	stack.next.rotation = Vector3(0.5, Time.get_ticks_msec() * 0.002, 0.0)
 
 
 ## One slice of something, about 0.9 m wide.
@@ -424,20 +629,15 @@ func _food(parent: Node3D, kind: int, size: float) -> void:
 		Food.EGG:
 			_disc(parent, 0.5 * size, 0.09, Color("fffaf0"))
 			_disc(parent, 0.2 * size, 0.2, Color("ffb52e"))
-		Food.GOLD:
-			_slab(parent, Vector3(0.95, 0.19, 0.95) * size, Color("f0a83c"), 0.09, 0.0, 0.7)
 		_:
-			RoomKit.prop(parent, "slipper", Vector3(0.0, -0.2, 0.0), 0.0, 0.62)
+			_slab(parent, Vector3(0.98, 0.2, 0.98) * size, Color("d99a55"), 0.09, 0.0)
+			_slab(parent, Vector3(0.86, 0.22, 0.86) * size, Color("f6dfb0"), 0.08, 0.0)
 
 
-func _slab(parent: Node3D, box: Vector3, color: Color, corner: float, turn: float, glow: float = 0.0) -> void:
+func _slab(parent: Node3D, box: Vector3, color: Color, corner: float, turn: float) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = Look.rounded_box(Vector3(box.x, box.y, box.z), corner)
 	var paint: StandardMaterial3D = Look.toy_material(color, 0.6)
-	if glow > 0.0:
-		paint.emission_enabled = true
-		paint.emission = color
-		paint.emission_energy_multiplier = glow
 	node.material_override = paint
 	node.rotation.y = turn
 	parent.add_child(node)
@@ -461,15 +661,58 @@ func _build_plate(seat: int) -> void:
 	add_child(holder)
 	_disc(holder, PLATE, 0.05, seat_color(seat))
 	_disc(holder, PLATE * 0.8, 0.07, Color("fffaf0"))
-	var label := Label3D.new()
-	label.font = load("res://assets/fonts/fredoka_bold.tres")
-	label.font_size = 150
-	label.pixel_size = 0.006
-	label.outline_size = 0
-	label.modulate = seat_color(seat).darkened(0.35)
-	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
-	label.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	label.position.y = 0.06
-	label.text = "0"
-	holder.add_child(label)
-	_plate_labels[seat] = label
+	_disc(holder, PLATE * 0.42, 0.075, seat_color(seat).lightened(0.55))
+
+
+## The recipe on the left edge of the screen, from the bottom up like the sandwich itself.
+func _build_card() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color(1.0, 0.97, 0.88, 0.94)
+	paper.set_corner_radius_all(16)
+	paper.set_content_margin_all(14.0)
+	panel.add_theme_stylebox_override("panel", paper)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 18)
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(panel)
+	_card = VBoxContainer.new()
+	_card.add_theme_constant_override("separation", 5)
+	_card.custom_minimum_size.x = 150.0
+	panel.add_child(_card)
+
+
+func _draw_card() -> void:
+	var count: int = 0
+	for alien: Alien in net_world.alien_list():
+		if is_me(alien):
+			count = _stacks[alien.player_index].count
+			break
+	var now: String = "%s %d" % [recipe, count]
+	(_card.get_parent() as Control).visible = not recipe.is_empty() and phase in [Phase.INTRO, Phase.PLAYING]
+	if now == _card_shows:
+		return
+	_card_shows = now
+	for child: Node in _card.get_children():
+		_card.remove_child(child)
+		child.queue_free()
+	for index: int in range(recipe.size() - 1, -1, -1):
+		var row := Label.new()
+		var done: bool = index < count
+		row.text = "%s  %s" % ["+" if done else str(index + 1), NAMES[recipe[index]]]
+		row.add_theme_font_size_override("font_size", 27 if index == count else 21)
+		row.add_theme_color_override("font_color", Color("3a2f4a") if not done else Color(0.23, 0.18, 0.29, 0.5))
+		var strip := StyleBoxFlat.new()
+		strip.bg_color = Color(COLORS[recipe[index]], 0.35 if done else 0.95)
+		strip.set_corner_radius_all(9)
+		strip.content_margin_left = 12.0
+		strip.content_margin_right = 12.0
+		strip.content_margin_top = 3.0
+		strip.content_margin_bottom = 3.0
+		if index == count:
+			strip.set_border_width_all(4)
+			strip.border_color = Color("3a2f4a")
+		row.add_theme_stylebox_override("normal", strip)
+		_card.add_child(row)
