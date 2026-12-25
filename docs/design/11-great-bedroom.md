@@ -21,6 +21,9 @@ The founder hates long waits, and the friend wants turns. Both, by design:
 - **A turn takes about 8 seconds**: one die, quick steps, short words. A clock of 10 s for every choice, then it goes on by itself.
 - **While somebody rolls, everybody else calls it: high or low.** Right = 1 coin. So you look at every roll of the evening.
 - **CPUs take their turns faster**, and the setting "Board speed" makes everything 1.5 or 2 times as fast.
+- **Faster!** Everybody who waits can press the dive button. When all of them did, the rest of that turn goes twice as fast (never the time somebody has to think).
+- **Hold the block button: the whole map**, at any time, only on your own screen. So you plan your next turn while others play.
+- **Walk past somebody and you take a marble from them.** So other turns are about you too.
 - The camera goes ahead to whoever is next while the last words of a turn are still up.
 
 ## The map
@@ -54,8 +57,8 @@ About 55 tiles in one direction, with forks. The die goes from 1 to 10, so a way
 
 | Item | Price | What it does | Against it |
 | --- | --- | --- | --- |
-| Two dice | 5 | Roll two | |
-| Three dice | 10 | Roll three | |
+| Two dice | 5 | Roll two | Banana on your way: you stop there, whatever you rolled |
+| Three dice | 10 | Roll three | Banana on your way, or buy at the light first |
 | Loaded die | 7 | You pick the number | Banana on your way |
 | Paper plane | 12 | Flies you to five steps before the light | They buy first |
 | Swap | 9 | Change places with somebody | Umbrella |
@@ -85,7 +88,7 @@ One item a turn, before the dice.
 ## The end
 
 - **The last three rounds:** green and red twice as much, a second light, and the cat wakes up at the start of each round.
-- **Awards**, 8 marbles each: most minigames won, most items used, most ? tiles, most steps, and the one the cat got most.
+- **Awards**, 8 marbles each: most minigames won, most items used, most ? tiles, most marbles made, and the one the cat got most.
 - Then the last sale: up to two more parts for 20 marbles each, wherever you are. Most parts wins, then most marbles. The rocket takes off.
 
 ## Help for those behind, without a gift
@@ -101,7 +104,7 @@ Everything a board is stands in data, so a second big board is a new file and no
 | --- | --- |
 | `BoardData` (tiles, theme, items, events, prices) | `board_data.gd` |
 | `TileNodeData` (place, kind, where it leads, toll) | `tile_node_data.gd` |
-| `BoardThemeConfig` (words, colours, models, light) | `board_theme_config.gd` |
+| `BoardThemeConfig` (words, colours, models of goal, trap, hazard and sweeper, light) | `board_theme_config.gd` |
 | `ItemDefinition`, `EventDefinition` | `item_definition.gd`, `event_definition.gd` |
 | `TurnManager` (whose turn, which state, the clock) | `turn_manager.gd` |
 | `TrekBoard` (the rules, host) | `trek_board.gd` |

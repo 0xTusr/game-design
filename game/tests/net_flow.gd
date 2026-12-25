@@ -237,7 +237,7 @@ func _host_trek() -> void:
 	board.turns.index = -1
 	board._next_turn()
 	_check(await _wait_until(func() -> bool: return board.turns.state == T.SPIN and board.turns.whose() == 1, 8.0), "the friend rolls the die from their own screen")
-	_check(await _wait_until(func() -> bool: return board.turns.state != T.SPIN and board.tile_of[1] != board.data.start, 12.0), "and walks")
+	_check(await _wait_until(func() -> bool: return board.turns.state != T.SPIN and board.tile_of[1] != board.data.start, 12.0), "and walks (tile %d, %s, seat %d, %.1f s left, roll %s)" % [board.tile_of[1], T.keys()[board.turns.state], board.turns.whose(), board.turns.left, board.die_shown])
 	board._end_round()
 	_check(await _wait_until(func() -> bool: return get_tree().current_scene is Minigame and not (get_tree().current_scene as Minigame).is_board()), "off to a minigame")
 	var game := get_tree().current_scene as Minigame

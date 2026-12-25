@@ -26,6 +26,7 @@ only shows at some frame rates. Networking is in [[netcode]], feel in [[game-fee
 **Code shape**
 - Typed everywhere. Typed code also runs faster. Arrays cannot nest types. [Static typing](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/static_typing.html)
 - `x as Foo` gives null on a mismatch. Use it when null is expected, otherwise check with `is` or assert. Same source.
+- **An exported packed array starts as `PackedInt32Array()`, never as `[]`** (2026-12-25). With `= []` the editor plays fine, but the exported game reads an empty list from the `.tres`: on the big board nobody could walk. Only a test in a release build saw it (`run_net_flow.sh`), so new data files always get one step in there.
 - Files snake_case, classes PascalCase, constants CONSTANT_CASE, signals past tense, private with `_`. Order: signals, enums, consts, exports, vars, onready, virtuals, methods. [Style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html)
 - Scenes should work alone; the parent hands them what they need. Siblings talk through an ancestor. [Scene organisation](https://docs.godotengine.org/en/stable/tutorials/best_practices/scene_organization.html)
 - Autoload only a system that manages its own data (`Net`, `Perf`). For shared helpers use `static func` or `static var`. [Autoloads](https://docs.godotengine.org/en/stable/tutorials/best_practices/autoloads_versus_regular_nodes.html)

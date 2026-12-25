@@ -83,6 +83,7 @@ func _run() -> void:
 	await _test_way()
 	await _test_items()
 	await _test_tiles_and_events()
+	await _test_waiting()
 	await _test_memory()
 	await _test_end()
 	await _test_friend()
@@ -297,6 +298,32 @@ func _test_tiles_and_events() -> void:
 	await _close(game)
 
 
+## What you can do while somebody else has their turn, and what happens when they walk past you.
+func _test_waiting() -> void:
+	var game: TrekBoard = await _open(3)
+	await _turn_of_first(game, 10)
+	var pace: float = game.turns.pace
+	game._on_pressed(game.alien_of(0), "lunge")
+	game._on_pressed(game.alien_of(1), "lunge")
+	game._on_pressed(game.alien_of(1), "lunge")
+	_check(game.turns.pace == pace, "waiting: one of two in a hurry changes nothing")
+	game._on_pressed(game.alien_of(2), "lunge")
+	_check(is_equal_approx(game.turns.pace, pace * game.hurry_pace), "waiting: both, and the turn goes faster")
+	game._next_turn()
+	_check(is_equal_approx(game.turns.pace, pace), "waiting: the next turn is a normal one again")
+	await _turn_of_first(game, 10)
+	game.coins[1] = 10
+	game.tile_of[1] = 2
+	game.tile_of[2] = 5
+	game.steps = 3
+	game.tile_of[0] = 1
+	game._step_to(0, 2)
+	while game.tile_of[0] != 3:
+		await _frames(1)
+	_check(game.coins[1] == 10 - game.data.pass_by and game.coins[0] == 10 + game.data.pass_by, "waiting: whoever walks past takes a marble (%s)" % game.coins)
+	await _close(game)
+
+
 ## Off to a minigame and back.
 func _test_memory() -> void:
 	var game: TrekBoard = await _open(3)
@@ -322,7 +349,7 @@ func _test_memory() -> void:
 func _test_end() -> void:
 	var game: TrekBoard = await _open(4)
 	game.round_number = game.rounds
-	game.count["walked"] = {0: 40, 1: 12, 2: 12, 3: 5}
+	game.count["earned"] = {0: 40, 1: 12, 2: 12, 3: 5}
 	game.coins = {0: 13, 1: 61, 2: 5, 3: 0}
 	game.parts = {0: 1, 1: 0, 2: 3, 3: 0}
 	Engine.time_scale = 4.0

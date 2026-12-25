@@ -25,6 +25,8 @@ var _far: Dictionary[int, PackedInt32Array] = {}
 @export_range(0, 20) var hazard_bite: int = 8
 @export_range(0, 5) var good_guess: int = 1
 @export_range(0, 30) var award: int = 8
+## Whoever walks past somebody takes this much from them.
+@export_range(0, 5) var pass_by: int = 1
 
 @export_group("Turn")
 @export_range(2, 20) var die: int = 10

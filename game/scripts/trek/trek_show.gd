@@ -329,7 +329,7 @@ func _draw_dice(delta: float) -> void:
 		var head: Vector3 = alien.picture_position()
 		_dice[index].position = head + Vector3((float(index) - float(many - 1) * 0.5) * 1.0, DIE_AT + 0.08 * sin(_clock * 5.0 + float(index)), 0.0)
 		_dice[index].rotation += Vector3(7.0, 5.0 + float(index), 3.0) * delta * (1.0 if state == TurnManager.State.SPIN else 0.25)
-	var walking: bool = state in [TurnManager.State.WALK, TurnManager.State.FORK, TurnManager.State.SHOP, TurnManager.State.BUY]
+	var walking: bool = state in [TurnManager.State.WALK, TurnManager.State.FORK, TurnManager.State.SHOP]
 	_number.visible = show and (state == TurnManager.State.SPIN and not game.die_shown.is_empty() or walking and game.steps > 0)
 	if _number.visible:
 		_number.text = str(game.steps)
@@ -436,7 +436,7 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 
 ## The cat's paw comes down on somebody, and up again.
 func _paw(at: Vector3) -> void:
-	var paw: Node3D = RoomKit.prop(self, "cat_paw", at + Vector3.UP * 9.0)
+	var paw: Node3D = RoomKit.prop(self, game.data.theme.hazard_model, at + Vector3.UP * 9.0)
 	paw.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var slam: Tween = paw.create_tween()
 	slam.tween_property(paw, "position:y", at.y, 0.16).set_ease(Tween.EASE_IN)
@@ -459,7 +459,7 @@ func _sweep() -> void:
 	way.reverse()
 	if way.size() < 2:
 		return
-	var board: Node3D = RoomKit.prop(self, "skateboard", way[0], 0.0, 1.3)
+	var board: Node3D = RoomKit.prop(self, game.data.theme.sweeper_model, way[0], 0.0, 1.3)
 	board.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var ride: Tween = board.create_tween()
 	for index: int in range(1, way.size()):
@@ -472,7 +472,7 @@ func _sweep() -> void:
 func _draw_rockets(delta: float) -> void:
 	for seat: int in game.here():
 		if not _rockets.has(seat):
-			var made: Node3D = RoomKit.prop(self, "rocket", Vector3.ZERO, 180.0, 0.3 + 0.06 * float(mini(game.parts[seat], 8)))
+			var made: Node3D = RoomKit.prop(self, game.data.theme.goal_model, Vector3.ZERO, 180.0, 0.3 + 0.06 * float(mini(game.parts[seat], 8)))
 			made.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			_rockets[seat] = made
 		var rocket: Node3D = _rockets[seat]

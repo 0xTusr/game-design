@@ -16,8 +16,8 @@ const EVENT := EventDefinition.Effect
 ## Without minigames (tests, measuring) everybody gets this instead.
 const POCKET_MONEY: int = 8
 const LIFT: float = 3.6
-const AWARD_NAMES: PackedStringArray = ["Minigame hero", "Best shopper", "Most ? tiles", "Longest walk", "Cat's favourite"]
-const AWARD_KEYS: PackedStringArray = ["wins", "used", "events", "walked", "bitten"]
+const AWARD_NAMES: PackedStringArray = ["Minigame hero", "Best shopper", "Most ? tiles", "Most marbles made", "Cat's favourite"]
+const AWARD_KEYS: PackedStringArray = ["wins", "used", "events", "earned", "bitten"]
 
 @export var data: BoardData
 @export_group("Seconds")
@@ -33,6 +33,8 @@ const AWARD_KEYS: PackedStringArray = ["wins", "used", "events", "walked", "bitt
 @export var launch_seconds: float = 7.0
 ## A turn of a CPU goes this much faster.
 @export_range(1.0, 3.0, 0.1) var cpu_pace: float = 1.35
+## A turn goes this much faster when everybody who waits presses "Faster!".
+@export_range(1.0, 4.0, 0.1) var hurry_pace: float = 2.0
 ## How long a CPU looks at a menu.
 @export_range(0.2, 3.0, 0.1) var cpu_thinks: float = 0.8
 
@@ -85,6 +87,7 @@ var _waiting_goal: int = -1
 var _step_done: int = 0
 var _awards: Array[int] = []
 var _sweeping: bool = false
+var _in_a_hurry: Array[int] = []  # who pressed "Faster!" in this turn
 var _asked: int = 0  # for measuring
 
 
@@ -110,19 +113,29 @@ func duration() -> float:
 
 
 func rules() -> String:
-	return "Take turns: roll, pick a way, use your items.\n%d %ss in the light buy a rocket part. Most parts wins.\nWaiting? Call the roll, high or low." % [data.goal_price, data.theme.coin]
+	return "Take turns: roll, pick a way, use your items.\n%d %ss in the light buy a %s. Most %ss win.\nWaiting? Call the roll, high or low." % [data.goal_price, data.theme.coin, data.theme.goal_long, data.theme.goal]
 
 
 func controls() -> Array:
-	return [["move", "Choose"], ["jump", "Yes, that one"], ["shove", "Back"]]
+	return [["move", "Choose, or call high or low"], ["jump", "Yes, that one"], ["block", "Hold: the whole map"], ["lunge", "Faster! (somebody else's turn)"]]
 
 
 func _all_controls() -> Array:
 	if phase != Phase.PLAYING:
 		return super()
-	if turns.is_menu() and turns.whose() == Net.local_seat():
-		return [["move", "Choose"], ["jump", "Yes, that one"]] + ([["shove", "Back"]] if turns.state == T.CHOOSE else [])
-	return []
+	var map: Array = [["block", "Hold: the whole map"]]
+	if turns.whose() < 0 or my_alien() == null:
+		return map
+	if turns.whose() != Net.local_seat():
+		return [["move", "High or low"], ["lunge", "Faster!"]] + map
+	if turns.is_menu():
+		return [["move", "Choose"], ["jump", "Yes, that one"]] + ([["shove", "Back"]] if turns.state == T.CHOOSE else []) + map
+	return map
+
+
+## That button shows the whole map here (CameraDirector).
+func allows_block() -> bool:
+	return false
 
 
 func is_board() -> bool:
@@ -392,6 +405,7 @@ func tell(seat: int, kind: Kind, words: String) -> void:
 
 func _pay(seat: int, much: int, words: String = "") -> void:
 	coins[seat] += much
+	_add("earned", seat, much)
 	tell(seat, Kind.GOOD, "%s+%d" % [words, much])
 
 
@@ -511,6 +525,7 @@ func _next_turn() -> void:
 		return
 	turns.pace = _speed() * (cpu_pace if Session.is_bot(turns.whose()) else 1.0)
 	_used_item = false
+	_in_a_hurry.clear()
 	_dice_now = 1
 	_picked = 0
 	_ready_menu()
@@ -595,6 +610,8 @@ func _reachable(seat: int, item: ItemDefinition) -> Array[int]:
 
 
 func _on_pressed(alien: Alien, action: String) -> void:
+	if action == "lunge" and phase == Phase.PLAYING:
+		_hurry(alien.player_index)
 	if phase != Phase.PLAYING or alien.player_index != turns.whose() or not turns.is_menu() or Session.is_bot(alien.player_index):
 		return
 	if turns.length - turns.left < 0.18:  # the press that brought us here
@@ -603,6 +620,21 @@ func _on_pressed(alien: Alien, action: String) -> void:
 		choose(cursor)
 	elif action == "shove" and turns.state == T.CHOOSE:
 		_ready_menu()
+
+
+## Everybody who waits wants it faster? Then the rest of this turn goes twice as fast. Never the time somebody has to think.
+func _hurry(seat: int) -> void:
+	if turns.whose() < 0 or seat == turns.whose() or _in_a_hurry.has(seat) or Session.is_bot(seat):
+		return
+	_in_a_hurry.append(seat)
+	tell(seat, Kind.INFO, "Faster!")
+	for other: int in here():
+		if other != turns.whose() and not Session.is_bot(other) and not _in_a_hurry.has(other):
+			return
+	turns.pace *= hurry_pace
+	if not turns.is_menu():
+		turns.left /= hurry_pace
+		turns.length /= hurry_pace
 
 
 ## Left and right move through the menu; whoever waits calls the roll with the same stick.
@@ -874,8 +906,9 @@ func _tick_walk(seat: int, delta: float) -> void:
 		return
 	tile_of[seat] = _hop_to
 	steps -= 1
-	_add("walked", seat)
 	_shopped = false
+	if steps > 0:
+		_pass_by(seat)
 	if traps.has(_hop_to) and traps[_hop_to] != seat:
 		traps.erase(_hop_to)
 		if not _shielded(seat):
@@ -887,6 +920,15 @@ func _tick_walk(seat: int, delta: float) -> void:
 	if data.tiles[_hop_to].kind == NODE.SHOP and not _shopped and _open_shop(seat):
 		return
 	_walk_on()
+
+
+## Whoever stands on a tile somebody walks over loses a marble to them.
+func _pass_by(seat: int) -> void:
+	if tile_of[seat] == data.start or data.pass_by <= 0:
+		return
+	for other: int in here():
+		if other != seat and tile_of[other] == tile_of[seat] and coins[other] > 0:
+			_pay(seat, _lose(other, data.pass_by, "Hey! "))
 
 
 func _trap_spill() -> int:

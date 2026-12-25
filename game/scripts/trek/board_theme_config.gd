@@ -11,6 +11,10 @@ extends Resource
 @export var mood: String = "day"
 @export var goal_model: String = "rocket"
 @export var trap_model: String = "banana"
+## Comes down on whoever the hazard goes for.
+@export var hazard_model: String = "cat_paw"
+## Rolls along the swept tiles.
+@export var sweeper_model: String = "skateboard"
 ## By kind of tile (TileNodeData.Kind).
-@export var tile_colors: PackedColorArray = [Color("f3ead8"), Color("4fc266"), Color("ee5049"), Color("ffc93c"), Color("4aa8f0"), Color("9a62e8"), Color("ff9d4a")]
+@export var tile_colors: PackedColorArray = PackedColorArray([Color("f3ead8"), Color("4fc266"), Color("ee5049"), Color("ffc93c"), Color("4aa8f0"), Color("9a62e8"), Color("ff9d4a")])
 @export var light: Color = Color("ffd35a")

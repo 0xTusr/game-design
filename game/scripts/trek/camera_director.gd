@@ -66,6 +66,9 @@ func _process(delta: float) -> void:
 		if winner != null:
 			look = winner.picture_position() + Vector3(0.0, -0.6, 0.0)
 			far = 12.5
+	if _wants_map():
+		look = game.overview()
+		far = everything
 	var quick: float = 1.0 - exp(-follow * delta)
 	_look = _look.lerp(look, quick)
 	_far = lerpf(_far, far, quick * 0.8)
@@ -74,6 +77,13 @@ func _process(delta: float) -> void:
 	game._camera.look_at(_look, Vector3.UP)
 	game._camera_home = game._camera.global_position
 	Look.focus_at(_far)
+
+
+## Hold the block button: the whole map, only on your own screen.
+func _wants_map() -> bool:
+	var mine: Alien = game.my_alien()
+	return (mine != null and game.phase == Minigame.Phase.PLAYING and not Session.demo and not PlayerInput.is_typing() and not get_tree().paused
+			and Input.is_action_pressed(PlayerInput.action_name(mine.input_player, "block")))
 
 
 func _named(words: String, otherwise: Alien) -> Alien:

@@ -171,7 +171,7 @@ Added here per version, so they can be balanced in the editor.
 
 All numbers of the big board stand in `game/boards/great_bedroom.tres` (open it in the editor) or on the scene:
 
-- `board_data.gd`: `start_coins` 10, `goal_price` 20, `last_sale` 2, `goals_for` Vector4(1, 2, 2, 4) (lights for 2, 3, 4 and 8 players), `gain` 3, `loss` 3, `duel_stake` 8, `hazard_bite` 8, `good_guess` 1, `award` 8, `die` 10, `pockets` 3, `think_seconds` 10.0, `step_seconds` 0.21, `hot_rounds` 3, `goal_apart` 9
+- `board_data.gd`: `start_coins` 10, `goal_price` 20, `last_sale` 2, `goals_for` Vector4(1, 2, 2, 4) (lights for 2, 3, 4 and 8 players), `gain` 3, `loss` 3, `duel_stake` 8, `hazard_bite` 8, `good_guess` 1, `award` 8, `pass_by` 1, `die` 10, `pockets` 3, `think_seconds` 10.0, `step_seconds` 0.21, `hot_rounds` 3, `goal_apart` 9
 - `item_definition.gd` and `event_definition.gd`: price, strength and how often, for each of the 12 items and 8 events
-- `trek_board.gd`: `round_seconds` 2.4, `spin_seconds` 1.5, `number_seconds` 1.0, `buy_seconds` 2.2, `land_seconds` 1.25, `event_seconds` 3.0, `use_seconds` 1.5, `done_seconds` 0.45, `award_seconds` 2.0, `launch_seconds` 7.0, `cpu_pace` 1.35, `cpu_thinks` 0.8
+- `trek_board.gd`: `round_seconds` 2.4, `spin_seconds` 1.5, `number_seconds` 1.0, `buy_seconds` 2.2, `land_seconds` 1.25, `event_seconds` 3.0, `use_seconds` 1.5, `done_seconds` 0.45, `award_seconds` 2.0, `launch_seconds` 7.0, `cpu_pace` 1.35, `hurry_pace` 2.0, `cpu_thinks` 0.8
 - `camera_director.gd`: `close` 11.5, `normal` 15.0, `at_fork` 19.0, `everything` 43.0, `follow` 3.6
