@@ -1,7 +1,7 @@
 class_name LobbyPanel
 extends CanvasLayer
 ## A panel with choices in one of the lobby's rooms: what you look like, or what the host can set. It stands at the
-## side, so you see the room (and yourself in the mirror) meanwhile. Your alien waits until you press Done.
+## side, so you see the room (and yourself) meanwhile. Your alien waits until you press Done.
 
 signal closed
 
@@ -56,11 +56,11 @@ static func open(title: String, line: String, rows: Array) -> LobbyPanel:
 
 
 func _enter_tree() -> void:
-	PlayerInput.in_menu = true
+	PlayerInput.menu_opened(self)
 
 
 func _exit_tree() -> void:
-	PlayerInput.in_menu = false
+	PlayerInput.menu_closed(self)
 
 
 func _input(event: InputEvent) -> void:
@@ -73,7 +73,7 @@ func _input(event: InputEvent) -> void:
 func close() -> void:
 	if is_queued_for_deletion():
 		return
-	PlayerInput.in_menu = false
+	PlayerInput.menu_closed(self)
 	closed.emit()
 	queue_free()
 

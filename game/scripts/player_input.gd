@@ -23,13 +23,38 @@ const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 }
 
 
-## A list or a panel is open in the lobby: the buttons are for that, not for the alien.
-static var in_menu: bool = false
+## The press that closes a menu must not make the alien jump or hit: this long after it, buttons still do nothing.
+const AFTER_MENU_MS: int = 130
+
+## Every menu, list or panel that is open right now, by instance id. One of them open: the alien stands still.
+static var _open_menus: Dictionary[int, bool] = {}
+static var _menu_closed_at: int = -AFTER_MENU_MS
 
 
-## Somebody types in a box (or is in a panel) while the game goes on: the buttons are not for the alien.
+static func menu_opened(menu: Object) -> void:
+	_open_menus[menu.get_instance_id()] = true
+
+
+static func menu_closed(menu: Object) -> void:
+	if _open_menus.erase(menu.get_instance_id()):
+		_menu_closed_at = Time.get_ticks_msec()
+
+
+static func in_menu() -> bool:
+	for id: int in _open_menus.keys():
+		if not is_instance_id_valid(id):  # its scene is gone
+			_open_menus.erase(id)
+	return not _open_menus.is_empty()
+
+
+## May a button that goes down now be meant for the alien?
+static func can_press() -> bool:
+	return not is_typing() and Time.get_ticks_msec() - _menu_closed_at >= AFTER_MENU_MS
+
+
+## Somebody types in a box, or a menu is open, while the game goes on: the buttons are not for the alien.
 static func is_typing() -> bool:
-	if in_menu:
+	if in_menu():
 		return true
 	var field := (Engine.get_main_loop() as SceneTree).root.gui_get_focus_owner() as LineEdit
 	return field != null and field.is_editing()

@@ -4,7 +4,7 @@ extends CanvasLayer
 ## for the party mix; a second button plays only that one, right now. The choice is remembered on this PC.
 ## The solo page of the menu and the online lobby both open it.
 
-## Play these, one after another. One path = just that game.
+## Play these one after another, in a new order every time. One path = just that game.
 signal play_asked(paths: PackedStringArray)
 signal closed
 
@@ -16,6 +16,14 @@ const PICTURES: String = "res://assets/game_pics/%s.jpg"
 var _tiles: Array[Button] = []
 var _play: Button
 var _small := ShaderMaterial.new()
+
+
+func _enter_tree() -> void:
+	PlayerInput.menu_opened(self)
+
+
+func _exit_tree() -> void:
+	PlayerInput.menu_closed(self)
 
 
 func _ready() -> void:
@@ -169,11 +177,12 @@ func _refresh() -> void:
 		(_tiles[index].get_node("Picture") as Control).modulate = Color.WHITE if on else Color(0.42, 0.4, 0.55)
 		(_tiles[index].get_node("Name") as Control).modulate = Color.WHITE if on else Color(1.0, 1.0, 1.0, 0.55)
 		(_tiles[index].get_node("Badge") as Control).visible = on
-	_play.text = "Pick at least one" if count == 0 else ("Play this game" if count == 1 else "Play these %d games" % count)
+	_play.text = "Pick at least one" if count == 0 else ("Play this game" if count == 1 else "Shuffle these %d games" % count)
 	_play.disabled = count == 0
 
 
 func close() -> void:
+	PlayerInput.menu_closed(self)
 	closed.emit()
 	queue_free()
 

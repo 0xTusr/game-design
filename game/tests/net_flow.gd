@@ -286,11 +286,9 @@ func _friend_trek() -> void:
 	_check(await _wait_until(_in_lobby, 30.0), "back in the lobby")
 
 
-## Only this game is switched on, and everybody stands on the gold button until the countdown is over, as people do.
+## Only this game is in the shuffle, and everybody stands on the gold button until the countdown is over, as people do.
 func _walk_onto_pad(lobby: Lobby, path: String) -> void:
-	for other: String in Lobby.GAME_PATHS:
-		Options.set_chosen(other, other == path)
-	lobby._tell_offer()
+	lobby.all_games = PackedStringArray([path])
 	lobby._countdown_left = -1.0
 	for alien: Alien in lobby._people():
 		alien.global_position = Lobby.spot(Lobby.Pad.MIX) + Vector3(-0.8 + 1.1 * float(alien.player_index), 0.2, 0.0)

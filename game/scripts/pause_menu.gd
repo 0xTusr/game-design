@@ -26,6 +26,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	get_tree().paused = false
 	Net.stats.menu_open = false
+	PlayerInput.menu_closed(self)
 
 
 func _input(event: InputEvent) -> void:
@@ -47,6 +48,7 @@ func _input(event: InputEvent) -> void:
 func open() -> void:
 	get_tree().paused = Net.mode == Net.Mode.LOCAL
 	Net.stats.menu_open = true
+	PlayerInput.menu_opened(self)  # online the game goes on: your alien waits, it does not walk along with the menu
 	_root = ColorRect.new()
 	(_root as ColorRect).color = Brand.SHADE
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -129,6 +131,7 @@ func _connection_page() -> Control:
 func close() -> void:
 	get_tree().paused = false
 	Net.stats.menu_open = false
+	PlayerInput.menu_closed(self)
 	if _root != null:
 		_root.queue_free()
 		_root = null

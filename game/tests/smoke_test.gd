@@ -263,14 +263,15 @@ func _test_lobby() -> void:
 	_check(lobby._picker == null and not PlayerInput.is_typing(), "lobby: closing the list goes on in the lobby")
 	on.call(0, Lobby.Pad.LOOK)
 	await _frames(70)
-	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the mirror opens your own panel")
+	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the button in the wardrobe opens your own panel")
 	_check(lobby._panel.find_children("*", "TextureRect", true, false).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
 	for what: Array in [[1, 2], [0, 8], [2, 5], [3, 4]]:
 		lobby._change_look(what[0] as int, what[1] as int)
 	_check(aliens[0].glasses == 4 and aliens[0].rig.glasses == 4 and Options.glasses == 4, "lobby: glasses go on at once, and are remembered")
 	_check(aliens[0].character == 2 and aliens[0].hat == 5 and aliens[0].body_color == Session.PALETTE[8] and aliens[1].hat == 0, "lobby: alien, colour and hat change at once, only yours")
 	await _frames(3)
-	_check(lobby._mirror != null and lobby._mirror_wears[2] == 5 and lobby._mirror.glasses == 4, "lobby: and in the mirror too")
+	await _frames(60)
+	_check(absf(angle_difference(aliens[0].picture().rotation.y, atan2(-Lobby.LOOK_VIEW[0].x, -Lobby.LOOK_VIEW[0].z))) < 0.1, "lobby: your alien turned round to the camera")
 	lobby._panel.close()
 	await _frames(70)
 	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
@@ -807,10 +808,12 @@ func _test_pause() -> void:
 	_press_pad(0, JOY_BUTTON_START, true)
 	await _frames(3)
 	_check(get_tree().paused, "pause: the Options button stops the game")
+	_check(PlayerInput.is_typing(), "pause: while a menu is open your alien stands still")
 	_press_pad(0, JOY_BUTTON_START, false)
 	_press_pad(0, JOY_BUTTON_B, true)
 	await _frames(3)
 	_check(not get_tree().paused, "pause: circle goes back to the game")
+	_check(not PlayerInput.is_typing() and not PlayerInput.can_press(), "pause: and the press that closed the menu is not a jump")
 	_press_pad(0, JOY_BUTTON_B, false)
 	pause.queue_free()
 	process_mode = Node.PROCESS_MODE_INHERIT
@@ -835,10 +838,24 @@ func _test_mix() -> void:
 	game.auto_leave = false
 	get_tree().root.add_child(game)
 	await _frames(5)
-	_check(game._mix_text().begins_with("Next: BATTERY"), "mix: the results say what comes next")
+	_check(game._mix_text().begins_with("Next: "), "mix: the results say what comes next")
 	for turn: int in Lobby.GAME_PATHS.size() - 1:
 		played.append(game._next_scene())
-	_check(PackedStringArray(played) == Lobby.GAME_PATHS, "mix: every minigame is played once, in order")
+	var sorted_games: PackedStringArray = Lobby.GAME_PATHS.duplicate()
+	var sorted_played := PackedStringArray(played)
+	sorted_games.sort()
+	sorted_played.sort()
+	_check(sorted_played == sorted_games and PackedStringArray(played) != Lobby.GAME_PATHS, "mix: every minigame is played once, not in the order of the list")
+	var openers: Dictionary[String, bool] = {}
+	var before: String = played[0]
+	var twice: bool = false
+	for turn: int in 40:
+		var opener: String = Session.start_mix(Lobby.GAME_PATHS)
+		twice = twice or opener == before
+		before = opener
+		openers[opener] = true
+	_check(openers.size() > 8 and not twice, "mix: another game opens it every time (%d different ones in 40)" % openers.size())
+	Session.start_mix(PackedStringArray(["one"]))
 	Session.points = [3, 7, 0, 0, 0, 0, 0, 0]
 	_check(game._mix_text() == "Player 2 wins the party mix!", "mix: the last results name the overall winner")
 	_check(game._next_scene() == Minigame.home() and not Session.mix_running, "mix: after the last one you go home")

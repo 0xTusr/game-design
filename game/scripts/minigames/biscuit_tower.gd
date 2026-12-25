@@ -171,8 +171,12 @@ func tick_host(delta: float) -> void:
 		if biscuit.doom >= 0.0:
 			biscuit.doom -= delta
 		if biscuit.touched > patience or (biscuit.doom < 0.0 and biscuit.doom > -0.5):
-			biscuit.gone = true
-			biscuit.body.process_mode = Node.PROCESS_MODE_DISABLED
+			_take_away(biscuit)
+
+
+func _take_away(biscuit: Biscuit) -> void:
+	biscuit.gone = true
+	biscuit.body.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## Less patience as the game goes on, so it always comes to an end.
@@ -292,7 +296,8 @@ func apply_state(game_state: Dictionary) -> void:
 	for index: int in mini(marks.size(), _biscuits.size()):
 		var mark: int = marks[index] & 7
 		_biscuits[index].star = marks[index] & 8 != 0
-		_biscuits[index].gone = mark == 3
+		if mark == 3 and not _biscuits[index].gone:
+			_take_away(_biscuits[index])
 		_biscuits[index].doom = 1.0 if mark == 2 else -1.0
 		_biscuits[index].touched = 0.0 if mark == 4 else -1.0
 		_biscuits[index].cracked = mark == 1 or mark == 4
@@ -514,18 +519,18 @@ func _build_biscuit(home: Vector3, storey: int, points_back: bool) -> void:
 	biscuit.face.material_override = _paints[storey]
 	biscuit.face.rotation.y = 0.0 if points_back else PI
 	biscuit.picture.add_child(biscuit.face)
-	if is_authority():
-		biscuit.body = StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		var solid := ConvexPolygonShape3D.new()
-		var points := PackedVector3Array()
-		for corner: Vector2 in [Vector2(0.0, -INSIDE * 2.0), Vector2(SIDE / 2.0, INSIDE), Vector2(-SIDE / 2.0, INSIDE)] as Array[Vector2]:
-			var at: Vector2 = corner * (1.02 if points_back else -1.02)
-			for height: float in [0.0, -THICK]:
-				points.append(Vector3(at.x, height, at.y))
-		solid.points = points
-		shape.shape = solid
-		biscuit.body.add_child(shape)
-		biscuit.body.position = home
-		add_child(biscuit.body)
+	# On a friend's screen too: their own alien goes ahead of the host and has to stand on something.
+	biscuit.body = StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var solid := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array()
+	for corner: Vector2 in [Vector2(0.0, -INSIDE * 2.0), Vector2(SIDE / 2.0, INSIDE), Vector2(-SIDE / 2.0, INSIDE)] as Array[Vector2]:
+		var at: Vector2 = corner * (1.02 if points_back else -1.02)
+		for height: float in [0.0, -THICK]:
+			points.append(Vector3(at.x, height, at.y))
+	solid.points = points
+	shape.shape = solid
+	biscuit.body.add_child(shape)
+	biscuit.body.position = home
+	add_child(biscuit.body)
 	_biscuits.append(biscuit)

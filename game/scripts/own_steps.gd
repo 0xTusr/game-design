@@ -125,6 +125,16 @@ func grounded() -> bool:
 	return _alien.heard_grounded() if _air == Air.NO else _air == Air.LANDED
 
 
+## The game throws us up (a pillow), or holds us for a moment at the edge of a shelf (0).
+func launch(speed: float) -> void:
+	if not on or _alien.state_id() != Alien.State.NORMAL:
+		return
+	if speed > 0.0:
+		_rise(speed)
+	elif _air == Air.UP:
+		_up = speed
+
+
 func _rise(speed: float) -> void:
 	_air = Air.UP
 	_air_since = Time.get_ticks_msec()

@@ -85,6 +85,7 @@ func _take() -> void:
 static func ask() -> CanvasLayer:
 	var layer := CanvasLayer.new()
 	layer.layer = 40
+	PlayerInput.menu_opened(layer)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -102,6 +103,7 @@ static func ask() -> CanvasLayer:
 	var done: Callable = func() -> void:
 		var text: String = Session.clean_name(box.field.text)
 		Net.request_name(text if not text.is_empty() else another(""))
+		PlayerInput.menu_closed(layer)
 		layer.queue_free()
 	var sure: Button = UiKit.button("That's me", done, Brand.YES)
 	column.add_child(sure)

@@ -36,6 +36,7 @@ static var points: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 ## Party mix: the minigames still to come, played one after another (empty = no mix running).
 static var mix: Array[String] = []
 static var mix_running: bool = false
+static var _last_opener: String = ""
 
 
 ## Reads "--players=N" from the command line (after the `--` separator).
@@ -180,12 +181,24 @@ static func reset_points() -> void:
 	points = [0, 0, 0, 0, 0, 0, 0, 0]
 
 
-## Start a party mix with fresh points. Returns the first minigame's scene.
+## Start a party mix with fresh points: every game once, in a new order each time. Returns the first minigame's scene.
 static func start_mix(paths: PackedStringArray) -> String:
+	stop_mix()
 	reset_points()
-	mix.assign(paths)
+	mix.assign(shuffled(paths))
 	mix_running = true
+	_last_opener = mix[0]
 	return mix.pop_front()
+
+
+## Thrown through each other like cards, and never the same opener twice running.
+static func shuffled(paths: PackedStringArray) -> Array[String]:
+	var order: Array[String] = []
+	order.assign(paths)
+	order.shuffle()  # Fisher-Yates, from a new seed every time the game starts
+	if order.size() > 1 and order[0] == _last_opener:
+		order.push_back(order.pop_front() as String)
+	return order
 
 
 static func stop_mix() -> void:

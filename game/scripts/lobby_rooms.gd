@@ -31,7 +31,7 @@ const DOOR_HALF: float = 1.2
 ## The mat you leave a room by, at its front edge.
 const EXIT_AT := Vector3(0.0, 0.0, 6.2)
 const EXIT_HALF := Vector2(2.7, 0.85)
-const MIRROR_Z: float = -5.2
+const CURTAIN_Z: float = -5.6
 
 
 static func room_of(at: Vector3) -> Room:
@@ -96,10 +96,6 @@ static func _hall(room: Node3D) -> void:
 	RoomKit.lobby(room, HALL_HALF)
 	for house: Room in HOUSES:
 		_house(room, house)
-	# The big screen on the left shows what there is to play.
-	RoomKit.prop(room, "monitor", Vector3(-14.4, 0.0, -4.6), 24.0, 1.15)
-	_wall_box(room, Vector3(-14.4, 0.0, -4.6), 24.0, Vector3(5.8, 4.0, 1.4))
-	_slides(room, Transform3D(Basis(Vector3.UP, deg_to_rad(24.0)), Vector3(-14.4, 0.0, -4.6)) * Transform3D(Basis.from_scale(Vector3.ONE * 1.15), Vector3.ZERO), Vector3(0.0, 2.2, 0.155), Vector2(4.5, 2.3))
 	# Something to climb on while you wait.
 	_solid(room, "speaker", Vector3(-15.4, 0.0, 3.4), 20.0, 1.0, Vector3(1.6, 1.6, 1.56))
 	_solid(room, "crate", Vector3(-13.5, 0.0, 4.6), -14.0, 0.72, Vector3(1.15, 0.9, 1.15))
@@ -185,35 +181,8 @@ static func _games_room(room: Node3D) -> void:
 static func _looks_room(room: Node3D) -> void:
 	_floor(room, Color("cfe3d2"), Color("bdd6c4"), Room.LOOKS)
 	RoomKit.looks_corner(room)
-	# The mirror: a frame, and behind it a silver sheet. Who stands in between is up to the lobby (_look_in_mirror).
-	for part: Array in [[Vector3(-3.3, 2.3, 0.0), Vector3(0.4, 4.9, 0.4)], [Vector3(3.3, 2.3, 0.0), Vector3(0.4, 4.9, 0.4)], [Vector3(0.0, 4.75, 0.0), Vector3(7.0, 0.4, 0.4)]]:
-		var bar := MeshInstance3D.new()
-		bar.mesh = Look.rounded_box(part[1] as Vector3, 0.14)
-		bar.material_override = Look.toy_material(Color("f4c152"), 0.3)
-		bar.position = (part[0] as Vector3) + Vector3(0.0, 0.0, MIRROR_Z)
-		room.add_child(bar)
-	var bulbs := SphereMesh.new()
-	bulbs.radius = 0.13
-	bulbs.height = 0.26
-	for index: int in 12:
-		var bulb := MeshInstance3D.new()
-		bulb.mesh = bulbs
-		bulb.material_override = Look.glow_material(Color("ffe9b8"), 1.7)
-		bulb.position = Vector3(-3.3 if index < 4 else 3.3 if index > 7 else -2.2 + 1.45 * float(index - 4), 0.9 + 1.05 * float(index % 4) if index < 4 or index > 7 else 4.75, MIRROR_Z + 0.24)
-		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		room.add_child(bulb)
-	var silver := StandardMaterial3D.new()
-	silver.albedo_color = Color("9fc6d8")
-	silver.roughness = 0.15
-	silver.metallic = 0.35
-	var glass := MeshInstance3D.new()
-	var sheet := QuadMesh.new()
-	sheet.size = Vector2(6.6, 4.7)
-	glass.mesh = sheet
-	glass.material_override = silver
-	glass.position = Vector3(0.0, 2.35, MIRROR_Z - 1.75)
-	room.add_child(glass)
-	_block(room, Vector3(0.0, 2.4, MIRROR_Z), Vector3(7.0, 4.8, 0.3))
+	_curtain(room)
+	_block(room, Vector3(0.0, 2.4, CURTAIN_Z), Vector3(7.0, 4.8, 0.5))
 	# Hats on shelves left and right.
 	for index: int in AlienHat.FILES.size() - 1:
 		var side: float = -1.0 if index < 6 else 1.0
@@ -231,6 +200,42 @@ static func _looks_room(room: Node3D) -> void:
 		if step == -float(row - 1) * 0.5:
 			Look.add_box(room, Vector3(5.0, 0.16, 0.9), Vector3(side * 6.25, 4.43, -6.4), Color("a8744a"), false)
 		AlienGlasses.on_shelf(index + 1, room, Vector3(side * 6.25 + step * (4.6 / float(row)), 4.68, -6.35), 0.145)
+
+
+## Behind whoever is dressing up: a curtain in soft folds under a row of lamps, like on a stage.
+static func _curtain(room: Node3D) -> void:
+	var fold := CapsuleMesh.new()
+	fold.radius = 0.27
+	fold.height = 4.9
+	fold.radial_segments = 20
+	fold.rings = 6
+	var light: StandardMaterial3D = Look.toy_material(Brand.PINK.lerp(Color.WHITE, 0.1), 0.9)
+	var dark: StandardMaterial3D = Look.toy_material(Brand.shade(Brand.PINK, 0.14), 0.9)
+	for index: int in 15:
+		var node := MeshInstance3D.new()
+		node.mesh = fold
+		node.material_override = light if index % 2 == 0 else dark
+		node.position = Vector3(-3.15 + 0.45 * float(index), 2.2, CURTAIN_Z - (0.0 if index % 2 == 0 else 0.13))
+		room.add_child(node)
+	var rod := CapsuleMesh.new()
+	rod.radius = 0.15
+	rod.height = 7.4
+	var bar := MeshInstance3D.new()
+	bar.mesh = rod
+	bar.rotation.z = PI / 2.0
+	bar.position = Vector3(0.0, 4.6, CURTAIN_Z + 0.1)
+	bar.material_override = Look.toy_material(Brand.GOLD, 0.3)
+	room.add_child(bar)
+	var bulbs := SphereMesh.new()
+	bulbs.radius = 0.13
+	bulbs.height = 0.26
+	for index: int in 9:
+		var bulb := MeshInstance3D.new()
+		bulb.mesh = bulbs
+		bulb.material_override = Look.glow_material(Color("ffe9b8"), 1.7)
+		bulb.position = Vector3(-3.2 + 0.8 * float(index), 4.6, CURTAIN_Z + 0.3)
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		room.add_child(bulb)
 
 
 static func _setup_room(room: Node3D) -> void:

@@ -1,7 +1,7 @@
 class_name Lobby
 extends Node3D
 ## The lobby: a big bedroom floor with four buildings you walk into. Behind each door is a room of its own:
-## BOARD GAMES, MINIGAMES (all of them in a row, or choose), WARDROBE (alien, colour, hat, glasses, name) and SETTINGS (CPUs, players).
+## BOARD GAMES, MINIGAMES (SHUFFLE ALL, or choose your own), WARDROBE (alien, colour, hat, glasses, name) and SETTINGS (CPUs, players).
 ## The experimental board has a button of its own, out in the hall.
 ## The rooms themselves are built in LobbyRooms, the round buttons on the floor are LobbyPads, the menus at the side LobbyPanels.
 ## When EVERYBODY stands on the same gold or purple button for a few seconds, it starts. Nobody waits for a computer player.
@@ -60,8 +60,8 @@ const BOARD_OF: Dictionary[Pad, int] = {Pad.BOARD: 0, Pad.TREK: 1}
 const PADS: Dictionary[Pad, Array] = {
 	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Brand.PICKED],  # the experiment
 	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.4, Brand.GO],
-	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.7, 0.0, -1.7), 2.9, Brand.GO],
-	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(3.7, 0.0, -1.7), 2.9, Brand.PICKED],
+	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.0, 0.0, -1.7), 3.3, Brand.GO],
+	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(4.6, 0.0, -1.9), 2.4, Brand.PICKED],
 	Pad.LOOK: [LobbyRooms.Room.LOOKS, Vector3(0.0, 0.0, -1.7), 2.4, Brand.PINK],
 	Pad.ADD_CPU: [LobbyRooms.Room.SETUP, Vector3(-6.3, 0.0, -1.7), 1.6, Brand.YES],
 	Pad.DROP_CPU: [LobbyRooms.Room.SETUP, Vector3(-2.1, 0.0, -1.7), 1.6, Brand.LEAVE],
@@ -77,8 +77,11 @@ const SPAWNS: Array[Vector3] = [
 ## Where the camera stands and what it looks at, for the hall and for a room.
 const HALL_VIEW: Array[Vector3] = [Vector3(0.0, 15.6, 25.6), Vector3(0.0, 3.0, -1.4)]
 const ROOM_VIEW: Array[Vector3] = [Vector3(0.0, 13.6, 20.4), Vector3(0.0, 0.9, -0.7)]
-const MIRROR_VIEW: Array[Vector3] = [Vector3(2.5, 3.3, 4.6), Vector3(1.5, 1.5, -4.6)]
+## In the wardrobe, seen from your own alien: right in front of it, with room for the panel at the side.
+const LOOK_VIEW: Array[Vector3] = [Vector3(1.15, 1.95, 6.4), Vector3(1.15, 0.95, 0.0)]
 
+## What SHUFFLE ALL plays. Tests make it shorter.
+var all_games: PackedStringArray = GAME_PATHS
 ## Tests switch this off so the scene is not swapped out from under them.
 @export var auto_change_scene: bool = true
 ## How long everybody has to stand on a button before it starts.
@@ -110,6 +113,7 @@ var _curtain: ColorRect
 var _age: float = 0.0
 var _picker: GamePicker
 var _panel: LobbyPanel
+var _dressing: bool = false  # the wardrobe panel is open
 var _look_done: bool = false  # step off the button first, then it works again
 var _press_clocks: Dictionary[int, float] = {}  # seat -> seconds on a button, below zero = done
 var _countdown_left: float = -1.0
@@ -118,8 +122,6 @@ var _starting: bool = false
 var _changed_look: bool = false
 var _seen_hats: Dictionary[int, int] = {}
 var _asked_look: Array[int] = []  # the host's answer takes a moment
-var _mirror: AlienRig
-var _mirror_wears: Array = []
 var _bot_spots: Dictionary[int, Vector3] = {}
 var _tour: int = -1
 var _status: Label
@@ -176,7 +178,6 @@ func _process(delta: float) -> void:
 	_show_new_hats()
 	_press_pads(delta)
 	_follow_me(delta)
-	_look_in_mirror(delta)
 	_check_look_pad(delta)
 
 
@@ -225,7 +226,7 @@ func _waiting_text(pad: int, on_pad: int, total: int) -> String:
 
 
 func _name_of(pad: int) -> String:
-	return BOARD_NAMES[BOARD_OF[pad]].capitalize() if BOARD_OF.has(pad) else "All games in a row"
+	return BOARD_NAMES[BOARD_OF[pad]].capitalize() if BOARD_OF.has(pad) else "Shuffle all games"
 
 
 ## The host's numbers for the buttons, also for friends.
@@ -238,7 +239,7 @@ func show_offer(now: PackedInt32Array) -> void:
 	if now.size() < 2:
 		return
 	offer = now
-	_pads[Pad.MIX].say("SHUFFLE\nALL GAMES\n%d games" % offer[0] if offer[0] == GAME_PATHS.size() else "SHUFFLE\nMY GAMES\n%d games" % offer[0])
+	_pads[Pad.CHOOSE].say("CHOOSE\nGAMES\n%d picked" % offer[0])
 	_pads[Pad.LEVEL].say("CPU LEVEL\n%s" % Options.CPU_NAMES[clampi(offer[1], 0, Options.CPU_NAMES.size() - 1)])
 
 
@@ -302,9 +303,10 @@ func _follow_me(delta: float) -> void:
 	_curtain.modulate.a = move_toward(_curtain.modulate.a, 0.0, delta / maxf(door_seconds, 0.05))
 	var middle: Vector3 = LobbyRooms.PLACES[_shown]
 	var goal: Array[Vector3] = HALL_VIEW if _shown == LobbyRooms.Room.HALL else ROOM_VIEW
-	if _panel != null and _shown == LobbyRooms.Room.LOOKS:
-		goal = MIRROR_VIEW
 	var side := Vector3.ZERO
+	if _dressing:
+		goal = LOOK_VIEW
+		middle = me.picture_position()
 	if _shown == LobbyRooms.Room.HALL:
 		side.x = clampf(me.global_position.x * camera_follow, -7.0, 7.0)
 	var part: float = 1.0 if _curtain.modulate.a > 0.9 or _age < 0.2 else 1.0 - exp(-5.0 * delta)
@@ -314,6 +316,7 @@ func _follow_me(delta: float) -> void:
 	Look.focus_at(_view[0].distance_to(_view[1]))
 	_status.text = _host_says if not _host_says.strip_edges().is_empty() else _hint()
 	(_status.get_parent() as Control).visible = _panel == null
+	_people_list.visible = not _dressing
 	if _invite_card != null:
 		_invite_card.visible = _panel == null
 
@@ -324,9 +327,9 @@ func _hint() -> String:
 		LobbyRooms.Room.BOARD:
 			return "Everybody on the button: The Great Bedroom starts"
 		LobbyRooms.Room.GAMES:
-			return "Everybody on SHUFFLE: all games in a row"
+			return "Everybody on SHUFFLE ALL: every game once, in a new order"
 		LobbyRooms.Room.LOOKS:
-			return "Step on the button in front of the mirror"
+			return "Step on the button to change your look"
 		LobbyRooms.Room.SETUP:
 			return "Step on a button" if Net.mode != Net.Mode.CLIENT else "Only the host can change these"
 	return "Walk into a building to choose what you play"
@@ -415,15 +418,12 @@ func open_picker() -> void:
 		var picker: GamePicker = _picker
 		_picker = null
 		picker.queue_free()
-		PlayerInput.in_menu = false
 		_start(paths[0] if paths.size() == 1 else Session.start_mix(paths), paths.size() > 1))
-	PlayerInput.in_menu = true
 	add_child(_picker)
 
 
 func _on_picker_closed() -> void:
 	_picker = null
-	PlayerInput.in_menu = false
 	_tell_offer()
 
 
@@ -464,7 +464,7 @@ func settings_rows() -> Array:
 
 # ---- the wardrobe ---------------------------------------------------------------------------
 
-## Every screen for itself: you step in front of the mirror, your own panel opens.
+## Every screen for itself: you step on the button, your own panel opens.
 func _check_look_pad(delta: float) -> void:
 	var me: Alien = _mine()
 	if me == null or Session.is_bot(me.player_index) or _panel != null or _starting:
@@ -483,6 +483,14 @@ func _check_look_pad(delta: float) -> void:
 
 func open_wardrobe() -> void:
 	_open_panel("Your look", "", look_rows())
+	if _panel == null:
+		return
+	var me: Alien = _mine()
+	_dressing = true
+	me.pose_for(me.global_position + LOOK_VIEW[0])
+	_panel.closed.connect(func() -> void:
+		_dressing = false
+		me.stop_posing())
 
 
 func look_rows() -> Array:
@@ -539,31 +547,6 @@ func _taken_colors() -> Array:
 	return taken
 
 
-## Your own alien in the mirror: another one, behind the frame.
-func _look_in_mirror(delta: float) -> void:
-	if _shown != LobbyRooms.Room.LOOKS:
-		return
-	var me: Alien = _mine()
-	if me == null:
-		return
-	if _mirror == null:
-		_mirror = AlienRig.new()
-		_rooms[LobbyRooms.Room.LOOKS].add_child(_mirror)
-	var wears: Array = [me.character, me.body_color, me.hat, me.glasses]
-	if wears != _mirror_wears:
-		_mirror_wears = wears.duplicate()
-		_mirror.set_kind(me.character)
-		_mirror.set_hat(me.hat)
-		_mirror.set_glasses(me.glasses)
-		_mirror.set_color(me.body_color)
-	var at: Vector3 = me.picture_position() - LobbyRooms.PLACES[LobbyRooms.Room.LOOKS]
-	var yaw: float = PI - me.facing_yaw()
-	at.z = LobbyRooms.MIRROR_Z - 0.75 - clampf(0.05 * (at.z - LobbyRooms.MIRROR_Z), 0.0, 0.5)
-	_mirror.position = at
-	_mirror.rotation.y = yaw
-	_mirror.tick(delta, at, yaw, me.state_id(), true, false)
-
-
 ## Every screen: a new hat drops onto a head.
 func _show_new_hats() -> void:
 	for alien: Alien in get_aliens():
@@ -577,7 +560,6 @@ func _show_new_hats() -> void:
 
 ## What you changed here is what you look like from now on.
 func _exit_tree() -> void:
-	PlayerInput.in_menu = false
 	if Net.mode != Net.Mode.LOCAL and _changed_look and Net.players.has(multiplayer.get_unique_id()):
 		var mine: Array = Net.players[multiplayer.get_unique_id()]
 		Options.color = mine[1]
@@ -642,7 +624,7 @@ func _begin_match(pad: Pad) -> void:
 		Session.reset_points()
 		_start(BOARD_PATHS[BOARD_OF[pad]], true)
 	else:
-		_start(Session.start_mix(Options.chosen_games()), true)
+		_start(Session.start_mix(all_games), true)
 
 
 func _start(path: String, fresh_points: bool) -> void:
@@ -682,7 +664,7 @@ func _build_rooms() -> void:
 		var made: LobbyPad = LobbyPad.make(plan[1] as Vector3, plan[2] as float, plan[3] as Color, picture)
 		_rooms[plan[0] as int].add_child(made)
 		_pads[pad] = made
-	for text: Array in [[Pad.BOARD, "EXPERIMENTAL\nBOARD"], [Pad.TREK, "THE GREAT\nBEDROOM"], [Pad.CHOOSE, "CHOOSE\nGAMES"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
+	for text: Array in [[Pad.BOARD, "EXPERIMENTAL\nBOARD"], [Pad.TREK, "THE GREAT\nBEDROOM"], [Pad.MIX, "SHUFFLE\nALL"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
 			[Pad.SETUP, "MORE\nSETTINGS"], [Pad.CALL_BOARD, "CALL\nEVERYBODY"], [Pad.CALL_GAMES, "CALL\nEVERYBODY"]]:
 		_pads[text[0] as Pad].say(text[1] as String)
 	show_offer(PackedInt32Array([Options.chosen_games().size(), Options.cpu_level]))

@@ -98,6 +98,8 @@ const BOOST_COOLDOWN: float = 5.0
 const BOOST_SCALE: float = 1.5
 ## A dodge works a moment longer than the dive itself.
 const DODGE_EXTRA: float = 0.10
+## Turning to the camera in the wardrobe: calmer than on the run.
+const POSE_TURN: float = 5.5
 const PUPPET_SMOOTHING: float = 25.0
 const PUPPET_SNAP_DISTANCE: float = 4.0
 
@@ -225,6 +227,8 @@ var _catch_safe: float = 0.0
 var _wriggles: int = 0
 var _victim: Alien  # whom we hold up
 var _holder: Alien  # who holds us up
+var _poses: bool = false
+var _pose_eye: Vector3 = Vector3.ZERO
 var _bubble: MeshInstance3D
 var _bubble_power: float = 0.0
 var _puppet_flags: int = 0
@@ -323,6 +327,18 @@ func set_trail(color: Color) -> void:
 ## Where the picture of this alien is right now (smoother than the physics position).
 func picture_position() -> Vector3:
 	return _visual.global_position
+
+
+## Only on this screen: turn slowly to somebody who looks at us from there, and look back at them (the wardrobe).
+func pose_for(eye: Vector3) -> void:
+	_poses = true
+	_pose_eye = eye
+
+
+func stop_posing() -> void:
+	if _poses and controller != Controller.PUPPET:
+		set_facing(_pose_eye - global_position)  # stay like that until we walk again
+	_poses = false
 
 
 ## True when the person at this machine plays this alien.
@@ -428,6 +444,8 @@ func boost(seconds: float = BOOST_TIME) -> void:
 
 ## Thrown up into the air, still in control (bouncy pillow).
 func launch(speed: float) -> void:
+	if _ahead != null and controller == Controller.PUPPET:
+		_ahead.launch(speed)
 	velocity.y = speed
 	_jump_rising = false
 
@@ -957,6 +975,8 @@ func _read_local_input() -> void:
 		return
 	_move_input = Input.get_vector(
 			_actions["left"], _actions["right"], _actions["up"], _actions["down"])
+	if not PlayerInput.can_press():
+		return
 	# OR with anything already queued (tests and scripted actions use queue_action).
 	_want_jump = _want_jump or Input.is_action_just_pressed(_actions["jump"])
 	_want_jump_end = _want_jump_end or Input.is_action_just_released(_actions["jump"])
@@ -1131,6 +1151,8 @@ func _process(delta: float) -> void:
 	_visual.global_position = get_global_transform_interpolated().origin
 	if riding and _state == State.STUNNED:
 		_visual.rotation.y += 13.0 * delta  # spun round by the hit
+	elif _poses:
+		_visual.rotation.y = lerp_angle(_visual.rotation.y, atan2(global_position.x - _pose_eye.x, global_position.z - _pose_eye.z), 1.0 - exp(-POSE_TURN * delta))
 	else:
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, goal_yaw, 1.0 - exp(-TURN_SPEED * delta))
 	if _ride != null:
@@ -1270,7 +1292,10 @@ func _animate(delta: float, grounded: bool) -> void:
 		_draw_name()
 		_look_at = _nearest_other()
 	rig.has_look_target = is_instance_valid(_look_at)
-	if rig.has_look_target:
+	if _poses:
+		rig.has_look_target = true
+		rig.look_target = _pose_eye
+	elif rig.has_look_target:
 		rig.look_target = _look_at.global_position
 	if riding:
 		# Sitting: no running legs, just the bumps of the road.

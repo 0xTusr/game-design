@@ -29,6 +29,7 @@ const PULL_STRENGTH: float = 0.7
 const PULL_MOST: float = 2.4
 const BOUNCE: float = 15.5
 const SLIDE_WIDTH: float = 1.5
+const SLIDE_OFF: float = 1.6  # metres per second, off somebody's head
 const GHOST_ABOVE: float = 3.9
 
 
@@ -50,6 +51,7 @@ class Board extends RefCounted:
 
 @export var crumble_after: float = 0.75  ## seconds a cracker holds once somebody stands on it
 @export var grow_back: float = 1.3  ## and this long until it is there again
+@export_range(0.0, 0.4, 0.01) var ledge_help: float = 0.16  ## metres too low, and you still get onto the board
 
 var view: float = VIEW_START
 var _seed: int = 0
@@ -168,10 +170,19 @@ func _build_boards(shelf_seed: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if is_authority() and is_inside_tree():
-		_move_boards(delta)
-		_open_boards_from_below()
-		_let_through()
+	if not is_inside_tree():
+		return
+	# On a friend's screen as well: their own alien goes ahead of the host (OwnSteps), so it needs shelves to stand on.
+	_move_boards(delta)
+	_open_boards_from_below(delta)
+	_let_through(delta)
+	for alien: Alien in net_world.alien_list():
+		if _moves_here(alien):  # nobody walks off the front of a shelf, on no screen
+			alien.global_position.z = clampf(alien.global_position.z, -LANE, LANE)
+			alien.global_position.x = clampf(alien.global_position.x, -SIDE, SIDE)
+	if not is_authority() and phase == Phase.PLAYING:
+		_elapsed += delta  # between two messages the rulers slide on
+		_bounce_ahead()
 
 
 func tick_host(delta: float) -> void:
@@ -179,8 +190,6 @@ func tick_host(delta: float) -> void:
 	_raise_view(delta)
 	for alien: Alien in net_world.alien_list():
 		alien.ghost_height = view + GHOST_ABOVE
-		alien.global_position.z = clampf(alien.global_position.z, -LANE, LANE)
-		alien.global_position.x = clampf(alien.global_position.x, -SIDE, SIDE)
 		if alien.is_ghost():
 			continue
 		var board: Board = board_under(alien)
@@ -225,13 +234,16 @@ func _move_boards(delta: float) -> void:
 	for board: Board in _boards:
 		if board.kind == Kind.RULER:
 			board.body.position.x = _ruler_x(board)
-		elif board.kind == Kind.CRACKER and board.stepped >= 0.0:
-			board.stepped += delta
-			board.gone = board.stepped > crumble_after
-			if board.stepped > crumble_after + grow_back:
-				board.stepped = -1.0
-				board.gone = false
-			board.body.collision_layer = 0 if board.gone else 1
+		elif board.kind == Kind.CRACKER:
+			if is_authority() and board.stepped >= 0.0:
+				board.stepped += delta
+				board.gone = board.stepped > crumble_after
+				if board.stepped > crumble_after + grow_back:
+					board.stepped = -1.0
+					board.gone = false
+			var layer: int = 0 if board.gone else 1
+			if board.body.collision_layer != layer:
+				board.body.collision_layer = layer
 
 
 func _ruler_x(board: Board) -> float:
@@ -242,16 +254,30 @@ func _x_of(board: Board) -> float:
 	return _ruler_x(board) if board.kind == Kind.RULER else board.home.x
 
 
-## A board only holds you when your feet are above it; from below you pass through.
-func _open_boards_from_below() -> void:
+## Whose body moves on this machine: everybody's on the host, only our own on a friend's screen.
+func _moves_here(alien: Alien) -> bool:
+	return not alien.is_ghost() and (is_authority() or alien.is_mine())
+
+
+## From below you pass through a board; once your feet were above it, it holds you until you are really past it.
+## Somebody landing on your head, or a jerk of the connection, must never push you through the shelf you stand on.
+func _open_boards_from_below(delta: float) -> void:
 	for alien: Alien in net_world.alien_list():
-		if alien.is_ghost():
+		if not _moves_here(alien):
 			continue
-		var feet: float = alien.global_position.y
 		for board: Board in _boards:
-			if absf(board.home.y - feet) > 4.0 or board.gone:
+			var under: float = board.home.y - alien.global_position.y
+			if absf(under) > 4.0 or board.gone:
 				continue
-			var open: bool = not (feet >= board.home.y - 0.02 or (alien.velocity.y <= 0.0 and feet >= board.home.y - 0.15))
+			var beside: float = absf(alien.global_position.x - _x_of(board)) - board.half
+			var open: bool = under > 0.02
+			if open and board.open_for.has(alien):
+				if under < ledge_help and alien.velocity.y <= 0.0 and beside < 0.1:  # just too low: a hand up, no jerk
+					alien.launch(0.0)
+					alien.global_position.y += minf(under, 3.0 * delta)
+					open = board.home.y - alien.global_position.y > 0.02
+			elif open:
+				open = beside > 0.35 or under > THICK + 0.25
 			if open == board.open_for.has(alien):
 				continue  # the engine counts repeats, so only tell it about changes
 			if open:
@@ -262,15 +288,24 @@ func _open_boards_from_below() -> void:
 				alien.remove_collision_exception_with(board.body)
 
 
-## Nobody blocks a jump by standing on the board above: only aliens at the same height touch.
-func _let_through() -> void:
+## Nobody blocks a jump by standing on the board above: only aliens at the same height touch. Who comes down on
+## somebody's head slides off sideways first, or the two would push each other through the shelf.
+func _let_through(delta: float) -> void:
 	var aliens: Array[Alien] = net_world.alien_list()
 	for first: int in aliens.size():
 		for second: int in range(first + 1, aliens.size()):
 			var one: Alien = aliens[first]
 			var two: Alien = aliens[second]
 			var pair := Vector2i(one.player_index, two.player_index)
-			var apart: bool = absf(one.global_position.y - two.global_position.y) > 0.45
+			var off: Vector3 = one.global_position - two.global_position
+			var apart: bool = absf(off.y) > 0.45
+			if not apart and _passing.has(pair) and Vector2(off.x, off.z).length() < 0.88:
+				apart = true
+				var way: float = signf(off.x) if absf(off.x) > 0.01 else 1.0
+				for who: Alien in [one, two] as Array[Alien]:
+					if _moves_here(who):
+						who.global_position.x += way * SLIDE_OFF * delta
+					way = -way
 			if apart == _passing.has(pair):
 				continue
 			if apart:
@@ -281,6 +316,16 @@ func _let_through() -> void:
 				_passing.erase(pair)
 				one.remove_collision_exception_with(two)
 				two.remove_collision_exception_with(one)
+
+
+## On a friend's screen: their own alien comes down on a pillow, and goes up again at once instead of one trip later.
+func _bounce_ahead() -> void:
+	var mine: Alien = my_alien()
+	if mine == null or mine.is_ghost():
+		return
+	var board: Board = board_under(mine)
+	if board != null and board.kind == Kind.PILLOW:
+		mine.launch(BOUNCE)
 
 
 func board_under(alien: Alien) -> Board:
@@ -522,17 +567,16 @@ func _build_board(kind: Kind, home: Vector3, half: float, phase_at: float, on_pa
 			_part(board, Vector3(wide, 0.2, DEPTH), Vector3(0.0, -0.1, 0.0), 0.04, Look.toy_material(Color("ffd23f"), 0.35))
 			for mark: int in 9:
 				_part(board, Vector3(0.05, 0.13 if mark % 2 == 0 else 0.08, 0.03), Vector3((float(mark) - 4.0) * wide * 0.11, -0.08, DEPTH / 2.0), 0.01, Look.toy_material(Color("5a4312"), 1.0))
-	if is_authority():
-		board.body = AnimatableBody3D.new()
-		board.body.sync_to_physics = kind == Kind.RULER
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(wide, THICK, DEPTH + 1.0)
-		shape.shape = box
-		shape.position.y = -THICK / 2.0
-		board.body.add_child(shape)
-		board.body.position = home
-		add_child(board.body)
+	board.body = AnimatableBody3D.new()
+	board.body.sync_to_physics = kind == Kind.RULER
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(wide, THICK, DEPTH + 1.0)
+	shape.shape = box
+	shape.position.y = -THICK / 2.0
+	board.body.add_child(shape)
+	board.body.position = home
+	add_child(board.body)
 	_boards.append(board)
 
 
