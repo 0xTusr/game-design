@@ -8,8 +8,8 @@ extends Minigame
 
 enum Kind { RING, SPONGE, BOAT, SOAP, BUBBLE }
 
-const GAME_SECONDS: float = 65.0
-const LANES: int = 5
+const GAME_SECONDS: float = 75.0
+const LANES: int = 6
 const LANE: float = 2.05
 const MAT_DEPTH: float = 2.3
 const TOP: float = 0.38  # how high a floating toy stands out of the water
@@ -87,7 +87,7 @@ func mood() -> String:
 
 
 func half_x() -> float:
-	return by_crowd(7.4, 7.8, 8.4, 10.4)
+	return by_crowd(9.2, 9.6, 10.2, 12.2)
 
 
 ## Where the water ends and a mat begins.
@@ -96,7 +96,7 @@ func shore() -> float:
 
 
 func camera_from() -> Vector3:
-	return Vector3(0.0, 14.4, 14.0) * by_crowd(0.98, 1.0, 1.04, 1.22)
+	return Vector3(0.0, 15.0, 13.6) * by_crowd(1.16, 1.18, 1.22, 1.4)
 
 
 func camera_target() -> Vector3:
@@ -117,8 +117,8 @@ func spawn_points() -> Array[Vector3]:
 func build_world() -> void:
 	RoomKit.corner(self, -1.1, RoomKit.WALL_Z, [Color("8cc4cc"), Color("98ced6"), Color("ffffff")], [
 			["duck", Vector3(-7.4, 0.0, -11.6), 20.0, 1.9, 0.05], ["bunny", Vector3(7.0, 0.0, -11.8), -12.0, 1.5, 0.15],
-			["mushroom_lamp", Vector3(13.6, 0.0, -9.4), 0.0, 1.6, 0.0], ["toy_box", Vector3(-14.4, 0.0, -7.6), 30.0, 1.3, 0.2],
-			["slipper", Vector3(14.6, 0.0, 2.0), -40.0, 1.2, 0.2], ["pillow", Vector3(-14.6, 0.0, 3.0), 30.0, 1.2, 0.2]])
+			["mushroom_lamp", Vector3(15.4, 0.0, -10.4), 0.0, 1.6, 0.0], ["toy_box", Vector3(-16.2, 0.0, -8.4), 30.0, 1.3, 0.2],
+			["slipper", Vector3(16.6, 0.0, 2.0), -40.0, 1.2, 0.2], ["pillow", Vector3(-16.6, 0.0, 3.0), 30.0, 1.2, 0.2]])
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(half_x() * 2.0 + 1.4, shore() * 2.0 + 0.6)
 	_water = ShaderMaterial.new()
@@ -190,6 +190,13 @@ func _fill_bath(bath_seed: int) -> void:
 		var kept: Kind = kinds[index]
 		kinds[index] = kinds[other]
 		kinds[other] = kept
+	kinds.insert(dice.randi_range(1, 4), Kind.RING)  # the sixth lane: rings again, but never two next to each other
+	if kinds.find(Kind.RING) + 1 == kinds.rfind(Kind.RING):
+		kinds.erase(Kind.RING)
+		if kinds.find(Kind.RING) < 3:
+			kinds.append(Kind.RING)
+		else:
+			kinds.push_front(Kind.RING)
 	for lane: int in LANES:
 		var kind: Kind = kinds[lane]
 		_pace.append(dice.randf_range(0.8, 1.5) * (1.0 if lane % 2 == 0 else -1.0) * (0.8 if kind == Kind.BUBBLE else 1.0))
@@ -517,8 +524,22 @@ func _build_toy(toy: Toy) -> void:
 			ball.height = 1.5
 			var skin := ShaderMaterial.new()
 			skin.shader = load("res://shaders/block_bubble.gdshader")
-			skin.set_shader_parameter("main_color", Color("d6b8ff"))
+			skin.set_shader_parameter("main_color", Color("ff6fd0"))
+			# A pink heart inside, a clear skin round it, two bright spots and a ring of foam on the water.
+			var core := SphereMesh.new()
+			core.radius = 0.62
+			core.height = 1.05
+			_part(toy.picture, core, Vector3(0.0, up - 0.68, 0.0), Look.glow_material(Color("ff8fdc"), 0.55)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_part(toy.picture, ball, Vector3(0.0, up - 0.72, 0.0), skin).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for spot: Array in [[0.13, Vector3(-0.34, up - 0.16, 0.36)], [0.07, Vector3(-0.12, up - 0.05, 0.42)]]:
+				var shine := SphereMesh.new()
+				shine.radius = spot[0]
+				shine.height = (spot[0] as float) * 1.2
+				_part(toy.picture, shine, spot[1] as Vector3, Look.glow_material(Color("ffffff"), 1.0))
+			var foam := TorusMesh.new()
+			foam.inner_radius = 0.82
+			foam.outer_radius = 1.08
+			_part(toy.picture, foam, Vector3(0.0, 0.02, 0.0), Look.toy_material(Color("ffffff"), 0.6)).scale.y = 0.4
 
 
 func _part(parent: Node3D, mesh: Mesh, at: Vector3, paint: Material) -> MeshInstance3D:

@@ -8,27 +8,26 @@ extends Minigame
 enum Kind { BOOK, PILLOW, CRACKER, RULER }
 
 const GAME_SECONDS: float = 70.0
-const ROW: float = 1.6  # height between rows
+const ROW: float = 1.85  # height between rows: an alien with a hat on fits under the next board
 const ROWS: int = 110  # more than anyone can climb in time
-const JUMP_SCALE: float = 1.35 * Alien.LOW_JUMP  # 2.1 m up: one row with some room to spare
-const SIDE: float = 7.4
+const JUMP_SCALE: float = 1.45 * Alien.LOW_JUMP  # 2.45 m up: one row with some room to spare
+const SIDE: float = 8.7  # here you touch the side of the bookcase
 const LANE: float = 0.55  # how far toward or away from the camera you can be
 const DEPTH: float = 2.0
+const THICK: float = 0.34  # of a board: what you see is what you bump into
 const VIEW_START: float = 4.0
 const CAMERA_BACK: float = 20.6
 const OUT_BELOW: float = 6.3  # this far under the middle of the view is out
 # How fast the view climbs, in metres per second. A perfect climber makes about 2.5.
-const RISE_FROM: float = 0.5
-const RISE_TO: float = 1.05
-const RISE_LAST: float = 2.1  # at the very end
+const RISE_FROM: float = 0.55
+const RISE_TO: float = 1.15
+const RISE_LAST: float = 2.3  # at the very end
 const RISE_WAIT: float = 3.0
 const HURRY_SECONDS: float = 20.0  # the sprint at the end
 const PULL_ABOVE: float = 0.9  # the leader pulls from this far above the middle
 const PULL_STRENGTH: float = 1.1
 const PULL_MOST: float = 3.6
 const BOUNCE: float = 15.5
-const CRUMBLE_AFTER: float = 0.75
-const GROW_BACK: float = 3.0  # or a broken one could block the only way up
 const SLIDE_WIDTH: float = 1.5
 const GHOST_ABOVE: float = 3.9
 
@@ -48,6 +47,9 @@ class Board extends RefCounted:
 	var seen_stepped: bool = false
 	var seen_gone: bool = false
 
+
+@export var crumble_after: float = 0.75  ## seconds a cracker holds once somebody stands on it
+@export var grow_back: float = 1.3  ## and this long until it is there again
 
 var view: float = VIEW_START
 var _seed: int = 0
@@ -150,9 +152,10 @@ func _build_boards(shelf_seed: int) -> void:
 		for way: int in 2 if crowd > 4 else 1:
 			if dice.randf() > (by_crowd(0.45, 0.7, 1.0 if row < 5 else 0.75, 1.0) if way == 0 else by_crowd(0.0, 0.0, 0.0, 0.9)):
 				continue
-			for attempt: int in 12:
-				var x: float = dice.randf_range(-5.6, 5.6)
-				var free: bool = ways.all(func(taken: float) -> bool: return absf(x - taken) > half * 2.0 + (1.6 if way == 0 else 0.7))
+			for attempt: int in 14:
+				var x: float = dice.randf_range(-6.4, 6.4)
+				# A ruler slides, so it needs room on both sides: no board ever goes through another one.
+				var free: bool = ways.all(func(taken: float) -> bool: return absf(x - taken) > half * 2.0 + (SLIDE_WIDTH + 0.1 if taken == ways[0] else 0.7))
 				if free and absf(x - path[row + 1]) < (4.6 if way == 0 else 6.0):
 					ways.append(x)
 					var other: Kind = Kind.PILLOW if dice.randf() < 0.2 else (Kind.CRACKER if dice.randf() < 0.45 and row > 3 else Kind.BOOK)
@@ -223,8 +226,8 @@ func _move_boards(delta: float) -> void:
 			board.body.position.x = _ruler_x(board)
 		elif board.kind == Kind.CRACKER and board.stepped >= 0.0:
 			board.stepped += delta
-			board.gone = board.stepped > CRUMBLE_AFTER
-			if board.stepped > CRUMBLE_AFTER + GROW_BACK:
+			board.gone = board.stepped > crumble_after
+			if board.stepped > crumble_after + grow_back:
 				board.stepped = -1.0
 				board.gone = false
 			board.body.collision_layer = 0 if board.gone else 1
@@ -339,7 +342,7 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 	var on_floor: bool = alien.is_on_floor()
 	var goal: Board = _bot_goal.get(seat)
 	if on_floor:
-		if goal == null or goal.gone or goal.home.y < me.y + 0.3 or goal.home.y > me.y + 2.0:
+		if goal == null or goal.gone or goal.home.y < me.y + 0.3 or goal.home.y > me.y + ROW + 0.4:
 			goal = _bot_pick(alien, bot.by_level(2.2, 1.0, 0.2))
 			_bot_goal[seat] = goal
 			_bot_wait[seat] = randf_range(0.15, 0.6) * bot.by_level(2.2, 1.0, 0.5) if me.y > view - 2.5 else bot.by_level(0.4, 0.05, 0.0)
@@ -371,7 +374,7 @@ func _bot_pick(alien: Alien, luck: float) -> Board:
 	var best_score: float = INF
 	for board: Board in _boards:
 		var up: float = board.home.y - alien.global_position.y
-		if board.gone or up < 0.3 or up > 2.0:
+		if board.gone or up < 0.3 or up > ROW + 0.4:
 			continue
 		var gap: float = maxf(absf(_x_of(board) - alien.global_position.x) - board.half, 0.0)
 		var score: float = gap + randf() * luck - (0.8 if board.on_path else 0.0) + (0.7 if board.kind == Kind.CRACKER else 0.0)
@@ -503,12 +506,12 @@ func _build_board(kind: Kind, home: Vector3, half: float, phase_at: float, on_pa
 	var wide: float = half * 2.0
 	match kind:
 		Kind.BOOK:
-			_part(board, Vector3(wide, 0.13, DEPTH), Vector3(0.0, -0.065, 0.0), 0.05, Look.toy_material(cover, 0.5))
-			_part(board, Vector3(wide - 0.16, 0.3, DEPTH - 0.16), Vector3(0.0, -0.27, 0.0), 0.03, Look.toy_material(Color("fbf3e0"), 0.9))
-			_part(board, Vector3(wide, 0.13, DEPTH), Vector3(0.0, -0.48, 0.0), 0.05, Look.toy_material(cover, 0.5))
-			_part(board, Vector3(0.14, 0.54, DEPTH), Vector3(-half + 0.06, -0.27, 0.0), 0.05, Look.toy_material(cover.darkened(0.1), 0.5))
+			_part(board, Vector3(wide, 0.09, DEPTH), Vector3(0.0, -0.045, 0.0), 0.04, Look.toy_material(cover, 0.5))
+			_part(board, Vector3(wide - 0.16, 0.16, DEPTH - 0.16), Vector3(0.0, -0.17, 0.0), 0.03, Look.toy_material(Color("fbf3e0"), 0.9))
+			_part(board, Vector3(wide, 0.09, DEPTH), Vector3(0.0, -0.295, 0.0), 0.04, Look.toy_material(cover, 0.5))
+			_part(board, Vector3(0.12, THICK, DEPTH), Vector3(-half + 0.06, -THICK / 2.0, 0.0), 0.05, Look.toy_material(cover.darkened(0.1), 0.5))
 		Kind.PILLOW:
-			_part(board, Vector3(wide, 0.62, DEPTH), Vector3(0.0, -0.27, 0.0), 0.3, RoomKit.cloth(Color("f58fb0")))
+			_part(board, Vector3(wide, 0.44, DEPTH), Vector3(0.0, -0.18, 0.0), 0.2, RoomKit.cloth(Color("f58fb0")))
 			_part(board, Vector3(0.3, 0.08, 0.3), Vector3(0.0, 0.05, 0.0), 0.04, Look.toy_material(Color("fff0f4")))
 		Kind.CRACKER:
 			_part(board, Vector3(wide, 0.24, DEPTH), Vector3(0.0, -0.12, 0.0), 0.08, Look.toy_material(Color("dba765"), 0.95))
@@ -523,9 +526,9 @@ func _build_board(kind: Kind, home: Vector3, half: float, phase_at: float, on_pa
 		board.body.sync_to_physics = kind == Kind.RULER
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(wide, 0.3, DEPTH + 1.0)
+		box.size = Vector3(wide, THICK, DEPTH + 1.0)
 		shape.shape = box
-		shape.position.y = -0.15
+		shape.position.y = -THICK / 2.0
 		board.body.add_child(shape)
 		board.body.position = home
 		add_child(board.body)

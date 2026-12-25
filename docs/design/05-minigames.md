@@ -156,7 +156,7 @@ Every map builds itself for the exact number. In general the floor and the camer
 | Snack Stack | Plates round the edge, almost twice the food |
 | Card Flip | Up to 8 x 5 cards, 20 different toys |
 | Hot Core | Fuses up to twice as fast, so nobody waits long |
-| Toy Traffic | Up to 6 lanes, more parcels, half the players start across the road |
+| Toy Traffic | 8 lanes instead of 6, more parcels, half the players start across the road |
 | Brick Breach | A room with one wall for each player (an octagon for eight), more balls |
 | Tumble Room | Pillars in a ring, always one fewer than there are players |
 | Clone Audit | 5 stamps, 20 clones |
@@ -177,10 +177,10 @@ a card memory game, and everything still left from the first idea list.
 | **Biscuit Tower** | Falling floors, Floor Is Malware (8) | Five floors of three-cornered biscuits. First visit cracks one, the second breaks it | A star breaks the floor under a rival | Last one on the tower |
 | **Snack Stack** | Sandwich stacker | Catch falling food on your head, bring it to your plate | The stack leans when you brake or turn; tall ones are worth far more; a sock knocks three off | Most points |
 | **Card Flip** | Card memory | Run onto a card and flip it, find the twin | Turn over the twin of a rival's open card and both turn back, for nobody | Most pairs |
-| **Hot Core** | Hot Core Potato (5) | Shove or throw the ticking core on. 2 or 3 lives | A loose core bounces and then goes looking for somebody | Last one in |
-| **Toy Traffic** | Space Traffic Control (6) | Grab parcels between toy cars, no jumping | Every 10 s all traffic turns round; shove a rival under a duck to steal a parcel | Most parcels |
-| **Brick Breach** | Breach & Break (1) | Guard your wall of bricks, shove the balls away | Smashed balls carry your colour and knock people over | Last wall, then bricks left |
-| **Tumble Room** | Gravity Roulette (3) | An arrow picks which wall is "down"; the wall has pins. 3 lives | One pillar fewer than there are players | Last one in |
+| **Hot Core** | Hot Core Potato (5) | Shove or throw the ticking core on, in an eight-sided room. 2 or 3 lives | A dive just in time sends a thrown core back | Last one in |
+| **Toy Traffic** | Space Traffic Control (6) | Grab parcels between toy cars, no jumping | A big parcel that is worth more every moment; every 10 s all traffic turns round; shove a rival under a duck to steal a parcel | Most parcels |
+| **Brick Breach** | Breach & Break (1) | Guard your wall of bricks, shove the balls away | Smashed balls carry your colour, never hurt your own wall, and knock people over | Last wall, then bricks left |
+| **Tumble Room** | Gravity Roulette (3) | An arrow picks which wall is "down"; the wall has pins. 3 lives | One pillar fewer than there are players, in new places every five seconds | Last one in |
 | **Clone Audit** | Clone Audit (4) | All players look like the 13 to 17 clones. Stamps +1, catch a rival +3 | Shove a clone and everybody sees who you are | Most points |
 
 Idea 2 (Scrap Arena) is covered by Sock Bop. With that, the first list is done.
@@ -192,10 +192,10 @@ Founder's rule (2026-12-22): **before building a mode, check it against every ga
 | Game | From the idea | Heart of it | Trouble you make | Who wins |
 | --- | --- | --- | --- | --- |
 | **One Putt** | Battle golf with one putt | Six holes, everybody aims and stops a power meter at the same time | Balls knock each other, one nudge while rolling | Cup 5, first in 7, nearest 3/2/1, last hole double |
-| **Big Catch** | Fishing, timing bar | Ring on a shadow, cast, press in the green zone. Bigger fish, smaller zone; a boot is worth nothing | A perfect hit shakes your neighbours' bars | Points; a golden whale for everybody in the last 18 s |
+| **Big Catch** | Fishing, timing bar | Stop the marker at the right strength: exact hooks a big one, just good a small one or a boot. Then hit the zone to land it; one miss and it is gone | An exact cast makes your neighbours' bars tremble a little | Points; a golden whale for everybody in the last 18 s |
 | **Lights Out** | Move while they are not looking | Fetch a cookie (+2) and carry it home (+3) while the giant sleeps | Shove somebody into the light | Points; caught three times = ghost |
 | **Bathtime Crossing** | Frogger style | Hop over rings, sponges, soap, bubbles and boats from mat to mat | Shoves, and two on a sponge sink it twice as fast | Crossings, 2 on the shining mat |
-| **Memory Maze** | Path shown for five seconds | Walk the path from memory, three rounds | Shove the leader onto a wrong tile | 5/3/2/1 per round |
+| **Memory Maze** | Path shown for five seconds | Walk the path from memory, three rounds. What you find stays lit for you alone | Shove the leader onto a wrong tile | 5/3/2/1 per round |
 
 What changed against the design below: aims in One Putt are not shown to others; no towel pegs in the bath, a crossing is a crossing;
 Lights Out has three lives, not two, because with two lives eight players were all out after 24 s; the maze tray is 8 long and 4 to 7 wide.
@@ -295,3 +295,14 @@ You sit on the board on your tile. The board gets small, the bedroom around it g
 - **Biscuit Tower:** iced triangles, five floors in five flavours, more time before a piece breaks.
 - **Card Flip:** only memory. No swapping and no stealing, and the shove button turns a card too.
 - **Paper Pilots:** starts in the room at once, half as big again, a roll goes the way you steer, no slower on the outside of a bend.
+
+### Changed on 2026-12-25 for 0.8.1 (founder's big update, second part)
+
+- **Hot Core:** an eight-sided room with solid walls nobody jumps over. A throw bends a little toward the one you aimed at. A dive just as the core reaches you sends it back. Every countdown is 3 s longer.
+- **Shelf Scramble:** a broken cracker is back after 1.3 s (was 3). Rows are further apart and books thinner, so heads no longer stick in the board above. Rulers keep clear of other boards, and you can walk right up to the side of the bookcase.
+- **Toy Traffic:** vehicles a quarter smaller, two more lanes, camera further out, about half as many parcels. A big parcel lands in the middle now and then: worth 2, and one more every 1.6 s, up to 6.
+- **Brick Breach:** a ball in your own colour bounces off your own wall.
+- **Tumble Room:** a dial with four quarters round the arrow, which slows down smoothly, then lies still for 0.9 s (red: down, green: safe) before anything slides. A round is exactly 5 s, and after each one the pillars stand elsewhere and the toys, half as big, drop in new places.
+- **Big Catch:** no more ring to steer. You stop a marker at the right strength, and how exact you were decides what bites. Smaller zones, one miss loses the fish, trembling 80% less.
+- **Bathtime Crossing:** a sixth lane and a wider bath, bubbles bright pink with a ring of foam.
+- **Memory Maze:** only you see the tiles you found, and they stay lit until the round is over. One column more, no four right tiles in a square, half the pause between rounds. A wrong tile only counts when you are really on it, and then you fall for sure.

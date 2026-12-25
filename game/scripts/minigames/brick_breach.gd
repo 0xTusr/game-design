@@ -2,7 +2,7 @@ class_name BrickBreach
 extends Minigame
 ## Brick Breach: everybody guards a wall of toy bricks. A bouncing ball that reaches your side
 ## breaks one. Block it with your body, or shove it: it shoots off the way you look, in your
-## colour. No bricks left and your side becomes a plain wall. Last wall standing wins.
+## colour. A ball in your colour never breaks your own wall. No bricks left and your side becomes a plain wall. Last wall standing wins.
 ## Up to four players stand in a square. From five on the room has one side for each of them.
 
 const GAME_SECONDS: float = 80.0
@@ -25,6 +25,8 @@ class Ball extends RefCounted:
 	var paint: StandardMaterial3D
 
 
+@export var own_ball_is_safe: bool = true  ## a ball you touched last bounces off your own bricks
+
 ## seat -> which side it guards: 0 is the one near the camera, then to the right and round
 var side_of: Dictionary = {}
 var bricks: Dictionary = {}  # seat -> one byte per brick, 1 = still there
@@ -35,6 +37,9 @@ var _nodes: Dictionary = {}  # seat -> Array of pictures
 var _shown: Dictionary = {}
 var _hits: int = 0
 var _seen_hits: int = 0
+var _soft: int = 0  # own ball against own wall
+var _soft_at: Vector3 = Vector3.ZERO
+var _seen_soft: int = 0
 
 
 func allows_catch() -> bool:
@@ -46,7 +51,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Guard the bricks in your colour!\nBlock the ball, or shove it at someone else's wall."
+	return "Guard the bricks in your colour!\nBlock the ball, or shove it at someone else's wall.\nA ball in your own colour cannot hurt your wall."
 
 
 func controls() -> Array:
@@ -228,7 +233,11 @@ func _roll(ball: Ball, delta: float) -> void:
 			# Never let it bounce for ever between the same two walls.
 			ball.speed = ball.speed.rotated(Vector3.UP, randf_range(-0.22, 0.22))
 			_hits += 1
-			_breach(side, ball)
+			if own_ball_is_safe and ball.owner >= 0 and side_of.get(ball.owner, -1) == side:
+				_soft += 1
+				_soft_at = ball.at
+			else:
+				_breach(side, ball)
 	if ball.quiet > 0.0:
 		return
 	for alien: Alien in net_world.alien_list():
@@ -301,12 +310,14 @@ func collect_state() -> Dictionary:
 	for ball: Ball in _balls:
 		balls.append(ball.at)
 		owners.append(ball.owner)
-	return {"b": balls, "o": owners, "r": bricks, "h": _hits}
+	return {"b": balls, "o": owners, "r": bricks, "h": _hits, "s": _soft, "a": _soft_at}
 
 
 func apply_state(game_state: Dictionary) -> void:
 	bricks = game_state.get("r", bricks) as Dictionary
 	_hits = game_state.get("h", _hits) as int
+	_soft = game_state.get("s", _soft) as int
+	_soft_at = game_state.get("a", _soft_at) as Vector3
 	var places: PackedVector3Array = game_state.get("b", PackedVector3Array())
 	var owners: PackedInt32Array = game_state.get("o", PackedInt32Array())
 	while _balls.size() < places.size():
@@ -336,8 +347,8 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	var target: Ball = null
 	for ball: Ball in _balls:
 		var closing: float = ball.speed.dot(out)
-		if closing < 0.5:
-			continue
+		if closing < 0.5 or (own_ball_is_safe and ball.owner == seat and bot.by_level(0.0, 1.0, 1.0) > 0.5):
+			continue  # that one cannot hurt us
 		var seconds: float = (half() - 1.5 - ball.at.dot(out)) / closing
 		if seconds > -0.1 and seconds < soonest and seconds < bot.by_level(0.7, 1.2, 2.0):
 			var there: float = (ball.at + ball.speed * maxf(seconds, 0.0)).dot(_along(side))
@@ -404,6 +415,10 @@ func _process(delta: float) -> void:
 	if _hits != _seen_hits:
 		_seen_hits = _hits
 		Sfx.play("bump", -7.0, 1.3)
+	if _soft != _seen_soft:
+		_seen_soft = _soft
+		Fx.ring(self, _soft_at, Color("ffffff"), 1.6, 0.3)
+		Sfx.play("pop", -6.0, 0.8)
 	for seat: int in bricks:
 		var row: PackedByteArray = bricks[seat]
 		var shown: PackedByteArray = _shown.get(seat, PackedByteArray())
