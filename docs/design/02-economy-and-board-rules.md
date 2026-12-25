@@ -70,7 +70,7 @@ What a new player has to know: *Roll. Run. Buy rocket parts. When the time is up
 
 ## Built (2026-12-23)
 
-Everything above is in the game, alone against CPUs and online: menu, Solo or Online, Board game. Settings: 4, 6 or 8 rounds.
+Everything above is in the game, alone against CPUs and online: the button "Experimental Board" in the lobby (since 0.12.0). Settings: 4, 6 or 8 rounds.
 Rules `game/scripts/board/board_game.gd`, what you see `board_show.gd`, path `board_path.gd`, place `big_little_house.gd`, the match while a minigame runs `board_match.gd`.
 
 Decided while building:

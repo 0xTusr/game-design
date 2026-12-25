@@ -191,6 +191,7 @@ func _hurry_through_board(file: String) -> void:
 			elif game is TrekBoard and game.phase == Minigame.Phase.PLAYING:
 				var trek := game as TrekBoard
 				stages[trek.turns.state] = true
+				trek.data.walk_speed = 1.0  # at the real speed two rounds take longer than this test has
 				for seat: int in trek.here():
 					trek.coins[seat] = maxi(trek.coins[seat], 25)
 					if trek.items[seat].is_empty():

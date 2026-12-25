@@ -5,7 +5,10 @@ extends Resource
 enum Effect { MORE_DICE, PICK_NUMBER, TO_GOAL, SWAP, TRAP, KNOCK_BACK, STEAL_ITEM, TAKE_COINS, HALF_PRICE, HAZARD, SHIELD }
 
 @export var title: String = ""
+## May hold the board's own words, {coins} and so on (BoardThemeConfig.fill).
 @export_multiline var help: String = ""
+## The small picture on cards and beside the names (tools/icons/make.sh).
+@export var icon: Texture2D
 @export var effect: Effect = Effect.MORE_DICE
 @export_range(0, 40) var price: int = 5
 ## Dice, steps back, coins ... whatever counts for this effect.

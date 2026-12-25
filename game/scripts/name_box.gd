@@ -1,7 +1,7 @@
 class_name NameBox
 extends HBoxContainer
-## Type your name, or press Random for a funny one (then a controller is enough). Stands in the main menu and in the
-## menu of the lobby. `ask()` is the question for whoever comes into a lobby without a name.
+## Type your name, or press Random for a funny one (then a controller is enough). Stands in the
+## wardrobe. `ask()` is the question for whoever comes into a lobby without a name.
 
 const HINT: String = "Your name"
 ## All of them fit in Session.NAME_LENGTH.
@@ -105,7 +105,7 @@ static func ask() -> CanvasLayer:
 		layer.queue_free()
 	var sure: Button = UiKit.button("That's me", done, Color("3f9e6b"))
 	column.add_child(sure)
-	column.add_child(UiKit.label("You can change it in the menu.", 15, Color(1.0, 1.0, 1.0, 0.7)))
+	column.add_child(UiKit.label("You can change it in the wardrobe.", 15, Color(1.0, 1.0, 1.0, 0.7)))
 	box.entered.connect(done)
 	box.field.ready.connect(func() -> void:
 		box.field.edit()

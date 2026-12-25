@@ -12,6 +12,10 @@ const SEATS: Array[Array] = [
 	[Vector3(0.0, 0.03, -0.02), Vector3(-4.0, 0.0, -7.0), 0.92],  # Sprout: the curl is tucked away under it
 	[Vector3(0.0, -0.02, -0.03), Vector3(-4.0, 0.0, 6.0), 0.82],  # Chomp: between the horns
 	[Vector3(0.0, -0.05, 0.0), Vector3(0.0, 0.0, -9.0), 0.86],  # Bubble: on the glass
+	[Vector3(0.0, 0.0, 0.0), Vector3(-6.0, 0.0, -6.0), 0.86],  # Archer: instead of the crown and the feather
+	[Vector3(0.0, -0.04, 0.0), Vector3(-4.0, 0.0, 6.0), 0.86],  # Knight: on the helmet, instead of the plume
+	[Vector3(0.0, 0.0, 0.0), Vector3(-6.0, 0.0, 5.0), 0.86],  # Mage: on the brim, instead of the point
+	[Vector3(0.0, -0.04, 0.0), Vector3(-6.0, 0.0, -6.0), 0.86],  # Thief: on the hood
 ]
 const SHADER: Shader = preload("res://shaders/toy_prop.gdshader")
 const GRAVITY: float = 15.0

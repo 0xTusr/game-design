@@ -5,9 +5,9 @@ UDP port 24565 on to your PC while the lobby is open, and takes that back when y
 
 ## Every time
 
-1. **You:** Online, "Friends can join from anywhere" on, then Host a board game or Host minigames. If Windows asks about the firewall, allow it.
+1. **You:** Multiplayer. That opens your lobby at once, with your password and with friends let in from anywhere (both can be changed under By address). If Windows asks about the firewall, allow it.
 2. Wait a few seconds until the card at the top right says **"Works from anywhere"**. Press **C** and send the invite.
-3. **Friend:** Online, pastes the invite into the address box, Join.
+3. **Friend:** pastes the whole invite into the box on the home screen, Join.
 4. To put someone out: Esc, "Remove ...".
 
 It never opens without a password. The invite holds your home internet address: friends only. If the game crashes, the router

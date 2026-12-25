@@ -39,7 +39,7 @@ func _run() -> void:
 		board.coins[seat] = 24
 		board.give_item(seat, 5)
 		board.give_item(seat, 6)
-	var wanted: Dictionary[int, String] = {T.READY: "ready", T.SPIN: "spin", T.WALK: "walk", T.FORK: "fork", T.SHOP: "shop", T.CHOOSE: "choose", T.BUY: "buy", T.EVENT: "event", T.LAND: "land"}
+	var wanted: Dictionary[int, String] = {T.READY: "ready", T.SPIN: "spin", T.WALK: "walk", T.FORK: "fork", T.SHOP: "shop", T.CHOOSE: "choose", T.BUY: "buy", T.DRAW: "draw", T.EVENT: "event", T.BATTLE: "battle", T.LAND: "land"}
 	var until: int = Time.get_ticks_msec() + 45000
 	Engine.time_scale = 1.6
 	while not wanted.is_empty() and Time.get_ticks_msec() < until and board.turns.state < T.AWARDS:
@@ -48,6 +48,13 @@ func _run() -> void:
 			await _save(wanted[state])
 			wanted.erase(state)
 		await get_tree().process_frame
+	for event: EventDefinition in board.data.events:
+		if event is EventBattle and wanted.has(T.BATTLE):
+			board.run_event(board.here()[1], event)
+			await get_tree().create_timer(0.9).timeout
+			await _save("battle")
+			await get_tree().create_timer(3.5).timeout
+			await _save("battle_won")
 	board.run_event(board.here()[0], board.data.events[0])
 	await get_tree().create_timer(1.6).timeout
 	await _save("dark")

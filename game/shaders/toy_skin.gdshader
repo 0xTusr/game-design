@@ -2,11 +2,16 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
 // Soft vinyl-toy skin for characters. The mesh's vertex colours are paint masks:
 // R = belly, G = accent, B = mouth inside, A = baked contact shadow.
+// Two at once are the costume colours: R+G = kit 0, R+B = kit 1, G+B = kit 2. A model without a costume never has two at once,
+// apart from the soft edge between two of them, so its kit colours are the accent, the mouth and the mouth.
 
 uniform vec4 main_color : source_color = vec4(0.95, 0.35, 0.4, 1.0);
 uniform vec4 belly_color : source_color = vec4(1.0, 0.86, 0.72, 1.0);
 uniform vec4 accent_color : source_color = vec4(0.75, 0.15, 0.4, 1.0);
 uniform vec4 mouth_color : source_color = vec4(0.33, 0.04, 0.12, 1.0);
+uniform vec4 kit_0 : source_color = vec4(0.75, 0.15, 0.4, 1.0);
+uniform vec4 kit_1 : source_color = vec4(0.33, 0.04, 0.12, 1.0);
+uniform vec4 kit_2 : source_color = vec4(0.33, 0.04, 0.12, 1.0);
 uniform vec4 shade_tint : source_color = vec4(0.62, 0.42, 0.85, 1.0);
 uniform vec4 rim_color : source_color = vec4(1.0, 0.95, 0.88, 1.0);
 uniform float height = 1.4;
@@ -24,10 +29,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 color = main_color.rgb;
-	color = mix(color, belly_color.rgb, COLOR.r);
-	color = mix(color, accent_color.rgb, COLOR.g);
-	color = mix(color, mouth_color.rgb, COLOR.b);
+	vec3 color = mix(mix(main_color.rgb, belly_color.rgb, COLOR.r), mix(accent_color.rgb, kit_0.rgb, COLOR.r), COLOR.g);
+	color = mix(color, mix(mix(mouth_color.rgb, kit_1.rgb, COLOR.r), mix(kit_2.rgb, mouth_color.rgb, COLOR.r), COLOR.g), COLOR.b);
 	// Painted light: tinted (never grey) toward the feet and in the creases.
 	float low = 1.0 - smoothstep(0.0, 0.85, v_height);
 	color = mix(color, color * shade_tint.rgb, low * gradient);

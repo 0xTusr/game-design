@@ -2,7 +2,7 @@ class_name TurnManager
 extends RefCounted
 ## Whose turn it is, what is going on, and how long that may take. It knows no rules: those are TrekBoard's.
 
-enum State { ROUND, READY, CHOOSE, SPIN, WALK, FORK, SHOP, BUY, LAND, EVENT, DONE, NEXT, AWARDS, SALE, LAUNCH }
+enum State { ROUND, READY, CHOOSE, SPIN, WALK, FORK, SHOP, BUY, LAND, DRAW, EVENT, BATTLE, DONE, NEXT, AWARDS, SALE, LAUNCH }
 ## What the menu on the screen is about.
 enum Menu { NONE, READY, NUMBER, TARGET, FORK, SHOP }
 

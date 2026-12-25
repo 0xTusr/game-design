@@ -1,13 +1,14 @@
 class_name PauseMenu
 extends CanvasLayer
-## Esc or the controller's Options button: settings, skip this minigame, or leave.
+## Esc or the controller's Options button. Three tabs: Menu (skip this minigame, leave ...), Options (all settings) and,
+## online, Connection.
 ## Only a game on one PC really stops; online the others keep playing.
 
 signal settings_changed
 
 const MENU_PATH: String = "res://scenes/menu.tscn"
 
-## Extra buttons above the settings: [[text, what to do], ...].
+## Extra buttons on the first tab: [[text, what to do], ...].
 var choices: Array = []
 ## Asked each time the menu opens, for choices that come and go. Returns rows like `choices`; a row can also be
 ## something finished that does not close the menu (a Stepper, a NameBox).
@@ -56,7 +57,7 @@ func open() -> void:
 	var panel: PanelContainer = UiKit.panel()
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(400.0, 0.0)
+	column.custom_minimum_size = Vector2(470.0, 0.0)
 	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
 	var title := Label.new()
@@ -66,13 +67,28 @@ func open() -> void:
 	column.add_child(title)
 	_first = UiKit.button("Keep playing", close, Color("3f9e6b"))
 	column.add_child(_first)
+	var tabs: Tabs = Tabs.make()
+	column.add_child(tabs)
+	tabs.add_page("Menu", _menu_page())
+	tabs.add_page("Options", _options_page())
+	if Net.mode != Net.Mode.LOCAL:
+		tabs.add_page("Connection", _connection_page())
+	var stamp := Label.new()
+	stamp.text = "Version " + Net.version()
+	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stamp.add_theme_font_size_override("font_size", 15)
+	stamp.modulate.a = 0.7
+	column.add_child(stamp)
+	_first.grab_focus()
+
+
+## What you can do from here: go on, what this scene offers, leave.
+func _menu_page() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
 	var rows: Array = choices.duplicate()
 	if more_choices.is_valid():
 		rows.append_array(more_choices.call() as Array)
-	var list := GridContainer.new()  # two next to each other when there are many (a full lobby)
-	list.columns = 2 if rows.size() > 4 else 1
-	list.add_theme_constant_override("h_separation", 10)
-	list.add_theme_constant_override("v_separation", 8 if rows.size() <= 10 else 5)
 	for row: Variant in rows:
 		var made := row as Control if row is Control else null
 		if made == null:
@@ -81,42 +97,33 @@ func open() -> void:
 				close()
 				action.call())
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if rows.size() > 4:
-			made.custom_minimum_size.y = 38.0 if rows.size() <= 10 else 32.0  # a full lobby on a screen of 720
-			made.add_theme_font_size_override("font_size", 17)
-		list.add_child(made)
-	column.add_child(list)
-	var settings: GridContainer = UiKit.settings_row(func() -> void: settings_changed.emit())
-	column.add_child(settings)
-	if rows.size() + settings.get_child_count() > 18:  # a full lobby: everything a little closer together, so it fits on a screen of 720
-		column.add_theme_constant_override("separation", 6)
-		title.add_theme_font_size_override("font_size", 26)
-		settings.add_theme_constant_override("v_separation", 5)
-		for made: Node in settings.get_children():
-			(made as Button).custom_minimum_size.y = 32.0
-	if Net.mode != Net.Mode.LOCAL:
-		var side: PanelContainer = UiKit.panel()  # next to the menu: with eight players it is a long list
-		side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 12)
-		side.grow_vertical = Control.GROW_DIRECTION_BOTH
-		_root.add_child(side)
-		var people := Label.new()
-		people.custom_minimum_size.x = 250.0
-		people.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		people.add_theme_font_size_override("font_size", 15)
-		people.text = Net.stats.summary()
-		var again := Timer.new()
-		again.wait_time = 1.0
-		again.autostart = true
-		again.timeout.connect(func() -> void: people.text = Net.stats.summary())
-		people.add_child(again)
-		side.add_child(people)
-	column.add_child(UiKit.button("Leave to main menu", _leave, Color("a8485a")))
-	var stamp := Label.new()
-	stamp.text = "Version " + Net.version()
-	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stamp.add_theme_font_size_override("font_size", 16)
-	column.add_child(stamp)
-	_first.grab_focus()
+		page.add_child(made)
+	page.add_child(UiKit.button("Leave to main menu", _leave, Color("a8485a")))
+	return page
+
+
+## Every setting of the game, and only here: nothing of it is on the screen while you play.
+func _options_page() -> Control:
+	var page := VBoxContainer.new()
+	page.add_child(UiKit.settings_row(func() -> void: settings_changed.emit()))
+	return page
+
+
+## How well everybody is connected.
+func _connection_page() -> Control:
+	var page := VBoxContainer.new()
+	var people := Label.new()
+	people.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	people.custom_minimum_size.x = 420.0
+	people.add_theme_font_size_override("font_size", 15)
+	people.text = Net.stats.summary()
+	var again := Timer.new()
+	again.wait_time = 1.0
+	again.autostart = true
+	again.timeout.connect(func() -> void: people.text = Net.stats.summary())
+	people.add_child(again)
+	page.add_child(people)
+	return page
 
 
 func close() -> void:

@@ -26,7 +26,7 @@ static var demo: bool = false
 static var seat_levels: Array[int] = []
 static var color_indices: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7]
 ## Which character each local seat plays (index into AlienRig.KINDS).
-static var character_indices: Array[int] = [0, 1, 2, 3, 0, 1, 2, 3]
+static var character_indices: Array[int] = AlienRig.BY_SEAT.duplicate()
 ## The hat of each local seat (AlienHat.FILES, 0 = none).
 static var hats: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 ## Points each seat has won from minigames so far this session.

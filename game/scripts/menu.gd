@@ -1,9 +1,9 @@
 class_name Menu
 extends Control
-## The home screen. Two ways to play. Solo: a board game or minigames right away, or a walk through the lobby first.
-## Online: open a room (the lobby has everything) or type a code.
+## The home screen. Single Player and Multiplayer both lead straight into the lobby; what you play, how you look and
+## against how many CPUs is chosen there, by walking into its buildings. Friends type the code of a room here.
 ## Every page is a list of buttons that a controller, a keyboard and a mouse can all use.
-## Shortcuts for testing: `-- --local`, `-- --host`, `-- --join=ADDRESS`, `-- --board`, `-- --mix`, `-- --page=solo|online|games`.
+## Shortcuts for testing: `-- --local`, `-- --host`, `-- --join=ADDRESS`, `-- --board`, `-- --mix`, `-- --page=options|address|games`.
 
 const LOBBY_PATH: String = "res://scenes/lobby/lobby.tscn"
 const LOGO: Texture2D = preload("res://assets/logo.webp")
@@ -11,13 +11,10 @@ const GOLD := Color("ffe08a")
 const ORANGE := Color("d98a3a")
 const GREEN := Color("3f9e6b")
 const PURPLE := Color("8a5be0")
-const PINK := Color("d1568a")
 const QUIET := Color("4a3d86")
 ## A host that has not answered by now is not going to.
 const NO_ANSWER_SECONDS: float = 12.0
 
-## After a game alone you come back to the page you started it from: "" = home, "solo", "games" = the list.
-static var come_back_to: String = ""
 static var _invite_used: bool = false
 static var _args_used: bool = false
 
@@ -47,15 +44,9 @@ func _ready() -> void:
 	Net.players_changed.connect(_on_players_changed)
 	Net.join_failed.connect(_on_join_failed)
 	Net.room_opened.connect(func() -> void: Net.change_scene(LOBBY_PATH))
-	var back: String = come_back_to
-	come_back_to = ""
 	if not Net.last_message.is_empty():
 		_status.text = Net.last_message
 		Net.last_message = ""
-	elif not back.is_empty():
-		_show_page(_solo_page)
-		if back == "games":
-			_open_picker()
 	else:
 		_handle_cmdline.call_deferred()
 
@@ -88,7 +79,6 @@ func _build_ui() -> void:
 	_status.add_theme_color_override("font_outline_color", Color("2a1b4a"))
 	_status.add_theme_constant_override("outline_size", 6)
 	column.add_child(_status)
-	_build_own_alien()
 	var stamp: Label = UiKit.label("Version " + Net.version(), 16, Color(1.0, 1.0, 1.0, 0.8))
 	stamp.add_theme_color_override("font_outline_color", Color("2a1b4a"))
 	stamp.add_theme_constant_override("outline_size", 5)
@@ -97,57 +87,6 @@ func _build_ui() -> void:
 	stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(stamp)
 	_show_page(_home_page)
-
-
-## Under your alien, on every page: your name, which one, its colour and its hat.
-func _build_own_alien() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.anchor_left = 0.75
-	row.anchor_right = 0.75
-	row.anchor_top = 1.0
-	row.anchor_bottom = 1.0
-	row.offset_left = -290.0
-	row.offset_right = 290.0
-	row.offset_top = -88.0
-	row.offset_bottom = -44.0
-	row.add_child(Stepper.make(func() -> String: return AlienRig.TITLES[Session.character_indices[0]], _change_alien))
-	row.add_child(Stepper.make(func() -> String: return "Colour", _change_color))
-	row.add_child(Stepper.make(func() -> String: return AlienHat.TITLES[Session.hats[0]], _change_hat))
-	add_child(row)
-	var name_box: NameBox = NameBox.make()
-	name_box.anchor_left = 0.75
-	name_box.anchor_right = 0.75
-	name_box.anchor_top = 1.0
-	name_box.anchor_bottom = 1.0
-	name_box.offset_left = -150.0
-	name_box.offset_right = 150.0
-	name_box.offset_top = -140.0
-	name_box.offset_bottom = -96.0
-	add_child(name_box)
-
-
-func _change_alien(way: int) -> void:
-	Options.alien = posmod(Session.character_indices[0] + way, AlienRig.KINDS.size())
-	_dress()
-
-
-func _change_color(way: int) -> void:
-	Options.color = posmod(Session.color_indices[0] + way, Session.PALETTE.size())
-	_dress()
-
-
-func _change_hat(way: int) -> void:
-	Options.hat = AlienHat.next(Session.hats[0], way)
-	_dress()
-
-
-func _dress() -> void:
-	Session.wear_own_look()
-	_me.set_kind(Session.character_indices[0])
-	_me.set_hat(Session.hats[0])
-	_me.set_color(Session.PALETTE[Session.color_indices[0]])
-	_me.kick(5.0)
 
 
 ## One page at a time. The home page has the big logo and no box round it.
@@ -182,11 +121,19 @@ func _back_button() -> Button:
 
 
 func _home_page(page: VBoxContainer) -> Control:
-	var solo: Button = UiKit.choice("Solo", "You against 1 to 7 computer players", func() -> void: _show_page(_solo_page), ORANGE)
+	var solo: Button = UiKit.choice("Single Player", "Into the lobby, against 1 to 7 computer players", _walk_in, ORANGE)
 	page.add_child(solo)
-	page.add_child(UiKit.choice("Online", "With friends, 2 to 8 players", func() -> void: _show_page(_online()), GREEN))
-	var small: Array[Control] = [UiKit.button("Settings", func() -> void: _show_page(_settings_page), QUIET)]
+	page.add_child(UiKit.choice("Multiplayer", "Opens a lobby, friends come in with a code" if _has_rooms() else "Opens a lobby, friends come in with your invite", _on_multiplayer, GREEN))
+	_code = _field("Got a code? Type it here" if _has_rooms() else "Got an invite? Paste it here", "")
+	UiKit.dress_field(_code)
+	var enter: Callable = _on_join_room if _has_rooms() else _on_join_invite
+	_code.text_submitted.connect(func(_text: String) -> void: enter.call())
+	var join: Button = UiKit.button("Join", enter, PURPLE)
+	join.custom_minimum_size.x = 150.0
+	page.add_child(_row([_code, join]))
+	var small: Array[Control] = [UiKit.button("Options", func() -> void: _show_page(_options_page), QUIET)]
 	if not OS.has_feature("web"):  # there you close the tab
+		small.append(UiKit.button("By address", func() -> void: _show_page(_address_page), QUIET))
 		small.append(UiKit.button("Quit", func() -> void: get_tree().quit(), QUIET))
 	for made: Control in small:
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -194,68 +141,27 @@ func _home_page(page: VBoxContainer) -> Control:
 	return solo
 
 
-## The short way, past the lobby.
-func _two_cards(on_board: Callable, on_games: Callable) -> Array[Control]:
-	return [
-		UiKit.card("Board game", "Dice, rocket parts and minigames", GamePicker.picture_of(Lobby.BOARD_PATHS[0]), on_board, PURPLE),
-		UiKit.card("Minigames", "All %d in a row, or pick your own" % Lobby.GAME_PATHS.size(), GamePicker.picture_of(Lobby.GAME_PATHS[1]), on_games, ORANGE),
-	]
-
-
-func _solo_page(page: VBoxContainer) -> Control:
-	page.add_child(_heading("Solo"))
-	var cards: Array[Control] = _two_cards(func() -> void: _show_page(_boards_page), _open_picker)
-	page.add_child(_row(cards))
-	page.add_child(_row([
-		Stepper.make(func() -> String: return "%d CPU%s" % [Options.cpus, "" if Options.cpus == 1 else "s"], func(way: int) -> void:
-			Options.set_players(1, wrapi(Options.cpus + way, 1, PlayerInput.MAX_PLAYERS))),
-		Stepper.make(func() -> String: return Options.CPU_NAMES[Options.cpu_level], func(way: int) -> void:
-			Options.cpu_level = posmod(Options.cpu_level + way, Options.CPU_NAMES.size())),
-	]))
-	page.add_child(_row([_back_button(), UiKit.button("Walk into the lobby", _walk_in, GREEN)]))
-	return cards[0]
-
-
-## Which board: the quick one or the big one.
-func _boards_page(page: VBoxContainer) -> Control:
-	_parent_page = _solo_page
-	page.add_child(_heading("Board game"))
-	var cards: Array[Control] = []
-	for index: int in Lobby.BOARD_PATHS.size():
-		cards.append(UiKit.card(Lobby.BOARD_NAMES[index].capitalize(), Lobby.BOARD_LINES[index], GamePicker.picture_of(Lobby.BOARD_PATHS[index]), _play_board.bind(index), [PURPLE, PINK][index] as Color))
-	page.add_child(_row(cards))
-	page.add_child(_row([
-		Stepper.make(func() -> String: return "%d rounds" % Options.rounds, func(way: int) -> void:
-			Options.rounds = Options.ROUNDS[posmod(Options.ROUNDS.find(Options.rounds) + way, Options.ROUNDS.size())]),
-		Stepper.make(func() -> String: return "Big board: %s" % Options.BOARD_SPEED_NAMES[Options.board_speed].to_lower(), func(way: int) -> void:
-			Options.board_speed = posmod(Options.board_speed + way, Options.BOARD_SPEEDS.size())),
-	]))
-	page.add_child(_back_button())
-	return cards[0]
-
-
+## Only from the command line (--page=games): the list of games without the lobby.
 func _open_picker() -> void:
 	var picker := GamePicker.new()
 	picker.play_asked.connect(_play_games)
-	picker.closed.connect(func() -> void: _show_page(_solo_page))
+	picker.closed.connect(func() -> void: _show_page(_home_page))
 	add_child(picker)
 
 
 ## One game, or several in a row.
 func _play_games(paths: PackedStringArray) -> void:
-	come_back_to = "games" if paths.size() == 1 else "solo"
 	Session.reset_points()
 	_go(paths[0] if paths.size() == 1 else Session.start_mix(paths))
 
 
-## The lobby, alone with the CPUs: choose a game, a hat, how many CPUs.
+## The lobby, alone with the CPUs.
 func _walk_in() -> void:
 	Session.reset_points()
 	_go(LOBBY_PATH)
 
 
 func _play_board(which: int) -> void:
-	come_back_to = "solo"
 	Session.reset_points()
 	_go(Lobby.BOARD_PATHS[which])
 
@@ -267,38 +173,31 @@ func _go(path: String) -> void:
 	Net.change_scene(path)
 
 
-## Through our own server with a room code, or straight to an address when this build knows no server.
-func _online() -> Callable:
-	return _address_page if Net.room_server().is_empty() else _online_page
+## Does this build know a server that opens rooms with a code?
+func _has_rooms() -> bool:
+	return not Net.room_server().is_empty()
 
 
-func _online_page(page: VBoxContainer) -> Control:
-	page.add_child(_heading("Play with friends"))
-	var open: Button = UiKit.choice("Open a room", "You get a code of four letters for your friends", _on_host_room, PURPLE)
-	page.add_child(open)
-	page.add_child(_note("In the lobby you walk to what you want to play: board games or minigames."))
-	_code = _field("Got a code? Type it here", "")
-	_code.text_submitted.connect(func(_text: String) -> void: _on_join_room())
-	var join: Button = UiKit.button("Join", _on_join_room, GREEN)
-	join.custom_minimum_size.x = 150.0
-	page.add_child(_row([_code, join]))
-	var last: Array[Control] = [_back_button()]
-	if not OS.has_feature("web"):
-		last.append(UiKit.button("Without our server", func() -> void: _show_page(_address_page), QUIET))
-	for made: Control in last:
-		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.add_child(_row(last))
-	return open
+## A room on our server; a build that knows no server asks for the address first.
+func _on_multiplayer() -> void:
+	if _has_rooms():
+		_on_host_room()
+	else:
+		_open_lobby(_kept_password())
+
+
+## The password of the lobby on this PC: the one chosen last time, or a new one.
+func _kept_password() -> String:
+	if Options.host_password.is_empty():
+		Options.host_password = Net.random_password()
+		Options.save()
+	return Options.host_password
 
 
 ## Straight from PC to PC: works without any server, but the host's router has to help.
 func _address_page(page: VBoxContainer) -> Control:
-	if not Net.room_server().is_empty():
-		_parent_page = _online_page
 	page.add_child(_heading("Friends by address"))
-	if Options.host_password.is_empty():
-		Options.host_password = Net.random_password()
-	_password = _field("Lobby password (empty = none)", Options.host_password)
+	_password = _field("Lobby password (empty = none)", _kept_password())
 	page.add_child(_row([_password, UiKit.button("New", func() -> void: _password.text = Net.random_password(), QUIET)]))
 	var anywhere := CheckButton.new()
 	anywhere.text = "Friends can join from anywhere"
@@ -322,8 +221,8 @@ func _address_page(page: VBoxContainer) -> Control:
 	return host
 
 
-func _settings_page(page: VBoxContainer) -> Control:
-	page.add_child(_heading("Settings"))
+func _options_page(page: VBoxContainer) -> Control:
+	page.add_child(_heading("Options"))
 	var grid: GridContainer = UiKit.settings_row()
 	grid.custom_minimum_size.x = 480.0
 	page.add_child(grid)
@@ -367,7 +266,7 @@ func _note(text: String) -> Label:
 	return label
 
 
-## The bedroom behind the menu: your own alien in front, the other kinds showing off behind it.
+## The bedroom behind the menu: your own alien in front, all other kinds showing off behind it.
 func _build_backdrop() -> void:
 	var room := Node3D.new()
 	add_child(room)
@@ -377,10 +276,10 @@ func _build_backdrop() -> void:
 	RoomKit.lobby(room, 7.0)
 	_me = _add_dancer(room, Session.character_indices[0], Session.color_indices[0], Vector3(0.2, 0.0, 3.0))
 	_me.set_hat(Session.hats[0])
-	var spots: Array[Vector3] = [Vector3(-0.95, 0.0, 0.9), Vector3(0.75, 0.0, -0.9), Vector3(3.2, 0.0, 0.6)]
+	var spots: Array[Vector3] = [Vector3(-1.15, 0.0, 1.2), Vector3(1.85, 0.0, 1.5), Vector3(0.45, 0.0, -0.6), Vector3(3.3, 0.0, 0.2), Vector3(-1.5, 0.0, -2.0), Vector3(2.75, 0.0, -2.2), Vector3(4.75, 0.0, -1.3)]
 	for step: int in range(1, AlienRig.KINDS.size()):
 		_dancers.append(_add_dancer(room, posmod(Session.character_indices[0] + step, AlienRig.KINDS.size()), Session.color_indices[step], spots[step - 1]))
-		_dancers[-1].set_hat(AlienHat.for_cpu(step))
+		_dancers[-1].set_hat(AlienHat.for_cpu(step) if _dancers[-1].kind < 4 else 0)  # the medieval four came with their own
 
 
 func _add_dancer(room: Node3D, kind: int, color: int, at: Vector3) -> AlienRig:
@@ -426,20 +325,16 @@ func _handle_cmdline() -> void:
 		_play_board(1 if OS.get_cmdline_user_args().has("--big") else 0)
 		return
 	for arg: String in OS.get_cmdline_user_args():
-		if arg == "--page=solo":
-			_show_page(_solo_page)
-		elif arg == "--page=online":
-			_show_page(_online())
-		elif arg == "--page=address":
+		if arg == "--page=address":
 			_show_page(_address_page)
-		elif arg == "--page=settings":
-			_show_page(_settings_page)
+		elif arg == "--page=options":
+			_show_page(_options_page)
 		elif arg == "--page=games":
 			_open_picker()
 		elif arg == "--local":
 			_on_local_pressed()
 		elif arg == "--host":
-			_on_host_pressed()
+			_open_lobby(Net.password, false)  # a test never opens the router
 		elif arg.begins_with("--join="):
 			_join(arg.substr(7), Net.password)
 
@@ -449,20 +344,24 @@ func _on_local_pressed() -> void:
 	_walk_in()
 
 
+## The button on the page "By address": with the password typed there, which is kept for next time.
 func _on_host_pressed() -> void:
+	Options.host_password = _password.text
+	Options.save()
+	_open_lobby(_password.text)
+
+
+## A lobby on this PC. With `door` the router is asked to let friends in, never without a password.
+func _open_lobby(secret: String, door: bool = true) -> void:
 	Session.reset_points()
 	Session.bot_count = 0
-	var by_hand: bool = is_instance_valid(_password)
-	if by_hand:  # typed on the online page, so remember it
-		Net.password = _password.text
-		Options.host_password = Net.password
-		Options.save()
+	Net.password = secret
 	var error: Error = Net.host_game()
 	if error != OK:
 		_status.text = "Could not host (error %d). Is another copy already hosting?" % error
 		return
-	if by_hand and Options.open_door and not Net.clean_password(Net.password).is_empty():
-		Net.door.open(Net.port)  # never without a password, and never from a test or the command line
+	if door and Options.open_door and not Net.clean_password(secret).is_empty():
+		Net.door.open(Net.port)
 	Net.change_scene(LOBBY_PATH)
 
 
@@ -483,6 +382,15 @@ func _on_join_room() -> void:
 		_status.text = "A room code has four letters."
 		return
 	_join_room(code)
+
+
+## The whole message of a friend, pasted: address and password in one.
+func _on_join_invite() -> void:
+	var found: PackedStringArray = Net.read_invite(_code.text)
+	if found[0].is_empty():
+		_status.text = "Copy your friend's whole invite and paste it here."
+		return
+	_join(found[0], found[1])
 
 
 func _join_room(code: String) -> void:

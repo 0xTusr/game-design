@@ -9,6 +9,7 @@ const BACK := Vector3(0.0, 0.79, 0.613)
 @export var close: float = 11.5
 @export var normal: float = 15.0
 @export var at_fork: float = 19.0
+@export var at_shop: float = 10.5
 @export var everything: float = 43.0
 ## How quickly it follows. Higher = tighter.
 @export var follow: float = 3.6
@@ -41,8 +42,19 @@ func _process(delta: float) -> void:
 		match game.turns.state:
 			T.WALK, T.LAND, T.DONE, T.BUY:
 				far = normal
-			T.READY, T.SPIN, T.SHOP:
+			T.READY, T.SPIN, T.DRAW:
 				far = close
+			T.BATTLE:
+				far = close
+				if game.battle.size() == 4:
+					alien = null
+					look = game.data.tiles[game.tile_of[game.battle[0]]].at + Vector3(0.0, 1.1, 0.0)
+			T.SHOP:  # the stall and its customer
+				far = at_shop
+				var shop: ShopDefinition = game.data.shop_on(game.tile_of.get(game.turns.whose(), -1) as int)
+				if shop != null:
+					alien = null
+					look = game.data.tiles[shop.tile].at + shop.offset * 0.62 + Vector3(0.0, 0.55, 0.0)
 			T.FORK:
 				far = at_fork
 			T.CHOOSE:

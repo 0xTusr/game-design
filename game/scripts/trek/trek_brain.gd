@@ -62,7 +62,7 @@ func _landing(seat: int, tile: int, left: int, money: int) -> float:
 
 
 func _tile_worth(tile: int) -> float:
-	match game.data.tiles[tile].kind:
+	match game.kind_of(tile):
 		NODE.GAIN:
 			return float(game.amount(tile))
 		NODE.LOSS:
@@ -123,8 +123,9 @@ func target_worth(seat: int, other: int, it: ItemDefinition = null) -> float:
 ## Never so much that the next rocket part gets out of reach.
 func shop_worth(seat: int, item: int) -> float:
 	var it: ItemDefinition = game.data.items[item]
-	var left: int = game.coins[seat] - it.price
-	var worth: float = 5.0 + it.weight * 2.0
+	var cost: int = game.data.price_of(item)
+	var left: int = game.coins[seat] - cost
+	var worth: float = 8.0 + it.weight * 2.0
 	if game.coins[seat] >= game.price_for(seat) and left < game.price_for(seat) and it.effect != ITEM.HALF_PRICE:
-		worth -= 12.0
-	return worth - float(it.price) * 0.4 if left >= 0 else -INF
+		worth -= 9.0
+	return worth - float(cost) * 0.4 if left >= 0 else -INF

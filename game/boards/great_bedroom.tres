@@ -5,11 +5,48 @@
 [ext_resource type="Script" path="res://scripts/trek/item_definition.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/trek/event_definition.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/trek/board_theme_config.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/trek/shop_definition.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_battle.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_collect.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_dark.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_everybody.gd" id="10"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_gift.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_hazard.gd" id="12"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_money.gd" id="13"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_move_goals.gd" id="14"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_sale.gd" id="15"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_sweep.gd" id="16"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_tile_swap.gd" id="17"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_trade_places.gd" id="18"]
+[ext_resource type="Texture2D" path="res://assets/icons/backpack.png" id="icon_backpack"]
+[ext_resource type="Texture2D" path="res://assets/icons/banana.png" id="icon_banana"]
+[ext_resource type="Texture2D" path="res://assets/icons/cat_awake.png" id="icon_cat_awake"]
+[ext_resource type="Texture2D" path="res://assets/icons/crate.png" id="icon_crate"]
+[ext_resource type="Texture2D" path="res://assets/icons/flashlight.png" id="icon_flashlight"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_catnip.png" id="icon_item_catnip"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_coupon.png" id="icon_item_coupon"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_dice2.png" id="icon_item_dice2"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_dice3.png" id="icon_item_dice3"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_hand.png" id="icon_item_hand"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_loaded.png" id="icon_item_loaded"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_magnet.png" id="icon_item_magnet"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_plane.png" id="icon_item_plane"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_swap.png" id="icon_item_swap"]
+[ext_resource type="Texture2D" path="res://assets/icons/item_umbrella.png" id="icon_item_umbrella"]
+[ext_resource type="Texture2D" path="res://assets/icons/marble.png" id="icon_marble"]
+[ext_resource type="Texture2D" path="res://assets/icons/pillow.png" id="icon_pillow"]
+[ext_resource type="Texture2D" path="res://assets/icons/rocket.png" id="icon_rocket"]
+[ext_resource type="Texture2D" path="res://assets/icons/skateboard.png" id="icon_skateboard"]
+[ext_resource type="Texture2D" path="res://assets/icons/sneaker.png" id="icon_sneaker"]
+[ext_resource type="Texture2D" path="res://assets/icons/vacuum.png" id="icon_vacuum"]
 
 [sub_resource type="Resource" id="theme"]
 script = ExtResource("5")
 title = "THE GREAT BEDROOM"
 coin = "marble"
+coins = "marbles"
+coin_icon = ExtResource("icon_marble")
+goal_icon = ExtResource("icon_rocket")
 
 [sub_resource type="Resource" id="t0"]
 script = ExtResource("2")
@@ -181,7 +218,7 @@ goal_spot = true
 [sub_resource type="Resource" id="t24"]
 script = ExtResource("2")
 at = Vector3(9.400, 0.000, -1.102)
-kind = 1
+kind = 6
 next = PackedInt32Array(25)
 
 [sub_resource type="Resource" id="t25"]
@@ -212,7 +249,7 @@ way_name = "Round the desk"
 [sub_resource type="Resource" id="t29"]
 script = ExtResource("2")
 at = Vector3(17.376, 0.000, 5.766)
-kind = 6
+kind = 2
 next = PackedInt32Array(30)
 
 [sub_resource type="Resource" id="t30"]
@@ -237,7 +274,7 @@ goal_spot = true
 [sub_resource type="Resource" id="t33"]
 script = ExtResource("2")
 at = Vector3(19.000, 0.000, -2.864)
-kind = 5
+kind = 6
 next = PackedInt32Array(34)
 
 [sub_resource type="Resource" id="t34"]
@@ -249,7 +286,7 @@ next = PackedInt32Array(35)
 [sub_resource type="Resource" id="t35"]
 script = ExtResource("2")
 at = Vector3(18.579, 0.000, -7.159)
-kind = 6
+kind = 5
 next = PackedInt32Array(36)
 
 [sub_resource type="Resource" id="t36"]
@@ -408,248 +445,351 @@ times = 2
 
 [sub_resource type="Resource" id="i0"]
 script = ExtResource("3")
+title = "Banana peel"
+help = "The next one on this tile stops there and drops 4 {coins}"
+icon = ExtResource("icon_banana")
+effect = 4
+price = 3
+power = 0
+spill = 4
+reach = 0
+model = "banana"
+model_size = 0.75
+color = Color(1.000, 0.882, 0.290, 1)
+weight = 1.2
+
+[sub_resource type="Resource" id="i1"]
+script = ExtResource("3")
+title = "Umbrella"
+help = "Works by itself: stops the next bad thing"
+icon = ExtResource("icon_item_umbrella")
+effect = 10
+price = 4
+power = 0
+spill = 0
+reach = 0
+model = "item_umbrella"
+model_size = 0.62
+color = Color(0.651, 0.545, 1.000, 1)
+weight = 1.3
+
+[sub_resource type="Resource" id="i2"]
+script = ExtResource("3")
 title = "Two dice"
 help = "Roll two dice"
+icon = ExtResource("icon_item_dice2")
 effect = 0
 price = 5
 power = 2
 spill = 0
 reach = 0
-model = "die"
-model_size = 0.55
+model = "item_dice2"
+model_size = 0.62
 color = Color(0.957, 0.945, 1.000, 1)
 weight = 1.4
 
-[sub_resource type="Resource" id="i1"]
-script = ExtResource("3")
-title = "Three dice"
-help = "Roll three dice"
-effect = 0
-price = 10
-power = 3
-spill = 0
-reach = 0
-model = "die"
-model_size = 0.75
-color = Color(1.000, 0.827, 0.353, 1)
-weight = 0.8
-
-[sub_resource type="Resource" id="i2"]
-script = ExtResource("3")
-title = "Loaded die"
-help = "You pick the number"
-effect = 1
-price = 7
-power = 1
-spill = 0
-reach = 0
-model = "gear"
-model_size = 0.4
-color = Color(0.561, 0.816, 1.000, 1)
-weight = 1.0
-
 [sub_resource type="Resource" id="i3"]
 script = ExtResource("3")
-title = "Paper plane"
-help = "Flies you to five steps before the light"
-effect = 2
-price = 12
-power = 5
-spill = 0
-reach = 0
-model = "paper"
-model_size = 0.5
-color = Color(1.000, 1.000, 1.000, 1)
-weight = 0.7
-
-[sub_resource type="Resource" id="i4"]
-script = ExtResource("3")
-title = "Swap"
-help = "Change places with somebody"
-effect = 3
-price = 9
-power = 0
-spill = 0
-reach = 0
-model = "tape"
-model_size = 0.45
-color = Color(1.000, 0.604, 0.835, 1)
-weight = 0.9
-
-[sub_resource type="Resource" id="i5"]
-script = ExtResource("3")
-title = "Banana peel"
-help = "The next one on this tile stops there and drops 4 marbles"
-effect = 4
-price = 4
-power = 0
-spill = 4
-reach = 0
-model = "banana"
-model_size = 0.9
-color = Color(1.000, 0.882, 0.290, 1)
-weight = 1.2
-
-[sub_resource type="Resource" id="i6"]
-script = ExtResource("3")
 title = "Pillow"
-help = "Somebody within 10 steps flies 4 steps back and drops 5 marbles"
+help = "Somebody within 10 steps flies 4 steps back and drops 5 {coins}"
+icon = ExtResource("icon_pillow")
 effect = 5
 price = 6
 power = 4
 spill = 5
 reach = 10
 model = "pillow"
-model_size = 0.4
+model_size = 0.27
 color = Color(0.659, 0.847, 1.000, 1)
 weight = 1.2
 
-[sub_resource type="Resource" id="i7"]
+[sub_resource type="Resource" id="i4"]
 script = ExtResource("3")
-title = "Sticky hand"
-help = "Take an item from somebody, or 4 marbles"
-effect = 6
-price = 8
-power = 4
+title = "Coupon"
+help = "Works by itself: your next {part} for half"
+icon = ExtResource("icon_item_coupon")
+effect = 8
+price = 7
+power = 0
 spill = 0
 reach = 0
-model = "cat_paw"
-model_size = 0.1
-color = Color(0.553, 1.000, 0.620, 1)
+model = "item_coupon"
+model_size = 0.62
+color = Color(1.000, 0.702, 0.278, 1)
 weight = 0.8
 
-[sub_resource type="Resource" id="i8"]
+[sub_resource type="Resource" id="i5"]
 script = ExtResource("3")
 title = "Magnet"
-help = "Pull 7 marbles out of somebody's pockets"
+help = "Pull 7 {coins} out of somebody's pockets"
+icon = ExtResource("icon_item_magnet")
 effect = 7
 price = 8
 power = 7
 spill = 0
 reach = 0
-model = "gear"
-model_size = 0.45
+model = "item_magnet"
+model_size = 0.6
 color = Color(1.000, 0.416, 0.353, 1)
+weight = 1.0
+
+[sub_resource type="Resource" id="i6"]
+script = ExtResource("3")
+title = "Catnip"
+help = "{hazard} goes for somebody: 8 {coins}"
+icon = ExtResource("icon_item_catnip")
+effect = 9
+price = 9
+power = 8
+spill = 0
+reach = 0
+model = "item_catnip"
+model_size = 0.6
+color = Color(0.435, 0.827, 0.541, 1)
+weight = 0.9
+
+[sub_resource type="Resource" id="i7"]
+script = ExtResource("3")
+title = "Sticky hand"
+help = "Take an item from somebody, or 4 {coins}"
+icon = ExtResource("icon_item_hand")
+effect = 6
+price = 10
+power = 4
+spill = 0
+reach = 0
+model = "item_hand"
+model_size = 0.62
+color = Color(0.553, 1.000, 0.620, 1)
+weight = 0.8
+
+[sub_resource type="Resource" id="i8"]
+script = ExtResource("3")
+title = "Loaded die"
+help = "You pick the number"
+icon = ExtResource("icon_item_loaded")
+effect = 1
+price = 11
+power = 1
+spill = 0
+reach = 0
+model = "item_loaded"
+model_size = 0.62
+color = Color(0.561, 0.816, 1.000, 1)
 weight = 1.0
 
 [sub_resource type="Resource" id="i9"]
 script = ExtResource("3")
-title = "Coupon"
-help = "Works by itself: your next rocket part for half"
-effect = 8
-price = 6
+title = "Swap"
+help = "Change places with somebody"
+icon = ExtResource("icon_item_swap")
+effect = 3
+price = 12
 power = 0
 spill = 0
 reach = 0
-model = "books"
-model_size = 0.3
-color = Color(1.000, 0.702, 0.278, 1)
-weight = 0.8
+model = "item_swap"
+model_size = 0.6
+color = Color(1.000, 0.604, 0.835, 1)
+weight = 0.9
 
 [sub_resource type="Resource" id="i10"]
 script = ExtResource("3")
-title = "Catnip"
-help = "The cat goes for somebody: 8 marbles"
-effect = 9
-price = 8
-power = 8
+title = "Three dice"
+help = "Roll three dice"
+icon = ExtResource("icon_item_dice3")
+effect = 0
+price = 13
+power = 3
 spill = 0
 reach = 0
-model = "plant"
-model_size = 0.35
-color = Color(0.435, 0.827, 0.541, 1)
-weight = 0.9
+model = "item_dice3"
+model_size = 0.6
+color = Color(1.000, 0.827, 0.353, 1)
+weight = 0.8
 
 [sub_resource type="Resource" id="i11"]
 script = ExtResource("3")
-title = "Umbrella"
-help = "Works by itself: stops the next bad thing"
-effect = 10
-price = 5
-power = 0
+title = "Paper plane"
+help = "Flies you to five steps before the light"
+icon = ExtResource("icon_item_plane")
+effect = 2
+price = 15
+power = 5
 spill = 0
 reach = 0
-model = "lava_lamp"
-model_size = 0.35
-color = Color(0.651, 0.545, 1.000, 1)
-weight = 1.3
+model = "item_plane"
+model_size = 0.62
+color = Color(1.000, 1.000, 1.000, 1)
+weight = 0.7
 
 [sub_resource type="Resource" id="e0"]
-script = ExtResource("4")
+script = ExtResource("9")
 title = "LIGHTS OUT!"
-line = "Where were the rocket parts again?"
-effect = 0
-power = 0
-weight = 1.0
+line = "Where were the {parts} again?"
+icon = ExtResource("icon_flashlight")
 color = Color(0.435, 0.482, 0.847, 1)
-
-[sub_resource type="Resource" id="e1"]
-script = ExtResource("4")
-title = "THE CAT WAKES UP!"
-line = "She smells rocket parts"
-effect = 1
-power = 8
-weight = 1.2
-color = Color(1.000, 0.604, 0.416, 1)
-
-[sub_resource type="Resource" id="e2"]
-script = ExtResource("4")
-title = "RUNAWAY SKATEBOARD!"
-line = "Everybody on the long carpet: off to the rug"
-effect = 2
-power = 3
-weight = 1.0
-color = Color(0.361, 0.765, 0.918, 1)
-
-[sub_resource type="Resource" id="e3"]
-script = ExtResource("4")
-title = "MUSICAL CHAIRS!"
-line = "Two of you change places"
-effect = 3
-power = 0
-weight = 1.0
-color = Color(1.000, 0.561, 0.816, 1)
-
-[sub_resource type="Resource" id="e4"]
-script = ExtResource("4")
-title = "IT MOVES!"
-line = "The rocket parts are somewhere else"
-effect = 4
-power = 0
-weight = 0.9
-color = Color(1.000, 0.827, 0.353, 1)
-
-[sub_resource type="Resource" id="e5"]
-script = ExtResource("4")
-title = "POCKET MONEY!"
-line = "5 marbles for everybody"
-effect = 5
-power = 5
-weight = 1.0
-color = Color(0.561, 0.890, 0.627, 1)
-
-[sub_resource type="Resource" id="e6"]
-script = ExtResource("4")
-title = "SALE!"
-line = "Rocket parts for half, this round"
-effect = 6
 power = 0
 weight = 0.8
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("12")
+title = "THE CAT WAKES UP!"
+line = "She goes for whoever is winning"
+icon = ExtResource("icon_cat_awake")
+color = Color(1.000, 0.604, 0.416, 1)
+power = 8
+weight = 1.0
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("16")
+title = "RUNAWAY SKATEBOARD!"
+line = "Everybody on the long carpet: off to the rug"
+icon = ExtResource("icon_skateboard")
+color = Color(0.361, 0.765, 0.918, 1)
+power = 3
+weight = 0.9
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("18")
+title = "MUSICAL CHAIRS!"
+line = "Two of you change places"
+icon = ExtResource("icon_item_swap")
+color = Color(1.000, 0.561, 0.816, 1)
+power = 0
+weight = 0.9
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("14")
+title = "IT MOVES!"
+line = "The {parts} are somewhere else"
+icon = ExtResource("icon_rocket")
+color = Color(1.000, 0.827, 0.353, 1)
+power = 0
+weight = 0.8
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("10")
+title = "POCKET MONEY!"
+line = "{power} {coins} for everybody"
+icon = ExtResource("icon_marble")
+color = Color(0.561, 0.890, 0.627, 1)
+power = 5
+weight = 0.9
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("15")
+title = "SALE!"
+line = "{parts} for half, this round"
+icon = ExtResource("icon_item_coupon")
 color = Color(1.000, 0.498, 0.431, 1)
+power = 0
+weight = 0.7
 
 [sub_resource type="Resource" id="e7"]
-script = ExtResource("4")
+script = ExtResource("8")
 title = "THE VACUUM!"
-line = "3 marbles from everybody, for whoever has the least"
-effect = 7
-power = 3
-weight = 1.0
+line = "{power} {coins} from everybody, for whoever has the least"
+icon = ExtResource("icon_vacuum")
 color = Color(0.659, 0.706, 0.847, 1)
+power = 3
+weight = 0.9
+
+[sub_resource type="Resource" id="e8"]
+script = ExtResource("17")
+title = "THE FLOOR TURNS OVER!"
+line = "{power} tiles change places"
+icon = ExtResource("icon_crate")
+color = Color(0.498, 0.816, 0.753, 1)
+power = 8
+weight = 1.4
+
+[sub_resource type="Resource" id="e9"]
+script = ExtResource("13")
+title = "BEHIND THE SOFA!"
+line = "You find {power} {coins}"
+icon = ExtResource("icon_sneaker")
+color = Color(0.561, 0.890, 0.627, 1)
+power = 8
+weight = 1.1
+
+[sub_resource type="Resource" id="e10"]
+script = ExtResource("13")
+title = "A HOLE IN YOUR POCKET!"
+line = "There go {power} {coins}"
+icon = ExtResource("icon_sneaker")
+color = Color(1.000, 0.541, 0.478, 1)
+power = 6
+weight = 1.1
+lose = true
+
+[sub_resource type="Resource" id="e11"]
+script = ExtResource("11")
+title = "LOST AND FOUND!"
+line = "Something for your pockets"
+icon = ExtResource("icon_backpack")
+color = Color(0.788, 0.647, 1.000, 1)
+power = 6
+weight = 1.0
+
+[sub_resource type="Resource" id="e12"]
+script = ExtResource("7")
+title = "PILLOW FIGHT!"
+line = "Stop your die: the higher number takes {power} {coins}"
+icon = ExtResource("icon_pillow")
+color = Color(1.000, 0.690, 0.784, 1)
+power = 7
+weight = 1.6
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("6")
+title = "Toy box"
+line = "Everything half chewed, nothing broken"
+tile = 5
+offset = Vector3(0, 0, -2.45)
+yaw = 0
+model = "shop_toybox"
+color = Color(1.000, 0.435, 0.380, 1)
+stock = PackedInt32Array()
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("6")
+title = "Backpack"
+line = "Look in the front pocket"
+tile = 24
+offset = Vector3(-3.1, 0, -0.5)
+yaw = 22
+model = "shop_backpack"
+color = Color(0.204, 0.627, 0.549, 1)
+stock = PackedInt32Array()
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("6")
+title = "Desk drawer"
+line = "Mind the paper clips"
+tile = 33
+offset = Vector3(3.2, 0, -0.5)
+yaw = -22
+model = "shop_drawer"
+color = Color(0.357, 0.498, 0.878, 1)
+stock = PackedInt32Array()
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("6")
+title = "Nightstand"
+line = "Open all night"
+tile = 42
+offset = Vector3(0, 0, -2.45)
+yaw = 0
+model = "shop_night"
+color = Color(0.604, 0.498, 0.878, 1)
+stock = PackedInt32Array()
 
 [resource]
 script = ExtResource("1")
 theme = SubResource("theme")
 tiles = Array[ExtResource("2")]([SubResource("t0"), SubResource("t1"), SubResource("t2"), SubResource("t3"), SubResource("t4"), SubResource("t5"), SubResource("t6"), SubResource("t7"), SubResource("t8"), SubResource("t9"), SubResource("t10"), SubResource("t11"), SubResource("t12"), SubResource("t13"), SubResource("t14"), SubResource("t15"), SubResource("t16"), SubResource("t17"), SubResource("t18"), SubResource("t19"), SubResource("t20"), SubResource("t21"), SubResource("t22"), SubResource("t23"), SubResource("t24"), SubResource("t25"), SubResource("t26"), SubResource("t27"), SubResource("t28"), SubResource("t29"), SubResource("t30"), SubResource("t31"), SubResource("t32"), SubResource("t33"), SubResource("t34"), SubResource("t35"), SubResource("t36"), SubResource("t37"), SubResource("t38"), SubResource("t39"), SubResource("t40"), SubResource("t41"), SubResource("t42"), SubResource("t43"), SubResource("t44"), SubResource("t45"), SubResource("t46"), SubResource("t47"), SubResource("t48"), SubResource("t49"), SubResource("t50"), SubResource("t51"), SubResource("t52"), SubResource("t53"), SubResource("t54"), SubResource("t55"), SubResource("t56"), SubResource("t57"), SubResource("t58"), SubResource("t59")])
 items = Array[ExtResource("3")]([SubResource("i0"), SubResource("i1"), SubResource("i2"), SubResource("i3"), SubResource("i4"), SubResource("i5"), SubResource("i6"), SubResource("i7"), SubResource("i8"), SubResource("i9"), SubResource("i10"), SubResource("i11")])
-events = Array[ExtResource("4")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7")])
+events = Array[ExtResource("4")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7"), SubResource("e8"), SubResource("e9"), SubResource("e10"), SubResource("e11"), SubResource("e12")])
+shops = Array[ExtResource("6")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3")])
 start = 0

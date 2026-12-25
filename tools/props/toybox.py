@@ -692,8 +692,10 @@ ALL = ["bed", "bunny", "robot", "rocket", "toy_box", "mushroom_lamp", "train", "
        "cap", "headphones", "monitor", "pawn", "house_board", "house_games", "house_looks", "house_setup"]
 
 
-def build(name):
-    globals()[name]().bake()
+def build(name, coarse=1.0):
+    # The pictures on the tiles lie there twenty times, and nobody comes close to a stall: bigger triangles will do.
+    coarse = max(coarse, 1.9 if name.startswith("sign_") else 1.45 if name.startswith("shop_") else 1.0)
+    t = globals()[name](); t.step *= coarse; t.bake()
 
 
 # ---- the room of somebody of seventeen (0.10.0) -----------------------------------------------
@@ -944,6 +946,279 @@ def headphones():
     return t
 
 
+# ---- the big board (0.12.0): what you can buy, the emblems on the tiles, and four stalls ----------------
+
+GOLD, LILAC, ROSE, LEAF = "f5b93a", "9a7fe0", "ff7fb5", "5fc46a"
+
+
+def _die(t, at, half, body, dot, turn, one=None):
+    c = V(*at)
+    t.put(box(at, (half, half, half), half * .28, turn), body, .004)
+    k = half / .5
+    faces = {(1, 1): [(0, 0)] if one is None else one, (2, 1): [(-.22, -.22), (.22, .22), (0, 0)], (0, 1): [(-.22, -.22), (.22, .22), (-.22, .22), (.22, -.22)],
+             (0, -1): [(-.2, -.2), (.2, .2)]}
+    for (axis, side), dots in faces.items():
+        for a, b in dots:
+            q = [0, 0, 0]; o = [i for i in range(3) if i != axis]
+            q[axis] = side * .52 * k; q[o[0]] = a * k; q[o[1]] = b * k
+            p = tuple(c + np.array(turn) @ V(*q))
+            t.cut(ellipsoid(p, (.10 * k,) * 3), .008); t.coat(ellipsoid(p, (.12 * k,) * 3), dot, .01)
+
+
+def item_dice2():
+    t = Toy("item_dice2", (-.75, -.05, -.45), (.75, 1.0, .45), .015)
+    _die(t, (-.32, .34, 0), .29, WHITE, CORAL, rot(yaw=24, roll=-10)); _die(t, (.33, .56, -.05), .29, WHITE, CORAL, rot(yaw=-28, roll=16))
+    return t
+
+
+def item_dice3():
+    t = Toy("item_dice3", (-.8, -.05, -.5), (.8, 1.25, .5), .016)
+    _die(t, (-.36, .32, .05), .27, "ffd35a", INK, rot(yaw=20, roll=-8)); _die(t, (.36, .34, .05), .27, "ffd35a", INK, rot(yaw=-24, roll=10)); _die(t, (.0, .82, -.05), .27, "ffd35a", INK, rot(yaw=8, roll=-20))
+    return t
+
+
+def item_loaded():
+    """A die that shows what you want: midnight blue, golden dots, a crown on top."""
+    t = Toy("item_loaded", (-.6, -.05, -.6), (.6, 1.25, .6), .014)
+    _die(t, (0, .44, 0), .40, "3f6fd8", GOLD, rot(yaw=-26, roll=6))
+    r = rot(yaw=-26, roll=6)
+    for i in range(6):
+        a = i * math.pi / 3
+        t.put(limb((.17 * math.sin(a) - .08, .88, .17 * math.cos(a)), (.24 * math.sin(a) - .10, 1.12, .24 * math.cos(a)), .055, .025), GOLD, .03).put(ellipsoid((.24 * math.sin(a) - .10, 1.14, .24 * math.cos(a)), (.045,) * 3), CORAL, .01)
+    t.put(ring((-.08, .89, 0), .18, .065), GOLD, .03)
+    return t
+
+
+def item_plane():
+    """A folded paper plane that climbs to the right."""
+    t = Toy("item_plane", (-.95, -.05, -.65), (.95, 1.05, .65), .014)
+    lean = rot(yaw=28, roll=24)
+    c = V(0, .5, 0)
+
+    def sheet(side):
+        tip = rot(pitch=side * 14)
+
+        def f(p):
+            q = ((p - c) @ lean) @ tip
+            wide = np.maximum(q[..., 0] * .46 + q[..., 2] * side * .89 - .37, np.maximum(-q[..., 0] - .78, -q[..., 2] * side - .01))
+            return np.maximum(wide, np.abs(q[..., 1]) - .022) * .9
+        return f
+
+    def keel(p):
+        q = (p - c) @ lean
+        return np.maximum(np.maximum(q[..., 0] * .30 - q[..., 1] * .95 - .24, np.maximum(-q[..., 0] - .78, q[..., 1])), np.abs(q[..., 2]) - .028) * .9
+    t.put(sheet(1), WHITE, .01).put(sheet(-1), "e4ecff", .01).put(keel, "c9d6f5", .01)
+    t.coat(lambda p: np.abs(((p - c) @ lean)[..., 0] + .52) - .05, CORAL, .015)
+    return t
+
+
+def item_swap():
+    """Two arrows that chase each other."""
+    t = Toy("item_swap", (-.75, -.05, -.3), (.75, 1.35, .3), .014)
+    for k, color in ((0, ROSE), (1, "5b9bf0")):
+        a = [math.radians(200 + 180 * k - 26 * i) for i in range(6)]
+        pts = [(.47 * math.cos(x), .65 + .47 * math.sin(x), 0) for x in a]
+        t.put(curve(pts, [.10] * 6), color)
+        e, d = pts[-1], V(math.sin(a[-1]), -math.cos(a[-1]), 0)
+        p = V(*e)
+        t.put(limb(tuple(p - d * .02), tuple(p + d * .30), .23, .03), color, .02)
+    return t
+
+
+def item_hand():
+    """A sticky hand on its string: what you throw at things to pull them over."""
+    t = Toy("item_hand", (-.65, -.05, -.3), (.75, 1.35, .3), .014)
+    c = "7be07a"
+    t.put(ellipsoid((0, .74, 0), (.27, .27, .13)), c)
+    for a, l, w in ((-38, .44, .085), (-13, .53, .085), (12, .53, .085), (36, .45, .08)):
+        x, y = math.sin(math.radians(a)), math.cos(math.radians(a))
+        t.put(limb((x * .18, .74 + y * .18, 0), (x * l, .74 + y * l, .02), w, w * 1.15), c, .05)
+    t.put(limb((.2, .66, 0), (.46, .74, .04), .09, .10), c, .06)
+    t.put(curve([(0, .52, 0), (-.03, .36, 0), (.16, .22, .02), (.30, .10, 0), (.55, .12, 0)], [.10, .055, .045, .045, .05]), c, .06).put(ring((.62, .13, 0), .07, .035, 2), GOLD, .01)
+    return t
+
+
+def item_magnet():
+    t = Toy("item_magnet", (-.65, -.05, -.25), (.65, 1.3, .25), .014)
+    bow = lambda p: np.hypot(np.where(p[..., 1] < .55, np.hypot(p[..., 0], p[..., 1] - .55), np.abs(p[..., 0])) - .36, p[..., 2]) - .165
+    t.put(lambda p: smax(bow(p), p[..., 1] - 1.12, .04), "f0524a")
+    t.coat(lambda p: .88 - p[..., 1], "e8edf5", .02)
+    return t
+
+
+def item_coupon():
+    """A ticket with a star and a bite out of both sides."""
+    t = Toy("item_coupon", (-.85, -.05, -.3), (.85, 1.05, .3), .014)
+    r = rot(roll=-14)
+    c = V(0, .5, 0)
+    t.put(box((0, .5, 0), (.74, .42, .055), .045, r), "ffa53d")
+    for s in (1, -1):
+        t.cut(can(tuple(c + r @ V(s * .74, 0, 0)), .13, .2, .01, axis=2, turn=r), .01)
+    t.coat(box(tuple(c + r @ V(0, 0, .06)), (.60, .30, .03), .02, r), "fff0c9", .012)
+    t.put(star(tuple(c + r @ V(-.16, 0, .055)), .24, .035, .015, turn=r), CORAL, .008)
+    for y in (.11, 0, -.11):
+        t.coat(box(tuple(c + r @ V(.34, y, .06)), (.15, .024, .03), .01, r), "d9822b", .008)
+    return t
+
+
+def item_catnip():
+    """A little bag tied with a string, leaves sticking out, a fish on it."""
+    t = Toy("item_catnip", (-.6, -.05, -.5), (.6, 1.35, .5), .015)
+    t.put(ellipsoid((0, .38, 0), (.43, .40, .34)), "e9d2a8").put(can((0, .80, 0), .16, .10, .05, top=.27), "e9d2a8", .08).put(ring((0, .72, 0), .17, .04), CORAL, .01)
+    for a, h, l in ((-34, .30, .15), (30, .32, .15), (-2, .40, .16)):
+        x, y = math.sin(math.radians(a)), math.cos(math.radians(a))
+        t.put(ellipsoid((x * h * .9, .84 + y * h * .75, 0), (l * .75, .23, .05), rot(roll=-a)), LEAF, .02)
+        t.coat(box((x * h * .9, .84 + y * h * .75, .05), (.012, .17, .05), .01, rot(roll=-a)), "3b9a4c", .01)
+    t.coat(ellipsoid((-.03, .36, .34), (.20, .105, .12)), LEAF, .012); t.coat(lambda p: np.maximum(np.abs(p[..., 1] - .36) - (p[..., 0] - .10) * .75, np.maximum(p[..., 0] - .28, .1 - p[..., 2])), LEAF, .012)
+    t.coat(ellipsoid((-.13, .385, .36), (.025, .025, .1)), INK, .008)
+    return t
+
+
+def item_umbrella():
+    t = Toy("item_umbrella", (-.8, -.05, -.8), (.8, 1.4, .8), .017)
+    dome = lambda p: smax(smax(ellipsoid((0, .72, 0), (.72, .52, .72))(p), -ellipsoid((0, .68, 0), (.69, .47, .69))(p), .02), .76 - .07 * np.abs(np.cos(np.arctan2(p[..., 0], p[..., 2]) * 4)) - p[..., 1], .02)
+    t.put(dome, LILAC)
+    t.coat(lambda p: -np.sin(np.arctan2(p[..., 0], p[..., 2]) * 4) * np.hypot(p[..., 0], p[..., 2]) * .25, "f4ecff", .02)
+    t.put(can((0, .62, 0), .035, .55, .02), WOOD).put(ellipsoid((0, 1.27, 0), (.05, .08, .05)), GOLD, .02)
+    t.put(curve([(0, .16, 0), (.02, .06, 0), (.11, .03, 0), (.18, .10, 0)], [.05, .055, .055, .05]), WOOD, .02)
+    return t
+
+
+def marble():
+    """The money of the bedroom: a glass marble with a twist of colour in it."""
+    t = Toy("marble", (-.55, -.05, -.55), (.55, 1.05, .55), .016)
+    ball = ellipsoid((0, .5, 0), (.5, .5, .5))
+    t.put(ball, "7fd4f5")
+
+    def twist(turn, wide):
+        def f(p):
+            q = (p - V(0, .5, 0)) @ rot(roll=28, pitch=-18)
+            a = np.arctan2(q[..., 0], q[..., 2]) - q[..., 1] * 3.0 - turn
+            return (np.abs((a + math.pi) % (2 * math.pi) - math.pi) - wide) * .3
+        return f
+    t.coat(twist(.2, .34), CORAL, .02); t.coat(twist(.95, .24), "ffd84a", .02); t.coat(twist(-.55, .20), WHITE, .02); t.coat(twist(3.2, .5), "4a7fe0", .02)
+    return t
+
+
+def _flat(name):
+    return Toy(name, (-.62, -.03, -.62), (.62, .13, .62), .012)
+
+
+def sign_event():
+    """A question mark lying on its back, to be read from the front (+Z)."""
+    t = _flat("sign_event")
+    pts = [(-.22, .04, -.22), (-.17, .04, -.40), (.02, .04, -.46), (.21, .04, -.36), (.21, .04, -.17), (.04, .04, -.03), (.0, .04, .13)]
+    return t.put(lambda p: smax(curve(pts, [.095] * 7)(p), p[..., 1] - .07, .02), WHITE).put(lambda p: smax(ellipsoid((0, .04, .38), (.115, .115, .115))(p), p[..., 1] - .07, .02), WHITE)
+
+
+def sign_duel():
+    """Two wooden swords, crossed."""
+    t = _flat("sign_duel")
+    for s in (1, -1):
+        r = rot(yaw=s * 40)
+        at = lambda x, z, y=.035: tuple(r @ V(x, 0, z) + V(0, y, .03))
+        t.put(box(at(0, -.14), (.075, .04, .40), .03, r), WHITE).put(box(at(0, .27, .045), (.19, .045, .045), .03, r), "ffe08a", .01).put(box(at(0, .40), (.05, .045, .12), .03, r), "ffe08a", .01)
+    return t
+
+
+def sign_item():
+    """A present."""
+    t = _flat("sign_item")
+    t.put(box((0, .03, .10), (.36, .05, .31), .04), WHITE).put(box((0, .045, -.20), (.42, .05, .09), .03), WHITE, .01)
+    t.put(box((0, .05, .05), (.065, .052, .37), .02), ROSE, .006)
+    for s in (1, -1):
+        t.put(lambda p, s=s: smax(ring((s * .15, .05, -.36), .10, .045, 1, rot(yaw=s * -20))(p), p[..., 1] - .1, .02), ROSE, .02)
+    return t
+
+
+def sign_shop():
+    """A shopping bag."""
+    t = _flat("sign_shop")
+    bag = lambda p: smax(np.abs(p[..., 1] - .03) - .05, np.maximum(np.abs(p[..., 0]) - .30 - .14 * (p[..., 2] + .1), np.abs(p[..., 2] - .12) - .34), .03)
+    t.put(bag, WHITE).put(lambda p: smax(ring((0, .04, -.22), .17, .045)(p), p[..., 2] + .16, .02), WHITE, .02)
+    t.coat(star((0, .08, .14), .20, .06, .01, axis=1), "ff9d4a", .01)
+    return t
+
+
+def _stall(name, stripe, back, wide=1.62):
+    """What all stalls share: crayons for posts, a board with room for a sign, a striped roof with scallops. Front is +Z, the counter is .92 high."""
+    t = Toy(name, (-2.15, -.05, -1.15), (2.15, 3.55, 1.35), .030)
+    for s, c in ((1, CORAL), (-1, SKY)):
+        t.put(can((s * wide, 1.38, -.55), .115, 1.38, .05), c).put(can((s * wide, 2.86, -.55), .10, .13, .02, top=.03), c, .01)
+        t.put(can((s * wide, 2.42, -.55), .125, .035, .02), INK).put(can((s * wide, .34, -.55), .125, .035, .02), INK)
+    t.put(box((0, 1.70, -.62), (wide - .05, .72, .07), .05), back)
+    lean = rot(pitch=24)
+    c = V(0, 2.66, -.28)
+
+    def roof(p):
+        q = (p - c) @ lean
+        edge = .56 + .10 * np.abs(np.cos(q[..., 0] * math.pi / .52))
+        return smax(np.maximum(np.abs(q[..., 1]) - .055, np.abs(q[..., 0]) - wide - .23), np.maximum(q[..., 2] - edge, -q[..., 2] - .56), .03) * .9
+    t.put(roof, stripe)
+    t.coat(lambda p: np.maximum(np.maximum(-np.cos((p[..., 0]) * math.pi / .52) * .16, 2.2 - p[..., 1]), roof(p) - .02), CREAM, .02)
+    return t
+
+
+def shop_toybox():
+    """The toy box: painted planks, a star on the front, a ball and a block beside it."""
+    t = _stall("shop_toybox", CORAL, "f7c65a")
+    t.put(box((0, .43, .35), (1.42, .43, .52), .08), "4f8fe0").put(box((0, .88, .35), (1.52, .07, .62), .05), CREAM, .01)
+    for s in (1, -1):
+        t.put(box((s * 1.30, .43, .36), (.10, .44, .56), .05), GOLD, .01)
+    t.put(star((0, .44, .88), .30, .05, .02), "ffd84a", .01)
+    for x in (-.78, .78):
+        t.put(star((x, .44, .87), .15, .04, .015), CREAM, .01)
+    t.put(ellipsoid((-1.75, .28, .85), (.30, .30, .30)), ROSE); t.coat(lambda p: np.maximum(np.abs(p[..., 1] - .28) - .07, p[..., 0] + 1.4), WHITE, .015)
+    return t
+
+
+def shop_backpack():
+    """The backpack: its big pocket is the counter, zips and straps and all."""
+    t = _stall("shop_backpack", "34a08c", "ffcf7d")
+    t.put(box((0, .46, .22), (1.40, .46, .60), .26), "e8703f").put(box((0, .36, .74), (.92, .30, .16), .14), "f58a52", .02)
+    t.put(box((0, .87, .32), (1.34, .08, .58), .07), CREAM, .02)
+    t.put(box((0, .60, .90), (.80, .025, .02), .02), INK).put(box((.62, .52, .92), (.045, .11, .03), .025), GOLD)
+    for s in (1, -1):
+        t.put(curve([(s * 1.36, .80, .55), (s * 1.72, .60, .60), (s * 1.66, .16, .55), (s * 1.34, .10, .45)], [.10, .11, .11, .10]), INK, .03)
+        t.put(box((s * 1.69, .36, .60), (.15, .09, .13), .04), GOLD, .01)
+    return t
+
+
+def shop_drawer():
+    """A desk drawer, pulled right out, with a ruler for a doorstep and paper clips on the board."""
+    t = _stall("shop_drawer", "5b7fe0", "f3ead8")
+    t.put(box((0, .50, .10), (1.46, .42, .60), .05), WOOD).put(box((0, .50, .78), (1.56, .46, .09), .05), "dba873", .01)
+    t.put(box((0, .90, .22), (1.42, .05, .54), .03), CREAM, .01)
+    t.put(limb((-.34, .52, .98), (.34, .52, .98), .06, .06), GOLD).put(ellipsoid((-.36, .52, .92), (.08, .08, .10)), GOLD, .02).put(ellipsoid((.36, .52, .92), (.08, .08, .10)), GOLD, .02)
+    t.put(box((0, .035, 1.13), (1.70, .045, .15), .02), "ffd84a")
+    for i in range(-13, 14):
+        t.coat(box((i * .12, .08, 1.24 - (.0 if i % 2 else .03)), (.012, .03, .05 if i % 2 else .08), .005), INK, .008)
+    return t
+
+
+def shop_night():
+    """The nightstand: a lamp on one side, an alarm clock on the other."""
+    t = _stall("shop_night", LILAC, "4a3f78")
+    t.put(box((0, .46, .30), (1.42, .40, .54), .08), "7a5fc0").put(box((0, .88, .32), (1.54, .07, .62), .06), CREAM, .01)
+    for y in (.30, .62):
+        t.put(box((0, y, .86), (1.18, .13, .04), .05), "9a82dc", .01).put(ellipsoid((0, y, .93), (.09, .07, .07)), GOLD, .01)
+    for s in (1, -1):
+        t.put(can((s * 1.20, .06, .55), .11, .08, .03), INK)
+    # a crescent moon and stars on the board
+    moon = lambda p: np.maximum(np.maximum(np.hypot(p[..., 0] + 1.12, p[..., 1] - 1.98) - .25, .20 - np.hypot(p[..., 0] + 1.00, p[..., 1] - 2.06)), -.7 - p[..., 2])
+    t.coat(moon, "ffe08a", .012)
+    for x, y, r in ((1.10, 2.10, .15), (.78, 1.20, .10), (-.80, 1.22, .10)):
+        t.coat(star((x, y, -.55), r, .08, .01), "ffe08a", .010)
+    t.put(can((1.86, .55, .35), .10, .55, .04), GOLD).put(can((1.86, .05, .35), .24, .05, .03), GOLD, .02).put(can((1.86, 1.22, .35), .34, .20, .04, top=.20), "ffe9b0", .01)
+    return t
+
+
+BOARD_TOYS = ["item_dice2", "item_dice3", "item_loaded", "item_plane", "item_swap", "item_hand", "item_magnet", "item_coupon", "item_catnip", "item_umbrella", "marble",
+              "sign_event", "sign_duel", "sign_item", "sign_shop", "shop_toybox", "shop_backpack", "shop_drawer", "shop_night"]
+
+
 if __name__ == "__main__":
+    # --coarse: bigger triangles, for things that are only ever small on the screen (tools/icons/make.sh)
+    names = [a for a in sys.argv[1:] if not a.startswith("--")] or ALL + BOARD_TOYS
     with ProcessPoolExecutor(8) as pool:
-        list(pool.map(build, sys.argv[1:] or ALL))
+        list(pool.map(build, names, [1.7 if "--coarse" in sys.argv else 1.0] * len(names)))

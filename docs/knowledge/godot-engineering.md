@@ -4,7 +4,7 @@ title: Godot 4.7 engineering rules for this game
 use: Writing GDScript, physics or tests, or hunting an engine bug
 tags: [godot, gdscript, physics, patterns, testing, performance]
 related: [netcode, game-feel, godot-rendering]
-updated: 2026-12-22
+updated: 2026-12-25
 ---
 ## Use this when
 
@@ -37,6 +37,9 @@ only shows at some frame rates. Networking is in [[netcode]], feel in [[game-fee
 **Performance**
 - Profile first, fix the biggest cost, measure again; check CPU and GPU. [Optimisation](https://docs.godotengine.org/en/stable/tutorials/performance/general_optimization.html)
 - For 4 players and a few props, script cost is unlikely to matter. Do not allocate meshes or materials per frame.
+- **`as` binds looser than `and`, `<` and `==`** (2026-12-25). `a and b as int < c` does not mean what it says: a swap of 8 tiles turned 54. Put the value in a typed variable first, then compare.
+- **A test presses real buttons, so whatever reaches outside this PC checks `Options.use_file` first** (2026-12-25). A smoke test pressed Multiplayer, that opened a real lobby, and the real router let the port in (closed again the same hour). `FrontDoor._ask_router` now refuses in a test.
+- **Tests must not know how fast things walk.** When the board got four times slower, tests with fixed waits broke. Wait for the thing itself ("has arrived"), with a limit.
 
 ## Recipes
 

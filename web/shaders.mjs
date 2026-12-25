@@ -55,9 +55,9 @@ async function everything() {
 	// The menu and its pages, on the best and on a low level of the picture.
 	for (const level of [5, 4, 1]) {
 		const tab = await open(`--report,--level=${level}`);
-		await tab.see("Solo", 90);
+		await tab.see("Single Player", 90);
 		await sleep(2500);
-		for (const button of ["Settings", "Back", "Online", "Back", "Solo", "Minigames"]) { await tab.click(button); await sleep(700); }
+		for (const button of ["Options", "Back"]) { await tab.click(button); await sleep(700); }
 		await take(tab, "menu");
 	}
 	// One game to its end, with the explanation before it and the results after it.

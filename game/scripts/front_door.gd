@@ -57,6 +57,8 @@ func _open_on_thread(port: int, before: Thread) -> Array:
 
 ## [router or null, outside address, why not]. Takes seconds. Tests replace this.
 func _ask_router(port: int) -> Array:
+	if not Options.use_file:  # a test: whatever it presses, never open the founder's own router
+		return [null, "", "Not in a test."]
 	var router := UPNP.new()
 	if router.discover(2500, 2, "InternetGatewayDevice") != UPNP.UPNP_RESULT_SUCCESS:
 		return [null, "", "Your router does not answer (UPnP is off)."]

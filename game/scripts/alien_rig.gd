@@ -6,16 +6,30 @@ extends Node3D
 ## machine (position, facing, state, on the floor, carrying, "shoved now"), so an online
 ## friend sees exactly the same acting as the host.
 ##
-## The four characters share one skeleton (tools/characters/aliens.py). Every bone rests
+## All characters share one skeleton (tools/characters/aliens.py). Every bone rests
 ## unrotated: +Z is forward, +X is the character's left, +Y is up.
 
-const KINDS: PackedStringArray = ["gloop", "sprout", "chomp", "bubble"]
-const TITLES: PackedStringArray = ["Gloop", "Sprout", "Chomp", "Bubble"]
+## The roster: one name in each list, one row in AlienHat.SEATS. The network and the settings remember the number, so new ones go at the END.
+const KINDS: PackedStringArray = ["gloop", "sprout", "chomp", "bubble", "archer", "knight", "mage", "thief"]
+const TITLES: PackedStringArray = ["Gloop", "Sprout", "Chomp", "Bubble", "Archer", "Knight", "Mage", "Thief"]
+## Who sits on which seat when nobody has chosen: an alien, somebody of the medieval four, an alien, and so on.
+const BY_SEAT: Array[int] = [0, 5, 1, 6, 2, 4, 3, 7]
+## Colours that stay the same whatever colour the player has: for paint 3, 4 and 5 of the model (tools/characters/clay.py).
+const KITS: Dictionary[String, Array] = {
+	"archer": ["8a5636", "f2c14e", "b9562e"],  # leather, buckle, hair
+	"knight": ["bcc7d6", "262338", "f2c14e"],  # steel, the dark behind the visor, gold
+	"mage": ["f6f2ea", "f4c545", "5b4478"],  # beard, gold, book and shoes
+	"thief": ["322e47", "57526f", "a8713f"],  # mask and gloves, clothes, the bag
+}
+## How loosely the tip of the head hangs (hats and plumes hold on better than a curl of hair).
+const LOOSE: Dictionary[String, float] = {"archer": 0.22, "knight": 0.7, "mage": 0.3, "thief": 0.4}
 const MODEL_SCALE: float = 0.86
 const PIVOT_HEIGHT: float = 0.5
 const SKIN_SHADER: Shader = preload("res://shaders/toy_skin.gdshader")
 const GHOST_SHADER: Shader = preload("res://shaders/ghost_skin.gdshader")
 const EYE_SHADER: Shader = preload("res://shaders/cartoon_eye.gdshader")
+## Inside a mouth (the same as in the shader).
+const MOUTH := Color(0.33, 0.04, 0.12)
 const TOP_SPEED: float = Alien.MOVE_SPEED
 ## How far Gloop's eyes lean away from a hat between them (radians).
 const EYES_APART: float = 0.34
@@ -91,7 +105,7 @@ func _ready() -> void:
 	rotation.y = PI  # models face +Z, the game's "forward" is -Z
 
 
-## Build (or swap to) one of the four characters.
+## Build (or swap to) one of the characters.
 func set_kind(new_kind: int) -> void:
 	if new_kind == kind:
 		return
@@ -168,13 +182,17 @@ func set_color(color: Color) -> void:
 		accent = color.lerp(Color(1.0, 0.93, 0.75), 0.55)
 	elif KINDS[kind] == "bubble":
 		accent = Color.from_hsv(fposmod(color.h + 0.12, 1.0), color.s * 0.55, 0.95)
+	var kit: Array = KITS.get(KINDS[kind], [])
+	for index: int in 3:
+		_skin.set_shader_parameter("kit_%d" % index, Color(kit[index] as String) if not kit.is_empty() else (accent if index == 0 else MOUTH))
 	_skin.set_shader_parameter("main_color", color)
 	_skin.set_shader_parameter("belly_color", belly)
 	_skin.set_shader_parameter("accent_color", accent)
 	_ghost_skin.set_shader_parameter("main_color", color)
+	var lid: Color = accent if KINDS[kind] == "bubble" else (belly.lerp(color, 0.35) if KITS.has(KINDS[kind]) and KINDS[kind] != "knight" else color)
 	var iris := Color.from_hsv(fposmod(color.h + 0.5, 1.0), 0.65, 0.42)
 	for eye: ShaderMaterial in _eyes:
-		eye.set_shader_parameter("lid_color", accent if KINDS[kind] == "bubble" else color)
+		eye.set_shader_parameter("lid_color", lid)
 		eye.set_shader_parameter("iris_color", iris)
 
 
@@ -353,7 +371,7 @@ func _animate_arms(delta: float, step: float, run: float, grounded: bool, carryi
 		up_goal = 1.0
 	elif _state == Alien.State.GHOST:
 		up_goal = 0.5
-	if KINDS[kind] == "chomp":
+	if KINDS[kind] in ["chomp", "knight", "thief"]:
 		up_goal *= 0.72  # big fists would cover its eyes
 	var up: float = _arms_up.wobble(up_goal, 4.0, 0.45, delta)
 	var reach: float = 1.0 - clampf(_grab_time / GRAB_TIME, 0.0, 1.0)
@@ -395,7 +413,8 @@ func _animate_dangly(delta: float, push: Vector3, step: float, run: float, float
 		var letter: String = "_L" if side > 0.0 else "_R"
 		_turn("top1" + letter, Vector3(ax * 0.55 + bob + droop * 0.6, 0.0, az * 0.55 - side * (idle + droop * 0.7 + apart)))
 		_turn("top2" + letter, Vector3(bx * 0.75 + bob, 0.0, bz * 0.75 - side * (idle * 1.5 + droop * 0.4 - apart * 0.5)))
-	_turn("tip1", Vector3(ax * 0.6 + bob + droop, 0.0, az * 0.6 + idle))
+	var loose: float = LOOSE.get(KINDS[kind], 1.0)
+	_turn("tip1", Vector3(ax * 0.6 + bob + droop, 0.0, az * 0.6 + idle) * loose)
 	_turn("tip2", Vector3(bx + bob, 0.0, bz + idle * 2.0))
 	var wag: float = sin(_time * (15.0 if mood == Mood.WIN else 3.0)) * (0.5 if mood == Mood.WIN else 0.12)
 	wag += -step * 0.35 * run

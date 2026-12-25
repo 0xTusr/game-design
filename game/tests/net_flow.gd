@@ -191,7 +191,7 @@ func _host_board() -> void:
 	_check(last.stage == BoardGame.Stage.LAUNCH and last.launched >= 0, "the launch")
 	last.stage_left = 0.0
 	_check(await _wait_until(func() -> bool: return _in_lobby() and _complete(), 30.0), "after the results everybody is back in the lobby")
-	_check(not BoardMatch.running and (get_tree().current_scene as Lobby)._shown == LobbyRooms.Room.BOARD, "the match is over, the lobby is ready for another one")
+	_check(not BoardMatch.running and (get_tree().current_scene as Lobby)._shown == LobbyRooms.Room.HALL, "the match is over, the lobby is ready for another one")  # its button lies in the hall
 	await get_tree().create_timer(1.0).timeout
 
 

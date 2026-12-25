@@ -60,12 +60,18 @@ nothing to unlock, because the game must never grind.
 
 - They act: a hard shove sends the hat flying and it lands on the head again, falling lifts it, a load squashes it, the propeller turns faster when you run.
 - Gloop's eyes make room, Sprout tucks its curl in, Bubble wears it on the glass.
-- Chosen in the menu, in the Wardrobe of the lobby (each for themselves) or in the pause menu there. Kept on this PC, seen by everybody online.
+- Chosen in the Wardrobe of the lobby, each for themselves. Kept on this PC, seen by everybody online.
 - Each computer player has its own, so you can tell them apart.
 - Off in Clone Audit (it would give you away) and Snack Stack (the snacks go there).
 
 Models `tools/characters/hats.py`, motion and places on the head `game/scripts/alien_hat.gd`. Look at all of them on all aliens:
 `game/scenes/dev/rig_show.tscn` with `-- --hats --into=FOLDER`. The rules and the choice of hats are Claude's.
+
+## The medieval four (2026-12-25)
+
+Archer, Knight, Mage and Thief (founder's list): the same clay, skeleton, height and moves as the first four, so they work in every game. Their body takes your colour,
+their kit (leather, steel, beard, scarf) has colours of its own that lean a little to yours (`KITS` in `alien_rig.gd`). Under one of our hats the mage's hat, the archer's cap and the knight's
+plume tuck away. Eight portraits to choose from stand in the Wardrobe.
 
 ## Maps v1 (2026-12-22)
 

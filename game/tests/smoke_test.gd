@@ -250,6 +250,7 @@ func _test_lobby() -> void:
 	on.call(0, Lobby.Pad.LOOK)
 	await _frames(70)
 	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the mirror opens your own panel")
+	_check(lobby._panel.find_children("*", "TextureRect", true, false).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
 	lobby._wear(2, 8, 5)
 	_check(aliens[0].character == 2 and aliens[0].hat == 5 and aliens[0].body_color == Session.PALETTE[8] and aliens[1].hat == 0, "lobby: alien, colour and hat change at once, only yours")
 	await _frames(3)
@@ -258,7 +259,7 @@ func _test_lobby() -> void:
 	await _frames(70)
 	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
 	Session.color_indices = [0, 1, 2, 3, 4, 5, 6, 7]
-	Session.character_indices = [0, 1, 2, 3, 0, 1, 2, 3]
+	Session.character_indices = AlienRig.BY_SEAT.duplicate()
 	Session.hats[0] = 0
 	Options.alien = -1
 	Options.color = -1
@@ -286,12 +287,12 @@ func _test_lobby() -> void:
 	await _frames(20)
 	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same button")
 	await _frames(int(lobby.countdown_seconds) * 60 + 40)
-	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the board game starts, and afterwards you are back in its room")
+	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.HALL, "lobby: the experimental board starts, and afterwards you are back in the hall")
 	lobby._starting = false
 	on.call(0, Lobby.Pad.TREK)
 	on.call(1, Lobby.Pad.TREK, 1.0)
 	await _frames(int(lobby.countdown_seconds) * 60 + 60)
-	_check(_start_path == Lobby.BOARD_PATHS[1], "lobby: the button next to it starts the big board")
+	_check(_start_path == Lobby.BOARD_PATHS[1] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the button in the room of the board games starts the big board")
 	Lobby.come_back_to = LobbyRooms.Room.HALL
 	lobby.queue_free()
 	await _frames(2)
@@ -604,7 +605,7 @@ func _test_characters() -> void:
 		highest = maxf(highest, model._worn._up)
 	_check(highest > 0.5 and model._worn._up == 0.0, "hats: a hard shove sends it flying, and it comes back down (%.1f m)" % highest)
 	model.queue_free()
-	_check(bones[0] == bones[1] and bones[1] == bones[2] and bones[2] == bones[3], "characters: all four share one skeleton")
+	_check(bones.size() == 8 and bones.all(func(names: PackedStringArray) -> bool: return names == bones[0]), "characters: all eight share one skeleton")
 
 	var host := Alien.new()
 	var friend := Alien.new()
@@ -888,6 +889,7 @@ func _test_front_door() -> void:
 	_check(FrontDoor.is_public("134.20.3.4") and not FrontDoor.is_public("100.99.1.7") and not FrontDoor.is_public("192.168.1.4") and not FrontDoor.is_public("172.20.0.1") and not FrontDoor.is_public(""), "door: knows a real outside address from a home one")
 	var real: FrontDoor = Net.door
 	_check(real.state == FrontDoor.State.CLOSED, "door: nothing in the tests has opened the real one")
+	_check(real._ask_router(24997)[0] == null, "door: and nothing in a test can")
 	var toy := ToyDoor.new()
 	Net.add_child(toy)
 	Net.door = toy
@@ -925,7 +927,7 @@ func _test_letters() -> void:
 	var symbols := load("res://assets/fonts/symbols.ttf") as FontFile
 	var known: String = letters.get_supported_chars() + symbols.get_supported_chars()
 	var missing: Dictionary = {}
-	for folder: String in ["res://scripts/", "res://scripts/board/", "res://scripts/trek/", "res://scripts/minigames/"]:
+	for folder: String in ["res://scripts/", "res://scripts/board/", "res://scripts/trek/", "res://scripts/trek/events/", "res://scripts/minigames/"]:
 		for file: String in DirAccess.get_files_at(folder):
 			if not file.ends_with(".gd"):
 				continue
@@ -967,10 +969,10 @@ func _test_join_help() -> void:
 	var menu := (load(Net.MENU_PATH) as PackedScene).instantiate() as Menu
 	get_tree().root.add_child(menu)
 	await _frames(3)
-	menu._show_page(menu._online_page)
+	menu._show_page(menu._home_page)
 	await _frames(3)
 	var ends: float = menu._status.get_global_rect().end.y - menu._holder.get_global_rect().position.y
-	_check(menu._status.text.contains("newest invite") and not menu._logo.visible and ends <= 700.0, "join: the help fits on a screen of 720 (%d)" % ends)
+	_check(menu._status.text.contains("newest invite") and ends + (menu._logo.size.y if menu._logo.visible else 0.0) <= 700.0, "join: the help fits on a screen of 720 (%d)" % ends)
 	Net.last_message = ""
 	menu.queue_free()
 	await _frames(2)
@@ -1379,12 +1381,12 @@ func _test_menu_with_pad() -> void:
 		await _tap_pad(device, JOY_BUTTON_DPAD_DOWN)
 		_check(first != null and get_viewport().gui_get_focus_owner() != first, "menu: the d-pad of controller %d moves to the next button" % (device + 1))
 		for button: Node in menu.find_children("*", "Button", true, false):
-			if not button.find_children("*", "Label", true, false).filter(func(label: Node) -> bool: return (label as Label).text == "Online").is_empty():
+			if (button as Button).text == "By address":  # not Multiplayer: that opens a real lobby
 				(button as Button).grab_focus()
 		await _tap_pad(device, JOY_BUTTON_A)
 		_check(menu.find_children("*", "LineEdit", true, false).size() > 1, "menu: X on controller %d selects" % (device + 1))
 		await _tap_pad(device, JOY_BUTTON_B)
-		_check(menu.find_children("*", "LineEdit", true, false).size() == 1, "menu: Circle on controller %d goes back" % (device + 1))
+		_check(menu.find_children("*", "LineEdit", true, false).size() <= 1, "menu: Circle on controller %d goes back" % (device + 1))
 	await _test_picker(menu)
 	await _test_menu_pages(menu as Menu)
 	menu.queue_free()
@@ -1397,35 +1399,41 @@ func _test_menu_with_pad() -> void:
 	var opened: bool = pause._root != null
 	await _tap_pad(2, JOY_BUTTON_A)
 	_check(opened and pause._root == null, "pause: Options opens it, X on Keep playing closes it")
+	await _tap_pad(2, JOY_BUTTON_START)
+	var tabs := pause.find_children("*", "TabContainer", true, false)[0] as Tabs
+	var words := func() -> String: return " ".join(tabs.get_current_tab_control().find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text))
+	_check(tabs.get_tab_title(0) == "Menu" and not (words.call() as String).contains("Sound"), "pause: the settings are out of sight")
+	await _tap_pad(2, JOY_BUTTON_RIGHT_SHOULDER)
+	var page: Control = tabs.get_current_tab_control()
+	_check(tabs.get_tab_title(tabs.current_tab) == "Options" and (words.call() as String).contains("Sound") and page.is_ancestor_of(get_viewport().gui_get_focus_owner()), "pause: R1 turns to the options, ready to use")
+	_check((pause._root.get_child(0).get_child(0) as Control).size.y <= 700.0, "pause: it fits on a screen of 720")
+	await _tap_pad(2, JOY_BUTTON_LEFT_SHOULDER)
+	_check(tabs.current_tab == 0, "pause: L1 turns back")
+	await _tap_pad(2, JOY_BUTTON_START)
 	pause.queue_free()
 	get_tree().paused = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	await _frames(2)
 
 
-## Solo and Online, and each of them: board game or minigames. Every page fits on the screen.
+## Two ways in, both lead to the lobby, and nothing about your alien or the games is asked here. Every page fits on the screen.
 func _test_menu_pages(menu: Menu) -> void:
-	var cpus: int = Options.cpus
-	menu._show_page(menu._solo_page)
+	menu._show_page(menu._home_page)
 	await _frames(3)
-	var cards: int = 0
-	for label: Node in menu._holder.find_children("*", "Label", true, false):
-		if (label as Label).text in ["Board game", "Minigames"]:
-			cards += 1
-	_check(cards == 2, "menu: solo asks board game or minigames")
-	for button: Node in menu._holder.find_children("*", "Button", true, false):
-		if button is Stepper and (button as Stepper).text.contains("CPU"):
-			Options.cpus = 7
-			(button as Stepper)._go.call(1)
-			_check(Options.cpus == 1, "menu: after 7 CPUs comes 1")
-			(button as Stepper)._go.call(-1)
-			_check(Options.cpus == 7 and Options.people == 1, "menu: and before 1 comes 7, against one person")
-	for page: Callable in [menu._home_page, menu._solo_page, menu._boards_page, menu._online_page, menu._address_page, menu._settings_page] as Array[Callable]:
+	var texts: PackedStringArray = PackedStringArray(menu.find_children("*", "Label", true, false).map(func(label: Node) -> String: return (label as Label).text))
+	_check(texts.has("Single Player") and texts.has("Multiplayer") and not texts.has("Board game") and not texts.has("Minigames"), "menu: only how you play is asked")
+	_check(menu.find_children("*", "Stepper", true, false).is_empty() and menu.find_children("*", "NameBox", true, false).is_empty(), "menu: your alien is not dressed here")
+	if not menu._has_rooms():  # the download: a pasted invite is enough
+		menu._code.text = "hello"
+		menu._on_join_invite()
+		_check(Net.mode == Net.Mode.LOCAL and menu._status.text.contains("whole invite"), "menu: something that is no invite is not dialled")
+		menu._status.text = ""
+		_check(menu._kept_password().length() >= 4 and menu._kept_password() == Options.host_password, "menu: a lobby always gets a password")
+	for page: Callable in [menu._home_page, menu._address_page, menu._options_page] as Array[Callable]:
 		menu._show_page(page)
 		await _frames(3)
 		var tall: float = menu._holder.get_global_rect().end.y - menu._logo.get_global_rect().position.y
 		_check(tall <= 700.0 and menu.get_viewport().gui_get_focus_owner() != null, "menu: %s fits on a screen of 720 (%d) and has a button to start from" % [page.get_method(), tall])
-	Options.cpus = cpus
 
 
 ## The screen with all games, with a controller only.

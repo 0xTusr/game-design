@@ -13,7 +13,7 @@ func overview() -> Vector3:
 
 
 func launch_offset() -> Vector3:
-	return Vector3(4.2, 0.0, 3.2)
+	return Vector3(13.0, 0.0, 4.2)  # the free floor in front of the cat
 
 
 func build_place() -> void:
@@ -24,16 +24,16 @@ func build_place() -> void:
 	_desk()
 	_cat()
 	# The rug everybody starts on, and the carpet along the front.
-	RoomKit.rug(self, Vector3(-13.2, -0.06, 4.6), 2.8, Color("6a55b8"), Color("8f7ad8"))
-	RoomKit.rug(self, Vector3(6.2, -0.06, 1.4), 2.3, Color("3f9b8a"), Color("6fc6b2"))
+	RoomKit.rug(self, Vector3(-13.4, -0.06, 3.9), 2.5, Color("6a55b8"), Color("8f7ad8"))
+	RoomKit.rug(self, Vector3(5.2, -0.06, 2.6), 2.1, Color("3f9b8a"), Color("6fc6b2"))
 	RoomKit.prop(self, "guitar", Vector3(-14.6, 0.0, 3.2), 24.0, 1.25)
 	RoomKit.prop(self, "speaker", Vector3(-11.4, 0.0, 2.6), -14.0, 1.25)
-	RoomKit.prop(self, "headphones", Vector3(-12.6, 0.0, 5.4), 30.0, 1.0)
-	RoomKit.prop(self, "gamepad", Vector3(5.6, 0.0, 1.6), 18.0, 1.3)
-	RoomKit.prop(self, "soda", Vector3(7.2, 0.0, 0.2), 0.0, 0.9)
-	RoomKit.prop(self, "backpack", Vector3(5.0, 0.0, -4.6), -20.0, 1.5)
-	RoomKit.prop(self, "sneaker", Vector3(4.0, 0.0, 4.6), 34.0, 1.2)
-	RoomKit.prop(self, "sneaker", Vector3(6.2, 0.0, 5.6), 12.0, 1.2)
+	RoomKit.prop(self, "headphones", Vector3(-15.6, 0.0, 5.6), 30.0, 1.0)
+	RoomKit.prop(self, "gamepad", Vector3(4.8, 0.0, 2.6), 18.0, 1.3)
+	RoomKit.prop(self, "soda", Vector3(6.6, 0.0, 3.4), 0.0, 0.9)
+	RoomKit.prop(self, "backpack", Vector3(4.2, 0.0, -5.4), -20.0, 1.5)
+	RoomKit.prop(self, "sneaker", Vector3(3.4, 0.0, 6.0), 34.0, 1.2)
+	RoomKit.prop(self, "sneaker", Vector3(5.6, 0.0, 6.4), 12.0, 1.2)
 	RoomKit.prop(self, "basketball", Vector3(-22.6, 0.0, 4.8), 0.0, 1.5)
 	RoomKit.prop(self, "plant", Vector3(23.0, 0.0, 4.6), 0.0, 2.2)
 	RoomKit.prop(self, "plant", Vector3(4.6, 0.0, -13.0), 40.0, 1.9)

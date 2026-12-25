@@ -42,14 +42,20 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.16, 0.11, 0.30, 0.82)
+	back.bg_color = Color(0.13, 0.09, 0.26, 0.9)
 	back.set_corner_radius_all(18)
 	draw_style_box(back, Rect2(Vector2.ZERO, WIDE))
 	for tile: TileNodeData in game.data.tiles:
 		for next: int in tile.next:
 			draw_line(_spot(tile.at), _spot(game.data.tiles[next].at), Color(1.0, 1.0, 1.0, 0.35), 2.0)
-	for tile: TileNodeData in game.data.tiles:
-		draw_circle(_spot(tile.at), 3.6, game.data.theme.tile_colors[tile.kind])
+	for tile: int in game.data.tiles.size():
+		var kind: TileNodeData.Kind = game.kind_of(tile)
+		var spot: Vector2 = _spot(game.data.tiles[tile].at)
+		if kind == TileNodeData.Kind.SHOP:  # shops are square, so you find them
+			draw_rect(Rect2(spot - Vector2.ONE * 6.5, Vector2.ONE * 13.0), Color("2b1d4f"))
+			draw_rect(Rect2(spot - Vector2.ONE * 5.0, Vector2.ONE * 10.0), game.data.theme.tile_colors[kind])
+		else:
+			draw_circle(spot, 3.8, game.data.theme.tile_colors[kind])
 	for goal: int in game.goals:
 		if goal >= 0:
 			var at: Vector2 = _spot(game.data.tiles[goal].at)

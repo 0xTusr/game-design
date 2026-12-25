@@ -219,7 +219,7 @@ func add_cpu() -> bool:
 	for seat: int in range(MAX_PLAYERS - 1, -1, -1):
 		if not _seat_taken(seat):
 			Session.points[seat] = 0
-			players[cpu_id(seat)] = [seat, _free_color(), seat % AlienRig.KINDS.size(), AlienHat.for_cpu(seat), ""]
+			players[cpu_id(seat)] = [seat, _free_color(), AlienRig.BY_SEAT[seat], AlienHat.for_cpu(seat), ""]
 			_broadcast_players()
 			return true
 	return false
@@ -675,7 +675,7 @@ func _on_peer_connected(id: int) -> void:
 		return
 	_forget_after_silence(id)
 	_heard[id] = Time.get_ticks_msec()
-	players[id] = [seat, _free_color(), seat % AlienRig.KINDS.size(), 0, ""]
+	players[id] = [seat, _free_color(), AlienRig.BY_SEAT[seat], 0, ""]
 	_broadcast_players()
 
 

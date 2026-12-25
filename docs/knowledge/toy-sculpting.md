@@ -4,15 +4,19 @@ title: How our aliens and toys are sculpted in code
 use: Making a new character, prop or item model
 tags: [models, characters, props, python, sdf, animation]
 related: [map-building, environment-art, characters-research]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 # How our aliens and toys are sculpted
 
 Every model is ours: Python adds up smooth shapes (signed distance fields), then saves a `.glb`. No downloads, no licences, and any change is a small text edit.
 
-- **Characters:** `python tools/characters/aliens.py` (about 10 s). Four aliens share one skeleton in `skeleton()`, so every animation in `game/scripts/alien_rig.gd` works on all of them. Style rules: [[characters-research]].
+- **Characters:** `python tools/characters/aliens.py` (about 10 s). Eight aliens share one skeleton in `skeleton()`, so every animation in `game/scripts/alien_rig.gd` works on all of them. Style rules: [[characters-research]].
 - **Toys:** `python tools/props/toybox.py [name ...]` (about 7 s for all 27). Vertex colour is the paint and its alpha is a baked soft shadow; `game/shaders/toy_prop.gdshader` reads both.
 - **Hats:** `python tools/characters/hats.py [name ...]` (3 s for all). Made with the toys' clay, standing on y = 0. A new one: a function there, one name each in `FILES` and `TITLES` of `game/scripts/alien_hat.gd` **at the end** (settings and network remember the number). `rig_show` with `-- --hats --into=FOLDER` shows every hat on every alien.
+- **A new character:** a function in `aliens.py` (start from `person()`), then one entry each in `KINDS`, `TITLES`, `KITS`, `LOOSE` and `MOUTH` of `alien_rig.gd` and in `SEATS` of `alien_hat.gd`, always at the end. Paint 1 is the player's
+  colour, 3, 4 and 5 are the kit's own colours, -1 goes back to the player's. Anything on the head is skinned to the tip bones, so it shrinks away under a hat. Then the portrait (below).
+- **Icons and portraits** (`game/assets/icons/`): `sh tools/icons/make.sh` photographs the models themselves and cuts them out as stickers, so an icon always looks like its item.
+- **Many copies on the screen?** `--coarse`, or a line in `build()` of `toybox.py`: the pictures on the tiles lie there twenty times and need only 5,000 triangles each.
 - After any of them: `godot --headless --path game --import`.
 - Look at a character moving: `game/scenes/dev/rig_show.tscn` with `-- --act=run --kind=2`.
 

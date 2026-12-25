@@ -30,7 +30,7 @@ func _run() -> void:
 	lobby.auto_change_scene = false
 	get_tree().root.add_child(lobby)
 	for friend: int in 4:
-		Net.players[100 + friend] = [friend + 1, friend + 1, (friend + 1) % 4, friend + 2, ["Sam", "Captain Sock", "", "Mister Goo"][friend]]
+		Net.players[100 + friend] = [friend + 1, friend + 1, 4 + (friend + 1) % 4, 0, ["Sam", "Captain Sock", "", "Mister Goo"][friend]]
 		Net.stats.table[friend + 1] = [[62, 28, 41, 60, 19], [84, 31, 60, 60, 24], [240, 190, 220, 59, 21], [150, 40, 90, 22, 140]][friend]
 	for cpu: int in 2:
 		Net.add_cpu()
@@ -72,6 +72,10 @@ func _run() -> void:
 	menu_of.open()
 	await get_tree().create_timer(0.3).timeout
 	await _shoot("lobby_menu")
+	for tab: String in ["options", "connection"]:
+		(menu_of.find_children("*", "TabContainer", true, false)[0] as Tabs).turn(1)
+		await get_tree().create_timer(0.2).timeout
+		await _shoot("lobby_menu_" + tab)
 	menu_of.close()
 	lobby.queue_free()
 	await get_tree().process_frame
@@ -84,13 +88,10 @@ func _menu() -> void:
 	get_tree().root.add_child(menu)
 	await get_tree().create_timer(1.0).timeout
 	await _shoot("home")
-	for page: Array in [["solo", menu._solo_page], ["boards", menu._boards_page], ["online", menu._online_page], ["address", menu._address_page], ["settings", menu._settings_page]]:
+	for page: Array in [["address", menu._address_page], ["options", menu._options_page]]:
 		menu._show_page(page[1] as Callable)
 		await get_tree().create_timer(0.3).timeout
 		await _shoot(page[0] as String)
-	menu._open_picker()
-	await get_tree().create_timer(0.3).timeout
-	await _shoot("games")
 	menu.queue_free()
 
 

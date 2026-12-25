@@ -104,7 +104,7 @@ const PUPPET_SNAP_DISTANCE: float = 4.0
 ## Seat number: decides spawn point and colour.
 @export var player_index: int = 0
 @export var body_color: Color = Color.WHITE
-## Which of the four characters (see AlienRig.KINDS). Looks only: they all play the same.
+## Which of the eight characters (see AlienRig.KINDS). Looks only: they all play the same.
 @export var character: int = 0
 @export var hat: int = 0
 ## Set before the alien enters the scene tree.

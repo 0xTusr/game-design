@@ -3,6 +3,7 @@ result into a smooth mesh and save it as glTF. Needs numpy and scikit-image.
 
 Vertex colour channels are paint masks, not colours (the skin shader tints them):
   R = belly / light areas, G = accent (spots, tips), B = mouth inside, A = baked contact shadow.
+  Two of them together are the costume colours of the medieval four: R+G = kit 0, R+B = kit 1, G+B = kit 2 (AlienRig.KITS).
 Characters face +Z, feet at y = 0, left hand at +X.
 
 Bones: every bone rests unrotated, so turning one turns it round the character's own axes.
@@ -109,7 +110,7 @@ class Clay:
         self.ops.append(("cut", shape, blend)); return self
 
     def paint(self, channel, shape, soft=0.02):
-        """Paint a mask where `shape` covers the surface. channel: 0 belly, 1 accent, 2 mouth."""
+        """Paint a mask where `shape` covers the surface. channel: 0 belly, 1 accent, 2 mouth, 3 to 5 the kit colours, -1 back to the main colour."""
         self.paints.append((channel, shape, soft)); return self
 
     def mark(self, name, pos, scale=1.0, yaw=0.0, pitch=0.0, bone=None):
@@ -173,7 +174,8 @@ class Clay:
             m = np.clip(0.5 - shape(v) / soft, 0, 1)
             m = m * m * (3 - 2 * m)
             for other in range(3):
-                col[:, other] = np.maximum(col[:, other], m) if other == ch else col[:, other] * (1 - m)
+                on = other in {-1: (), 3: (0, 1), 4: (0, 2), 5: (1, 2)}.get(ch, (ch,))
+                col[:, other] = np.maximum(col[:, other], m) if on else col[:, other] * (1 - m)
         occ = 0
         for dist, w in ((0.05, 0.4), (0.12, 0.35), (0.25, 0.25)):
             occ = occ + w * np.clip(self.field(v + n * dist) / dist, 0, 1)

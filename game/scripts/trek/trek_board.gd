@@ -6,18 +6,19 @@ extends Minigame
 ## and CameraDirector draw what collect_state() says, on every machine.
 
 ## What happened, for the show: a sound, a colour, a puff.
-enum Kind { GOOD, BAD, INFO, PART, SHIELD, CAT, TRAP, THROW, DICE, MOVE, SWEEP, GUESS }
+enum Kind { GOOD, BAD, INFO, PART, SHIELD, CAT, TRAP, THROW, DICE, MOVE, SWEEP, GUESS, HIT }
 
 const T := TurnManager.State
 const M := TurnManager.Menu
 const NODE := TileNodeData.Kind
 const ITEM := ItemDefinition.Effect
-const EVENT := EventDefinition.Effect
 ## Without minigames (tests, measuring) everybody gets this instead.
 const POCKET_MONEY: int = 8
 const LIFT: float = 3.6
-const AWARD_NAMES: PackedStringArray = ["Minigame hero", "Best shopper", "Most ? tiles", "Most marbles made", "Cat's favourite"]
+## What we count for the prizes at the end; their names stand in the theme.
 const AWARD_KEYS: PackedStringArray = ["wins", "used", "events", "earned", "bitten"]
+## And what we count to balance prices (printed at the end of a --demo).
+const OTHER_KEYS: PackedStringArray = ["shopped", "bought"]
 
 @export var data: BoardData
 @export_group("Seconds")
@@ -27,6 +28,9 @@ const AWARD_KEYS: PackedStringArray = ["wins", "used", "events", "earned", "bitt
 @export var buy_seconds: float = 2.2
 @export var land_seconds: float = 1.25
 @export var event_seconds: float = 3.0
+## How long everybody sees what the cards of a "?" tile stopped at, and how a battle ended.
+@export var draw_shows: float = 1.0
+@export var battle_shows: float = 1.7
 @export var use_seconds: float = 1.5
 @export var done_seconds: float = 0.45
 @export var award_seconds: float = 2.0
@@ -54,6 +58,11 @@ var menu: TurnManager.Menu = TurnManager.Menu.NONE
 var choices: Array = []
 var cursor: int = 0
 var guesses: Dictionary[int, int] = {}  # waiting players: -1 low, 1 high
+## Which tile of the file lies where: the floor can turn over (shuffle_tiles). Only what a tile does moves, not its place or its ways.
+var tile_is: PackedInt32Array = PackedInt32Array()
+var drawn: int = -1  # the event the cards of a "?" tile stopped at, -1 while they turn
+## A battle: the two seats, and what each of them rolled (0 = still rolling). Empty = none.
+var battle: PackedInt32Array = PackedInt32Array()
 var banner: PackedStringArray = ["", ""]  # an event or an award, in big letters
 var dark: bool = false
 var sale: bool = false
@@ -86,6 +95,9 @@ var _hop_to: int = 0
 var _waiting_goal: int = -1
 var _step_done: int = 0
 var _awards: Array[int] = []
+var _battle_stake: int = 0
+var _battle_bots: Dictionary[int, float] = {}  # when a CPU stops its die
+var _walk_seconds: float = 0.2
 var _sweeping: bool = false
 var _in_a_hurry: Array[int] = []  # who pressed "Faster!" in this turn
 var _asked: int = 0  # for measuring
@@ -113,7 +125,7 @@ func duration() -> float:
 
 
 func rules() -> String:
-	return "Take turns: roll, pick a way, use your items.\n%d %ss in the light buy a %s. Most %ss win.\nWaiting? Call the roll, high or low." % [data.goal_price, data.theme.coin, data.theme.goal_long, data.theme.goal]
+	return "Take turns: roll, pick a way, use your items. Green gives, red takes.\nShops sell items for %s. %s in the light buy a %s: most %s win." % [data.theme.coins, data.theme.money(data.goal_price), data.theme.goal_long, data.theme.goals]
 
 
 func controls() -> Array:
@@ -126,6 +138,10 @@ func _all_controls() -> Array:
 	var map: Array = [["block", "Hold: the whole map"]]
 	if turns.whose() < 0 or my_alien() == null:
 		return map
+	if turns.state == T.BATTLE:
+		return [["jump", "Stop your die!"]] if battle.size() == 4 and battle.slice(0, 2).has(Net.local_seat()) else map
+	if turns.state == T.DRAW:
+		return [["jump", "Stop the cards"]] if turns.whose() == Net.local_seat() and drawn < 0 else map
 	if turns.whose() != Net.local_seat():
 		return [["move", "High or low"], ["lunge", "Faster!"]] + map
 	if turns.is_menu():
@@ -203,8 +219,9 @@ func build_world() -> void:
 
 func on_aliens_ready() -> void:
 	_brain = TrekBrain.new(self)
-	for key: String in AWARD_KEYS:
+	for key: String in AWARD_KEYS + OTHER_KEYS:
 		count[key] = {}
+	tile_is = PackedInt32Array(range(data.tiles.size()))
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
 		tile_of[seat] = data.start
@@ -242,7 +259,7 @@ func on_playing_started() -> void:
 
 func save_match() -> void:
 	BoardMatch.saved = {"round": round_number + 1, "rounds": rounds, "order": turns.order.duplicate(), "tile_of": tile_of.duplicate(), "marbles": coins.duplicate(),
-			"parts": parts.duplicate(), "items": items.duplicate(true), "traps": traps.duplicate(), "goals": goals.duplicate(), "count": count.duplicate(true)}
+			"parts": parts.duplicate(), "items": items.duplicate(true), "traps": traps.duplicate(), "goals": goals.duplicate(), "tile_is": tile_is.duplicate(), "count": count.duplicate(true)}
 	BoardMatch.double_pay = is_hot()
 
 
@@ -260,6 +277,7 @@ func _restore() -> void:
 			turns.order.append(seat)
 	traps.assign(saved["traps"] as Dictionary)
 	goals = saved["goals"]
+	tile_is = saved["tile_is"]
 	count.assign(saved["count"] as Dictionary)
 	for seat: Variant in BoardMatch.wins:
 		count["wins"][seat] = BoardMatch.wins[seat]
@@ -271,6 +289,7 @@ func scores() -> Dictionary:
 		result[seat] = float(parts[seat] * 1000 + coins[seat])
 	if Session.demo:
 		print("TREK ", JSON.stringify({"parts": parts, "coins": coins, "count": count, "items": items}))
+		print("TIME %.0f" % (float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second))
 	return result
 
 
@@ -299,7 +318,7 @@ func _results_text() -> String:
 		var seat: int = row[0]
 		text += "[cell padding=24,2,24,2][center][b]%s  [color=#%s]●[/color] %s[/b]\n%s, %s[/center][/cell]" % [
 				ORDINALS[clampi((row[2] as int) - 1, 0, ORDINALS.size() - 1)], seat_color(seat).lightened(0.15).to_html(false),
-				Session.seat_name(seat), BoardGame.many(parts[seat], data.theme.goal), BoardGame.many(coins[seat], data.theme.coin)]
+				Session.seat_name(seat), BoardGame.many(parts[seat], data.theme.goal), data.theme.money(coins[seat])]
 	return text + "[/table]"
 
 
@@ -342,13 +361,27 @@ func price_for(seat: int) -> int:
 	return price() / 2 if _find_item(seat, ITEM.HALF_PRICE) >= 0 else price()
 
 
+## What a tile does right now.
+func kind_of(tile: int) -> TileNodeData.Kind:
+	return data.tiles[tile_is[tile] if tile < tile_is.size() else tile].kind
+
+
 func amount(tile: int) -> int:
-	return (data.gain if data.tiles[tile].kind == NODE.GAIN else data.loss) * data.tiles[tile].times * (2 if is_hot() else 1)
+	return (data.gain if kind_of(tile) == NODE.GAIN else data.loss) * times_of(tile) * (2 if is_hot() else 1)
+
+
+func times_of(tile: int) -> int:
+	return data.tiles[tile_is[tile] if tile < tile_is.size() else tile].times
+
+
+## The middle of a tile, where feet go.
+func top_of(tile: int) -> Vector3:
+	return data.tiles[tile].at + Vector3.UP * (TrekTrack.TOP - 0.01)
 
 
 ## Where somebody stands on a tile: alone in the middle, with others in a ring.
 func spot_on(tile: int, place: int, among: int) -> Vector3:
-	var middle: Vector3 = data.tiles[tile].at
+	var middle: Vector3 = top_of(tile)
 	if among <= 1:
 		return middle
 	return middle + Vector3.FORWARD.rotated(Vector3.UP, TAU * float(place) / float(among)) * (0.42 if among == 2 else 0.62 if among <= 5 else 0.85)
@@ -403,14 +436,14 @@ func tell(seat: int, kind: Kind, words: String) -> void:
 		events.pop_front()
 
 
-func _pay(seat: int, much: int, words: String = "") -> void:
+func pay(seat: int, much: int, words: String = "") -> void:
 	coins[seat] += much
 	_add("earned", seat, much)
 	tell(seat, Kind.GOOD, "%s+%d" % [words, much])
 
 
 ## Takes up to `much`; gives back how much it was.
-func _lose(seat: int, much: int, words: String = "", kind: Kind = Kind.BAD) -> int:
+func lose(seat: int, much: int, words: String = "", kind: Kind = Kind.BAD) -> int:
 	var lost: int = mini(much, coins[seat])
 	coins[seat] -= lost
 	tell(seat, kind, "%s-%d" % [words, lost])
@@ -464,6 +497,14 @@ func tick_host(delta: float) -> void:
 			if up:
 				_waiting_goal = -1
 				turns.go(T.DONE, done_seconds)
+		T.DRAW:
+			_thought += delta
+			if drawn < 0 and (up or Session.is_bot(seat) and _thought > cpu_thinks * 1.4):
+				_stop_cards(seat)
+			elif up:
+				run_event(seat, data.events[drawn])
+		T.BATTLE:
+			_tick_battle(up)
 		T.DONE:
 			if up:
 				_next_turn()
@@ -498,15 +539,15 @@ func _begin_round() -> void:
 			give_item(line.back(), gift)
 			tell(line.back(), Kind.GOOD, data.items[gift].title + "!")
 	if is_hot():
-		banner = PackedStringArray(["LAST ROUND!" if round_number == rounds else "FINAL ROUNDS!", "Green and red count double, and %s is awake" % data.theme.hazard.to_lower()])
-		_bite(leader(), data.hazard_bite)
+		banner = PackedStringArray(["LAST ROUND!" if round_number == rounds else "FINAL ROUNDS!", data.theme.fill("Green and red count double. {hazard} is awake!")])
+		bite(leader(), data.hazard_bite)
 
 
 ## More players, more lights: there is always something to choose. The last rounds have one more.
 func _more_goals() -> void:
 	while goals.size() < roundi(by_crowd(data.goals_for.x, data.goals_for.y, data.goals_for.z, data.goals_for.w)) + int(is_hot()):
 		goals.append(-1)
-		_move_goal(goals.size() - 1)
+		move_goal(goals.size() - 1)
 
 
 func _speed() -> float:
@@ -519,6 +560,8 @@ func _next_turn() -> void:
 	guesses.clear()
 	die_shown = []
 	steps = 0
+	drawn = -1
+	battle = PackedInt32Array()
 	banner = PackedStringArray(["", ""])
 	if not turns.advance(here()):
 		_end_round()
@@ -539,7 +582,7 @@ func _end_round() -> void:
 		turns.go(T.NEXT, 2.6)
 		return
 	for seat: int in here():
-		_pay(seat, POCKET_MONEY)
+		pay(seat, POCKET_MONEY)
 	round_number += 1
 	if round_number <= rounds:
 		_begin_round()
@@ -573,10 +616,10 @@ func _open(state: TurnManager.State, about: TurnManager.Menu, what: Array, first
 ## Before the dice: roll, or use one thing first.
 func _ready_menu() -> void:
 	var seat: int = turns.whose()
-	var what: Array = [["Roll" if _dice_now == 1 else "Roll %d dice" % _dice_now, "1 to %d" % (data.die * _dice_now), 0, true]]
+	var what: Array = [["Roll" if _dice_now == 1 else "Roll %d dice" % _dice_now, "1 to %d" % (data.die * _dice_now), 0, true, -1]]
 	for item: int in items[seat]:
 		var it: ItemDefinition = data.items[item]
-		what.append([it.title, it.help, 0, not _used_item and not it.is_passive() and _can_use(seat, it)])
+		what.append([it.title, data.theme.fill(it.help), 0, not _used_item and not it.is_passive() and _can_use(seat, it), item])
 	_open(T.READY, M.READY, what)
 
 
@@ -612,6 +655,13 @@ func _reachable(seat: int, item: ItemDefinition) -> Array[int]:
 func _on_pressed(alien: Alien, action: String) -> void:
 	if action == "lunge" and phase == Phase.PLAYING:
 		_hurry(alien.player_index)
+	if action == "jump" and phase == Phase.PLAYING and not Session.is_bot(alien.player_index) and turns.length - turns.left > 0.35:
+		if turns.state == T.DRAW and drawn < 0 and alien.player_index == turns.whose():
+			_stop_cards(alien.player_index)
+			return
+		if turns.state == T.BATTLE:
+			_stop_battle_die(alien.player_index)
+			return
 	if phase != Phase.PLAYING or alien.player_index != turns.whose() or not turns.is_menu() or Session.is_bot(alien.player_index):
 		return
 	if turns.length - turns.left < 0.18:  # the press that brought us here
@@ -725,7 +775,8 @@ func choose(which: int) -> void:
 		M.SHOP:
 			if which < _shown.size():
 				var item: int = _shown[which]
-				coins[seat] -= data.items[item].price
+				coins[seat] -= data.price_of(item)
+				_add("shopped", seat, data.price_of(item))
 				give_item(seat, item)
 				tell(seat, Kind.GOOD, data.items[item].title + "!")
 			_walk_on()
@@ -749,14 +800,14 @@ func _use(seat: int, slot: int) -> void:
 		_targets = _reachable(seat, it)
 		var what: Array = []
 		for other: int in _targets:
-			what.append([Session.seat_name(other, true), "%s, %s" % [BoardGame.many(parts[other], data.theme.goal), BoardGame.many(coins[other], data.theme.coin)], 0, true])
+			what.append([Session.seat_name(other, true), "%s, %s" % [BoardGame.many(parts[other], data.theme.goal), data.theme.money(coins[other])], 0, true, -1])
 		_open(T.CHOOSE, M.TARGET, what)
 		return
 	match it.effect:
 		ITEM.PICK_NUMBER:
 			var numbers: Array = []
 			for number: int in data.die:
-				numbers.append([str(number + 1), "", 0, true])
+				numbers.append([str(number + 1), "", 0, true, -1])
 			_open(T.CHOOSE, M.NUMBER, numbers, data.die - 1)
 			return
 		ITEM.MORE_DICE:
@@ -782,27 +833,23 @@ func _use_on(seat: int, other: int) -> void:
 	if not _shielded(other):
 		match it.effect:
 			ITEM.SWAP:
-				var mine: int = tile_of[seat]
-				tile_of[seat] = tile_of[other]
-				tile_of[other] = mine
-				tell(seat, Kind.MOVE, "Swap!")
-				tell(other, Kind.MOVE, "Swap!")
+				trade_places(seat, other)
 			ITEM.KNOCK_BACK:
 				tile_of[other] = _back_from(tile_of[other], it.power)
-				_lose(other, it.spill, "Oof! ")
+				lose(other, it.spill, "Oof! ")
 			ITEM.STEAL_ITEM:
 				if items[other].is_empty() or items[seat].size() >= data.pockets:
-					coins[seat] += _lose(other, it.power, "Hey! ")
+					coins[seat] += lose(other, it.power, "Hey! ")
 				else:
 					var loot: int = _take_item(other, randi() % items[other].size())
 					give_item(seat, loot)
 					tell(other, Kind.BAD, "My %s!" % data.items[loot].title.to_lower())
 					tell(seat, Kind.GOOD, data.items[loot].title + "!")
 			ITEM.TAKE_COINS:
-				var pulled: int = _lose(other, it.power, "Magnet! ")
-				_pay(seat, pulled)
+				var pulled: int = lose(other, it.power, "Magnet! ")
+				pay(seat, pulled)
 			ITEM.HAZARD:
-				_bite(other, it.power, false)
+				bite(other, it.power, false)
 	_ready_menu()
 
 
@@ -819,11 +866,11 @@ func _fly_to_goal(seat: int, before_it: int) -> void:
 	tell(seat, Kind.MOVE, "Wheee!")
 
 
-func _bite(seat: int, much: int, can_block: bool = true) -> void:
+func bite(seat: int, much: int, can_block: bool = true) -> void:
 	if seat < 0 or can_block and _shielded(seat):
 		return
 	_add("bitten", seat)
-	_lose(seat, much, "%s! " % data.theme.hazard, Kind.CAT)
+	lose(seat, much, "%s! " % data.theme.hazard, Kind.CAT)
 
 
 # ---- The dice and the way (host) --------------------------------------------------------------
@@ -872,7 +919,7 @@ func _walk_on() -> void:
 	var what: Array = []
 	for way: int in ways:
 		var toll: int = data.tiles[way].toll
-		what.append([data.tiles[way].way_name, "%s to the light" % BoardGame.many(1 + _nearest_goal(way), "step") if not dark else "Somewhere in the dark", toll, open.has(way)])
+		what.append([data.tiles[way].way_name, "%s to the light" % BoardGame.many(1 + _nearest_goal(way), "step") if not dark else "Somewhere in the dark", toll, open.has(way), -1])
 	_open(T.FORK, M.FORK, what)
 
 
@@ -893,15 +940,16 @@ func _step_to(seat: int, tile: int) -> void:
 		tell(seat, Kind.INFO, "-%d" % toll)
 		var last: int = standing().back()
 		if last != seat:
-			_pay(last, toll, "Toll: ")
+			pay(last, toll, "Toll: ")
 	_hop_from = alien_of(seat).global_position
 	_hop = 0.0
 	_hop_to = tile
+	_walk_seconds = data.walk_seconds(_hop_from, data.tiles[tile].at)
 	turns.go(T.WALK, 99.0)
 
 
 func _tick_walk(seat: int, delta: float) -> void:
-	_hop += delta * turns.pace / data.step_seconds
+	_hop += delta * turns.pace / _walk_seconds
 	if _hop < 1.0:
 		return
 	tile_of[seat] = _hop_to
@@ -913,11 +961,11 @@ func _tick_walk(seat: int, delta: float) -> void:
 		traps.erase(_hop_to)
 		if not _shielded(seat):
 			steps = 0
-			_lose(seat, _trap_spill(), "Whoops! ")
+			lose(seat, _trap_spill(), "Whoops! ")
 	if goals.has(_hop_to) and coins[seat] >= price_for(seat):
 		_buy(seat, _hop_to)
 		return
-	if data.tiles[_hop_to].kind == NODE.SHOP and not _shopped and _open_shop(seat):
+	if kind_of(_hop_to) == NODE.SHOP and not _shopped and _open_shop(seat):
 		return
 	_walk_on()
 
@@ -928,7 +976,7 @@ func _pass_by(seat: int) -> void:
 		return
 	for other: int in here():
 		if other != seat and tile_of[other] == tile_of[seat] and coins[other] > 0:
-			_pay(seat, _lose(other, data.pass_by, "Hey! "))
+			pay(seat, lose(other, data.pass_by, "Hey! "))
 
 
 func _trap_spill() -> int:
@@ -941,17 +989,18 @@ func _trap_spill() -> int:
 func _buy(seat: int, tile: int) -> void:
 	var cost: int = price_for(seat)
 	coins[seat] -= cost
+	_add("bought", seat, cost)
 	var coupon: int = _find_item(seat, ITEM.HALF_PRICE)
 	if coupon >= 0:
 		_take_item(seat, coupon)
 	parts[seat] += 1
 	tell(seat, Kind.PART, "%s!" % data.theme.goal_long.to_upper())
-	_move_goal(goals.find(tile), seat)
+	move_goal(goals.find(tile), seat)
 	turns.go(T.BUY, buy_seconds)
 
 
 ## Not where it was, not close to whoever just bought, and not where the other one is.
-func _move_goal(which: int, seat: int = -1) -> void:
+func move_goal(which: int, seat: int = -1) -> void:
 	var from: int = tile_of.get(seat, data.start) as int
 	var free: Array[int] = []
 	var furthest: int = -1
@@ -971,19 +1020,28 @@ func _move_goal(which: int, seat: int = -1) -> void:
 func _open_shop(seat: int) -> bool:
 	if items[seat].size() >= data.pockets:
 		return false
+	var shop: ShopDefinition = data.shop_on(tile_of[seat])
+	var not_here: PackedInt32Array = []
+	if shop != null and not shop.stock.is_empty():
+		for item: int in data.items.size():
+			if not shop.stock.has(item):
+				not_here.append(item)
 	_shown = []
-	for index: int in 3:
-		_shown.append(_random_item(_shown))
+	for index: int in mini(data.shelf, data.items.size() - not_here.size()):
+		_shown.append(_random_item(_shown + not_here))
+	var shelf: Array = Array(_shown)
+	shelf.sort_custom(func(a: int, b: int) -> bool: return data.items[a].price < data.items[b].price)
+	_shown = PackedInt32Array(shelf)
 	var what: Array = []
 	var any: bool = false
 	for item: int in _shown:
 		var it: ItemDefinition = data.items[item]
-		var can: bool = coins[seat] >= it.price
+		var can: bool = coins[seat] >= data.price_of(item)
 		any = any or can
-		what.append([it.title, it.help, it.price, can])
+		what.append([it.title, data.theme.fill(it.help), data.price_of(item), can, item])
 	if not any:
 		return false
-	what.append(["No, thanks", "Keep my %ss" % data.theme.coin, 0, true])
+	what.append(["No, thanks", "Keep my %s" % data.theme.coins, 0, true, -1])
 	_open(T.SHOP, M.SHOP, what, what.size() - 1)
 	for index: int in _shown.size():
 		if what[index][3]:
@@ -997,22 +1055,18 @@ func _open_shop(seat: int) -> bool:
 func _land(seat: int) -> void:
 	var tile: int = tile_of[seat]
 	turns.go(T.LAND, land_seconds)
-	match data.tiles[tile].kind:
+	match kind_of(tile):
 		NODE.GAIN:
-			_pay(seat, amount(tile))
+			pay(seat, amount(tile))
 		NODE.LOSS:
-			_lose(seat, amount(tile), "Ouch! ")
+			lose(seat, amount(tile), "Ouch! ")
 		NODE.ITEM:
-			var gift: int = _random_item()
-			if give_item(seat, gift):
-				tell(seat, Kind.GOOD, data.items[gift].title + "!")
-			else:
-				_pay(seat, data.gain, "Pockets full: ")
+			find_item(seat, data.gain)
 		NODE.DUEL:
 			_duel(seat)
 		NODE.EVENT:
 			_add("events", seat)
-			_happen(seat)
+			_draw_cards()
 		_:
 			turns.go(T.LAND, 0.2)
 
@@ -1020,7 +1074,7 @@ func _land(seat: int) -> void:
 func _duel(seat: int) -> void:
 	var rival: int = leader(seat)
 	if rival < 0 or BoardMatch.duels.has(Vector2i(rival, seat)) or BoardMatch.duels.has(Vector2i(seat, rival)):
-		_pay(seat, data.gain)
+		pay(seat, data.gain)
 		return
 	if with_minigames:
 		BoardMatch.duels.append(Vector2i(seat, rival))
@@ -1028,68 +1082,138 @@ func _duel(seat: int) -> void:
 		tell(rival, Kind.INFO, "Duel with %s!" % Session.seat_name(seat, true))
 		return
 	var winner: int = [seat, rival].pick_random()
-	_pay(winner, _lose(rival if winner == seat else seat, data.duel_stake, "Duel: "), "Duel: ")
+	pay(winner, lose(rival if winner == seat else seat, data.duel_stake, "Duel: "), "Duel: ")
 
 
-func _happen(seat: int) -> void:
+## An item for whoever has room for it, otherwise this much money.
+func find_item(seat: int, instead: int) -> void:
+	var gift: int = _random_item()
+	if give_item(seat, gift):
+		tell(seat, Kind.GOOD, data.items[gift].title + "!")
+	else:
+		pay(seat, instead, "Pockets full: ")
+
+
+func trade_places(seat: int, other: int) -> void:
+	var mine: int = tile_of[seat]
+	tile_of[seat] = tile_of[other]
+	tile_of[other] = mine
+	tell(seat, Kind.MOVE, "Swap!")
+	tell(other, Kind.MOVE, "Swap!")
+
+
+## This many tiles change what they do with each other. Shops and gates stay, and so does the start.
+func shuffle_tiles(many: int) -> void:
+	var loose: Array[int] = []
+	for tile: int in data.tiles.size():
+		if kind_of(tile) != NODE.SHOP and data.tiles[tile].toll == 0 and tile != data.start:
+			loose.append(tile)
+	loose.shuffle()
+	var chosen: Array[int] = []
+	var kinds: Dictionary[int, int] = {}
+	for tile: int in loose:  # not four green ones: nobody would see a difference
+		var same: int = kinds.get(kind_of(tile), 0) as int
+		if chosen.size() < many and same < maxi(many / 3, 1):
+			kinds[kind_of(tile)] = same + 1
+			chosen.append(tile)
+	chosen.sort_custom(func(a: int, b: int) -> bool: return kind_of(a) < kind_of(b))
+	var now: PackedInt32Array = tile_is.duplicate()
+	var step: int = maxi(chosen.size() / 3, 1)
+	for index: int in chosen.size():
+		now[chosen[index]] = tile_is[chosen[(index + step) % chosen.size()]]
+	tile_is = now
+
+
+## The cards of a "?" tile start to turn; whoever stands on it stops them.
+func _draw_cards() -> void:
+	drawn = -1
+	turns.go(T.DRAW, data.draw_seconds, true)
+
+
+func _stop_cards(seat: int) -> void:
+	drawn = pick_event(seat)
+	turns.go(T.DRAW, draw_shows)
+
+
+## One of the events that can happen now, the heavy ones more often.
+func pick_event(seat: int) -> int:
 	var total: float = 0.0
-	for event: EventDefinition in data.events:
-		total += event.weight
+	var able: Array[int] = []
+	for index: int in data.events.size():
+		if data.events[index].able(self, seat):
+			able.append(index)
+			total += data.events[index].weight
 	var pick: float = randf() * total
-	var it: EventDefinition = data.events[0]
-	for event: EventDefinition in data.events:
-		pick -= event.weight
+	for index: int in able:
+		pick -= data.events[index].weight
 		if pick <= 0.0:
-			it = event
-			break
-	run_event(seat, it)
+			return index
+	return able.back() if not able.is_empty() else 0
+
+
+func words_of(event: EventDefinition) -> PackedStringArray:
+	var line: String = data.theme.fill(event.line.replace("{power}", str(event.power)))
+	return PackedStringArray([data.theme.fill(event.title), line.substr(0, 1).to_upper() + line.substr(1)])
 
 
 func run_event(seat: int, it: EventDefinition) -> void:
-	banner = PackedStringArray([it.title, it.line])
-	turns.go(T.EVENT, event_seconds)
-	match it.effect:
-		EVENT.DARK:
-			dark = true
-			tell(seat, Kind.INFO, "")
-		EVENT.HAZARD:
-			_bite(leader(), it.power)
-		EVENT.SWEEP:
-			tell(seat, Kind.SWEEP, "")
-			for other: int in here():
-				if data.tiles[tile_of[other]].swept and tile_of[other] != data.start:
-					tile_of[other] = data.start
-					_lose(other, it.power, "Whoosh! ")
-		EVENT.SWAP:
-			var others: Array[int] = here()
-			others.erase(seat)
-			if not others.is_empty():
-				var other: int = others.pick_random()
-				var mine: int = tile_of[seat]
-				tile_of[seat] = tile_of[other]
-				tile_of[other] = mine
-				tell(seat, Kind.MOVE, "Swap!")
-				tell(other, Kind.MOVE, "Swap!")
-		EVENT.MOVE_GOAL:
-			tell(seat, Kind.INFO, "")
-			for which: int in goals.size():
-				_move_goal(which)
-		EVENT.EVERYBODY_GETS:
-			for other: int in here():
-				_pay(other, it.power)
-		EVENT.SALE:
-			sale = true
-			tell(seat, Kind.INFO, "")
-		EVENT.COLLECT:
-			var poorest: int = here()[0]
-			for other: int in here():
-				if coins[other] < coins[poorest]:
-					poorest = other
-			var sum: int = 0
-			for other: int in here():
-				if other != poorest:
-					sum += _lose(other, it.power)
-			_pay(poorest, sum)
+	banner = words_of(it)
+	turns.go(T.EVENT, it.seconds if it.seconds > 0.0 else event_seconds)
+	it.run(self, seat)
+
+
+# ---- A battle (host) --------------------------------------------------------------------------
+
+func begin_battle(seat: int, other: int, stake: int) -> void:
+	battle = PackedInt32Array([seat, other, 0, 0])
+	_battle_stake = stake
+	_battle_bots = {seat: randf_range(0.7, 1.9), other: randf_range(0.9, 2.2)}
+	tell(other, Kind.THROW, "")
+	turns.go(T.BATTLE, data.battle_seconds, true)
+
+
+func _tick_battle(up: bool) -> void:
+	if battle.size() != 4 or not here().has(battle[0]) or not here().has(battle[1]):
+		battle = PackedInt32Array()
+		turns.go(T.DONE, done_seconds)
+		return
+	if battle[2] > 0 and battle[3] > 0:
+		if up:
+			battle = PackedInt32Array()
+			turns.go(T.DONE, done_seconds)
+		return
+	for place: int in 2:
+		var seat: int = battle[place]
+		if battle[place + 2] == 0 and (up or Session.is_bot(seat) and turns.length - turns.left > _battle_bots.get(seat, 1.0)):
+			_stop_battle_die(seat)
+
+
+func _stop_battle_die(seat: int) -> void:
+	var place: int = battle.slice(0, 2).find(seat)
+	if place < 0 or battle[place + 2] > 0:
+		return
+	battle[place + 2] = randi_range(1, data.die)
+	if battle[3 - place] == battle[place + 2]:  # no draws: somebody has to win
+		battle[place + 2] += 1 if battle[place + 2] == 1 or battle[place + 2] < data.die and randf() < 0.5 else -1
+	tell(seat, Kind.HIT, "")
+	if battle[2] == 0 or battle[3] == 0:
+		return
+	var winner: int = battle[0] if battle[2] > battle[3] else battle[1]
+	var loser: int = battle[1] if winner == battle[0] else battle[0]
+	turns.go(T.BATTLE, battle_shows)
+	pay(winner, lose(loser, _battle_stake, "Oof! "))
+
+
+## The two of them stand on the tile, nose to nose.
+func _face_rival(alien: Alien, delta: float) -> void:
+	var side: float = -1.0 if alien.player_index == battle[0] else 1.0
+	var goal: Vector3 = top_of(tile_of[battle[0]]) + Vector3(0.95 * side, 0.0, 0.0)
+	var gap: float = alien.global_position.distance_to(goal)
+	var next: Vector3 = alien.global_position.move_toward(goal, maxf(3.0, gap * 7.0) * delta)
+	if gap > 2.5:
+		next.y = maxf(next.y, minf(gap * 0.5, 4.0))
+	alien.global_position = next
+	alien.set_facing(Vector3(-side, 0.0, 0.45))
 
 
 # ---- The end (host) ---------------------------------------------------------------------------
@@ -1097,7 +1221,7 @@ func run_event(seat: int, it: EventDefinition) -> void:
 func _begin_awards() -> void:
 	turns.index = -1
 	_awards = [0, 1, 2, 3, 4]
-	banner = PackedStringArray(["AWARDS!", "%d %ss each" % [data.award, data.theme.coin]])
+	banner = PackedStringArray(["AWARDS!", "%s each" % data.theme.money(data.award)])
 	turns.go(T.AWARDS, award_seconds)
 
 
@@ -1114,11 +1238,11 @@ func _next_award() -> void:
 		for seat: int in here():
 			if tally.get(seat, 0) == most:
 				names.append(Session.seat_name(seat, true))
-				_pay(seat, data.award)
-		banner = PackedStringArray([AWARD_NAMES[which].to_upper(), " and ".join(names)])
+				pay(seat, data.award)
+		banner = PackedStringArray([data.theme.fill(data.theme.awards[which]).to_upper(), " and ".join(names)])
 		turns.go(T.AWARDS, award_seconds)
 		return
-	banner = PackedStringArray(["THE LAST SALE", "%d %ss buy a %s, %d at most" % [data.goal_price, data.theme.coin, data.theme.goal_long, data.last_sale]])
+	banner = PackedStringArray(["THE LAST SALE", "%s buy a %s, %d at most" % [data.theme.money(data.goal_price), data.theme.goal_long, data.last_sale]])
 	turns.go(T.SALE, 3.4)
 	for seat: int in here():
 		var bought: int = mini(coins[seat] / data.goal_price, data.last_sale)
@@ -1176,15 +1300,20 @@ func _place_everybody(delta: float) -> void:
 			on.get_or_add(tile_of[seat], []).append(seat)
 	for seat: int in here():
 		var alien: Alien = alien_of(seat)
+		if turns.state == T.BATTLE and battle.size() == 4 and battle.slice(0, 2).has(seat):
+			_face_rival(alien, delta)
+			continue
 		if turns.state == T.LAUNCH:
 			if seat != launched:
 				alien.global_position = launch_spot(seat)
 			alien.set_facing(Vector3.BACK)
 			continue
 		if seat == walker:
-			var to: Vector3 = data.tiles[_hop_to].at
+			var to: Vector3 = top_of(_hop_to)
 			if turns.state == T.WALK:
-				alien.global_position = _hop_from.lerp(to, _hop) + Vector3.UP * 0.42 * sin(PI * clampf(_hop, 0.0, 1.0))
+				var climb: float = absf(to.y - _hop_from.y)  # onto a book he has to jump; down the slide he does not
+				var high: float = data.hop + (0.45 if climb > 0.2 and climb < 1.2 else 0.0)
+				alien.global_position = _hop_from.lerp(to, clampf(_hop, 0.0, 1.0)) + Vector3.UP * high * sin(PI * clampf(_hop, 0.0, 1.0))
 				alien.set_facing((to - _hop_from) * Vector3(1.0, 0.0, 1.0))
 			else:
 				alien.global_position = to
@@ -1211,7 +1340,7 @@ func _place_everybody(delta: float) -> void:
 func collect_state() -> Dictionary:
 	return {"g": turns.state, "l": snappedf(turns.left, 0.1), "L": turns.length, "o": turns.order, "i": turns.index, "r": round_number, "R": rounds, "t": tile_of, "m": coins,
 			"p": parts, "h": items, "n": traps, "b": goals, "d": die_shown, "s": steps, "M": menu, "c": choices, "u": cursor, "G": guesses, "B": banner,
-			"k": dark, "S": sale, "e": events, "x": next_game, "z": launched}
+			"k": dark, "S": sale, "e": events, "x": next_game, "z": launched, "w": tile_is, "D": drawn, "f": battle}
 
 
 func apply_state(state: Dictionary) -> void:
@@ -1240,3 +1369,9 @@ func apply_state(state: Dictionary) -> void:
 	events = state.get("e", events) as Array
 	next_game = state.get("x", next_game) as String
 	launched = state.get("z", launched) as int
+	var floor_now: PackedInt32Array = state.get("w", tile_is) as PackedInt32Array
+	if floor_now.size() == data.tiles.size():
+		tile_is = floor_now
+	drawn = clampi(state.get("D", drawn) as int, -1, data.events.size() - 1)
+	var fight: PackedInt32Array = state.get("f", battle) as PackedInt32Array
+	battle = fight if fight.size() == 4 and here().has(fight[0]) and here().has(fight[1]) else PackedInt32Array()

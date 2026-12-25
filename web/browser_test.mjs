@@ -80,9 +80,7 @@ async function live() { // the real website: does the game start there at all?
 	// No report from the game here, so we click where the buttons are and listen to what the room server says.
 	const click = async (x, y) => { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.do("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(80); } };
 	const heard = async (who, t) => { for (let i = 0; i < 80; i++) { const o = who.orders.find((o) => o.t === t); if (o) return o; await sleep(500); } return null; };
-	await click(302, 491); // Online
-	await sleep(1500);
-	await click(302, 357); // Open a room
+	await click(302, 468); // Multiplayer
 	const room = await heard(tab, "open");
 	if (check(room, `a real room opens (${room?.code})`)) {
 		const friend = await Tab.open(`${SITE}/play/?room=${room.code}`);
@@ -99,11 +97,10 @@ async function live() { // the real website: does the game start there at all?
 
 async function online() {
 	const host = await Tab.open(`${SITE}/play/?args=--report`);
-	check(await host.see("Solo", 40), "the menu opens");
+	check(await host.see("Single Player", 40), "the menu opens");
 	await answers(host);
 	await host.picture("online-1-menu");
-	await host.click("Online");
-	await host.click("Open a room");
+	await host.click("Multiplayer");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code && host.says(s, s.code), 20);
 	if (!check(lobby, `the host gets a room code and sees it (${lobby?.code})`)) return host.close();
 	const named = async (tab, name) => { // the first time, the lobby asks; there is a funny name in the box already
@@ -173,11 +170,11 @@ async function screen() {
 	const move = async (tab) => { for (let i = 0; i < 6; i++) { await tab.do("Input.dispatchMouseEvent", { type: "mouseMoved", x: 500 + i * 12, y: 300, button: "none" }); await sleep(30); } };
 	const tab = await Tab.open(`${SITE}/play/?args=--report`);
 	check(await soon(tab, "!!document.getElementById('full') && !document.getElementById('full').hidden", true), "while loading it says that a click fills the screen");
-	await tab.see("Solo", 40);
+	await tab.see("Single Player", 40);
 	check(!(await tab.run(full)), "not full before the first click (a browser forbids that)");
-	await tab.click("Settings");
+	await tab.click("Options");
 	check(await soon(tab, full, true), "the first click fills the screen");
-	check(await tab.see("Screen: Full", 5), "and the click still did its work: the settings are open and say so");
+	check(await tab.see("Screen: Full", 5), "and the click still did its work: the options are open and say so");
 	await tab.press("s");
 	check(await soon(tab, pointer, "none"), "the pointer goes when somebody uses keys");
 	await move(tab);
@@ -185,17 +182,19 @@ async function screen() {
 	await tab.click("Screen: Full");
 	check(await soon(tab, full, false), "the setting switches it off");
 	await tab.do("Page.reload"); await sleep(1000);
-	await tab.see("Solo", 40);
-	await tab.click("Settings"); await sleep(1500);
+	await tab.see("Single Player", 40);
+	await tab.click("Options"); await sleep(1500);
 	check(!(await tab.run(full)), "and that is remembered at the next visit");
 	await tab.click("Screen: Window");
 	check(await soon(tab, full, true), "the setting switches it on again");
-	await tab.click("Back"); await tab.click("Solo"); await sleep(400);
-	await tab.picture("solo");
-	await tab.click("Board game"); await sleep(400);
-	await tab.picture("boards");
-	await tab.click("Big Little House");
-	await tab.until((s) => s.phase === GUIDE, 25);
+	await tab.click("Back"); await tab.click("Single Player");
+	check(await tab.until((s) => s.scene === "lobby" && Object.keys(s.aliens).length > 1, 20), "Single Player leads straight into the lobby, with CPUs");
+	check(!(await tab.state()).texts.some(([t]) => /^(Sound|Shake|Rumble|Screen):/.test(t || "")), "no settings on the screen while you play");
+	await tab.press("Tab"); await sleep(400); await tab.press("e"); await sleep(300);
+	check(await tab.see("Sound: ", 5), "they are on a tab of their own in the menu");
+	await tab.picture("options"); await tab.press("Escape"); await sleep(300);
+	await tab.walk(-12, 0.9);
+	check(await tab.until((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25), "the button in the hall starts the experimental board");
 	await tab.press(" ");
 	await tab.until((s) => s.phase === PLAYING, 20);
 	await move(tab);
@@ -203,7 +202,7 @@ async function screen() {
 	check(await soon(tab, pointer, "none"), "and goes again when the mouse lies still");
 	await tab.picture("screen-game");
 	await tab.press("Tab"); await tab.click("Leave to main menu");
-	check(await tab.until((s) => s.scene === "menu", 20) && await tab.see("Board game", 5), "leaving a game alone leads back to the page it started from");
+	check(await tab.until((s) => s.scene === "menu", 20) && await tab.see("Single Player", 5), "leaving a game leads back to the menu");
 	tab.fine("full screen");
 	await tab.close();
 }
@@ -230,8 +229,8 @@ async function menu(tab, button) {
 /** Two people and the host's CPUs in one room, all the way onto the board. */
 async function cpus() {
 	const host = await Tab.open(`${SITE}/play/?args=--report,--name=Mia`);
-	await host.see("Solo", 40);
-	await host.click("Online"); await host.click("Open a room");
+	await host.see("Single Player", 40);
+	await host.click("Multiplayer");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code, 20);
 	if (!check(lobby, "a room opens")) return host.close();
 	await through(host, 13.4, -1.0);
@@ -258,9 +257,9 @@ async function cpus() {
 	await host.picture("cpus-1-lobby");
 	await host.press("Tab"); await sleep(500); await host.picture("cpus-2-menu"); await host.press("Escape"); // Tab opens it, Esc closes it
 	await sleep(300); await menu(host, "Everybody to the board games");
-	await Promise.all([host.walk(-64.5, -1.7), friend.walk(-62.9, -1.7)]);
+	await Promise.all([host.walk(-60.8, -1.7), friend.walk(-59.2, -1.7)]);
 	const both = (test, seconds) => Promise.all([host, friend].map((t) => t.until(test, seconds)));
-	check((await both((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25)).every(Boolean), "two people on the pad are enough: the board starts");
+	check((await both((s) => s.scene === "great_bedroom" && s.phase === GUIDE, 25)).every(Boolean), "two people on the pad are enough: the board starts");
 	await sleep(1000); await host.press(" "); await friend.press(" ");
 	check((await both((s) => s.phase === PLAYING && Object.keys(s.aliens).length === players + 1, 25)).every(Boolean), "two people ready are enough: everybody plays");
 	await sleep(4000);

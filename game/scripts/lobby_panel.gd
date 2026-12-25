@@ -78,6 +78,49 @@ func close() -> void:
 	queue_free()
 
 
+## All aliens as portraits. `now` gives the one you are.
+static func faces(now: Callable, pick: Callable) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	var group := ButtonGroup.new()
+	var buttons: Array[Button] = []
+	var refresh := func() -> void:
+		for index: int in buttons.size():
+			buttons[index].set_pressed_no_signal(now.call() == index)
+	for kind: int in AlienRig.KINDS.size():
+		var made: Button = UiKit.button("", Callable(), Color("4a3d86"))
+		made.toggle_mode = true
+		made.button_group = group
+		made.custom_minimum_size = Vector2(91.0, 98.0)
+		var on := made.get_theme_stylebox("pressed").duplicate() as StyleBoxFlat
+		on.bg_color = Color("8a72e6")
+		made.add_theme_stylebox_override("pressed", on)
+		var face := TextureRect.new()
+		face.texture = load("res://assets/icons/face_%s.png" % AlienRig.KINDS[kind])
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		face.offset_top = 3.0
+		face.offset_bottom = -24.0
+		made.add_child(face)
+		var title: Label = UiKit.label(AlienRig.TITLES[kind], 14, Color.WHITE)
+		title.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		title.offset_top = -28.0
+		title.offset_bottom = -7.0
+		made.add_child(title)
+		made.pressed.connect(func() -> void:
+			pick.call(kind)
+			refresh.call())
+		buttons.append(made)
+		grid.add_child(made)
+	refresh.call()
+	return grid
+
+
 ## Ten colours to pick from. `now` gives the one you have, `taken` those of the others.
 static func swatches(now: Callable, taken: Callable, pick: Callable) -> GridContainer:
 	var grid := GridContainer.new()

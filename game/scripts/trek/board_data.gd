@@ -7,12 +7,13 @@ extends Resource
 @export var tiles: Array[TileNodeData] = []
 @export var items: Array[ItemDefinition] = []
 @export var events: Array[EventDefinition] = []
+@export var shops: Array[ShopDefinition] = []
 ## The tile everybody begins on, and where the sweeper brings you.
 @export var start: int = 0
 
 var _far: Dictionary[int, PackedInt32Array] = {}
 
-@export_group("Coins")
+@export_group("Money")
 @export_range(0, 50) var start_coins: int = 10
 @export_range(5, 60) var goal_price: int = 20
 ## How many everybody may buy at the very end, wherever they are.
@@ -33,11 +34,48 @@ var _far: Dictionary[int, PackedInt32Array] = {}
 @export_range(1, 6) var pockets: int = 3
 ## Seconds to think about anything before it goes on by itself.
 @export_range(3.0, 30.0, 0.5) var think_seconds: float = 10.0
+## How fast everybody walks over the board. 1 = as in version 0.11, 0.25 = a quarter of that.
+@export_range(0.1, 2.0, 0.05) var walk_speed: float = 0.25
+## Seconds from one tile to the next at a walk_speed of 1. Longer gaps take longer.
 @export_range(0.08, 0.6, 0.01) var step_seconds: float = 0.21
+## How far apart tiles usually lie, for that.
+@export_range(1.0, 5.0, 0.05) var step_length: float = 2.3
+## How high somebody hops from tile to tile, in metres. 0 = just walking.
+@export_range(0.0, 1.0, 0.02) var hop: float = 0.05
 ## How many rounds at the end count double.
 @export_range(0, 5) var hot_rounds: int = 3
 ## A new goal is at least this many steps away from whoever just bought.
 @export_range(0, 40) var goal_apart: int = 9
+
+@export_group("Shops")
+## How many different things a shop shows you at a time.
+@export_range(1, 6) var shelf: int = 4
+## All prices in the shops times this, to make everything dearer or cheaper at once.
+@export_range(0.25, 3.0, 0.05) var price_factor: float = 1.0
+
+@export_group("Events")
+## Seconds the cards of a "?" tile turn before they stop by themselves.
+@export_range(1.0, 8.0, 0.1) var draw_seconds: float = 4.0
+## Cards a second while they turn.
+@export_range(2.0, 20.0, 0.5) var draw_speed: float = 9.0
+## Seconds everybody has to stop their die in a battle.
+@export_range(1.0, 10.0, 0.1) var battle_seconds: float = 5.0
+
+
+## Seconds to walk from one tile to another.
+func walk_seconds(from: Vector3, to: Vector3) -> float:
+	return step_seconds / walk_speed * clampf(from.distance_to(to) / step_length, 0.8, 1.7)
+
+
+func price_of(item: int) -> int:
+	return maxi(roundi(float(items[item].price) * price_factor), 1)
+
+
+func shop_on(tile: int) -> ShopDefinition:
+	for shop: ShopDefinition in shops:
+		if shop.tile == tile:
+			return shop
+	return null
 
 
 ## Steps from every tile to `goal`, the shortest way. -1 = cannot get there.
@@ -79,6 +117,15 @@ func goal_spots() -> PackedInt32Array:
 ## What is wrong with this board; empty = nothing. The smoke test asks.
 func problems() -> PackedStringArray:
 	var found := PackedStringArray()
+	for index: int in tiles.size():
+		if (tiles[index].kind == TileNodeData.Kind.SHOP) != (shop_on(index) != null):
+			found.append("tile %d: a shop without a stall, or a stall without a shop" % index)
+	for item: ItemDefinition in items:
+		if item.icon == null:
+			found.append("%s has no picture" % item.title)
+	for event: EventDefinition in events:
+		if event.icon == null:
+			found.append("%s has no picture" % event.title)
 	for index: int in tiles.size():
 		if tiles[index].next.is_empty():
 			found.append("tile %d leads nowhere" % index)

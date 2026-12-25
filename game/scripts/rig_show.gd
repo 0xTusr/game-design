@@ -2,7 +2,7 @@ class_name RigShow
 extends Node3D
 ## Dev only: drives alien rigs through every action without physics, for checking animation.
 ## `--hats --into=FOLDER` saves a picture of every hat on every alien instead.
-## After `--`: --act=idle|run|air|shove|lunge|hit|carry|ghost|win|lose|tour, --kind=0..3 (or all).
+## After `--`: --act=idle|run|air|shove|lunge|hit|carry|ghost|win|lose|tour, --kind=0..7 (or all), --from=4 leaves the first four out, --back shows their backs, --hat=3 puts one on.
 
 var _act: String = "tour"
 var _rigs: Array[AlienRig] = []
@@ -12,30 +12,37 @@ var _count: int = 0
 
 func _ready() -> void:
 	var only: int = -1
+	var first: int = 0
+	var hat: int = 0
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--act="):
 			_act = arg.substr(6)
 		elif arg.begins_with("--kind="):
 			only = int(arg.substr(7))
+		elif arg.begins_with("--from="):
+			first = int(arg.substr(7))
+		elif arg.begins_with("--hat="):
+			hat = int(arg.substr(6))
 	Look.add_lighting(self)
 	Look.add_box(self, Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 0.0), Color(0.86, 0.66, 0.46))
 	if OS.get_cmdline_user_args().has("--hats"):
 		_show_hats()
 		return
-	for index: int in 4:
-		if only >= 0 and index != only:
+	for index: int in AlienRig.KINDS.size():
+		if index < first or (only >= 0 and index != only):
 			continue
 		var holder := Node3D.new()
 		add_child(holder)
 		var rig := AlienRig.new()
 		holder.add_child(rig)
 		rig.set_kind(index)
-		rig.set_color(Session.PALETTE[index])
+		rig.set_color(Session.PALETTE[index if only >= 0 else index - first])
+		rig.set_hat(hat)
 		_rigs.append(rig)
 	var camera := Camera3D.new()
-	camera.fov = 26.0
+	camera.fov = 26.0 if only < 0 else 10.0
 	add_child(camera)
-	camera.look_at_from_position(Vector3(0.0, 3.2, 9.5), Vector3(0.0, 0.75, 0.0))
+	camera.look_at_from_position(Vector3(0.0, 3.2, 9.5) * (1.0 if _rigs.size() < 5 else 1.5), Vector3(0.0, 0.75, 0.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -48,7 +55,7 @@ func _physics_process(delta: float) -> void:
 		var rig: AlienRig = _rigs[index]
 		var holder := rig.get_parent() as Node3D
 		var home := Vector3((float(index) - float(_rigs.size() - 1) / 2.0) * 1.9, 0.0, 0.0)
-		var yaw: float = PI + 0.45  # toward the camera, turned a little
+		var yaw: float = (0.0 if OS.get_cmdline_user_args().has("--back") else PI) + 0.45  # toward the camera, turned a little
 		var at: Vector3 = home
 		var state: Alien.State = Alien.State.NORMAL
 		var grounded: bool = true
@@ -99,7 +106,7 @@ func _show_hats() -> void:
 		for kind: int in AlienRig.KINDS.size():
 			var holder := Node3D.new()
 			add_child(holder)
-			holder.position = Vector3((float((hat - 1) % half) - float(half - 1) / 2.0) * 1.9, 0.0, float(kind) * 2.1 + (0.0 if hat <= half else 100.0))
+			holder.position = Vector3((float((hat - 1) % half) - float(half - 1) / 2.0) * 1.9, 0.0, float(kind) * 1.9 + (0.0 if hat <= half else 100.0))
 			holder.rotation.y = PI + 0.35 * (1.0 if kind % 2 == 0 else -1.0)
 			var rig := AlienRig.new()
 			holder.add_child(rig)
@@ -113,7 +120,7 @@ func _show_hats() -> void:
 	add_child(camera)
 	Look.add_box(self, Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 100.0), Color(0.86, 0.66, 0.46))
 	for side: int in 2:
-		camera.look_at_from_position(Vector3(0.0, 8.5, 15.0 + 100.0 * side), Vector3(0.0, 0.6, 3.0 + 100.0 * side))
+		camera.look_at_from_position(Vector3(0.0, 16.0, 23.0 + 100.0 * side), Vector3(0.0, 0.6, 6.4 + 100.0 * side))
 		for frame: int in 20:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/hats_%d.jpg" % [into, side + 1], 0.92)

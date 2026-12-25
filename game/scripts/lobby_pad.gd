@@ -99,7 +99,7 @@ func _build(color: Color, picture: Texture2D) -> void:
 	_label = LobbyRooms.sign_text("", 0.0044 if radius > 2.0 else 0.0036)
 	_label.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_label.scale = Vector3(1.0, 1.35, 1.0)  # lies flat: seen from the camera the letters get their own shape back
-	_label.position = Vector3(0.0, 0.03, 0.5 * radius if picture != null else 0.0)
+	_label.position = Vector3(0.0, 0.03, (0.5 if radius > 2.5 else 0.58) * radius if picture != null else 0.0)
 	_cap.add_child(_label)
 
 

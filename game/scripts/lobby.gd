@@ -2,6 +2,7 @@ class_name Lobby
 extends Node3D
 ## The lobby: a big bedroom floor with four buildings you walk into. Behind each door is a room of its own:
 ## BOARD GAMES, MINIGAMES (all of them in a row, or choose), WARDROBE (alien, colour, hat, name) and SETTINGS (CPUs, players).
+## The experimental board has a button of its own, out in the hall.
 ## The rooms themselves are built in LobbyRooms, the round buttons on the floor are LobbyPads, the menus at the side LobbyPanels.
 ## When EVERYBODY stands on the same gold or purple button for a few seconds, it starts. Nobody waits for a computer player.
 ## Online the host decides where everybody is and when the countdown ends; every screen shows the room its own player is in.
@@ -47,8 +48,7 @@ const GAME_COLORS: Array[Color] = [
 ]
 ## The boards. Not in GAME_PATHS: a board game is chosen by itself, and plays minigames in between.
 const BOARD_PATHS: PackedStringArray = ["res://scenes/board/big_little_house.tscn", "res://scenes/board/great_bedroom.tscn"]
-const BOARD_NAMES: PackedStringArray = ["BIG LITTLE HOUSE", "THE GREAT BEDROOM"]
-const BOARD_LINES: PackedStringArray = ["Quick: everybody runs at once", "Big: forks, items, shops, in turns"]
+const BOARD_NAMES: PackedStringArray = ["EXPERIMENTAL BOARD", "THE GREAT BEDROOM"]
 
 ## The buttons on the floor of the rooms.
 enum Pad { BOARD, MIX, CHOOSE, LOOK, ADD_CPU, DROP_CPU, LEVEL, SETUP, CALL_BOARD, CALL_GAMES, TREK }
@@ -58,8 +58,8 @@ const TOGETHER: Array[Pad] = [Pad.BOARD, Pad.TREK, Pad.MIX]
 const BOARD_OF: Dictionary[Pad, int] = {Pad.BOARD: 0, Pad.TREK: 1}
 ## Room, place in the room, half its width, colour.
 const PADS: Dictionary[Pad, Array] = {
-	Pad.BOARD: [LobbyRooms.Room.BOARD, Vector3(-3.7, 0.0, -1.7), 2.9, Color("9068e6")],
-	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(3.7, 0.0, -1.7), 2.9, Color("e8729f")],
+	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Color("ee6f49")],  # the experiment
+	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.4, Color("9068e6")],
 	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.7, 0.0, -1.7), 2.9, Color("f0a21f")],
 	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(3.7, 0.0, -1.7), 2.9, Color("35a874")],
 	Pad.LOOK: [LobbyRooms.Room.LOOKS, Vector3(0.0, 0.0, -1.7), 2.4, Color("e8729f")],
@@ -322,7 +322,7 @@ func _follow_me(delta: float) -> void:
 func _hint() -> String:
 	match _shown:
 		LobbyRooms.Room.BOARD:
-			return "Everybody on the same button. Left: quick, all at once. Right: big, in turns"
+			return "Everybody on the button: The Great Bedroom starts"
 		LobbyRooms.Room.GAMES:
 			return "Everybody on SHUFFLE: all games in a row"
 		LobbyRooms.Room.LOOKS:
@@ -488,7 +488,7 @@ func open_wardrobe() -> void:
 func look_rows() -> Array:
 	return [
 		NameBox.make(),
-		Stepper.make(func() -> String: return AlienRig.TITLES[_look()[1]], func(way: int) -> void: _wear(posmod(_look()[1] + way, AlienRig.KINDS.size()), _look()[0], _look()[2])),
+		LobbyPanel.faces(func() -> int: return _look()[1], func(kind: int) -> void: _wear(kind, _look()[0], _look()[2])),
 		Stepper.make(func() -> String: return AlienHat.TITLES[_look()[2]], func(way: int) -> void: _wear(_look()[1], _look()[0], AlienHat.next(_look()[2], way))),
 		LobbyPanel.swatches(func() -> int: return _look()[0], _taken_colors, func(color: int) -> void:
 			if not _taken_colors().has(color):
@@ -641,7 +641,7 @@ func _begin_match(pad: Pad) -> void:
 
 func _start(path: String, fresh_points: bool) -> void:
 	_starting = true
-	come_back_to = LobbyRooms.Room.BOARD if BOARD_PATHS.has(path) else LobbyRooms.Room.GAMES
+	come_back_to = LobbyRooms.Room.HALL if path == BOARD_PATHS[BOARD_OF[Pad.BOARD]] else LobbyRooms.Room.BOARD if BOARD_PATHS.has(path) else LobbyRooms.Room.GAMES
 	if not fresh_points or BOARD_PATHS.has(path):
 		Session.stop_mix()
 	if fresh_points:
@@ -676,7 +676,7 @@ func _build_rooms() -> void:
 		var made: LobbyPad = LobbyPad.make(plan[1] as Vector3, plan[2] as float, plan[3] as Color, picture)
 		_rooms[plan[0] as int].add_child(made)
 		_pads[pad] = made
-	for text: Array in [[Pad.BOARD, "BIG LITTLE\nHOUSE"], [Pad.TREK, "THE GREAT\nBEDROOM"], [Pad.CHOOSE, "CHOOSE\nGAMES"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
+	for text: Array in [[Pad.BOARD, "EXPERIMENTAL\nBOARD"], [Pad.TREK, "THE GREAT\nBEDROOM"], [Pad.CHOOSE, "CHOOSE\nGAMES"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
 			[Pad.SETUP, "MORE\nSETTINGS"], [Pad.CALL_BOARD, "CALL\nEVERYBODY"], [Pad.CALL_GAMES, "CALL\nEVERYBODY"]]:
 		_pads[text[0] as Pad].say(text[1] as String)
 	show_offer(PackedInt32Array([Options.chosen_games().size(), Options.cpu_level]))
@@ -789,7 +789,7 @@ func _person_row() -> PanelContainer:
 
 ## Esc or Options: the shortest way to every room, for whoever does not feel like walking.
 func _menu_choices() -> Array:
-	var rows: Array = [["Your look", open_wardrobe]]
+	var rows: Array = []
 	if Net.mode != Net.Mode.CLIENT:
 		rows.append(["Lobby settings", open_settings])
 		rows.append(["Choose games", open_picker])

@@ -1,16 +1,17 @@
 class_name TrekShow
 extends Node3D
-## Draws a big board on every machine from what TrekBoard says: tiles, ways, the light with the rocket parts, shops, dice, traps
-## and what flies through the air. It never changes a rule or a number.
+## Draws a big board on every machine from what TrekBoard says: the light with the rocket parts, shops, dice, traps
+## and what flies through the air. The tiles and the path are TrekTrack's. It never changes a rule or a number.
 
 const CREAM := Color("fff3d6")
 const GOLD := Color("ffe08a")
-const SIGNS: PackedStringArray = ["", "+", "-", "?", "VS", "", "SHOP"]
-const TILE: float = 0.98  # radius
 const DIE_AT: float = 2.7
 
 var game: TrekBoard
 var hud: TrekHud
+var _track: TrekTrack
+var _bulb_paint: StandardMaterial3D
+var _rolls: Array[Label3D] = []
 var _clock: float = 0.0
 var _goals: Array[Node3D] = []
 var _traps: Dictionary[int, Node3D] = {}
@@ -29,14 +30,23 @@ var _last_tile: int = -1
 
 
 func _ready() -> void:
-	_build_ways()
-	_build_tiles()
+	_track = TrekTrack.new()
+	_track.game = game
+	add_child(_track)
+	_bulb_paint = Look.glow_material(Color("ffdf8a"), 1.6)
+	for shop: ShopDefinition in game.data.shops:
+		_build_shop(shop)
+	for tile: int in game.data.tiles.size():
+		if game.data.tiles[tile].toll > 0:
+			_build_gate(tile)
 	for index: int in 3:
 		var die: Node3D = RoomKit.prop(self, "die", Vector3.ZERO, 0.0, 0.5)
 		die.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		die.visible = false
 		_dice.append(die)
 	_number = words("", 190, CREAM, self)
+	for index: int in 2:  # what both sides of a battle rolled
+		_rolls.append(words("", 190, CREAM, self))
 	for index: int in 2:
 		_arrows.append(_build_arrow())
 
@@ -52,141 +62,52 @@ func setup() -> void:
 
 # ---- The board --------------------------------------------------------------------------------
 
-## A dotted line from every tile to the next.
-func _build_ways() -> void:
-	var dots: Array[Transform3D] = []
-	for tile: TileNodeData in game.data.tiles:
-		for next: int in tile.next:
-			var way: Vector3 = game.data.tiles[next].at - tile.at
-			var pieces: int = maxi(int((way.length() - TILE * 2.0) / 0.42), 1)
-			for piece: int in pieces:
-				var share: float = (TILE + (way.length() - TILE * 2.0) * (float(piece) + 0.5) / float(pieces)) / way.length()
-				dots.append(Transform3D(Basis.IDENTITY, tile.at + way * share + Vector3(0.0, 0.02, 0.0)))
-	var dot := CylinderMesh.new()
-	dot.top_radius = 0.11
-	dot.bottom_radius = 0.13
-	dot.height = 0.05
-	dot.radial_segments = 14
-	_many(dot, dots, Look.toy_material(CREAM, 0.6))
-
-
-## Round tiles: a cream rim and a coloured top, all of one colour in one go.
-func _build_tiles() -> void:
-	var rims: Array[Transform3D] = []
-	var tops: Array[Array] = []
-	for kind: int in TileNodeData.Kind.size():
-		tops.append([] as Array[Transform3D])
-	for index: int in game.data.tiles.size():
-		var tile: TileNodeData = game.data.tiles[index]
-		rims.append(Transform3D(Basis.IDENTITY, tile.at + Vector3(0.0, -0.02, 0.0)))
-		(tops[tile.kind] as Array[Transform3D]).append(Transform3D(Basis.IDENTITY, tile.at + Vector3(0.0, 0.0, 0.0)))
-		var text: String = SIGNS[tile.kind]
-		if tile.kind == TileNodeData.Kind.GAIN or tile.kind == TileNodeData.Kind.LOSS:
-			text += str((game.data.gain if tile.kind == TileNodeData.Kind.GAIN else game.data.loss) * tile.times)
-		if not text.is_empty():
-			var label := Label3D.new()
-			label.text = text
-			label.font = load(BoardShow.FONT)
-			label.font_size = 96 if text.length() < 3 else 52
-			label.outline_size = 0
-			label.pixel_size = 0.0076
-			label.modulate = Color(1.0, 1.0, 1.0, 0.95) if tile.kind != TileNodeData.Kind.EVENT else Color(0.45, 0.25, 0.05, 0.9)
-			label.rotation_degrees.x = -90.0
-			label.position = tile.at + Vector3(0.0, 0.066, 0.0)
-			add_child(label)
-		if tile.kind == TileNodeData.Kind.ITEM:
-			_build_star(tile.at + Vector3(0.0, 0.066, 0.0))
-		if tile.kind == TileNodeData.Kind.SHOP:
-			_build_shop(index)
-		if tile.toll > 0:
-			_build_gate(index)
-	_many(_disc(TILE, 0.12), rims, Look.toy_material(CREAM, 0.6))
-	for kind: int in tops.size():
-		if not (tops[kind] as Array).is_empty():
-			_many(_disc(TILE - 0.17, 0.12), tops[kind] as Array[Transform3D], Look.toy_material(game.data.theme.tile_colors[kind], 0.5))
-
-
-func _disc(radius: float, height: float) -> CylinderMesh:
-	var disc := CylinderMesh.new()
-	disc.top_radius = radius - 0.03
-	disc.bottom_radius = radius
-	disc.height = height
-	disc.radial_segments = 36
-	disc.rings = 1
-	return disc
-
-
-func _many(mesh: Mesh, spots: Array[Transform3D], paint: Material) -> void:
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = mesh
-	many.instance_count = spots.size()
-	for index: int in spots.size():
-		many.set_instance_transform(index, spots[index])
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = many
-	node.material_override = paint
-	add_child(node)
-
-
-func _build_star(at: Vector3) -> void:
-	var star := SurfaceTool.new()
-	star.begin(Mesh.PRIMITIVE_TRIANGLES)
-	star.set_normal(Vector3.UP)
-	for corner: int in 10:
-		for step: int in [0, 1, 2] as Array[int]:
-			if step == 0:
-				star.add_vertex(Vector3.ZERO)
-				continue
-			var spoke: int = (corner + step - 1) % 10
-			var reach: float = 0.46 if spoke % 2 == 0 else 0.21
-			star.add_vertex(Vector3(sin(TAU * float(spoke) / 10.0) * reach, 0.0, -cos(TAU * float(spoke) / 10.0) * reach))
-	var shape := MeshInstance3D.new()
-	shape.mesh = star.commit()
-	var white := StandardMaterial3D.new()
-	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	white.albedo_color = Color(0.93, 0.9, 1.0)
-	shape.material_override = white
-	shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shape.position = at
-	add_child(shape)
-
-
-## Beside the way, on the side away from the camera.
-func _aside(tile: int, far: float) -> Vector3:
-	var at: Vector3 = game.data.tiles[tile].at
-	var to: Vector3 = game.data.tiles[game.data.tiles[tile].next[0]].at - at
-	var side: Vector3 = Vector3(to.z, 0.0, -to.x).normalized()
-	if side.z > 0.05 or absf(side.z) <= 0.05 and side.x * at.x < 0.0:
-		side = -side
-	return at + side * far
-
-
-## A little stall: a crate with a striped roof.
-func _build_shop(tile: int) -> void:
+## A stall in the colours of its room: the goods lie on the counter, its name stands on the roof, where the camera sees it.
+func _build_shop(shop: ShopDefinition) -> void:
 	var stall := Node3D.new()
-	stall.position = _aside(tile, 1.75)
+	stall.position = game.data.tiles[shop.tile].at + shop.offset
+	stall.rotation_degrees.y = shop.yaw
 	add_child(stall)
-	var color: Color = game.data.theme.tile_colors[TileNodeData.Kind.SHOP]
-	Look.add_box(stall, Vector3(1.7, 0.8, 0.8), Vector3(0.0, 0.4, 0.0), Color("8a5f45"), false)
-	Look.add_box(stall, Vector3(1.85, 0.1, 0.95), Vector3(0.0, 0.84, 0.0), CREAM, false)
-	for side: float in [-1.0, 1.0]:
-		Look.add_box(stall, Vector3(0.09, 1.0, 0.09), Vector3(0.8 * side, 1.35, -0.3), CREAM, false)
-	for stripe: int in 5:
-		var roof: Node3D = Look.add_box(stall, Vector3(0.4, 0.09, 1.15), Vector3(-0.8 + 0.4 * float(stripe), 1.9, 0.0), color if stripe % 2 == 0 else CREAM, false)
-		roof.rotation_degrees.x = 16.0
-	RoomKit.prop(stall, "soda", Vector3(-0.45, 0.89, 0.0), 0.0, 0.32)
-	RoomKit.prop(stall, "banana", Vector3(0.05, 0.89, 0.05), 40.0, 0.6)
-	RoomKit.prop(stall, "gear", Vector3(0.5, 0.89, 0.0), 0.0, 0.25)
+	RoomKit.prop(stall, shop.model, Vector3.ZERO)
+	var name_board := Label3D.new()
+	name_board.text = shop.title.to_upper()
+	name_board.font = load(BoardShow.FONT)
+	name_board.font_size = 120
+	name_board.outline_size = 34
+	name_board.outline_modulate = BoardShow.INK
+	name_board.pixel_size = minf(0.0056, 0.047 / float(maxi(shop.title.length(), 1)))
+	name_board.position = Vector3(0.0, 2.75, -0.25)
+	name_board.rotation_degrees.x = -62.0
+	name_board.modulate = CREAM
+	stall.add_child(name_board)
+	var goods: Array[int] = []
+	for item: int in game.data.items.size():
+		if shop.stock.is_empty() or shop.stock.has(item):
+			goods.append(item)
+	for place: int in 4:  # every stall shows something else
+		var it: ItemDefinition = game.data.items[goods[(place * 3 + game.data.shops.find(shop) * 5) % goods.size()]]
+		RoomKit.prop(stall, it.model, Vector3(-1.02 + 0.68 * float(place), 0.95, 0.38), 12.0 * sin(float(place) * 2.0), it.model_size)
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.065
+	bulb.height = 0.13
+	bulb.radial_segments = 12
+	bulb.rings = 6
+	for place: int in 7:  # lights along the edge of the roof
+		var lamp := MeshInstance3D.new()
+		lamp.mesh = bulb
+		lamp.material_override = _bulb_paint
+		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp.position = Vector3(-1.56 + 0.52 * float(place), 2.30, 0.29)
+		stall.add_child(lamp)
 
 
+## Two posts with the money you need on top; how much stands on the card at the fork.
 func _build_gate(tile: int) -> void:
 	var at: Vector3 = game.data.tiles[tile].at
 	for side: float in [-1.0, 1.0]:
-		Look.add_box(self, Vector3(0.22, 1.5, 0.22), at + Vector3(1.25 * side, 0.75, 0.0), Color("e8574f"), false)
-		Look.add_box(self, Vector3(0.24, 0.3, 0.24), at + Vector3(1.25 * side, 0.85, 0.0), CREAM, false)
-	var fare: Label3D = words(str(game.data.tiles[tile].toll), 90, GOLD, self)
-	fare.position = at + Vector3(1.25, 2.0, 0.0)
+		for ring: int in 5:
+			Look.add_box(self, Vector3(0.26, 0.3, 0.26), at + Vector3(1.2 * side, 0.09 + 0.3 * float(ring), 0.0), Color("e8574f") if ring % 2 == 0 else CREAM, false)
+		RoomKit.prop(self, game.data.theme.coin_model, at + Vector3(1.2 * side, 1.44, 0.0), 40.0 * side, 0.52)
 
 
 func _build_arrow() -> Node3D:
@@ -220,25 +141,40 @@ func words(text: String, size: int, color: Color, parent: Node3D) -> Label3D:
 	return label
 
 
+## A small picture that always looks at the camera, this many metres high.
+func picture(what: Texture2D, high: float, parent: Node3D) -> Sprite3D:
+	var made := Sprite3D.new()
+	made.texture = what
+	made.pixel_size = high / float(what.get_height())
+	made.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	made.no_depth_test = true
+	made.shaded = false
+	made.render_priority = 1
+	made.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	made.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	parent.add_child(made)
+	return made
+
+
 ## The light: a ring, a beam you see from everywhere, and what is for sale in it.
 func _build_goal() -> Node3D:
 	var goal := Node3D.new()
 	goal.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(goal)
 	var ring := TorusMesh.new()
-	ring.inner_radius = 1.0
-	ring.outer_radius = 1.2
+	ring.inner_radius = 0.86
+	ring.outer_radius = 1.06
 	ring.rings = 40
 	ring.ring_segments = 8
 	var glow := MeshInstance3D.new()
 	glow.mesh = ring
 	glow.material_override = Look.glow_material(game.data.theme.light, 1.5)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glow.position.y = 0.12
+	glow.position.y = 0.06
 	goal.add_child(glow)
 	var beam := CylinderMesh.new()
-	beam.top_radius = 1.0
-	beam.bottom_radius = 1.0
+	beam.top_radius = 0.9
+	beam.bottom_radius = 0.9
 	beam.height = 9.0
 	beam.cap_top = false
 	beam.cap_bottom = false
@@ -256,8 +192,10 @@ func _build_goal() -> Node3D:
 	var toy: Node3D = RoomKit.prop(goal, game.data.theme.goal_model, Vector3(0.0, 2.2, 0.0), 0.0, 0.5, 0.0, Vector3.ZERO, 0.25)
 	toy.name = "Toy"
 	var tag: Label3D = words("", 90, GOLD, goal)
-	tag.position = Vector3(1.4, 2.6, 0.0)
+	tag.position = Vector3(1.75, 2.6, 0.0)
 	tag.name = "Price"
+	var money: Sprite3D = picture(game.data.theme.coin_icon, 0.62, goal)
+	money.position = Vector3(1.1, 2.6, 0.0)
 	return goal
 
 
@@ -322,14 +260,31 @@ func _draw_dice(delta: float) -> void:
 	var spinning: bool = state == TurnManager.State.SPIN and game.die_shown.is_empty() or state == TurnManager.State.READY
 	var many: int = maxi(game._dice_now, 1)
 	var show: bool = alien != null and game.phase == Minigame.Phase.PLAYING
+	var fight: bool = state == TurnManager.State.BATTLE and game.battle.size() == 4
+	for place: int in 2:
+		var fighter: Alien = game.alien_of(game.battle[place]) if fight else null
+		_rolls[place].visible = fighter != null and game.battle[place + 2] > 0
+		if _rolls[place].visible:
+			_rolls[place].text = str(game.battle[place + 2])
+			var ahead: bool = game.battle[place + 2] > game.battle[3 - place] and game.battle[3 - place] > 0
+			_rolls[place].modulate = GOLD if ahead else CREAM
+			_rolls[place].scale = _rolls[place].scale.lerp(Vector3.ONE * (1.35 if ahead else 1.0), 1.0 - exp(-10.0 * delta))
+			_rolls[place].position = fighter.picture_position() + Vector3(0.0, 2.5, 0.0)
 	for index: int in _dice.size():
+		if fight and index < 2:
+			var whose: Alien = game.alien_of(game.battle[index])
+			_dice[index].visible = whose != null and game.battle[index + 2] == 0
+			if _dice[index].visible:
+				_dice[index].position = whose.picture_position() + Vector3.UP * DIE_AT
+				_dice[index].rotation += Vector3(8.0, 6.0 + float(index), 3.0) * delta
+			continue
 		_dice[index].visible = show and spinning and index < many
 		if not _dice[index].visible:
 			continue
 		var head: Vector3 = alien.picture_position()
 		_dice[index].position = head + Vector3((float(index) - float(many - 1) * 0.5) * 1.0, DIE_AT + 0.08 * sin(_clock * 5.0 + float(index)), 0.0)
 		_dice[index].rotation += Vector3(7.0, 5.0 + float(index), 3.0) * delta * (1.0 if state == TurnManager.State.SPIN else 0.25)
-	var walking: bool = state in [TurnManager.State.WALK, TurnManager.State.FORK, TurnManager.State.SHOP]
+	var walking: bool = state in [TurnManager.State.WALK, TurnManager.State.FORK]
 	_number.visible = show and (state == TurnManager.State.SPIN and not game.die_shown.is_empty() or walking and game.steps > 0)
 	if _number.visible:
 		_number.text = str(game.steps)
@@ -402,6 +357,10 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 			Fx.burst(self, at + Vector3.UP * DIE_AT, CREAM, 16, 6.0)
 			Sfx.play("clack", -2.0)
 			return
+		TrekBoard.Kind.HIT:
+			Fx.burst(self, at + Vector3.UP * DIE_AT, CREAM, 16, 6.0)
+			Sfx.play("clack", -2.0)
+			return
 		TrekBoard.Kind.PART:
 			color = GOLD
 			Sfx.play("win", -8.0 + loud)
@@ -429,9 +388,12 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 	if text.is_empty():
 		return
 	var now: int = Time.get_ticks_msec()
-	var before: Array = [now - (_popups.get(seat, -9999) as int)]
+	var stack: float = 0.0  # words that come at the same time, for you or for whoever stands next to you, one above the other
+	for other: int in _popups:
+		var near: bool = other == seat or game.tile_of.get(other, -1) == game.tile_of.get(seat, -2)
+		stack += 0.8 if near and now - _popups[other] < 500 else 0.0
 	_popups[seat] = now
-	Fx.popup(self, at + Vector3(0.0, 2.0 + (0.8 if (before[0] as int) < 500 else 0.0), 0.0), text, color, 92)
+	Fx.popup(self, at + Vector3(0.0, 2.0 + minf(stack, 2.4), 0.0), text, color, 92)
 
 
 ## The cat's paw comes down on somebody, and up again.

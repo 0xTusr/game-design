@@ -13,23 +13,22 @@
 
 - Online with friends: one of you hosts and sends a link, the others click it. No account, nothing to install.
 - Alone against 1 to 7 computer players. Online the host can fill empty places with them.
-- Four aliens, ten colours and twelve silly hats.
-- Two boards with a minigame after every round, or just the minigames.
+- Eight aliens (four of them medieval: archer, knight, mage and thief), ten colours and twelve silly hats.
+- A big board game with a minigame after every round, or just the minigames.
 - Keyboard, PlayStation and Xbox controllers.
 
-## Two boards
+## The board
 
-<img src="web/site/img/big_little_house.webp" width="480" align="right" alt="Four aliens on the board, a cat's paw comes down on one of them">
+<img src="web/site/img/great_bedroom.webp" width="480" align="right" alt="A red alien on a board of coloured tiles in front of a toy shop called Toy Box">
 
-**Big Little House**, the quick one. Everybody rolls, then everybody runs over the board at the same time. Shove a rival onto a red tile, plant your flags, buy rocket parts.
-Every second round the cat wakes up and goes for whoever is winning. After every round comes a minigame. Most rocket parts flies home.
+**The Great Bedroom.** One after the other over a map full of forks. Green tiles give marbles, red ones take them. Spend them in four little shops on items that ruin the plans of
+the others, or on rocket parts at a light that moves. Yellow tiles turn cards: tiles that change places, a pillow fight, the cat. While somebody rolls, everybody else guesses: high or low?
 
 <br clear="right">
 
-<img src="web/site/img/great_bedroom.webp" width="480" align="right" alt="An alien on a big board of coloured tiles that forks between a bed and a desk">
+<img src="web/site/img/big_little_house.webp" width="480" align="right" alt="Four aliens on the board, a cat's paw comes down on one of them">
 
-**The Great Bedroom**, the big one. One after the other over a map full of forks: buy rocket parts at a light that moves, fill your pockets with
-items, and ruin the plans of the others. While somebody rolls, everybody else guesses: high or low?
+**The experimental board** has a button of its own in the lobby. Everybody rolls, then everybody runs over the board at the same time. Shove a rival onto a red tile, plant your flags, buy rocket parts.
 
 <br clear="right">
 

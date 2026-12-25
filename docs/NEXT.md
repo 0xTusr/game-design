@@ -33,6 +33,9 @@ Being found also needs the founder: Google Search Console and Bing Webmaster Too
 Noticed by the founder on 2026-12-23, still open:
 - A blue "busy" circle at the pointer while playing. Not from the game's own pointer. Windows shows it when programs start; the cause is not proven.
 
+Version 0.12.0: the founder's list of 2026-12-25 (`ideas-update-3.md`): straight into the lobby, an Options tab, four medieval aliens, the big board with shops, event cards and a new look.
+Waiting for: which of the placeholder prices and numbers feel right (`design/11`, "Tuning it in Godot").
+
 First a playtest with friends (the browser link is the easiest way), then in this order (each needs the founder's word):
 
 1. **What the playtest says**: which of the 23 games are fun, which rules are unclear, how hard the CPUs feel.

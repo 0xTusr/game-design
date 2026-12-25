@@ -56,6 +56,13 @@ func _turn_of_first(game: TrekBoard, coins: int, items: PackedInt32Array = []) -
 	await _frames(15)
 
 
+## Until the feet touch the next tile, and a little longer.
+func _arrive(game: TrekBoard) -> void:
+	while game.turns.state == T.WALK and game._hop < 0.99:
+		await _frames(1)
+	await _frames(3)
+
+
 func _item(game: TrekBoard, effect: ItemDefinition.Effect) -> int:
 	for index: int in game.data.items.size():
 		if game.data.items[index].effect == effect:
@@ -68,13 +75,6 @@ func _tile(game: TrekBoard, kind: TileNodeData.Kind, times: int = 1) -> int:
 		if game.data.tiles[index].kind == kind and game.data.tiles[index].times == times:
 			return index
 	return -1
-
-
-func _event(game: TrekBoard, effect: EventDefinition.Effect) -> EventDefinition:
-	for event: EventDefinition in game.data.events:
-		if event.effect == effect:
-			return event
-	return null
 
 
 func _run() -> void:
@@ -101,7 +101,7 @@ func _test_map() -> void:
 		for other: int in index:
 			close = minf(close, data.tiles[index].at.distance_to(data.tiles[other].at))
 	_check(forks >= 3 and close > 1.75, "map: %d forks, no two tiles on top of each other (%.2f m)" % [forks, close])
-	_check(data.items.size() >= 10 and data.events.size() >= 6, "map: %d items and %d events" % [data.items.size(), data.events.size()])
+	_check(data.items.size() >= 10 and data.events.size() >= 10 and data.shops.size() == 4, "map: %d items and %d events" % [data.items.size(), data.events.size()])
 	for players: int in [2, 5, 8] as Array[int]:
 		var game: TrekBoard = await _open(players)
 		_check(game.here().size() == players and not game.goals.has(-1) and game.goals.size() == roundi(game.by_crowd(1.0, 2.0, 2.0, 4.0)), "map: %d players, %d lights" % [players, game.goals.size()])
@@ -161,7 +161,7 @@ func _test_way() -> void:
 	game.tile_of[0] = game.data.before(goal)[0]
 	game.steps = 3
 	game._step_to(0, goal)
-	await _frames(25)
+	await _arrive(game)
 	_check(game.parts[0] == 1 and game.coins[0] == 5 and game.turns.state == T.BUY and game.steps == 2, "way: a rocket part in passing, and you walk on")
 	_check(game.goals[0] != goal and not game.goals.has(-1), "way: the light goes somewhere else")
 	# A shop, also in passing.
@@ -171,8 +171,12 @@ func _test_way() -> void:
 	game.tile_of[0] = game.data.before(shop)[0]
 	game.steps = 2
 	game._step_to(0, shop)
-	await _frames(25)
-	_check(game.turns.state == T.SHOP and game.choices.size() == 4, "way: a shop shows three things and a way out")
+	await _arrive(game)
+	_check(game.turns.state == T.SHOP and game.choices.size() == game.data.shelf + 1, "way: a shop shows four things and a way out")
+	var sorted: bool = true
+	for index: int in game.data.shelf - 1:
+		sorted = sorted and game.choices[index][2] <= game.choices[index + 1][2]
+	_check(sorted, "way: the cheapest thing lies first")
 	var price: int = game.choices[0][2]
 	game.choose(0)
 	_check(game.items[0].size() == 1 and game.coins[0] == 40 - price, "way: buying costs what it says")
@@ -276,26 +280,82 @@ func _test_tiles_and_events() -> void:
 		game.tile_of = {0: 14, 1: 2, 2: 40, 3: 12}
 		var goals: PackedInt32Array = game.goals.duplicate()
 		game.run_event(0, event)
-		var fine: bool = game.turns.state == T.EVENT and game.banner[0] == event.title
-		match event.effect:
-			EventDefinition.Effect.DARK:
-				fine = fine and game.dark
-			EventDefinition.Effect.HAZARD:
-				fine = fine and game.coins[2] == 12 - event.power
-			EventDefinition.Effect.SWEEP:
-				fine = fine and game.tile_of[1] == game.data.start and game.tile_of[2] == 40
-			EventDefinition.Effect.SWAP:
-				fine = fine and game.tile_of[0] != 14
-			EventDefinition.Effect.MOVE_GOAL:
-				fine = fine and goals != game.goals
-			EventDefinition.Effect.EVERYBODY_GETS:
-				fine = fine and game.coins[3] == 13 + event.power
-			EventDefinition.Effect.SALE:
-				fine = fine and game.price() == game.data.goal_price / 2
-			EventDefinition.Effect.COLLECT:
-				fine = fine and game.coins[0] == 10 + 3 * event.power and game.coins[1] == 11 - event.power
+		var fine: bool = game.banner[0] == game.words_of(event)[0] and not game.banner[1].contains("{")
+		if event is EventBattle:
+			await _test_battle(game, fine, event.power)
+			continue
+		fine = fine and game.turns.state == T.EVENT
+		if event is EventDark:
+			fine = fine and game.dark
+		elif event is EventHazard:
+			fine = fine and game.coins[2] == 12 - event.power
+		elif event is EventSweep:
+			fine = fine and game.tile_of[1] == game.data.start and game.tile_of[2] == 40
+		elif event is EventTradePlaces:
+			fine = fine and game.tile_of[0] != 14
+		elif event is EventMoveGoals:
+			fine = fine and goals != game.goals
+		elif event is EventEverybody:
+			fine = fine and game.coins[3] == 13 + event.power
+		elif event is EventSale:
+			fine = fine and game.price() == game.data.goal_price / 2
+		elif event is EventCollect:
+			fine = fine and game.coins[0] == 10 + 3 * event.power and game.coins[1] == 11 - event.power
+		elif event is EventMoney:
+			fine = fine and game.coins[0] == 10 + (-event.power if (event as EventMoney).lose else event.power)
+		elif event is EventGift:
+			fine = fine and game.items[0].size() == 1
+		elif event is EventTileSwap:
+			fine = fine and _floor_is_whole(game, event.power)
+		else:
+			fine = false  # a new event needs a line here
 		_check(fine, "event: %s" % event.title)
+	# The cards of a "?" tile.
+	await _turn_of_first(game, 10)
+	game.tile_of[0] = range(game.data.tiles.size()).filter(func(tile: int) -> bool: return game.kind_of(tile) == TileNodeData.Kind.EVENT)[0]
+	game._land(0)
+	_check(game.turns.state == T.DRAW and game.drawn < 0, "cards: a yellow tile starts them turning")
+	await _frames(30)
+	game._on_pressed(game.alien_of(1), "jump")
+	_check(game.drawn < 0, "cards: nobody else can stop them")
+	game._on_pressed(game.alien_of(0), "jump")
+	_check(game.drawn >= 0 and game.data.events[game.drawn].able(game, 0), "cards: you can")
+	while game.turns.state == T.DRAW:
+		await _frames(1)
+	_check(game.turns.state in [T.EVENT, T.BATTLE], "cards: and then it happens")
 	await _close(game)
+
+
+## After the floor turned over: some tiles do something else, and it is still the same floor.
+func _floor_is_whole(game: TrekBoard, power: int) -> bool:
+	var sorted: Array = Array(game.tile_is)
+	sorted.sort()
+	var changed: int = 0
+	for tile: int in game.data.tiles.size():
+		var other: bool = game.tile_is[tile] != tile
+		changed += int(other)
+		if other and (game.data.tiles[tile].kind == TileNodeData.Kind.SHOP or game.data.tiles[tile].toll > 0 or tile == game.data.start):
+			return false
+	return sorted == range(game.data.tiles.size()) and changed >= power - 2 and changed <= power
+
+
+func _test_battle(game: TrekBoard, fine: bool, stake: int) -> void:
+	fine = fine and game.turns.state == T.BATTLE and game.battle.size() == 4 and game.battle[0] == 0
+	_check(fine, "battle: two of them, on one tile")
+	if not fine:
+		return
+	var rival: int = game.battle[1]
+	var before: Array[int] = [game.coins[0], game.coins[rival]]
+	await _frames(30)
+	game._on_pressed(game.alien_of(0), "jump")
+	_check(game.battle[2] > 0 and game.battle[3] == 0, "battle: everybody stops their own die")
+	game._on_pressed(game.alien_of(rival), "jump")
+	var won: bool = game.battle[2] > game.battle[3]
+	_check(game.battle[3] > 0 and game.battle[2] != game.battle[3] and game.coins[0] - before[0] == (stake if won else -stake) and game.coins[rival] - before[1] == (-stake if won else stake),
+			"battle: the higher number takes %d (%s)" % [stake, game.battle])
+	while game.turns.state == T.BATTLE:
+		await _frames(1)
+	_check(game.battle.is_empty(), "battle: and it is over")
 
 
 ## What you can do while somebody else has their turn, and what happens when they walk past you.
@@ -334,6 +394,8 @@ func _test_memory() -> void:
 	game.items[2] = PackedInt32Array([4, 11])
 	game.traps[3] = 1
 	var goals: PackedInt32Array = game.goals.duplicate()
+	game.shuffle_tiles(8)
+	var tiles: PackedInt32Array = game.tile_is.duplicate()
 	BoardMatch.duels.append(Vector2i(0, 1))
 	game.save_match()
 	await _close(game)
@@ -342,6 +404,7 @@ func _test_memory() -> void:
 	_check(game.round_number == 2 and game.tile_of[0] == 20 and game.parts == {0: 1, 1: 2, 2: 0} and game.traps == {3: 1} and game.goals == goals
 			and game.turns.order == ([2, 0, 1] as Array[int]), "match: everything is where it was, one round later")
 	_check(game.coins[0] == 11 + 10 + 8 and game.coins[1] == 30 + 6 - 8 and game.count["wins"] == {0: 1}, "match: pay, duel and the win are counted (%s)" % game.coins)
+	_check(game.tile_is == tiles, "match: tiles that changed places stay there")
 	_check(game.items[2].size() == 2, "match: and the pockets are as full as before")
 	await _close(game)
 
@@ -368,11 +431,16 @@ func _test_end() -> void:
 func _test_friend() -> void:
 	var game: TrekBoard = await _open(4)
 	await _turn_of_first(game, 30, PackedInt32Array([5]))
+	game.shuffle_tiles(8)
+	game.drawn = 2
+	game.battle = PackedInt32Array([0, 1, 4, 0])
 	var state: Dictionary = bytes_to_var(var_to_bytes(game.collect_state()))
 	var other: TrekBoard = await _open(4)
 	other.apply_state(state)
-	_check(other.coins == game.coins and other.items == game.items and other.turns.whose() == 0 and other.choices == game.choices and other.goals == game.goals, "friend: sees the same board")
-	other.apply_state({"g": 99, "u": 77, "l": 1.0})
-	_check(other.cursor < maxi(other.choices.size(), 1) and int(other.turns.state) < T.size(), "friend: rubbish does no harm")
+	_check(other.coins == game.coins and other.items == game.items and other.turns.whose() == 0 and other.choices == game.choices and other.goals == game.goals
+			and other.tile_is == game.tile_is and other.drawn == 2 and other.battle == game.battle, "friend: sees the same board")
+	other.apply_state({"g": 99, "u": 77, "l": 1.0, "w": PackedInt32Array([500, 3]), "D": 4000, "f": PackedInt32Array([77, 9, 3])})
+	await _frames(5)
+	_check(other.cursor < maxi(other.choices.size(), 1) and other.tile_is == game.tile_is and int(other.turns.state) < T.size(), "friend: rubbish does no harm")
 	await _close(other)
 	await _close(game)
