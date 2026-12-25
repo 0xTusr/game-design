@@ -204,14 +204,14 @@ async function cpus() {
 	await host.click("Online"); await host.click("Board game");
 	const lobby = await host.until((s) => s.scene === "lobby" && s.code, 20);
 	if (!check(lobby, "a room for the board opens")) return host.close();
-	await host.walk(-5.7, 2.35, 0.5);
+	await host.walk(-7.5, 3.6, 0.5);
 	check(await host.until((s) => s.players >= 3, 15), "standing on the pad adds CPUs, one after another");
 	await host.walk(-3, 4);
 	const { players } = await host.state();
 	const friend = await Tab.open(`${SITE}/play/?room=${lobby.code}&args=--report`);
 	const all = (s) => s.players === players + 1 && Object.keys(s.aliens).length === players + 1;
 	check(await friend.until((s) => s.scene === "lobby" && all(s), 40) && await host.until(all, 5), `a friend sees the same ${players + 1} aliens`);
-	await friend.walk(-5.7, 4.9, 0.5);
+	await friend.walk(-7.5, 6.6, 0.5);
 	const seat = (await friend.state()).seat;
 	const dressed = (s) => s.aliens[seat]?.[2] > 0;
 	check(await friend.until(dressed, 8) && await host.until(dressed, 5), "the hat pad gives the friend a hat, and the host sees it");

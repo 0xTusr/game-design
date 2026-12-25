@@ -33,11 +33,13 @@ func _run() -> void:
 		Net.password = "TEST1"
 		Net.host_game()
 		Lobby.board_mode = board
+		Net.stats.rows.append("a row")  # so the button for the report is there
 		var lobby := (load("res://scenes/lobby/lobby.tscn") as PackedScene).instantiate() as Lobby
 		lobby.auto_change_scene = false
 		get_tree().root.add_child(lobby)
 		for friend: int in 6 if board else 0:  # the longest menu there is
 			Net.players[100 + friend] = [friend + 1, friend + 1, friend % 4, friend + 2]
+			Net.stats.table[friend + 1] = [[62, 28, 41, 60, 19], [84, 31, 60, 60, 24], [240, 190, 220, 59, 21], [150, 40, 90, 22, 140], [71, 30, 44, 84, 14], [58, 25, 35, 60, 18]][friend]
 		for cpu: int in 1 if board else 2:
 			Net.add_cpu()
 		await get_tree().create_timer(1.2).timeout

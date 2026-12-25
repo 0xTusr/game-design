@@ -138,10 +138,14 @@ func _rpc_compare(places: PackedVector3Array) -> void:
 	for seat: int in PLAYERS:
 		var alien: Alien = _game.alien_of(seat)
 		worst = maxf(worst, 99.0 if alien == null else alien.global_position.distance_to(places[seat]))
+	if _game is PaperPilots:
+		print("[%s] planes %.2f m off, drawn %.2f m ahead, trip %d ms" % [_role, worst, (_game as PaperPilots).drawn_ahead(), Net.stats.trip_ms()])
 	_played += 1
-	if worst > 1.5 or _game.crowd != PLAYERS or _game.phase != Minigame.Phase.PLAYING:
+	# Planes are drawn one trip further than the host said, on purpose: that far they may differ.
+	var allowed: float = 1.5 + (_game as PaperPilots).drawn_ahead() if _game is PaperPilots else 1.5
+	if worst > allowed or _game.crowd != PLAYERS or _game.phase != Minigame.Phase.PLAYING:
 		_off += 1
-		_worst_text += ", %s %.2f m" % [_game.title(), worst]
+		_worst_text += ", %s %.2f m" % [_game.title(), worst] + (" (%.2f m allowed)" % allowed)
 
 
 @rpc("authority", "call_remote", "reliable")

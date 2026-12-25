@@ -10,14 +10,18 @@ const WINDOW_SECONDS: float = 2.5
 ## This many pictures too late in a stretch of 2.5 s is a bad one.
 const BAD_SHARE: float = 0.12
 const BAD_WINDOWS: int = 2
+## The last level is only for strong cards on a screen of more than Look.WEB_LINES lines (on others it is the same picture as
+## the one below), and only after everything went well for a while (GOOD_WINDOWS).
+const FINEST: int = 5
 const GOOD_WINDOWS: int = 8
 const WEAK_CARDS: String = "(?i)intel|uhd|iris|mali|adreno|powervr|radeon\\(tm\\) graphics|vega|geforce (gt|mx)"
 const NO_CARD: String = "(?i)swiftshader|llvmpipe|basic render|software"
 
 ## Pictures a second the page aims for on this screen.
 static var rate: float = 60.0
+static var big_screen: bool = true
 static var _work: float = 0.0
-static var _best: int = Look.WEB_LEVELS.size() - 1
+static var _best: int = FINEST
 static var _bad: int = 0
 static var _good: int = 0
 ## Below this we do not believe that the screen itself is so slow, until lowering the picture did not help.
@@ -27,13 +31,13 @@ static var _before: float = 0.0
 
 
 static func begin() -> void:
-	_best = Look.WEB_LEVELS.size() - 1
 	Look.web_level = guess(str(JavaScriptBridge.eval("window.partyCard ? partyCard() : ''", true)))
+	_best = FINEST if Look.web_level == FINEST - 1 else FINEST - 1
 	if Options.picture == Options.Picture.AUTO and Options.web_level >= 0:
-		Look.web_level = Options.web_level
+		Look.web_level = mini(Options.web_level, _best)
 	for arg: String in OS.get_cmdline_user_args():  # only on this PC, for the tests
 		if arg.begins_with("--level="):
-			Look.web_level = clampi(int(arg.substr(8)), 0, _best)
+			Look.web_level = clampi(int(arg.substr(8)), 0, FINEST)
 			_best = Look.web_level
 	follow_setting()
 
@@ -41,13 +45,13 @@ static func begin() -> void:
 static func guess(card: String) -> int:
 	if RegEx.create_from_string(NO_CARD).search(card) != null:
 		return 0
-	return 2 if RegEx.create_from_string(WEAK_CARDS).search(card) != null and not card.contains("Arc") else Look.WEB_LEVELS.size() - 1
+	return 2 if RegEx.create_from_string(WEAK_CARDS).search(card) != null and not card.contains("Arc") else FINEST - 1
 
 
 ## The player's own choice in the settings wins.
 static func follow_setting() -> void:
 	if Options.picture == Options.Picture.SHARP:
-		Look.web_level = Look.WEB_LEVELS.size() - 1
+		Look.web_level = FINEST
 	elif Options.picture == Options.Picture.FAST:
 		Look.web_level = 1
 	Look.quality = 1 if Look.web_level > 0 else 0
@@ -65,6 +69,7 @@ static func judge(fps: float, late: float) -> bool:
 		JavaScriptBridge.eval("partyRhythm.most = 60", true)
 		_bad = 0
 		return false
+	big_screen = DisplayServer.window_get_size().y > Look.WEB_LINES
 	var next: int = weigh(Look.web_level, fps, late)
 	if next == Look.web_level:
 		return false
@@ -80,7 +85,7 @@ static func is_bad(fps: float, late: float) -> bool:
 
 
 ## Forget what this session taught us (tests).
-static func reset(best: int = Look.WEB_LEVELS.size() - 1) -> void:
+static func reset(best: int = FINEST) -> void:
 	_best = best
 	_bad = 0
 	_good = 0
@@ -110,7 +115,7 @@ static func weigh(level: int, fps: float, late: float) -> int:
 		return level - 1
 	if not bad:
 		_before = 0.0
-	if _good >= GOOD_WINDOWS and level < _best:
+	if _good >= GOOD_WINDOWS and level < _best and (level + 1 < FINEST or big_screen):
 		_good = 0
 		return level + 1
 	return level

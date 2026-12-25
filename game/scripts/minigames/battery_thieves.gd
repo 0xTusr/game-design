@@ -5,7 +5,8 @@ extends Minigame
 ##
 ## Batteries are real physics objects on the host. Walk over one to snatch it (up to two), carry
 ## it home or THROW it (grab key). Shoving kicks loose ones about, and a shoved carrier spills
-## the lot. A robbed player gets a siren over their head and instant dives for a few seconds.
+## the lot. So does a carrier who shoves or dashes: hands full means walk, throw, or let go.
+## A robbed player gets a siren over their head, and the dash is ready at once.
 ## Clients get positions from the host and draw the carrying themselves, so it never lags.
 
 const GAME_SECONDS: float = 60.0
@@ -94,7 +95,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Walk over batteries in other circles to snatch them. Carry or THROW them into yours!\nShove a thief to make them spill everything. Most batteries in your circle wins."
+	return "Walk over batteries in other circles to snatch them. Carry or THROW them into yours!\nShoved, or shove or dash yourself, and you spill what you carry. Most batteries in your circle wins."
 
 
 func controls() -> Array:
@@ -192,6 +193,7 @@ func on_aliens_ready() -> void:
 		alien.grab_pressed.connect(_on_grab)
 		alien.was_shoved.connect(_on_shoved)
 		alien.swung.connect(_on_swung)
+		alien.dashed.connect(_spill)
 		alien.hit_scale = HIT_SCALE
 		alien.stun_scale = STUN_SCALE
 		alien.safe_after_hit = SAFE_AFTER_HIT
@@ -211,9 +213,6 @@ func tick_host(delta: float) -> void:
 		_siren_left[seat] = (_siren_left[seat] as float) - delta
 		if (_siren_left[seat] as float) <= 0.0:
 			_siren_left.erase(seat)
-			var robbed: Alien = alien_of(seat)
-			if robbed != null:
-				robbed.lunge_ready_instantly = false
 	_siren_seats = PackedInt32Array(_siren_left.keys())
 
 
@@ -344,6 +343,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	bot.effort = bot.by_level(0.6, 0.78, 0.95)
 	var seat: int = alien.player_index
 	var me: Vector3 = alien.global_position
+	bot.polite = is_carrying(seat)  # a shove would cost it the batteries
 	if is_carrying(seat):
 		bot.steer_to(base_of(seat), 0.2)
 		# Someone on our heels and home straight ahead: throw it in.
@@ -496,18 +496,26 @@ func _on_swung(alien: Alien) -> void:
 		battery.body.angular_velocity = way.cross(Vector3.UP) * -8.0
 		battery.thrower = alien.player_index
 		battery.danger = 0.7
+	_spill(alien)  # last, so this shove does not also kick our own
 
 
 ## Knocked over: everything we carried flies on in the direction of the hit.
 func _on_shoved(alien: Alien) -> void:
-	if not is_authority():
+	_pickup_wait[alien.player_index] = DROP_GAP
+	_spill(alien, 0.7)
+
+
+## Everything somebody carries falls. After a shove it flies on the way they were pushed; after a shove or dash of
+## their own it drops behind them, so nobody dashes their loot home.
+func _spill(alien: Alien, carry_on: float = -0.12) -> void:
+	if not is_authority() or not is_carrying(alien.player_index):
 		return
 	_pickup_wait[alien.player_index] = DROP_GAP
 	var spread: float = -0.5
 	for battery: Battery in _batteries:
 		if battery.holder == alien.player_index:
 			var push := Vector3(alien.velocity.x, 0.0, alien.velocity.z).rotated(Vector3.UP, spread)
-			_release(battery, push * 0.7 + Vector3.UP * 5.0, Vector3(randf_range(-9.0, 9.0), randf_range(-4.0, 4.0), randf_range(-9.0, 9.0)))
+			_release(battery, push * carry_on + Vector3.UP * (5.0 if carry_on > 0.0 else 3.5), Vector3(randf_range(-9.0, 9.0), randf_range(-4.0, 4.0), randf_range(-9.0, 9.0)))
 			spread += 1.0
 
 
@@ -551,7 +559,7 @@ func _rob(victim: int) -> void:
 	_siren_left[victim] = SIREN_SECONDS
 	var alien: Alien = alien_of(victim)
 	if alien != null:
-		alien.lunge_ready_instantly = true
+		alien.refill_dash()
 
 
 func _free_slot(seat: int) -> Vector3:

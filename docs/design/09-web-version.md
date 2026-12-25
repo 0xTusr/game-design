@@ -29,6 +29,7 @@ Nobody sees anybody's internet address.
 | Room codes of four letters, WebSocket relay on a Worker with a Durable Object, clean leaving | Yes |
 | Deploy script with wrangler | `tools/web.sh` |
 | Full screen | By itself at the first click or key (a browser forbids it earlier, and controller buttons do not count). Whoever leaves it stays out until the next visit; switched off in the settings it stays off. The whole page goes full, not the canvas, and `boot.js` tells the engine it was the canvas |
+| Picture | Six levels. A guess from the graphics card's name, then measured every 2.5 s: late pictures go one down, 20 smooth seconds one up. The finest (every line of a 4K screen instead of 1600) only for strong cards. More lines than the screen has was tried and dropped: 60 to 36 pictures a second at 1080p on an RTX 4070 |
 | Pause key | Tab, because Esc leaves fullscreen in a browser. P already means "only this game" in the picker |
 | Keyboard, arrows, controllers, button pictures | Were there already |
 | Simple renderer for everything | No: only in the browser, or the Windows game loses its light and fog |

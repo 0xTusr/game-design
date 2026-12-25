@@ -12,7 +12,7 @@ signal start_requested(scene_path: String)
 
 const GAME_NAMES: PackedStringArray = ["SLICK RINK BRAWL", "BATTERY THIEVES", "TRACE RACE", "SOCK BOP", "LAVA CARPET", "SHELF SCRAMBLE", "SLIPPER DERBY",
 	"LASER HOP", "BEDROOM DASH", "BISCUIT TOWER", "SNACK STACK", "CARD FLIP", "HOT CORE", "TOY TRAFFIC", "BRICK BREACH", "TUMBLE ROOM", "CLONE AUDIT",
-	"ONE PUTT", "BIG CATCH", "LIGHTS OUT", "BATHTIME CROSSING", "MEMORY MAZE"]
+	"ONE PUTT", "BIG CATCH", "LIGHTS OUT", "BATHTIME CROSSING", "MEMORY MAZE", "PAPER PILOTS"]
 const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/slick_rink.tscn",
 	"res://scenes/minigames/battery_thieves.tscn",
@@ -36,6 +36,7 @@ const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/lights_out.tscn",
 	"res://scenes/minigames/bath_crossing.tscn",
 	"res://scenes/minigames/memory_maze.tscn",
+	"res://scenes/minigames/paper_pilots.tscn",
 ]
 const GAME_COLORS: Array[Color] = [
 	Color(0.45, 0.78, 0.98), Color(1.0, 0.55, 0.35), Color(0.4, 0.85, 0.5), Color(0.78, 0.6, 0.98),
@@ -43,6 +44,7 @@ const GAME_COLORS: Array[Color] = [
 	Color("ff8fb0"), Color("9fd36a"), Color("e0ac6e"), Color("f7c65a"), Color("86a8f0"),
 	Color("ff9a4a"), Color("9aa6c8"), Color("e48ad0"), Color("7fd0b0"), Color("c4c8d8"),
 	Color("8ecb86"), Color("5cc0e0"), Color("8a86d8"), Color("7fe0e8"), Color("d890f0"),
+	Color("ff8f6b"),
 	Color(0.93, 0.68, 0.2),
 ]
 ## The boards. Not in GAME_PATHS: a board game is chosen by itself, and plays minigames in between.
@@ -58,24 +60,32 @@ const SWAP_PAD: int = 7
 const CPU_PAD: int = 8
 ## Stand on it for another hat. Everybody for themselves, also online.
 const HAT_PAD: int = 9
-const HAT_SECONDS: float = 0.8
 const PAD_SPOTS: Array[Vector3] = [
-	Vector3(-4.55, 0.0, -4.5), Vector3(0.0, 0.0, -4.5), Vector3(4.55, 0.0, -4.5),
-	Vector3(0.0, 0.0, -0.1), Vector3(-4.75, 0.0, -0.4), Vector3(4.75, 0.0, -0.4),
-	Vector3(0.0, 0.0, -1.7), Vector3(5.7, 0.0, 2.35), Vector3(-5.7, 0.0, 2.35), Vector3(-5.7, 0.0, 4.9),
+	Vector3(-6.0, 0.0, -5.2), Vector3(0.0, 0.0, -5.2), Vector3(6.0, 0.0, -5.2),
+	Vector3(0.0, 0.0, 0.1), Vector3(-6.0, 0.0, -0.3), Vector3(6.0, 0.0, -0.3),
+	Vector3(0.0, 0.0, -2.4), Vector3(7.5, 0.0, 3.6), Vector3(-7.5, 0.0, 3.6), Vector3(-7.5, 0.0, 6.6),
 ]
-const PAD_RADIUS: Array[float] = [2.0, 2.0, 2.0, 2.0, 1.35, 1.35, 3.1, 1.05, 1.05, 1.05]
+const PAD_RADIUS: Array[float] = [2.3, 2.3, 2.3, 2.2, 1.5, 1.5, 3.6, 1.25, 1.25, 1.25]
 ## Standing on the shuffle or choose pad this long is enough, and one player will do.
 const ONE_PLAYER_SECONDS: float = 0.8
 const SPAWNS: Array[Vector3] = [
-	Vector3(-1.4, 0.1, 3.6), Vector3(1.4, 0.1, 3.6), Vector3(-4.2, 0.1, 3.6), Vector3(4.2, 0.1, 3.6),
-	Vector3(-1.4, 0.1, 5.5), Vector3(1.4, 0.1, 5.5), Vector3(-4.2, 0.1, 5.5), Vector3(4.2, 0.1, 5.5),
+	Vector3(-1.6, 0.1, 4.2), Vector3(1.6, 0.1, 4.2), Vector3(-4.7, 0.1, 4.2), Vector3(4.7, 0.1, 4.2),
+	Vector3(-1.6, 0.1, 6.7), Vector3(1.6, 0.1, 6.7), Vector3(-4.7, 0.1, 6.7), Vector3(4.7, 0.1, 6.7),
 ]
 const COUNTDOWN_SECONDS: float = 3.0
-const ROOM_HALF: float = 7.0
+## Half the width and half the depth of the floor: eight can run about without bumping into each other.
+const ROOM_HALF: float = 9.4
+const ROOM_DEEP: float = 8.3
+const CAMERA_FROM := Vector3(0.0, 15.4, 21.8)
+const CAMERA_TARGET := Vector3(0.0, 0.2, 0.5)
+## The pads are big buttons. You stand PAD_STEP high on them; the cap sticks out by PAD_TRAVEL until somebody does.
+const PAD_STEP: float = 0.14
+const PAD_TRAVEL: float = 0.16
 
 ## Tests switch this off so the scene is not swapped out from under them.
 @export var auto_change_scene: bool = true
+## Seconds between two hats while you stay on the hat pad.
+@export_range(0.5, 6.0, 0.1) var hat_seconds: float = 2.0
 
 var net_world: NetWorld
 ## Is this lobby for a board game? The host decides, and keeps it for the next lobby.
@@ -93,6 +103,10 @@ var _pad_paints: Array[StandardMaterial3D] = []
 var _solo_clock: float = 0.0
 var _solo_done: bool = false  # step off the pad first, then it works again
 var _pads: Array[Area3D] = []
+var _pad_caps: Array[Node3D] = []
+var _pad_rims: Array[StandardMaterial3D] = []
+var _pad_shapes: Array[CollisionShape3D] = []
+var _pad_down: Array[bool] = []
 var _countdown_left: float = -1.0
 var _countdown_pad: int = -1
 var _starting: bool = false
@@ -112,7 +126,7 @@ func _ready() -> void:
 	Net.joinable = Net.mode == Net.Mode.HOST
 	BoardMatch.stop()
 	Look.add_lighting(self)
-	Look.add_camera(self)
+	Look.add_camera(self, CAMERA_FROM, CAMERA_TARGET)
 	_build_room()
 	net_world = NetWorld.new()
 	net_world.name = "NetWorld"
@@ -137,8 +151,9 @@ func is_counting_down() -> bool:
 	return _countdown_left >= 0.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_show_new_hats()
+	_press_pads(delta)
 	if _picker != null:
 		return
 	if Net.mode == Net.Mode.LOCAL:
@@ -246,11 +261,10 @@ func show_offer(now: PackedInt32Array) -> void:
 	board_mode = now.size() > GAME_PADS + 1 and now[GAME_PADS + 1] == 1
 	_show_pads()
 	for pad: int in MIX_PAD + 1:
-		_pad_names[pad].text = _pad_name(pad) if pad != MIX_PAD else "PARTY MIX\n%d games" % offer[MIX_PAD]
+		_pad_names[pad].text = _two_lines(_pad_name(pad)) if pad != MIX_PAD else "PARTY MIX\n%d games" % offer[MIX_PAD]
 		if pad == MIX_PAD:
 			continue
-		_pad_paints[pad].albedo_color = GAME_COLORS[offer[pad]].darkened(0.06)
-		_pad_paints[pad].emission = GAME_COLORS[offer[pad]].darkened(0.06)
+		_paint_pad(pad, GAME_COLORS[offer[pad]])
 		var picture: Texture2D = GamePicker.picture_of(GAME_PATHS[offer[pad]])
 		_pad_pictures[pad].visible = picture != null
 		(_pad_pictures[pad].material_override as StandardMaterial3D).albedo_texture = picture
@@ -263,6 +277,8 @@ func _show_pads() -> void:
 	for pad: int in _pads.size():
 		_pads[pad].visible = pad in [SWAP_PAD, HAT_PAD] or (pad == BOARD_PAD) == board_mode
 	_pads[CPU_PAD].visible = Net.mode != Net.Mode.LOCAL
+	for pad: int in _pads.size():
+		_pad_shapes[pad].set_deferred("disabled", not _pads[pad].visible)
 	_pad_names[SWAP_PAD].text = _pad_name(SWAP_PAD)
 
 
@@ -319,8 +335,8 @@ func _check_hat_pad(delta: float) -> void:
 		if Session.is_bot(seat) or not alien.is_on_floor() or not _is_on_pad(alien, HAT_PAD):
 			_hat_clocks.erase(seat)
 			continue
-		_hat_clocks[seat] = (_hat_clocks.get(seat, 0.0) as float) + delta
-		if _hat_clocks[seat] >= HAT_SECONDS:
+		_hat_clocks[seat] = (_hat_clocks.get(seat, hat_seconds - ONE_PLAYER_SECONDS) as float) + delta  # the first one comes sooner
+		if _hat_clocks[seat] >= hat_seconds:
 			_hat_clocks[seat] = 0.0
 			_give_hat(alien, AlienHat.next(alien.hat))
 
@@ -474,13 +490,14 @@ func _pad_name(index: int) -> String:
 
 
 func _build_room() -> void:
-	Look.add_mat(self, ROOM_HALF, Color("d8c39c"), Color("c9b089"))
-	RoomKit.fence(self, ROOM_HALF, "blocks", [Color("8d7bc0"), Color("d9896f"), Color("e3bd6c"), Color("7fb09a"), Color("7fa0c9")] as Array[Color])
+	Look.add_mat(self, ROOM_HALF, Color("d8c39c"), Color("c9b089"), 0, Color.TRANSPARENT, ROOM_DEEP)
+	RoomKit.fence(self, ROOM_HALF, "blocks", [Color("8d7bc0"), Color("d9896f"), Color("e3bd6c"), Color("7fb09a"), Color("7fa0c9")] as Array[Color], ROOM_DEEP)
 	RoomKit.lobby(self, ROOM_HALF)
 	for index: int in PAD_SPOTS.size():
 		_build_pad(index)
 
 
+## A big round button: a rim with a slope you walk up, and a cap that goes down when somebody stands on it.
 func _build_pad(index: int) -> void:
 	var radius: float = PAD_RADIUS[index]
 	var area := Area3D.new()
@@ -489,54 +506,122 @@ func _build_pad(index: int) -> void:
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = radius
-	cylinder.height = 1.0
+	cylinder.height = 1.2
 	shape.shape = cylinder
-	shape.position = Vector3(0.0, 0.5, 0.0)
+	shape.position = Vector3(0.0, 0.6, 0.0)
 	area.add_child(shape)
-	var color: Color = [Color("efb040"), Color("8f7be0"), Color("58b98a"), Color("a884ec"), Color("f08a6a"), Color("6fb4e8"), Color("f2a7c3")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE
-	var paint: StandardMaterial3D = Look.glow_material(color, 0.06)
+	var rim := MeshInstance3D.new()
+	rim.mesh = _disc(radius + 0.12, radius + 0.42, PAD_STEP)
+	rim.position.y = PAD_STEP / 2.0
+	var rim_paint: StandardMaterial3D = Look.glow_material(Color.WHITE, 0.0)
+	rim.material_override = rim_paint
+	_pad_rims.append(rim_paint)
+	area.add_child(rim)
+	var step := StaticBody3D.new()
+	var step_shape := CollisionShape3D.new()
+	step_shape.shape = rim.mesh.create_convex_shape()
+	step_shape.position.y = PAD_STEP / 2.0
+	step.add_child(step_shape)
+	area.add_child(step)
+	_pad_shapes.append(step_shape)
+	var cap := Node3D.new()
+	cap.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cap.position.y = PAD_STEP + PAD_TRAVEL
+	area.add_child(cap)
+	_pad_caps.append(cap)
+	_pad_down.append(false)
+	var paint: StandardMaterial3D = Look.glow_material(Color.WHITE, 0.06)
+	paint.roughness = 0.35
 	_pad_paints.append(paint)
-	for layer: Array in [[radius, 0.06, Look.toy_material(Color("fff6e6"), 0.8)], [radius - 0.12, 0.075, paint]]:
-		var disc := CylinderMesh.new()
-		disc.top_radius = layer[0] as float
-		disc.bottom_radius = disc.top_radius
-		disc.height = layer[1] as float
-		disc.radial_segments = 48
+	for layer: Array in [[radius - 0.24, radius - 0.1, 0.1, -0.05], [radius - 0.1, radius - 0.1, 0.22, -0.21]]:  # a bevelled top on a straight side
 		var visual := MeshInstance3D.new()
-		visual.mesh = disc
-		visual.material_override = layer[2] as Material
-		visual.position.y = disc.height / 2.0
-		area.add_child(visual)
+		visual.mesh = _disc(layer[0] as float, layer[1] as float, layer[2] as float)
+		visual.material_override = paint
+		visual.position.y = layer[3] as float
+		cap.add_child(visual)
 	if index < GAME_PADS or index == BOARD_PAD:
 		var plane := PlaneMesh.new()
-		plane.size = Vector2(2.7, 1.52) if index < GAME_PADS else Vector2(4.4, 2.48)
+		plane.size = Vector2(2.9, 1.63) if index < GAME_PADS else Vector2(4.9, 2.76)
+		var frame := MeshInstance3D.new()
+		frame.mesh = Look.rounded_box(Vector3(plane.size.x + 0.16, 0.04, plane.size.y + 0.16), 0.02)
+		frame.material_override = Look.toy_material(Color("fff6e6"), 0.7)
+		frame.position = Vector3(0.0, 0.01, -0.45 if index < GAME_PADS else -0.55)
+		cap.add_child(frame)
 		var picture := MeshInstance3D.new()
 		picture.mesh = plane
 		var print_of := StandardMaterial3D.new()
 		print_of.roughness = 0.9
 		print_of.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		picture.material_override = print_of
-		picture.position = Vector3(0.0, 0.085, -0.35)
+		picture.position = frame.position + Vector3(0.0, 0.026, 0.0)
 		if index == BOARD_PAD:
 			print_of.albedo_texture = GamePicker.picture_of(BOARD_PATHS[0])
-		area.add_child(picture)
+		cap.add_child(picture)
 		_pad_pictures.append(picture)
 	var label := Label3D.new()
 	label.text = _pad_name(index)
-	label.pixel_size = 0.0030 if index < GAME_PADS or index in [SWAP_PAD, CPU_PAD, HAT_PAD] else 0.0037
+	label.pixel_size = 0.0036 if index < GAME_PADS else 0.0034 if index in [SWAP_PAD, CPU_PAD, HAT_PAD] else 0.0043
 	label.font_size = 128
-	label.outline_size = 0
-	label.line_spacing = -20.0
+	label.outline_size = 34
+	label.outline_modulate = Color(0.13, 0.09, 0.27)
+	label.line_spacing = -26.0
 	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS  # solid letters: fog and glow do not wash them out
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	label.font = load("res://assets/fonts/fredoka_bold.tres")
-	label.modulate = Color(0.15, 0.1, 0.3)
+	label.modulate = Color.WHITE
 	label.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	label.position = Vector3(0.0, 0.09, 0.85 if index < GAME_PADS else 1.45 if index == BOARD_PAD else 0.0)
-	area.add_child(label)
+	label.scale = Vector3(1.0, 1.35, 1.0)  # lies flat: seen from the camera the letters get their own shape back
+	label.position = Vector3(0.0, 0.03, 1.12 if index < GAME_PADS else 1.75 if index == BOARD_PAD else 0.0)
+	cap.add_child(label)
 	_pad_names.append(label)
 	add_child(area)
 	_pads.append(area)
+	_paint_pad(index, [Color("f0a21f"), Color("7a63dc"), Color("35a874"), Color("9068e6"), Color("ee6f49"), Color("3f9be0"), Color("e8729f")][index - GAME_PADS] if index >= GAME_PADS else Color.WHITE)
+
+
+func _disc(top: float, bottom: float, height: float) -> CylinderMesh:
+	var disc := CylinderMesh.new()
+	disc.top_radius = top
+	disc.bottom_radius = bottom
+	disc.height = height
+	disc.radial_segments = 56
+	disc.rings = 1
+	return disc
+
+
+func _paint_pad(pad: int, color: Color) -> void:
+	_pad_paints[pad].albedo_color = color.darkened(0.08)
+	_pad_paints[pad].emission = color
+	_pad_rims[pad].albedo_color = color.darkened(0.5)
+	_pad_rims[pad].emission = color.lightened(0.35)
+
+
+## Long names go on two lines, so the letters can stay big.
+func _two_lines(text: String) -> String:
+	var gap: int = text.rfind(" ")
+	return text if text.length() <= 11 or gap < 0 else text.substr(0, gap) + "\n" + text.substr(gap + 1)
+
+
+## Every screen for itself, from where the aliens stand: the cap goes down, the rim lights up. The pad with
+## everybody on it (or the most people) beats.
+func _press_pads(delta: float) -> void:
+	var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+	for pad: int in _pads.size():
+		if not _pads[pad].visible:
+			continue
+		var count: int = 0
+		for alien: Alien in get_aliens():
+			count += int(not alien.is_ghost() and _is_on_pad(alien, pad) and alien.global_position.y < 0.7)
+		var down: bool = count > 0
+		if down != _pad_down[pad]:
+			_pad_down[pad] = down
+			Sfx.play("clack", -12.0 if down else -18.0, 1.0 if down else 1.35)
+		var cap: Node3D = _pad_caps[pad]
+		cap.position.y = lerpf(cap.position.y, PAD_STEP + (0.004 if down else PAD_TRAVEL), 1.0 - exp((-30.0 if down else -9.0) * delta))
+		var full: bool = down and _start_pads().has(pad) and count >= _people().size()
+		var glow: float = (0.8 + 0.9 * beat if full else 0.7) if down else 0.0
+		_pad_rims[pad].emission_energy_multiplier = lerpf(_pad_rims[pad].emission_energy_multiplier, glow, 1.0 - exp(-12.0 * delta))
+		_pad_paints[pad].emission_energy_multiplier = lerpf(_pad_paints[pad].emission_energy_multiplier, 0.16 if down else 0.06, 1.0 - exp(-12.0 * delta))
 
 
 func _build_hud() -> void:

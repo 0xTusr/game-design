@@ -308,7 +308,7 @@ func _splash(alien: Alien) -> void:
 	alien.global_position = Vector3(clampf(alien.global_position.x, -half_x() + 1.0, half_x() - 1.0), MAT_TOP + 1.8, side * (shore() + MAT_DEPTH * 0.6))
 	alien.velocity = Vector3.ZERO
 	alien.reset_physics_interpolation()
-	alien._safe_left = 0.0
+	alien.drop_guard()
 	alien.receive_shove(Vector3.ZERO)  # sits there dripping for a moment
 	alien._safe_left = 1.2
 

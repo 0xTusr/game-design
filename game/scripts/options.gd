@@ -13,6 +13,10 @@ static var rumble: float = 0.7
 ## Which symbols to show for a controller: PS5 shapes or Xbox letters.
 static var ps5_buttons: bool = true
 static var fullscreen: bool = false
+## A small name over every head.
+static var show_names: bool = true
+## The small line about the connection (NetStats.Show).
+static var connection: NetStats.Show = NetStats.Show.WHEN_SLOW
 ## Show how to play before every minigame (online the host decides).
 static var guide: bool = true
 ## Last used online: the lobby password you host with, and the friend you joined.
@@ -62,6 +66,8 @@ static func load_once() -> void:
 		ps5_buttons = file.get_value("play", "ps5_buttons", ps5_buttons)
 		fullscreen = file.get_value("play", "fullscreen", fullscreen)
 		guide = file.get_value("play", "guide", guide)
+		show_names = file.get_value("play", "show_names", show_names)
+		connection = clampi(file.get_value("online", "connection", connection) as int, 0, 2) as NetStats.Show
 		cpu_level = clampi(file.get_value("play", "cpu_level", cpu_level) as int, 0, 2)
 		set_players(1, file.get_value("play", "cpus", cpus) as int)
 		alien = clampi(file.get_value("play", "alien", alien) as int, -1, AlienRig.KINDS.size() - 1)
@@ -107,6 +113,7 @@ static func save() -> void:
 	file.set_value("play", "ps5_buttons", ps5_buttons)
 	file.set_value("play", "fullscreen", fullscreen)
 	file.set_value("play", "guide", guide)
+	file.set_value("play", "show_names", show_names)
 	file.set_value("play", "cpu_level", cpu_level)
 	file.set_value("play", "cpus", cpus)
 	file.set_value("play", "alien", alien)
@@ -120,6 +127,7 @@ static func save() -> void:
 	file.set_value("online", "host_password", host_password)
 	file.set_value("online", "friend_address", friend_address)
 	file.set_value("online", "open_door", open_door)
+	file.set_value("online", "connection", connection)
 	file.save(FILE)
 	apply()
 

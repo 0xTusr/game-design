@@ -16,7 +16,7 @@ const PIVOT_HEIGHT: float = 0.5
 const SKIN_SHADER: Shader = preload("res://shaders/toy_skin.gdshader")
 const GHOST_SHADER: Shader = preload("res://shaders/ghost_skin.gdshader")
 const EYE_SHADER: Shader = preload("res://shaders/cartoon_eye.gdshader")
-const TOP_SPEED: float = 6.0
+const TOP_SPEED: float = Alien.MOVE_SPEED
 ## How far Gloop's eyes lean away from a hat between them (radians).
 const EYES_APART: float = 0.34
 const SHOVE_TIME: float = 0.34
@@ -59,6 +59,7 @@ var _blink: float = 2.0
 var _glance: Vector2 = Vector2.ZERO
 var _glance_time: float = 0.0
 var _spin: float = 0.0
+var _flash: float = 0.0
 
 var _vel_x := Spring.new()
 var _vel_z := Spring.new()
@@ -114,6 +115,7 @@ func set_kind(new_kind: int) -> void:
 		_rest[bone_name] = _skeleton.get_bone_rest(index).origin
 	_skin = ShaderMaterial.new()
 	_skin.shader = SKIN_SHADER
+	_flash = 0.0
 	_ghost_skin = ShaderMaterial.new()
 	_ghost_skin.shader = GHOST_SHADER
 	_body_mesh.material_override = _skin
@@ -174,6 +176,13 @@ func set_color(color: Color) -> void:
 	for eye: ShaderMaterial in _eyes:
 		eye.set_shader_parameter("lid_color", accent if KINDS[kind] == "bubble" else color)
 		eye.set_shader_parameter("iris_color", iris)
+
+
+## White for a blink: cannot be hit right now.
+func set_flash(strength: float) -> void:
+	if _skin != null and not is_equal_approx(strength, _flash):
+		_flash = strength
+		_skin.set_shader_parameter("flash", strength)
 
 
 func play_shove() -> void:

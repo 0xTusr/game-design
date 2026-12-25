@@ -25,6 +25,7 @@ T="$ROOT/game/tests"
 if [ "$WHAT" != web ]; then
 	run smoke "sh '$T/run_smoke.sh'"
 	run friends-crowd "sh '$T/run_net_crowd.sh'" & A=$!; run friends-test "sleep 2; sh '$T/run_net_test.sh'" & wait $A $!
+	run friends-feel "sh '$T/run_net_feel.sh'"
 	run friends-evening "sh '$T/run_net_flow.sh'"
 	run friends-trouble "sh '$T/run_net_chaos.sh'"
 	run friends-trouble-release "sh '$T/run_net_chaos.sh' release"

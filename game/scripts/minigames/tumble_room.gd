@@ -8,8 +8,8 @@ const GAME_SECONDS: float = 75.0
 const SPIN: float = 1.9  # seconds the arrow spins (the warning)
 const PULL_FOR: float = 3.6
 const CALM: float = 1.1
-const PULL_FROM: float = 4.8  # metres per second; an alien runs 6
-const PULL_TO: float = 8.2  # by now running is not enough: get behind a pillar
+const PULL_FROM: float = 4.1  # metres per second; an alien runs 5.1
+const PULL_TO: float = 7.0  # by now running is not enough: get behind a pillar
 const PILLAR: float = 0.62  # half its width
 const PINS: float = 0.85  # how close to the wall hurts
 const TOY: float = 0.55
@@ -223,7 +223,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if phase != Phase.PLAYING:
 		return
 	if alien.is_ghost():
-		bot_haunt(bot, alien)
 		return
 	var seat: int = alien.player_index
 	var at: Vector3 = alien.global_position

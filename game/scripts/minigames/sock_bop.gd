@@ -1,17 +1,19 @@
 class_name SockBop
-extends Minigame
+extends Rounds
 ## Sock Bop: punch and dodge, with rolled-up socks on both hands.
 ##
 ## A punch winds up for a moment (the glove pulls back and swells), so it can be seen coming.
 ## Diving out of the way in time trips the puncher and turns your next punch golden (double).
-## Four hearts; at zero you are flattened for a moment and come back with all of them.
+## Out of hearts means out of the round. Two rounds for everybody, then a final (scripts/rounds.gd).
 
-const GAME_SECONDS: float = 60.0
-const HEARTS: int = 4
 const WINDUP: float = 0.26
 const GOLD_SECONDS: float = 5.0
-const KNOCKOUT_POINTS: int = 3
 const GOLD_COLOR := Color("ffc93a")
+
+@export_group("Knockout")
+@export_range(1, 8) var hearts_each: int = 4
+@export_range(1, 8) var hearts_in_final: int = 4
+@export_group("")
 
 
 class Gloves extends RefCounted:
@@ -25,14 +27,11 @@ class Gloves extends RefCounted:
 
 ## seat -> value; the host decides, everybody shows.
 var hearts: Dictionary = {}
-var points: Dictionary = {}
 var gold_left: Dictionary = {}
 var _dodges: Dictionary = {}
-var _knockouts: Dictionary = {}
 
 var _seen_hearts: Dictionary = {}
 var _seen_dodges: Dictionary = {}
-var _seen_knockouts: Dictionary = {}
 var _gloves: Dictionary = {}
 var _sock_paint: Dictionary = {}
 var _gold_paint: StandardMaterial3D
@@ -48,19 +47,30 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Punch the others! Dodge just before a punch lands\nand your next one is GOLDEN: double damage."
+	return "Punch the others! Dodge just before a punch lands\nand your next one is GOLDEN: double damage. No hearts left: out!"
 
 
 func controls() -> Array:
 	return [["move", "Move"], ["shove", "Punch"], ["lunge", "Dodge"], ["jump", "Jump"]]
 
 
-func duration() -> float:
-	return GAME_SECONDS
-
-
 func spawn_points() -> Array[Vector3]:
-	return ring_of_spots(ring_half() * (0.6 if crowd == 2 else 0.76))
+	return ring_of_spots(start_ring())
+
+
+func start_ring() -> float:
+	return ring_half() * (0.6 if crowd == 2 or is_final() else 0.76)
+
+
+func begin_round() -> void:
+	for seat: int in seats():
+		hearts[seat] = hearts_in_final if is_final() else hearts_each
+		gold_left[seat] = 0.0
+
+
+## Time is up with several still in: more hearts is better.
+func edge_of(seat: int) -> float:
+	return float(hearts.get(seat, 0) as int) * 0.1
 
 
 func mood() -> String:
@@ -88,72 +98,61 @@ func build_world() -> void:
 
 
 func on_aliens_ready() -> void:
+	super()
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
 		alien.windup = WINDUP
-		alien.dive_dodges = true
 		alien.stun_scale = 0.7
-		alien.safe_after_hit = 0.35
 		alien.hit_landed.connect(_on_hit)
 		alien.dodged.connect(_on_dodged)
-		hearts[seat] = HEARTS
-		_seen_hearts[seat] = HEARTS
-		for counter: Dictionary in [points, _dodges, _knockouts, _seen_dodges, _seen_knockouts]:
+		hearts[seat] = hearts_each
+		_seen_hearts[seat] = hearts_each
+		for counter: Dictionary in [_dodges, _seen_dodges]:
 			counter[seat] = 0
 		gold_left[seat] = 0.0
 		_make_gloves(alien)
 
 
-func tick_host(delta: float) -> void:
+func tick_round(delta: float) -> void:
 	for seat: int in seats():
 		gold_left[seat] = maxf((gold_left.get(seat, 0.0) as float) - delta, 0.0)
 		alien_of(seat).shove_scale = 1.5 if (gold_left[seat] as float) > 0.0 else 1.0
 
 
-func scores() -> Dictionary:
-	var result: Dictionary = {}
-	for seat: int in seats():
-		result[seat] = float(points[seat] as int)
-	return result
-
-
 func collect_state() -> Dictionary:
 	var rows := PackedInt32Array()
 	for seat: int in seats():
-		rows.append_array([seat, hearts[seat] as int, points[seat] as int, _dodges[seat] as int, _knockouts[seat] as int, int((gold_left[seat] as float) > 0.0)])
-	return {"r": rows}
+		rows.append_array([seat, hearts[seat] as int, _dodges[seat] as int, int((gold_left[seat] as float) > 0.0)])
+	var state: Dictionary = super()
+	state["r"] = rows
+	return state
 
 
 func apply_state(game_state: Dictionary) -> void:
+	super(game_state)
 	var rows: PackedInt32Array = game_state.get("r", PackedInt32Array())
-	for at: int in range(0, rows.size() - 5, 6):
+	for at: int in range(0, rows.size() - 3, 4):
 		var seat: int = rows[at]
 		hearts[seat] = rows[at + 1]
-		points[seat] = rows[at + 2]
-		_dodges[seat] = rows[at + 3]
-		_knockouts[seat] = rows[at + 4]
-		gold_left[seat] = float(rows[at + 5])
+		_dodges[seat] = rows[at + 2]
+		gold_left[seat] = float(rows[at + 3])
 
 
 func _on_hit(alien: Alien, victim: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
+	if not is_authority() or phase != Phase.PLAYING or rest != Rest.NONE:
 		return
 	var seat: int = alien.player_index
 	var target: int = victim.player_index
 	var golden: bool = (gold_left[seat] as float) > 0.0
 	gold_left[seat] = 0.0
-	points[seat] = (points[seat] as int) + (2 if golden else 1)
-	hearts[target] = (hearts[target] as int) - (2 if golden else 1)
+	hearts[target] = maxi((hearts[target] as int) - (2 if golden else 1), 0)
 	victim.stun_scale = 0.7
 	if (hearts[target] as int) <= 0:
-		points[seat] = (points[seat] as int) + KNOCKOUT_POINTS
-		hearts[target] = HEARTS
-		_knockouts[target] = (_knockouts[target] as int) + 1
-		victim.stun_scale = 3.0  # flat on the back for a moment
+		knock_out(victim)
 
 
 func _on_dodged(alien: Alien, attacker: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
+	if not is_authority() or phase != Phase.PLAYING or rest != Rest.NONE:
 		return
 	gold_left[alien.player_index] = GOLD_SECONDS
 	_dodges[alien.player_index] = (_dodges[alien.player_index] as int) + 1
@@ -163,7 +162,7 @@ func _on_dodged(alien: Alien, attacker: Alien) -> void:
 
 ## Computer player: circle in, punch when in range, and sometimes read a punch in time.
 func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
-	if phase != Phase.PLAYING:
+	if phase != Phase.PLAYING or rest != Rest.NONE or alien.is_ghost():
 		return
 	bot.effort = bot.by_level(0.62, 0.78, 0.95)
 	var target: Alien = _nearest_rival(alien)
@@ -200,7 +199,7 @@ func _nearest_rival(alien: Alien) -> Alien:
 	var best: Alien = null
 	var best_score: float = INF
 	for other: Alien in net_world.alien_list():
-		if other == alien:
+		if other == alien or other.is_ghost():
 			continue
 		var score: float = other.global_position.distance_to(alien.global_position) + (3.0 if other.is_stunned() else 0.0)
 		if score < best_score:
@@ -230,6 +229,8 @@ func _process(delta: float) -> void:
 func _draw_gloves(alien: Alien, gloves: Gloves, delta: float) -> void:
 	var golden: bool = (gold_left[alien.player_index] as float) > 0.0
 	var winding: bool = alien.is_winding()
+	gloves.left.visible = not alien.is_ghost()
+	gloves.right.visible = not alien.is_ghost()
 	if alien.swing_count() != gloves.seen_swings:
 		gloves.seen_swings = alien.swing_count()
 		gloves.out_time = 0.0
@@ -252,14 +253,12 @@ func _show_changes(alien: Alien, seat: int) -> void:
 	var at: Vector3 = alien.picture_position() + Vector3(0.0, 1.6, 0.0)
 	if hearts[seat] != _seen_hearts[seat]:
 		if (hearts[seat] as int) < (_seen_hearts[seat] as int):
-			Fx.popup(self, at, "BOP!", Color("fff2c9"), 90)
+			var last: bool = (hearts[seat] as int) <= 0
+			Fx.popup(self, at + Vector3(0.0, 0.5 if last else 0.0, 0.0), "FLATTENED!" if last else "BOP!", Color("ff8d6b") if last else Color("fff2c9"), 120 if last else 90)
+			if last:
+				Fx.burst(self, at, Color("fff2c9"), 22, 8.0)
+				add_shake(0.6)
 		_seen_hearts[seat] = hearts[seat]
-	if _knockouts[seat] != _seen_knockouts[seat]:
-		_seen_knockouts[seat] = _knockouts[seat]
-		Fx.popup(self, at + Vector3(0.0, 0.5, 0.0), "FLATTENED!", Color("ff8d6b"), 120)
-		Fx.burst(self, at, Color("fff2c9"), 22, 8.0)
-		Sfx.play("pop", -2.0)
-		add_shake(0.6)
 	if _dodges[seat] != _seen_dodges[seat]:
 		_seen_dodges[seat] = _dodges[seat]
 		Fx.popup(self, at + Vector3(0.0, 0.4, 0.0), "DODGED!", GOLD_COLOR, 110)
@@ -267,7 +266,7 @@ func _show_changes(alien: Alien, seat: int) -> void:
 		Sfx.play("score", -5.0 if alien.is_mine() else -12.0)
 		alien.rumble(0.4, 0.1, 0.10)
 	var left: int = hearts[seat]
-	alien.set_tag("%s\n%d" % ["♥".repeat(left) if _has_heart() else "●".repeat(left), points[seat] as int], seat_color(seat).lightened(0.35), 2.0)
+	alien.set_tag("" if alien.is_ghost() else ("♥" if _has_heart() else "●").repeat(left), seat_color(seat).lightened(0.35), 2.0)
 
 
 static var _heart_known: int = -1

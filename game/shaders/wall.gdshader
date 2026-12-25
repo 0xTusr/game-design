@@ -6,6 +6,10 @@ uniform vec4 color_b : source_color = vec4(0.47, 0.61, 0.79, 1.0);
 uniform vec4 mark_color : source_color = vec4(0.94, 0.86, 0.66, 1.0);
 uniform int style = 0;
 uniform float glow = 0.0;
+// For a room that grows round the players (Paper Pilots): the pattern grows with it.
+uniform float grown = 1.0;
+uniform vec3 grown_at = vec3(0.0);
+uniform bool sideways = false; // a wall along the z axis
 varying vec3 world;
 
 void vertex() {
@@ -15,7 +19,7 @@ void vertex() {
 		VERTEX.z += fold * 0.32 + 0.03 * sin(TIME * 0.7 + VERTEX.x);
 		NORMAL = normalize(vec3(-slope * 0.32, 0.0, 1.0));
 	}
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - grown_at) / grown;
 }
 
 float star5(vec2 p, float r) {
@@ -28,7 +32,7 @@ float star5(vec2 p, float r) {
 }
 
 void fragment() {
-	vec2 w = world.xy;
+	vec2 w = sideways ? world.zy : world.xy;
 	float px = max(fwidth(w.x), fwidth(w.y));
 	vec3 color;
 	if (style == 1) {

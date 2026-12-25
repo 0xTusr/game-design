@@ -1,11 +1,10 @@
 class_name SlickRink
-extends Minigame
+extends Rounds
 ## Slick Rink Brawl. A slippery ice island that slowly shrinks and tips toward whoever
-## stands on it (crowd one side and everybody slides that way), with snowballs rolling across it. Shove rivals off. Last one standing wins.
+## stands on it (crowd one side and everybody slides that way), with snowballs rolling across it. Shove rivals off. Last one standing wins the round.
 ## Snowballs drop in, roll, burst on whoever they hit, and can be shoved back.
-## Knocked-out players become ghosts and drop snowballs from above (shove button).
+## Two rounds for everybody, then the best half meets on a smaller island (scripts/rounds.gd).
 
-const GAME_SECONDS: float = 55.0
 const ICE_FRICTION_SCALE: float = 0.36
 const ICE_ACCEL_SCALE: float = 0.4
 const TILT_START: float = 4.0
@@ -14,7 +13,7 @@ const TILT_MOST: float = 0.13  # radians, about 7.5 degrees
 const TILT_FOLLOW: float = 1.1  # how fast it answers, per second
 const TILT_SLIDE: float = 26.0  # sliding speed per radian: about 3.4 m/s at the most
 const BOULDER_RADIUS: float = 0.8
-const BOULDER_FIRST: float = 7.0
+const BOULDER_FIRST: float = 6.0
 const BOULDER_SLOWEST_GAP: float = 4.5
 const BOULDER_FASTEST_GAP: float = 2.2
 const BOULDER_SPEED: float = 6.0
@@ -27,6 +26,18 @@ const BOULDER_HIT_SPEED: float = 11.0
 ## A shove reaches a snowball from a little further than a rival; it is big.
 const BOULDER_SHOVE_RANGE: float = 2.6
 const RUG_DEPTH: float = -7.5
+
+@export_group("Snowballs")
+## Times as many snowballs as in version 0.6.
+@export_range(0.5, 6.0, 0.1) var snowball_rate: float = 2.0
+@export_group("Island")
+## Times as fast as in version 0.6: how quickly it may get steep, how quickly it answers, and how fast it sways round.
+@export_range(0.5, 6.0, 0.1) var tilt_rate: float = 2.0
+## How steep it gets at the most, compared with version 0.6. Much more, and nobody can run uphill any more.
+@export_range(0.5, 2.0, 0.05) var tilt_steepness: float = 1.1
+## Size of the island in the final, compared with the rounds before.
+@export_range(0.4, 1.0, 0.05) var final_island: float = 0.7
+@export_group("")
 
 
 class Boulder extends RefCounted:
@@ -43,10 +54,7 @@ var radius: float = 9.0
 var start_radius: float = 9.0
 var end_radius: float = 5.0
 
-var _elapsed: float = 0.0
-var _boulder_clock: float = BOULDER_FIRST
-var _alive: Array[int] = []
-var _out_at: Dictionary = {}
+var _boulder_clock: float = 0.0
 var _boulders: Array[Boulder] = []
 ## Which way is down, and how steep (length in radians): x and z of the world.
 var tilt: Vector2 = Vector2.ZERO
@@ -73,17 +81,31 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Shove everyone off the ice! It tips toward whoever stands on it.\nLast one standing wins. Ghosts drop snowballs (shove)."
-
-
-func duration() -> float:
-	return GAME_SECONDS
+	return "Shove everyone off the ice! It tips toward whoever stands on it.\nTwo rounds, then the best meet on a smaller island."
 
 
 func spawn_points() -> Array[Vector3]:
-	start_radius = by_crowd(6.6, 7.8, 9.0, 11.6)
-	end_radius = by_crowd(3.9, 4.5, 5.0, 6.4)
-	return ring_of_spots(start_radius * 0.58)
+	_measure()
+	return ring_of_spots(start_ring())
+
+
+func start_ring() -> float:
+	return start_radius * 0.58
+
+
+func _measure() -> void:
+	var size: float = final_island if is_final() else 1.0
+	start_radius = by_crowd(6.6, 7.8, 9.0, 11.6) * size
+	end_radius = by_crowd(3.9, 4.5, 5.0, 6.4) * lerpf(size, 1.0, 0.4)
+
+
+func begin_round() -> void:
+	_measure()
+	_boulders.clear()
+	_boulder_clock = 0.0
+	tilt = Vector2.ZERO
+	_place_island(tilt)
+	_set_radius(start_radius)
 
 
 func mood() -> String:
@@ -103,7 +125,7 @@ func camera_target() -> Vector3:
 func controls() -> Array:
 	var mine: Alien = my_alien()
 	if mine != null and mine.is_ghost():
-		return [["move", "Fly"], ["shove", "Drop a snowball"]]
+		return [["move", "Fly"]]
 	return [["move", "Move"], ["shove", "Shove"], ["lunge", "Dive"], ["jump", "Jump"]]
 
 
@@ -114,37 +136,21 @@ func build_world() -> void:
 
 
 func on_aliens_ready() -> void:
+	super()
 	for alien: Alien in net_world.alien_list():
 		alien.respawn_on_fall = false
 		alien.friction_scale = ICE_FRICTION_SCALE
 		alien.accel_scale = ICE_ACCEL_SCALE
 		alien.fell_off.connect(handle_fall)
-		alien.ghost_action.connect(_on_ghost_action)
 		alien.swung.connect(_on_swung)
 		alien.set_trail(Color(0.86, 0.95, 1.0, 0.75))
 		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.7))
-	_alive = seats()
 
 
-func tick_host(delta: float) -> void:
-	_elapsed += delta
-	_set_radius(lerpf(start_radius, end_radius, clampf(_elapsed / GAME_SECONDS, 0.0, 1.0)))
+func tick_round(delta: float) -> void:
+	_set_radius(lerpf(start_radius, end_radius, clampf(round_time / round_length(), 0.0, 1.0)))
 	_update_tilt(delta)
 	_update_boulders(delta)
-	for seat: int in _alive.duplicate():
-		if alien_of(seat) == null:
-			_mark_out(seat)
-
-
-func scores() -> Dictionary:
-	var result: Dictionary = {}
-	for seat: int in seats():
-		result[seat] = _out_at[seat] if _out_at.has(seat) else GAME_SECONDS + 100.0
-	return result
-
-
-func is_over() -> bool:
-	return seats().size() > 1 and _alive.size() <= 1
 
 
 func collect_state() -> Dictionary:
@@ -153,10 +159,14 @@ func collect_state() -> Dictionary:
 	for boulder: Boulder in _boulders:
 		ids.append(boulder.id)
 		places.append(boulder.position)
-	return {"r": radius, "t": tilt, "i": ids, "b": places}
+	var state: Dictionary = super()
+	state.merge({"r": radius, "t": tilt, "i": ids, "b": places})
+	return state
 
 
 func apply_state(game_state: Dictionary) -> void:
+	super(game_state)
+	_measure()
 	_set_radius(game_state.get("r", radius) as float)
 	tilt = game_state.get("t", tilt)
 	var ids: PackedInt32Array = game_state.get("i", PackedInt32Array())
@@ -169,7 +179,7 @@ func apply_state(game_state: Dictionary) -> void:
 ## Draw the snowballs: roll by the distance covered, thud on landing, burst when they vanish.
 func _process(delta: float) -> void:
 	# Move in as the ice shrinks, so the aliens grow on screen toward the end.
-	_camera_home = camera_from() * lerpf(CLOSEST_VIEW, 1.0, clampf((radius - end_radius) / (start_radius - end_radius), 0.0, 1.0))
+	_camera_home = camera_from() * lerpf(CLOSEST_VIEW, 1.0, clampf((radius - end_radius) / (by_crowd(6.6, 7.8, 9.0, 11.6) - end_radius), 0.0, 1.0))
 	_show_tilt(delta)
 	if is_authority():
 		_boulder_places.clear()
@@ -207,12 +217,11 @@ func _process(delta: float) -> void:
 ## velocity and pushing toward it: stay away from the edge, dodge snowballs, then hunt the
 ## nearest rival from the centre side so a shove sends them outward.
 func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
-	if phase != Phase.PLAYING:
+	if phase != Phase.PLAYING or rest != Rest.NONE:
 		return
 	bot.effort = 1.0
 	var me := Vector3(alien.global_position.x, 0.0, alien.global_position.z)
 	if alien.is_ghost():
-		_bot_ghost(bot, alien, me)
 		return
 	var velocity := Vector3(alien.velocity.x, 0.0, alien.velocity.z)
 	# Easy ones look less far ahead, so they slide off more often.
@@ -252,18 +261,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		bot.press("shove", 1.0)
 
 
-## Ghost: float over the nearest living player and fling a snowball along the way we face.
-func _bot_ghost(bot: Bot, alien: Alien, me: Vector3) -> void:
-	var target: Alien = _nearest_rival(alien, me)
-	if target == null:
-		return
-	var rival := Vector3(target.global_position.x, 0.0, target.global_position.z)
-	bot.effort = 0.8
-	bot.steer_to(rival, 0.2)
-	if (rival - me).length() < 1.0:
-		bot.press("shove", 3.2)
-
-
 ## Push toward a wished-for velocity (what an alien on ice has to do to steer at all).
 func _bot_wish(bot: Bot, wanted: Vector3, current: Vector3) -> void:
 	var change: Vector3 = wanted - current
@@ -288,17 +285,9 @@ func _nearest_rival(alien: Alien, me: Vector3) -> Alien:
 func handle_fall(alien: Alien) -> void:
 	if not is_authority():
 		return
-	_mark_out(alien.player_index)
 	var flat := Vector2(alien.global_position.x, alien.global_position.z).limit_length(8.0)
 	alien.global_position = Vector3(flat.x, 0.0, flat.y)
-	alien.enter_ghost()
-
-
-func _mark_out(seat: int) -> void:
-	if not _alive.has(seat):
-		return
-	_alive.erase(seat)
-	_out_at[seat] = _elapsed
+	knock_out(alien)
 
 
 ## The island is a seesaw in every direction: it leans toward the average of everyone on it.
@@ -312,9 +301,9 @@ func _update_tilt(delta: float) -> void:
 	if count > 0:
 		lean = (lean / float(count) / radius * 2.2).limit_length(1.0)
 	# A slow sway of its own, so it is never quite level.
-	lean = (lean + Vector2(cos(_elapsed * 0.5), sin(_elapsed * 0.37)) * 0.25).limit_length(1.0)
-	var most: float = TILT_MOST * clampf((_elapsed - TILT_START) / TILT_RAMP, 0.0, 1.0)
-	tilt = tilt.lerp(lean * most, 1.0 - exp(-TILT_FOLLOW * delta))
+	lean = (lean + Vector2(cos(round_time * 0.5 * tilt_rate), sin(round_time * 0.37 * tilt_rate)) * 0.25).limit_length(1.0)
+	var most: float = TILT_MOST * tilt_steepness * clampf((round_time * tilt_rate - TILT_START) / TILT_RAMP, 0.0, 1.0)
+	tilt = tilt.lerp(lean * most, 1.0 - exp(-TILT_FOLLOW * tilt_rate * delta))
 	_place_island(tilt)
 	for alien: Alien in net_world.alien_list():
 		alien.drift = Vector3.ZERO if alien.is_ghost() else Vector3(tilt.x, 0.0, tilt.y) * TILT_SLIDE
@@ -347,8 +336,8 @@ func _show_tilt(delta: float) -> void:
 
 func _update_boulders(delta: float) -> void:
 	_boulder_clock -= delta
-	if _boulder_clock <= 0.0 and _elapsed >= BOULDER_FIRST:
-		_boulder_clock = by_crowd(1.5, 1.2, 1.0, 0.65) * lerpf(BOULDER_SLOWEST_GAP, BOULDER_FASTEST_GAP, clampf(_elapsed / GAME_SECONDS, 0.0, 1.0))
+	if _boulder_clock <= 0.0 and round_time * snowball_rate >= BOULDER_FIRST:
+		_boulder_clock = by_crowd(1.5, 1.2, 1.0, 0.65) * lerpf(BOULDER_SLOWEST_GAP, BOULDER_FASTEST_GAP, clampf(round_time / round_length(), 0.0, 1.0)) / snowball_rate
 		var angle: float = randf() * TAU
 		var start := Vector3(cos(angle), 0.0, sin(angle)) * radius * 0.8
 		var aim := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * radius * 0.4
@@ -368,7 +357,7 @@ func _move_boulder(boulder: Boulder, delta: float) -> void:
 	# While dropping in it hardly drifts, so the shadow shows where it will land.
 	boulder.position += boulder.direction * boulder.speed * (0.15 if in_air and boulder.speed <= BOULDER_SPEED else 1.0) * delta
 	boulder.position.y += boulder.fall * delta
-	boulder.speed = move_toward(boulder.speed, BOULDER_SPEED + _elapsed * 0.04, 4.0 * delta)
+	boulder.speed = move_toward(boulder.speed, BOULDER_SPEED + round_time * 0.06, 4.0 * delta)
 	if not in_air and boulder.speed <= BOULDER_SPEED + 3.0:  # it rolls downhill, too
 		boulder.direction = (boulder.direction + Vector3(tilt.x, 0.0, tilt.y) * 9.0 * delta).normalized()
 	var on_ice: bool = Vector2(boulder.position.x, boulder.position.z).length() < radius + 0.2
@@ -391,7 +380,7 @@ func _boulder_hit_someone(boulder: Boulder) -> bool:
 
 ## Shove a snowball: it shoots off where you face, faster than it came.
 func _on_swung(alien: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
+	if not is_authority() or phase != Phase.PLAYING or rest != Rest.NONE:
 		return
 	for boulder: Boulder in _boulders:
 		var offset: Vector3 = boulder.position - alien.global_position
@@ -412,12 +401,6 @@ func _spawn_boulder(from: Vector3, toward: Vector3) -> Boulder:
 	boulder.position = from
 	_boulders.append(boulder)
 	return boulder
-
-
-## A ghost drops one right where it floats; it rolls the way the ghost faces.
-func _on_ghost_action(ghost: Alien) -> void:
-	if is_authority() and phase == Phase.PLAYING:
-		_spawn_boulder(ghost.global_position, ghost.facing()).sender = ghost.player_index
 
 
 func _make_boulder_node() -> MeshInstance3D:

@@ -49,7 +49,7 @@ var _last_words: String = ""
 
 func _ready() -> void:
 	for tile: int in game.path.size():
-		_build_tile(tile)
+		_frames.append(build_tile(self, game.path, tile))
 	_seen_flags.resize(game.path.size())
 	_seen_flags.fill(-1)
 	_build_vacuums()
@@ -73,15 +73,15 @@ func setup() -> void:
 
 # ---- The board --------------------------------------------------------------------------------
 
-func _build_tile(tile: int) -> void:
-	var at: Vector3 = game.path.middle(tile)
-	var color: String = game.path.colors[tile]
+## One tile of the path. Gives back the paint of its rim.
+static func build_tile(parent: Node3D, path: BoardPath, tile: int) -> StandardMaterial3D:
+	var at: Vector3 = path.middle(tile)
+	var color: String = path.colors[tile]
 	# The rim takes the colour of whoever owns the tile, so the house fills up with everybody's colours.
-	var rim := Look.add_box(self, Vector3(1.86, 0.1, 1.86), at + Vector3(0.0, TOP - 0.075, 0.0), CREAM, false)
+	var rim := Look.add_box(parent, Vector3(1.86, 0.1, 1.86), at + Vector3(0.0, TOP - 0.075, 0.0), CREAM, false)
 	var paint: StandardMaterial3D = Look.toy_material(CREAM, 0.6)
 	(rim.get_child(0) as MeshInstance3D).material_override = paint
-	_frames.append(paint)
-	Look.add_box(self, Vector3(1.5, 0.1, 1.5), at + Vector3(0.0, TOP - 0.05, 0.0), COLORS[color], false)
+	Look.add_box(parent, Vector3(1.5, 0.1, 1.5), at + Vector3(0.0, TOP - 0.05, 0.0), COLORS[color], false)
 	var sign_label := Label3D.new()
 	sign_label.text = SIGNS[color]
 	sign_label.font = load(FONT)
@@ -91,7 +91,7 @@ func _build_tile(tile: int) -> void:
 	sign_label.modulate = Color(1.0, 1.0, 1.0, 0.92) if color != "y" else Color(0.45, 0.25, 0.05, 0.85)
 	sign_label.rotation_degrees.x = -90.0
 	sign_label.position = at + Vector3(0.0, TOP + 0.006, 0.0)
-	add_child(sign_label)
+	parent.add_child(sign_label)
 	if color == "p":  # a star; our letters have none, and a browser does not borrow one
 		var points := PackedVector3Array()
 		for corner: int in 10:
@@ -111,21 +111,27 @@ func _build_tile(tile: int) -> void:
 		shape.material_override = white
 		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shape.position = sign_label.position
-		add_child(shape)
+		parent.add_child(shape)
+	return paint
 
 
 func _build_flag(tile: int, seat: int) -> Node3D:
-	var flag := Node3D.new()
-	var side: Vector3 = game.path.outward(tile)
-	if side.z > 0.0:  # in the front row the flags stand on the inside, or they would hide the aliens
-		side.z = -1.0
-	flag.position = game.path.middle(tile) + Vector3(side.x * 0.84, 0.0, side.z * 0.84)
-	add_child(flag)
-	Look.add_box(flag, Vector3(0.09, 1.25, 0.09), Vector3(0.0, 0.62, 0.0), CREAM, false)
-	Look.add_box(flag, Vector3(0.62, 0.42, 0.07), Vector3(0.33, 1.02, 0.0), game.seat_color(seat), false)
+	var flag: Node3D = build_flag(self, game.path, tile, game.seat_color(seat))
 	flag.scale = Vector3(1.0, 0.05, 1.0)
 	var rise: Tween = flag.create_tween()
 	rise.tween_property(flag, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return flag
+
+
+static func build_flag(parent: Node3D, path: BoardPath, tile: int, color: Color) -> Node3D:
+	var flag := Node3D.new()
+	var side: Vector3 = path.outward(tile)
+	if side.z > 0.0:  # in the front row the flags stand on the inside, or they would hide the aliens
+		side.z = -1.0
+	flag.position = path.middle(tile) + Vector3(side.x * 0.84, 0.0, side.z * 0.84)
+	parent.add_child(flag)
+	Look.add_box(flag, Vector3(0.09, 1.25, 0.09), Vector3(0.0, 0.62, 0.0), CREAM, false)
+	Look.add_box(flag, Vector3(0.62, 0.42, 0.07), Vector3(0.33, 1.02, 0.0), color, false)
 	return flag
 
 
@@ -400,7 +406,7 @@ func _draw_dice(delta: float) -> void:
 			die.rotation += Vector3(7.0, 5.0 + float(side), 3.0) * delta
 			number.visible = rolling and now[side] > 0
 			number.text = str(now[side])
-			number.position = spot + Vector3(0.0, 0.25, 0.0)
+			number.position = spot + Vector3(0.0, 0.6 if Options.show_names else 0.25, 0.0)
 			if rolling and now[side] > 0 and was[side] == 0:
 				Fx.burst(self, spot, CREAM, 12, 5.0)
 				Sfx.play("clack", -3.0 if alien.is_mine() else -10.0)

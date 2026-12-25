@@ -52,10 +52,13 @@ static var quality: int = 1
 ## Each: how much of the full number of lines, smooth edges, shade in the corners.
 const WEB_LEVELS: Array[Array] = [
 	[0.5, Viewport.MSAA_2X, false], [0.65, Viewport.MSAA_2X, false], [0.8, Viewport.MSAA_2X, false],
-	[1.0, Viewport.MSAA_2X, false], [1.0, Viewport.MSAA_4X, true],
+	[1.0, Viewport.MSAA_2X, false], [1.0, Viewport.MSAA_4X, true], [1.0, Viewport.MSAA_4X, true],
 ]
 ## No enlarging below this: a picture stretched by a crooked amount is what looks "low resolution".
 const WEB_LINES: float = 1600.0
+## Only the finest level, for strong graphics cards: every line of a 4K screen. Never more lines than the screen has: that took an
+## RTX 4070 from 60 to 36 pictures a second at 1080p (measured 2026-12-25).
+const WEB_LINES_FINEST: float = 2160.0
 static var web_level: int = 4
 ## The colour far-away toys fade toward; set by the mood of the scene.
 static var haze_color: Color = Color("9fb0d0")
@@ -247,7 +250,9 @@ static func apply_quality(viewport: Viewport) -> void:
 		if viewport != null:
 			viewport.msaa_3d = level[1] as Viewport.MSAA
 			viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-			viewport.scaling_3d_scale = (level[0] as float) * minf(1.0, WEB_LINES / maxf(viewport.get_window().size.y, 1.0))
+			var lines: float = maxf(viewport.get_window().size.y, 1.0)
+			var most: float = WEB_LINES_FINEST if web_level == WEB_LEVELS.size() - 1 else WEB_LINES
+			viewport.scaling_3d_scale = (level[0] as float) * minf(1.0, most / lines)
 		return
 	var high: bool = quality > 0
 	if _environment != null:

@@ -184,7 +184,7 @@ func _build_part(part: Part, x: float, color: Color, dice: RandomNumberGenerator
 				for column: int in columns():
 					var z: float = -half_z() + COLUMN * (float(column) + 0.5)
 					var tall: bool = (column - low + columns()) % columns() % 2 == 1 or (columns() == 5 and (column - low + 5) % 5 == 4)
-					var height: float = 1.75 if tall else 0.6
+					var height: float = 2.1 if tall else 0.6
 					Look.add_box(self, Vector3(0.8, height, 1.52), Vector3(at, height / 2.0, z), Color("d9776b") if tall else Color("fff1d0"))
 					if tall:
 						_tall.append(Rect2(at - 0.4, z - 0.8, 0.8, 1.6))
@@ -295,7 +295,7 @@ func _check_hits(alien: Alien) -> void:
 	for mover: Mover in _movers:
 		var push: Vector3 = _hit_by(mover, alien.global_position)
 		if push != Vector3.ZERO:
-			alien._safe_left = 0.0
+			alien.drop_guard()
 			alien.receive_shove(push)
 			_hurt_wait[alien.player_index] = 0.9
 			return
@@ -387,8 +387,8 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 				for mover: Mover in _movers:
 					var gap: float = mover.x - at.x
 					if mover.part == Part.PILLOWS and gap > 0.7 and gap < 1.7:
-						var there: Vector3 = place_of(mover, clock + gap / 6.0)
-						var later: Vector3 = place_of(mover, clock + (gap + 0.8) / 6.0)
+						var there: Vector3 = place_of(mover, clock + gap / Alien.MOVE_SPEED)
+						var later: Vector3 = place_of(mover, clock + (gap + 0.8) / Alien.MOVE_SPEED)
 						if minf(absf(there.z - at.z), absf(later.z - at.z)) < bot.by_level(0.8, 1.35, 1.5):
 							bot.steer(Vector2.ZERO)
 							return

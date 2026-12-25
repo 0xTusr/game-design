@@ -3,7 +3,7 @@ extends Minigame
 ## Shelf Scramble: climb a giant bookcase while the view rises. Drop out of the bottom and
 ## you are out. Boards can be jumped through from below. Pillows bounce you, crackers crumble,
 ## rulers slide. The higher the leader is on the screen, the faster the view climbs, and the last
-## stretch ("HURRY!") is a sprint. Ghosts drop bouncing dice.
+## stretch ("HURRY!") is a sprint.
 
 enum Kind { BOOK, PILLOW, CRACKER, RULER }
 
@@ -31,8 +31,6 @@ const CRUMBLE_AFTER: float = 0.75
 const GROW_BACK: float = 3.0  # or a broken one could block the only way up
 const SLIDE_WIDTH: float = 1.5
 const GHOST_ABOVE: float = 3.9
-const DIE_RADIUS: float = 0.5
-const DIE_LIFE: float = 6.0
 
 
 class Board extends RefCounted:
@@ -51,14 +49,6 @@ class Board extends RefCounted:
 	var seen_gone: bool = false
 
 
-class Die extends RefCounted:
-	var id: int
-	var position: Vector3
-	var velocity: Vector3
-	var sender: int
-	var age: float = 0.0
-
-
 var view: float = VIEW_START
 var _seed: int = 0
 var _boards: Array[Board] = []
@@ -67,10 +57,6 @@ var _rise: float = 0.0
 var _danger: TextureRect
 var _hurry_said: bool = false
 var _out_at: Dictionary = {}
-var _dice: Array[Die] = []
-var _next_die: int = 0
-var _die_places: Dictionary[int, Vector3] = {}
-var _die_nodes: Dictionary[int, MeshInstance3D] = {}
 var _passing: Dictionary[Vector2i, bool] = {}
 var _bot_goal: Dictionary = {}
 var _bot_wait: Dictionary = {}
@@ -87,7 +73,7 @@ func rules() -> String:
 func controls() -> Array:
 	var mine: Alien = my_alien()
 	if mine != null and mine.is_ghost():
-		return [["move", "Fly"], ["shove", "Drop a die"]]
+		return [["move", "Fly"]]
 	return [["move", "Move"], ["jump", "Jump (hold: higher)"], ["shove", "Shove"], ["lunge", "Dive"]]
 
 
@@ -131,7 +117,6 @@ func on_aliens_ready() -> void:
 		alien.hit_scale = 0.8
 		alien.stun_scale = 0.7
 		alien.safe_after_hit = 0.8
-		alien.ghost_action.connect(_on_ghost_action)
 		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.6))
 
 
@@ -184,7 +169,6 @@ func _physics_process(delta: float) -> void:
 func tick_host(delta: float) -> void:
 	_elapsed += delta
 	_raise_view(delta)
-	_move_dice(delta)
 	for alien: Alien in net_world.alien_list():
 		alien.ghost_height = view + GHOST_ABOVE
 		alien.global_position.z = clampf(alien.global_position.z, -LANE, LANE)
@@ -300,44 +284,6 @@ func board_under(alien: Alien) -> Board:
 	return null
 
 
-func _on_ghost_action(ghost: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
-		return
-	var die := Die.new()
-	_next_die += 1
-	die.id = _next_die
-	die.position = ghost.global_position
-	die.velocity = Vector3(signf(ghost.facing().x) * 1.8, 0.0, 0.0)
-	die.sender = ghost.player_index
-	_dice.append(die)
-
-
-## Dice bounce down the shelf like a ball down the stairs.
-func _move_dice(delta: float) -> void:
-	for die: Die in _dice.duplicate():
-		die.age += delta
-		die.velocity.y -= 16.0 * delta
-		var before: float = die.position.y - DIE_RADIUS
-		die.position += die.velocity * delta
-		var after: float = die.position.y - DIE_RADIUS
-		if absf(die.position.x) > SIDE:
-			die.velocity.x = -signf(die.position.x) * absf(die.velocity.x)
-		for board: Board in _boards:
-			if not board.gone and before >= board.home.y and after < board.home.y and absf(die.position.x - _x_of(board)) < board.half:
-				die.position.y = board.home.y + DIE_RADIUS
-				die.velocity.y = 4.5
-				if board.kind == Kind.CRACKER and board.stepped < 0.0:
-					board.stepped = 0.0
-		var hit: bool = false
-		for alien: Alien in net_world.alien_list():
-			var offset: Vector3 = alien.global_position + Vector3(0.0, 0.6, 0.0) - die.position
-			if not alien.is_ghost() and offset.length() < DIE_RADIUS + 0.5:
-				alien.receive_shove.call_deferred(Vector3(signf(offset.x + 0.01) * 5.0, 0.0, 0.0))
-				hit = true
-		if hit or die.age > DIE_LIFE or die.position.y < view - 8.0:
-			_dice.erase(die)
-
-
 func scores() -> Dictionary:
 	var result: Dictionary = {}
 	for seat: int in seats():
@@ -356,12 +302,7 @@ func collect_state() -> Dictionary:
 		var board: Board = _boards[index]
 		if board.kind == Kind.CRACKER and board.stepped >= 0.0:
 			(gone if board.gone else stepped).append(index)
-	var ids := PackedInt32Array()
-	var places := PackedVector3Array()
-	for die: Die in _dice:
-		ids.append(die.id)
-		places.append(die.position)
-	return {"s": _seed, "t": _elapsed, "v": view, "c": stepped, "g": gone, "i": ids, "d": places}
+	return {"s": _seed, "t": _elapsed, "v": view, "c": stepped, "g": gone}
 
 
 func apply_state(game_state: Dictionary) -> void:
@@ -378,11 +319,6 @@ func apply_state(game_state: Dictionary) -> void:
 	for index: int in game_state.get("g", PackedInt32Array()) as PackedInt32Array:
 		_boards[index].stepped = 0.0
 		_boards[index].gone = true
-	var ids: PackedInt32Array = game_state.get("i", PackedInt32Array())
-	var places: PackedVector3Array = game_state.get("d", PackedVector3Array())
-	_die_places.clear()
-	for index: int in mini(ids.size(), places.size()):
-		_die_places[ids[index]] = places[index]
 
 
 # ---- Computer player -------------------------------------------------------------------
@@ -394,7 +330,6 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 	bot.effort = 0.95
 	var seat: int = alien.player_index
 	if alien.is_ghost():
-		_bot_ghost(bot, alien)
 		return
 	var me: Vector3 = alien.global_position
 	var on_floor: bool = alien.is_on_floor()
@@ -458,16 +393,6 @@ func _bot_below(me: Vector3) -> Board:
 	return best
 
 
-func _bot_ghost(bot: Bot, alien: Alien) -> void:
-	bot.effort = 0.7
-	for other: Alien in net_world.alien_list():
-		if not other.is_ghost():
-			bot.steer(Vector2(clampf(other.global_position.x - alien.global_position.x, -1.0, 1.0), 0.0))
-			if absf(other.global_position.x - alien.global_position.x) < 1.2:
-				bot.press("shove", 3.8)
-			return
-
-
 # ---- The picture -----------------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -504,7 +429,6 @@ func _process(delta: float) -> void:
 				Sfx.play("smash", -6.0, 1.4)
 				Fx.burst(self, board.home, Color("d9a86a"), 18, 5.0)
 	_show_bounces()
-	_draw_dice(delta)
 
 
 ## A red glow along the bottom of the screen when you are about to drop out.
@@ -557,26 +481,6 @@ func _show_bounces() -> void:
 					alien.rumble(0.5, 0.2, 0.12)
 		alien.set_meta("climbing", climbing)
 		alien.set_meta("last_y", at.y)
-
-
-func _draw_dice(delta: float) -> void:
-	if is_authority():
-		_die_places.clear()
-		for die: Die in _dice:
-			_die_places[die.id] = die.position
-	for id: int in _die_places:
-		if not _die_nodes.has(id):
-			_die_nodes[id] = RoomKit.prop(self, "die", _die_places[id])
-			_die_nodes[id].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		var node: MeshInstance3D = _die_nodes[id]
-		node.position = node.position.lerp(_die_places[id], 1.0 - exp(-25.0 * delta))
-		node.rotate(Vector3(0.3, 0.2, 1.0).normalized(), -5.0 * delta)
-	for id: int in _die_nodes.keys():
-		if not _die_places.has(id):
-			Sfx.play("clack", -4.0)
-			Fx.burst(self, _die_nodes[id].position, Color("fff4e0"), 14, 6.0)
-			_die_nodes[id].queue_free()
-			_die_nodes.erase(id)
 
 
 func _build_board(kind: Kind, home: Vector3, half: float, phase_at: float, on_path: bool) -> void:

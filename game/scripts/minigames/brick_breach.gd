@@ -31,8 +31,6 @@ var bricks: Dictionary = {}  # seat -> one byte per brick, 1 = still there
 var _balls: Array[Ball] = []
 var _elapsed: float = 0.0
 var _out_at: Dictionary = {}
-var _puffs: int = 0
-var _puff_at: Vector3 = Vector3.ZERO
 var _nodes: Dictionary = {}  # seat -> Array of pictures
 var _shown: Dictionary = {}
 var _hits: int = 0
@@ -50,7 +48,7 @@ func rules() -> String:
 func controls() -> Array:
 	var mine: Alien = my_alien()
 	if mine != null and mine.is_ghost():
-		return [["move", "Fly"], ["shove", "Blow the ball"]]
+		return [["move", "Fly"]]
 	return [["move", "Move"], ["shove", "Hit the ball"], ["lunge", "Dive"], ["jump", "Jump"]]
 
 
@@ -150,7 +148,6 @@ func on_aliens_ready() -> void:
 		alien.stun_scale = 0.8
 		alien.safe_after_hit = 0.8
 		alien.swung.connect(_on_swing)
-		alien.ghost_action.connect(_on_puff)
 		alien.set_facing(-out_of(side_of[seat] as int))
 	for side: int in free:
 		_plain_wall(side)
@@ -283,17 +280,6 @@ func _on_swing(alien: Alien) -> void:
 			_hits += 1
 
 
-func _on_puff(ghost: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
-		return
-	_puffs += 1
-	_puff_at = ghost.global_position * Vector3(1.0, 0.0, 1.0)
-	for ball: Ball in _balls:
-		var offset: Vector3 = (ball.at - _puff_at) * Vector3(1.0, 0.0, 1.0)
-		if offset.length() < 2.8:
-			ball.speed = (ball.speed + offset.normalized() * 8.0)
-
-
 func scores() -> Dictionary:
 	var result: Dictionary = {}
 	for seat: int in seats():
@@ -311,14 +297,12 @@ func collect_state() -> Dictionary:
 	for ball: Ball in _balls:
 		balls.append(ball.at)
 		owners.append(ball.owner)
-	return {"b": balls, "o": owners, "r": bricks, "h": _hits, "p": _puffs, "q": _puff_at}
+	return {"b": balls, "o": owners, "r": bricks, "h": _hits}
 
 
 func apply_state(game_state: Dictionary) -> void:
 	bricks = game_state.get("r", bricks) as Dictionary
 	_hits = game_state.get("h", _hits) as int
-	_puffs = game_state.get("p", _puffs) as int
-	_puff_at = game_state.get("q", _puff_at) as Vector3
 	var places: PackedVector3Array = game_state.get("b", PackedVector3Array())
 	var owners: PackedInt32Array = game_state.get("o", PackedInt32Array())
 	while _balls.size() < places.size():
@@ -338,10 +322,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	var seat: int = alien.player_index
 	if alien.is_ghost():
-		bot.effort = 0.7
-		if not _balls.is_empty():
-			bot.steer_to(_balls[seat % _balls.size()].at, 0.8)
-			bot.press("shove", 4.0)
 		return
 	bot.effort = bot.by_level(0.62, 0.85, 1.0)
 	var side: int = side_of[seat]
@@ -420,10 +400,6 @@ func _process(delta: float) -> void:
 	if _hits != _seen_hits:
 		_seen_hits = _hits
 		Sfx.play("bump", -7.0, 1.3)
-	if _puffs > 0 and has_meta("puffs") and (get_meta("puffs") as int) != _puffs:
-		Fx.ring(self, _puff_at, Color(0.85, 0.95, 1.0, 0.8), 2.8, 0.45)
-		Sfx.play("whoosh", -3.0, 0.6)
-	set_meta("puffs", _puffs)
 	for seat: int in bricks:
 		var row: PackedByteArray = bricks[seat]
 		var shown: PackedByteArray = _shown.get(seat, PackedByteArray())

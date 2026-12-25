@@ -4,7 +4,7 @@ title: Fast and sharp in the browser
 use: Touching the browser version: loading, caching, stutter, resolution, frame rate
 tags: [web, webgl, shaders, caching, loading, performance, cloudflare]
 related: [godot-rendering, godot-engineering, map-building, netcode, being-found]
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 ## Use this when
 Touching `game/web/`, `web/`, `scripts/web_pace.gd`, or anything behind `Look.simple`. How it should look: [[godot-rendering]]. Texts, logo and link previews: [[being-found]].
@@ -63,9 +63,10 @@ the card first finishes everything; `checkFramebufferStatus` another 4 ms. Remem
   stutter. In the browser the engine now only has the 120 as a safety net.
 
 **Sharpness** (`Look.WEB_LEVELS`, `web_pace.gd`)
-- Five levels, from half the resolution to full with 4x MSAA and SSAO, at most 1600 lines. It starts with a guess from the graphics card's name, goes
+- Six levels; the sixth draws every line of a 4K screen and is only tried on strong cards. **Never draw more lines than the screen has**: 1.25 times took an RTX 4070 from 60 to 36 pictures a second at 1080p.
+- The first five, from half the resolution to full with 4x MSAA and SSAO, at most 1600 lines. It starts with a guess from the graphics card's name, goes
   down after two bad stretches of 2.5 s, up after eight good ones, never back to what failed, and remembers the result.
-- Players can choose Automatic, Sharpest or Fastest in Settings. `--level=0` to `4` fixes it for a test.
+- Players can choose Automatic, Sharpest or Fastest in Settings. `--level=0` to `5` (in `measure.mjs`: `LEVEL=5` in front) fixes it for a test.
 
 ## Measuring
 - `node web/measure.mjs http://localhost:8787 load 50` and `... play`: before and after every change. One at a time.

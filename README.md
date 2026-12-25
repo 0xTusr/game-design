@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  A free party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 22 minigames.<br>
+  A free party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 23 minigames.<br>
   <b><a href="https://party.tushardev.com/play/">Play in your browser</a></b> &nbsp;·&nbsp;
   <a href="https://party.tushardev.com/">Website</a> &nbsp;·&nbsp;
   <a href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows or Mac</a>
@@ -26,14 +26,14 @@ Every second round the cat wakes up and goes for whoever is winning. After every
 
 <br clear="right">
 
-## The 22 minigames
+## The 23 minigames
 
 <table>
 <tr>
-<td width="25%" valign="top"><img src="web/site/img/slick_rink.webp" alt="Slick Rink Brawl"><br><b>Slick Rink Brawl</b><br>Shove everyone off a slippery, tilting ice island.</td>
+<td width="25%" valign="top"><img src="web/site/img/slick_rink.webp" alt="Slick Rink Brawl"><br><b>Slick Rink Brawl</b><br>Shove everyone off a tilting ice island. Two rounds, then a final.</td>
 <td width="25%" valign="top"><img src="web/site/img/battery_thieves.webp" alt="Battery Thieves"><br><b>Battery Thieves</b><br>Steal batteries from the other bases and guard your own.</td>
 <td width="25%" valign="top"><img src="web/site/img/trace_race.webp" alt="Trace Race"><br><b>Trace Race</b><br>Paint the floor. Close a ring and everything inside is yours.</td>
-<td width="25%" valign="top"><img src="web/site/img/sock_bop.webp" alt="Sock Bop"><br><b>Sock Bop</b><br>Boxing with rolled-up socks. Dodge for a golden punch.</td>
+<td width="25%" valign="top"><img src="web/site/img/sock_bop.webp" alt="Sock Bop"><br><b>Sock Bop</b><br>Boxing with rolled-up socks. No hearts left? You are out.</td>
 </tr>
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/lava_carpet.webp" alt="Lava Carpet"><br><b>Lava Carpet</b><br>The floor is lava, and every cushion sinks under you.</td>
@@ -62,6 +62,7 @@ Every second round the cat wakes up and goes for whoever is winning. After every
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/bath_crossing.webp" alt="Bathtime Crossing"><br><b>Bathtime Crossing</b><br>Hop over the bath on ducks, sponges and soap.</td>
 <td width="25%" valign="top"><img src="web/site/img/memory_maze.webp" alt="Memory Maze"><br><b>Memory Maze</b><br>See the path for five seconds, then walk it in the dark.</td>
+<td width="25%" valign="top"><img src="web/site/img/paper_pilots.webp" alt="Paper Pilots"><br><b>Paper Pilots</b><br>Three laps through a giant bedroom on a paper plane.</td>
 </tr>
 </table>
 
@@ -81,7 +82,7 @@ The bar at the bottom of the screen always shows what works in a minigame.
 
 ## Where we are
 
-All 22 minigames, the first board, online rooms and the browser version work.
+All 23 minigames, the first board, online rooms and the browser version work.
 Party Invaders is a working title; many files still say ProjectParty.
 
 ## For developers

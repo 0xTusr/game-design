@@ -107,7 +107,11 @@ var _count: Dictionary[String, int] = {"shoves": 0, "sold": 0, "rent": 0, "cat":
 
 ## Columns (odd) and rows of tiles for this many players: 20, 26 or 32 tiles. Small enough that people meet.
 func board_size() -> Vector2i:
-	return Vector2i(7, 5) if crowd <= 4 else Vector2i(9, 6) if crowd <= 6 else Vector2i(11, 7)
+	return size_for(crowd)
+
+
+static func size_for(players: int) -> Vector2i:
+	return Vector2i(7, 5) if players <= 4 else Vector2i(9, 6) if players <= 6 else Vector2i(11, 7)
 
 
 ## The place: rooms, furniture. The tiles are drawn already.
@@ -190,23 +194,34 @@ func spawn_points() -> Array[Vector3]:
 
 ## 0, 1, -1, 2, -2 ...
 func _start_tile(slot: int) -> int:
-	return path.on_loop((slot + 1) / 2 * (1 if slot % 2 == 1 else -1))
+	return start_tile(path, slot)
+
+
+static func start_tile(loop: BoardPath, slot: int) -> int:
+	return loop.on_loop((slot + 1) / 2 * (1 if slot % 2 == 1 else -1))
 
 
 func room_size() -> float:
-	return [1.0, 1.15, 1.4][(path.columns - 7) / 2]
+	return room_for(path.columns)
+
+
+static func room_for(columns: int) -> float:
+	return [1.0, 1.15, 1.4][(columns - 7) / 2]
 
 
 func camera_target() -> Vector3:
-	return Vector3(-0.045 * _away(), 0.0, 0.0)
+	return view_of(path.columns)[1]
 
 
 func camera_from() -> Vector3:
-	return camera_target() + Vector3(0.0, 0.8, 0.6) * _away()
+	return view_of(path.columns)[0]
 
 
-func _away() -> float:
-	return 5.0 + 1.1 * float(path.columns) * BoardPath.PITCH
+## Where the camera of a board stands, and what it looks at.
+static func view_of(columns: int) -> Array[Vector3]:
+	var away: float = 5.0 + 1.1 * float(columns) * BoardPath.PITCH
+	var target := Vector3(-0.045 * away, 0.0, 0.0)
+	return [target + Vector3(0.0, 0.8, 0.6) * away, target]
 
 
 func build_world() -> void:

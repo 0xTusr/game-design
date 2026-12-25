@@ -20,6 +20,10 @@ Version 0.6.3 brings the first **Mac download** (a test), next to the Windows on
 
 **After that: the idea from a friend for a bigger, turn-based board** (`ideas-friend-board-rework.md`). Noted, nothing decided. It changes how turns work, so talk about that first.
 
+Version 0.7.0: **Paper Pilots** (the plane race), calmer aliens, rounds with a final in Slick Rink Brawl and Sock Bop, and online play that answers at once
+and can show and copy how good everybody's connection is (`knowledge/netcode.md`). Waiting for: a connection report from a real evening with friends.
+The game knows no names of people yet: over the heads it says "Player 2". Typing your own name would be the next small step.
+
 New ideas to choose from (awards, taunts, twists, new games): `IDEAS.md`. The founder picks by number.
 
 Being found also needs the founder: Google Search Console and Bing Webmaster Tools, a link on the GitHub page, a page on itch.io, friends who share it.
@@ -29,7 +33,7 @@ Noticed by the founder on 2026-12-23, still open:
 
 First a playtest with friends (the browser link is the easiest way), then in this order (each needs the founder's word):
 
-1. **What the playtest says**: which of the 22 games are fun, which rules are unclear, how hard the CPUs feel.
+1. **What the playtest says**: which of the 23 games are fun, which rules are unclear, how hard the CPUs feel.
 2. **The board, played by people.** Built on 2026-12-23 with everything (`design/02`, `03`, `06`), tested only by CPUs and online tests. Watch the length of a match, whether the cat is fair, whether a new player understands gadgets. Then the real look of the house, then a second board.
 3. Music. Whole costumes only if people ask for them after the hats.
 4. **Rename to Party Invaders**, the rest: exe, zip, build scripts, GitHub workflow (the founder pastes that one in) and the download button, in one go with the next version. Game, window, invites and website have the new name since 2026-12-23.

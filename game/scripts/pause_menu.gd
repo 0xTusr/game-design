@@ -84,7 +84,30 @@ func open() -> void:
 			made.add_theme_font_size_override("font_size", 17)
 		list.add_child(made)
 	column.add_child(list)
-	column.add_child(UiKit.settings_row(func() -> void: settings_changed.emit()))
+	var settings: GridContainer = UiKit.settings_row(func() -> void: settings_changed.emit())
+	column.add_child(settings)
+	if rows.size() + settings.get_child_count() > 18:  # a full lobby: everything a little closer together, so it fits on a screen of 720
+		column.add_theme_constant_override("separation", 6)
+		title.add_theme_font_size_override("font_size", 26)
+		settings.add_theme_constant_override("v_separation", 5)
+		for made: Node in settings.get_children():
+			(made as Button).custom_minimum_size.y = 32.0
+	if Net.mode != Net.Mode.LOCAL:
+		var side: PanelContainer = UiKit.panel()  # next to the menu: with eight players it is a long list
+		side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+		side.grow_vertical = Control.GROW_DIRECTION_BOTH
+		_root.add_child(side)
+		var people := Label.new()
+		people.custom_minimum_size.x = 250.0
+		people.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		people.add_theme_font_size_override("font_size", 15)
+		people.text = Net.stats.summary()
+		var again := Timer.new()
+		again.wait_time = 1.0
+		again.autostart = true
+		again.timeout.connect(func() -> void: people.text = Net.stats.summary())
+		people.add_child(again)
+		side.add_child(people)
 	column.add_child(UiKit.button("Leave to main menu", _leave, Color("a8485a")))
 	var stamp := Label.new()
 	stamp.text = "Version " + Net.version()

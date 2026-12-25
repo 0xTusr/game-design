@@ -177,7 +177,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if phase != Phase.PLAYING:
 		return
 	if alien.is_ghost():
-		bot_haunt(bot, alien)
 		return
 	var seat: int = alien.player_index
 	var at: Vector3 = alien.global_position

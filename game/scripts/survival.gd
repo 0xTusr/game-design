@@ -1,19 +1,13 @@
 class_name Survival
 extends Minigame
 ## Shared by the minigames where everybody has a few lives and the last one in wins.
-## It keeps the lives, shows them over the heads, and gives ghosts a puff of air.
-
-const PUFF_REACH: float = 2.6
-const PUFF_PUSH: float = 6.5
+## It keeps the lives and shows them over the heads. Ghosts only watch.
 
 var lives: Dictionary = {}
 var elapsed: float = 0.0
 var _out_at: Dictionary = {}
 var _seen_lives: Dictionary = {}
 var _safe: Dictionary = {}
-var _puffs: int = 0
-var _puff_at: Vector3 = Vector3.ZERO
-var _seen_puffs: int = 0
 
 
 # ---- Override these ---------------------------------------------------------------------
@@ -27,11 +21,6 @@ func hurt_word() -> String:
 	return "OUCH!"
 
 
-## Host only: a ghost blew here. The base pushes the living; a game can push its own things too.
-func on_puff(_at: Vector3) -> void:
-	pass
-
-
 # ---- For the games ----------------------------------------------------------------------
 
 func on_aliens_ready() -> void:
@@ -39,7 +28,6 @@ func on_aliens_ready() -> void:
 		lives[alien.player_index] = start_lives()
 		_seen_lives[alien.player_index] = start_lives()
 		alien.respawn_on_fall = false
-		alien.ghost_action.connect(_on_ghost_action)
 		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.6))
 
 
@@ -68,9 +56,9 @@ func hurt(alien: Alien, push: Vector3, safe_seconds: float = 1.6) -> bool:
 		_out_at[seat] = elapsed
 		alien.enter_ghost()
 		return false
-	alien._safe_left = 0.0
-	alien._dodge_left = 0.0
+	alien.drop_guard()
 	alien.receive_shove(push)
+	alien.protect(safe_seconds)
 	return true
 
 
@@ -89,13 +77,11 @@ func collect_state() -> Dictionary:
 	var left := PackedInt32Array()
 	for seat: int in seats():
 		left.append_array([seat, lives.get(seat, 0) as int])
-	return {"l": left, "t": elapsed, "p": _puffs, "q": _puff_at}
+	return {"l": left, "t": elapsed}
 
 
 func apply_state(game_state: Dictionary) -> void:
 	elapsed = game_state.get("t", elapsed) as float
-	_puffs = game_state.get("p", _puffs) as int
-	_puff_at = game_state.get("q", _puff_at) as Vector3
 	var left: PackedInt32Array = game_state.get("l", PackedInt32Array())
 	for at: int in range(0, left.size() - 1, 2):
 		lives[left[at]] = left[at + 1]
@@ -104,37 +90,13 @@ func apply_state(game_state: Dictionary) -> void:
 func controls() -> Array:
 	var mine: Alien = my_alien()
 	if mine != null and mine.is_ghost():
-		return [["move", "Fly"], ["shove", "Blow"]]
+		return [["move", "Fly"]]
 	return moves()
 
 
 ## The buttons while you are still in.
 func moves() -> Array:
 	return [["move", "Move"], ["jump", "Jump"], ["shove", "Shove"], ["lunge", "Dive"]]
-
-
-func _on_ghost_action(ghost: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
-		return
-	_puffs += 1
-	_puff_at = Vector3(ghost.global_position.x, 0.3, ghost.global_position.z)
-	for alien: Alien in alive():
-		var offset: Vector3 = (alien.global_position - _puff_at) * Vector3(1.0, 0.0, 1.0)
-		if offset.length() < PUFF_REACH:
-			alien.bump(offset.normalized() * PUFF_PUSH)
-	on_puff(_puff_at)
-
-
-## For CPU ghosts: hover over whoever is still in and blow now and then.
-func bot_haunt(bot: Bot, alien: Alien) -> void:
-	var prey: Array[Alien] = alive()
-	if prey.is_empty():
-		return
-	bot.effort = 0.7
-	var goal: Alien = prey[(alien.player_index + int(elapsed / 5.0)) % prey.size()]
-	bot.steer_to(goal.global_position, 0.8)
-	if ((goal.global_position - alien.global_position) * Vector3(1.0, 0.0, 1.0)).length() < 1.6:
-		bot.press("shove", 4.0)
 
 
 func _process(_delta: float) -> void:
@@ -151,8 +113,3 @@ func _process(_delta: float) -> void:
 			alien.rumble(0.6, 0.9, 0.22)
 		_seen_lives[seat] = left
 		alien.set_tag("" if alien.is_ghost() else "●".repeat(left), seat_color(seat).lightened(0.35))
-	if _puffs != _seen_puffs:
-		_seen_puffs = _puffs
-		Fx.ring(self, _puff_at, Color(0.85, 0.95, 1.0, 0.8), PUFF_REACH, 0.45)
-		Fx.dust(self, _puff_at, Color(0.9, 0.96, 1.0, 0.6), 14)
-		Sfx.play("whoosh", -3.0, 0.6)

@@ -62,6 +62,7 @@ func _run() -> void:
 		await _test_board()
 	if part in [0, 2]:
 		await _test_moves()
+		await _test_safe_moves()
 		await _test_sock_bop()
 		await _test_lava_carpet()
 		await _test_shelf_scramble()
@@ -85,6 +86,8 @@ func _run() -> void:
 		await _test_lights_out()
 		await _test_bath_crossing()
 		await _test_memory_maze()
+		await _test_paper_pilots()
+		await _test_own_steps()
 	for third: int in 3:  # the most work, so three parts
 		if part in [0, 4 + third]:
 			await _test_every_crowd([[2, 3, 4], [5, 6], [7, 8]][third] as Array)
@@ -160,6 +163,23 @@ func _test_web_pace() -> void:
 	_check(level == 3, "web pace: a quiet while goes one level up")
 	WebPace.reset()
 	level = 4
+	for stretch: int in 8:
+		level = WebPace.weigh(level, 60.0, 0.0)
+	_check(level == WebPace.FINEST and Look.WEB_LEVELS.size() == WebPace.FINEST + 1, "web pace: a strong card gets the finest picture after a quiet while")
+	WebPace.reset()
+	WebPace.big_screen = false
+	level = 4
+	for stretch: int in 20:
+		level = WebPace.weigh(level, 60.0, 0.0)
+	_check(level == 4, "web pace: on a normal screen that would be the same picture")
+	WebPace.big_screen = true
+	WebPace.reset(4)
+	level = 4
+	for stretch: int in 20:
+		level = WebPace.weigh(level, 60.0, 0.0)
+	_check(level == 4, "web pace: built-in graphics never do")
+	WebPace.reset()
+	level = 4
 	for stretch: int in 4:
 		level = WebPace.weigh(level, 30.0, 1.0)
 	_check(level == 4 and not WebPace.is_bad(30.0, 0.0), "web pace: a slow screen is not a slow PC")
@@ -199,7 +219,7 @@ func _test_lobby() -> void:
 	_check(lobby.offer[0] > 2 and lobby.offer[1] > 2 and lobby.offer[2] > 2, "lobby: one player on the shuffle pad deals three other games")
 	lobby.show_offer(PackedInt32Array([0, 1, 2, Lobby.GAME_PATHS.size()]))
 	aliens[1].global_position = Lobby.PAD_SPOTS[Lobby.HAT_PAD] + Vector3(0.0, 0.1, 0.0)
-	await _frames(int(Lobby.HAT_SECONDS * 60.0) * 2 + 20)
+	await _frames(int((Lobby.ONE_PLAYER_SECONDS + lobby.hat_seconds) * 60.0) + 20)
 	_check(aliens[1].hat == 2 and aliens[1].rig.hat == 2 and aliens[0].hat == 0, "lobby: the hat pad hands out one hat after another, only to whoever stands on it (hat %d)" % aliens[1].hat)
 	lobby.swap_mode()
 	var in_both: bool = lobby._pads[Lobby.HAT_PAD].visible
@@ -284,16 +304,30 @@ func _test_slick_rink() -> void:
 	first.set_facing(Vector3.FORWARD)
 	first.velocity = Vector3.ZERO
 	first.global_position = Vector3(0.0, 0.1, 0.0)
+	game.round_time = 0.0  # level ice
+	game.tilt = Vector2.ZERO
 	first.lunge()
-	await _frames(90)
+	for frame: int in 90:
+		game._boulders.clear()  # this is about the dive, not about being hit by a snowball on the way
+		await _frames(1)
 	var dived: float = Vector2(first.global_position.x, first.global_position.z).length()
 	_check(dived > 1.0 and dived < 4.0, "slick rink: a dive does not carry you off the ice (%.1f m)" % dived)
 
 	second.global_position = Vector3(30.0, 0.1, 0.0)
 	await _frames(60)
 	_check(second.is_ghost(), "slick rink: an alien that falls off becomes a ghost")
-	_check(game.phase == Minigame.Phase.FINISHED, "slick rink: game ends when one player is left")
-	_check(game.results.size() == 2 and game.results[0][0] == 0, "slick rink: the survivor is ranked first")
+	_check(game.rest == Rounds.Rest.WINNER and game.standing[0] == 2 and game.standing[1] == 1 and first.frozen, "slick rink: a round ends when one player is left")
+	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 10)
+	_check(game.round_now == 2 and game.rest == Rounds.Rest.NONE and not second.is_ghost() and second.is_on_floor() and not first.frozen, "slick rink: everybody plays the second round")
+	_check(game.radius > game.start_radius * 0.95 and game._boulders.is_empty(), "slick rink: on the whole island again")
+	var wide: float = game.start_radius
+	first.global_position = Vector3(30.0, 0.1, 0.0)
+	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 80)
+	_check(game.is_final() and game.finalists.size() == 2 and game.start_radius < wide * 0.8, "slick rink: the final is on a smaller island (%.1f m instead of %.1f m)" % [game.start_radius, wide])
+	second.global_position = Vector3(30.0, 0.1, 0.0)
+	await _frames(70)
+	_check(game.phase == Minigame.Phase.FINISHED, "slick rink: the game ends with the final")
+	_check(game.results.size() == 2 and game.results[0][0] == 0, "slick rink: whoever wins the final is ranked first")
 	_check(Session.points[0] == 2 and Session.points[1] == 1, "slick rink: points are awarded by placing")
 	game.queue_free()
 	await _frames(2)
@@ -329,7 +363,7 @@ func _test_battery_thieves() -> void:
 	_check(game.is_carrying(0), "batteries: grabbing next to another base picks one up")
 	_check(game.batteries_in_base(1) == 2, "batteries: the victim base lost one")
 	_check(thief.speed_scale < 1.0, "batteries: carrying makes you slower")
-	_check(victim.lunge_ready_instantly, "batteries: the robbed player gets an instant lunge")
+	_check(victim._lunge_cooldown == 0.0 and (game._siren_left.get(1, 0.0) as float) > 0.0, "batteries: the robbed player gets a dash at once")
 
 	thief.global_position = game.base_of(0)
 	await _frames(60)
@@ -351,6 +385,22 @@ func _test_battery_thieves() -> void:
 	await _frames(60)
 	_check(game.carried_by(0) == 1 and game.batteries_in_base(0) == 5, "batteries: a throw toward home lands in the circle")
 
+	for action: String in ["lunge", "shove"]:
+		_check(game.is_carrying(0), "batteries: carrying one before the %s" % action)
+		thief.queue_action(action)
+		await _frames(4)
+		_check(not game.is_carrying(0) and is_equal_approx(thief.speed_scale, 1.0), "batteries: a %s with your hands full drops it" % action)
+		await _frames(130)
+		var dropped: Array[BatteryThieves.Battery] = game._batteries.filter(func(battery: BatteryThieves.Battery) -> bool: return battery.base < 0 and battery.holder < 0)
+		_check(dropped.size() >= 1 or game.is_carrying(0), "batteries: it lies on the floor, for anybody to pick up")
+		if not dropped.is_empty():
+			thief.velocity = Vector3.ZERO
+			thief.global_position = dropped[0].position * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.1, 0.0)
+		await _frames(8)
+	var loose: BatteryThieves.Battery = null
+	for battery: BatteryThieves.Battery in game._batteries:
+		if battery.holder == 0:
+			loose = battery
 	thief.receive_shove(Vector3(3.0, 0.0, 0.0))
 	await _frames(2)
 	var spin_before: float = thief._stun_left
@@ -360,11 +410,11 @@ func _test_battery_thieves() -> void:
 	_check(not game.is_carrying(0) and is_equal_approx(thief.speed_scale, 1.0), "batteries: getting shoved spills what you carry")
 	thief.global_position = game.base_of(0)
 	await _frames(70)
-	var loose: BatteryThieves.Battery = null
-	for battery: BatteryThieves.Battery in game._batteries:
-		if battery.base < 0 and battery.holder < 0:
-			loose = battery
-	_check(loose != null and loose.position.y > 0.2 and loose.position.y < 0.6, "batteries: the spilled one comes to rest on the floor")
+	for wait: int in 23:  # they can roll for a while
+		if loose != null and loose.body.linear_velocity.length() < 0.3:
+			break
+		await _frames(10)
+	_check(loose != null and loose.holder < 0 and loose.position.y > 0.2 and loose.position.y < 1.4 and loose.body.linear_velocity.length() < 0.5, "batteries: the spilled one comes to rest, on the floor or on another (%s)" % (loose.position if loose != null else Vector3.ZERO))
 	if loose != null:
 		# From a fixed spot: a spilled battery can lie anywhere, also against a wall.
 		loose.body.linear_velocity = Vector3.ZERO
@@ -382,12 +432,16 @@ func _test_battery_thieves() -> void:
 		_check(kicked_from.z - loose.position.z > 1.2, "batteries: a shove kicks a loose one away (%.1f m)" % (kicked_from.z - loose.position.z))
 
 	# One dropped on top of another still counts, and does not leave its owner chasing it.
-	var before: int = game.batteries_in_base(0)
 	if loose != null:
+		thief.global_position = Vector3(0.0, 0.1, 3.0)  # not standing where it has to land
+		var under := Vector3(99.0, 0.0, 0.0)  # the one closest to the middle
+		for battery: BatteryThieves.Battery in game._batteries:
+			if battery != loose and battery.holder < 0 and battery.position.distance_to(game.base_of(0)) < under.distance_to(game.base_of(0)):
+				under = battery.position
 		game._release(loose, Vector3.ZERO)
-		loose.body.global_transform = Transform3D(Basis.IDENTITY, game._batteries[1].position + Vector3(0.0, 0.85, 0.0))
+		loose.body.global_transform = Transform3D(Basis.IDENTITY, under + Vector3(0.0, 0.85, 0.0))
 		await _frames(60)
-		_check(game.batteries_in_base(0) == before + 1, "batteries: one stacked on another counts too")
+		_check(loose.base == 0, "batteries: one stacked on another counts too")
 
 	game.time_left = 0.1
 	await _frames(15)
@@ -836,7 +890,7 @@ func _test_tilt() -> void:
 	var game := await _open("slick_rink") as SlickRink
 	var first: Alien = game.alien_of(0)
 	var second: Alien = game.alien_of(1)
-	game._elapsed = 30.0
+	game.round_time = 30.0
 	game._boulder_clock = 99.0
 	_put(first, Vector3(2.0, 0.1, 1.0), Vector3.BACK)
 	_put(second, Vector3(2.0, 0.1, -1.0), Vector3.BACK)
@@ -859,7 +913,7 @@ func _test_sock_bop() -> void:
 	await _frames(4)
 	_check(first.is_winding() and not second.is_stunned(), "sock bop: a punch winds up first, so it can be seen coming")
 	await _frames(22)
-	_check(game.points[0] == 1 and game.hearts[1] == 3, "sock bop: a punch scores a point and takes a heart")
+	_check(game.hearts[1] == 3, "sock bop: a punch takes a heart")
 	await _frames(120)
 	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
 	_put(second, Vector3(1.2, 0.05, 0.0), Vector3.BACK)
@@ -868,7 +922,7 @@ func _test_sock_bop() -> void:
 	await _frames(12)
 	second.queue_action("lunge")
 	await _frames(14)
-	_check(game.points[0] == 1 and (game.gold_left[1] as float) > 0.0, "sock bop: a dodge at the last moment gives a golden glove")
+	_check(game.hearts[1] == 3 and (game.gold_left[1] as float) > 0.0, "sock bop: a dodge at the last moment gives a golden glove")
 	_check(first.is_stunned(), "sock bop: whoever missed falls over")
 	await _frames(100)
 	_put(second, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
@@ -876,7 +930,7 @@ func _test_sock_bop() -> void:
 	await _frames(3)
 	second.queue_action("shove")
 	await _frames(26)
-	_check(game.points[1] == 2 and game.hearts[0] == 2, "sock bop: a golden punch counts double")
+	_check(game.hearts[0] == 2, "sock bop: a golden punch counts double")
 	await _frames(120)
 	game.hearts[0] = 1
 	_put(second, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
@@ -884,9 +938,61 @@ func _test_sock_bop() -> void:
 	await _frames(3)
 	second.queue_action("shove")
 	await _frames(26)
-	_check(game.points[1] == 6 and game.hearts[0] == 4 and first.is_stunned(), "sock bop: the last heart is a knockout, worth 3 more")
+	_check(first.is_ghost() and game.rest == Rounds.Rest.WINNER and game.standing[1] == 2, "sock bop: no hearts left is out, and the round is over")
+	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 10)
+	_check(game.round_now == 2 and not first.is_ghost() and game.hearts[0] == game.hearts_each, "sock bop: the next round starts with all hearts")
 	game.queue_free()
 	await _frames(2)
+
+
+## A dash hurts nobody and shoves go through it; a hit makes you safe for a second; ghosts can do nothing; names.
+func _test_safe_moves() -> void:
+	var game := await _open("trace_race")
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	first.controller = Alien.Controller.REMOTE
+	second.controller = Alien.Controller.REMOTE
+	_put(first, Vector3(-1.6, 0.05, 0.0), Vector3.RIGHT)
+	_put(second, Vector3(0.0, 0.05, 0.0), Vector3.LEFT)
+	first.queue_action("lunge")
+	var pressed_at: int = Engine.get_physics_frames()
+	await _frames(20)
+	_check(not second.is_stunned(), "dash: running into somebody does not hurt them")
+	await _frames(60)
+	first.queue_action("lunge")
+	await _frames(3)
+	_check(first.state_id() != Alien.State.LUNGING, "dash: not again after one second")
+	await _frames(maxi(int(first.dash_cooldown * 60.0) + 4 - (Engine.get_physics_frames() - pressed_at), 0))
+	first.queue_action("lunge")
+	await _frames(2)
+	_check(first.state_id() == Alien.State.LUNGING, "dash: ready again after %.1f s" % first.dash_cooldown)
+	first.receive_shove(Vector3(8.0, 0.0, 0.0))
+	_check(not first.is_stunned(), "dash: a shove goes right through it")
+	await _frames(60)
+	second.receive_shove(Vector3(4.0, 0.0, 0.0))
+	_check(second.is_safe() and (second.pack_state() >> 11) & 1 == 1, "hit: safe afterwards, and friends see it")
+	await _frames(int(second.hit_immunity * 60.0) - 8)
+	second.receive_shove(Vector3(-9.0, 0.0, 0.0))
+	_check(not second.is_stunned(), "hit: nobody can hit you again within %.1f s" % second.hit_immunity)
+	await _frames(12)
+	_check(not second.is_safe(), "hit: and then it is over")
+	await _frames(20)
+	_check(first._name != null and first._name.visible and first._name.text == Session.seat_name(0), "names: over the head")
+	Options.show_names = false
+	await _frames(20)
+	_check(not first._name.visible, "names: the setting hides them")
+	Options.show_names = true
+	first.enter_ghost()
+	second.global_position = first.global_position * Vector3(1.0, 0.0, 1.0) + Vector3(0.6, 0.05, 0.0)
+	second.velocity = Vector3.ZERO
+	var stood: Vector3 = second.global_position
+	for action: String in ["shove", "lunge", "jump", "grab", "throw", "block"]:
+		first.queue_action(action)
+		await _frames(6)
+	await _frames(40)
+	_check(second.global_position.distance_to(stood) < 0.1 and not second.is_stunned(), "ghost: cannot touch anybody")
+	_check(first.rig.scale.x < 0.6, "ghost: is small")
+	await _close(game)
 
 
 ## Jump over somebody, block, pick up, throw, wriggle free.
@@ -908,7 +1014,7 @@ func _test_moves() -> void:
 		await _frames(1)
 		highest = maxf(highest, first.global_position.y)
 	first.set_remote_move(Vector2.ZERO)
-	_check(highest > 1.4 and highest < 1.7 and first.global_position.x > 0.8 and absf(second.global_position.x) < 0.5, "moves: a jump clears somebody (%.2f m high)" % highest)
+	_check(highest > 1.65 and highest < 1.95 and first.global_position.x > 0.8 and absf(second.global_position.x) < 0.5, "moves: a jump clears somebody (%.2f m high)" % highest)
 	# A shove goes under a jumper.
 	_put(first, Vector3(-0.7, 1.2, 0.0), Vector3.RIGHT)
 	_put(second, Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
@@ -1081,7 +1187,7 @@ func _test_cpu_level() -> void:
 	for level: int in 3:
 		Options.cpu_level = level
 		got.append(bot.by_level(1.0, 2.0, 3.0))
-	_check(got == ([1.0, 2.0, 3.0] as Array[float]), "cpu level: easy, normal and hard each get their own numbers, right away")
+	_check(got == ([1.0, 2.0, 2.0 + alien.hard_edge] as Array[float]) and got[2] > 2.0, "cpu level: easy, normal and hard each get their own numbers, right away")
 	Session.seat_levels = [2, 0]
 	_check(Session.cpu_level(1) == 0 and Session.cpu_level(3) == 2, "cpu level: one seat can differ (for measuring)")
 	Session.seat_levels = []
@@ -1662,6 +1768,127 @@ func _test_bath_crossing() -> void:
 	var spun: Vector3 = game.place_of(ring, BathCrossing.PLUG_FIRST + BathCrossing.PLUG_TIME / 2.0)
 	_check(game._whirl(BathCrossing.PLUG_FIRST + BathCrossing.PLUG_TIME / 2.0) > 0.95 and absf(calm.z - game.lane_z(ring.lane)) < 0.01 and spun.is_finite(), "bath: the plug swings everything round the drain")
 	await _close(game)
+
+
+func _test_paper_pilots() -> void:
+	var game := await _open("paper_pilots") as PaperPilots
+	var one: PaperPilots.Flyer = game.flyers[0]
+	var two: PaperPilots.Flyer = game.flyers[1]
+	for seat: int in 2:
+		game.alien_of(seat).controller = Alien.Controller.REMOTE
+	_check(is_equal_approx(game._arrived, 1.0) and game._world.scale.x > 1.0, "paper pilots: the room has grown")
+	var ring: Vector3 = PaperPilots.RINGS[0]
+	one.along = ring.x * game.length - 0.6
+	one.side = ring.y
+	one.high = ring.z
+	two.along = ring.x * game.length - 0.6
+	two.side = ring.y + 4.0
+	two.high = ring.z
+	await _frames(20)
+	_check(one.rings == 1 and is_equal_approx(game._bonus(one), 1.01), "paper pilots: a ring makes you 1% faster")
+	_check(two.rings == 0 and two.next_ring == 1, "paper pilots: next to the ring is no ring")
+	one.rings = 60
+	_check(is_equal_approx(game._bonus(one), 1.25), "paper pilots: 25% and no more")
+	one.rings = 0
+	# Down is fast, up is slow.
+	for flyer: PaperPilots.Flyer in [one, two] as Array[PaperPilots.Flyer]:
+		flyer.along = 0.02 * game.length
+		flyer.high = 6.0
+		flyer.speed = 6.5
+	one.side = -2.5
+	two.side = 2.5
+	game.alien_of(0).set_remote_move(Vector2(0.0, 1.0))
+	game.alien_of(1).set_remote_move(Vector2(0.0, -1.0))
+	await _frames(30)
+	_check(one.speed > two.speed + 0.8 and one.high < two.high, "paper pilots: diving is faster than climbing (%.1f and %.1f)" % [one.speed, two.speed])
+	# Into the bed: a ball of paper, then on, past the front of it, and safe for a moment.
+	one.along = game.bed.x * game.length - 1.0
+	one.high = 2.0
+	game.alien_of(0).set_remote_move(Vector2.ZERO)
+	await _frames(25)
+	_check(one.crash > 0.0, "paper pilots: the front of the bed crumples you")
+	await _frames(70)
+	_check(one.crash <= 0.0 and one.high > game.bed.z and one.safe > 0.0, "paper pilots: and then you fly on over it")
+	# A swinging toy: a roll goes past it, without one you are a ball.
+	for rolls: bool in [true, false]:
+		var toy: Vector3 = game.hanging_at(0, game.elapsed)
+		one.crash = 0.0
+		one.safe = 0.0
+		one.along = toy.x - 0.9
+		one.side = toy.y
+		one.high = toy.z
+		one.roll = 0.0
+		one.roll_wait = 0.0
+		if rolls:
+			game.alien_of(0).queue_action("shove")
+			game._roll(one)
+		await _frames(4)
+		_check((one.crash > 0.0) != rolls, "paper pilots: a toy on a string %s" % ("misses you in a barrel roll" if rolls else "knocks you out of the air"))
+	one.along = 0.02 * game.length
+	one.high = 6.0
+	one.crash = 0.0
+	one.dash_wait = 0.0
+	game.alien_of(0).queue_action("lunge")
+	await _frames(3)
+	_check(one.dash > 0.0 and one.dash_wait > game.dash_every - 0.3, "paper pilots: dash, and then a wait")
+	for flyer: PaperPilots.Flyer in [one, two] as Array[PaperPilots.Flyer]:
+		flyer.along = game.length * PaperPilots.LAPS - (0.4 if flyer == one else 6.0)
+		flyer.next_ring = PaperPilots.RINGS.size() * PaperPilots.LAPS
+		flyer.high = 8.0
+		flyer.crash = 0.0
+	await _frames(20)
+	_check(one.finish > 0.0 and two.finish < 0.0 and game._last_call > 0.0, "paper pilots: first over the line, and the clock starts for the others")
+	await _frames(90)
+	_check(two.finish > one.finish and (game.scores()[0] as float) > (game.scores()[1] as float), "paper pilots: the first one wins")
+	# What the host sends, a friend's screen understands.
+	one.finish = -1.0
+	one.along = 123.4
+	one.side = -2.5
+	one.rings = 7
+	var state: Dictionary = game.collect_state()
+	one.along = 20.0
+	one.rings = 0
+	game.apply_state(state)
+	_check(absf(one.along - 123.4) < 0.1 and one.rings == 7, "paper pilots: friends get the same places")
+	await _close(game)
+
+
+## Online, on a friend's own screen: the alien goes at once, and the host still decides.
+func _test_own_steps() -> void:
+	var game := await _open("trace_race")
+	var alien: Alien = game.alien_of(0)
+	alien.velocity = Vector3.ZERO
+	_put(alien, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	var packed: int = 4  # on the floor, nothing going on
+	var feel: PackedByteArray = OwnSteps.pack_feel(alien)
+	_check(feel[0] == 1 and feel[1] == roundi(alien.speed_scale * 100.0), "own steps: the host tells how fast we may go")
+	alien.controller = Alien.Controller.PUPPET
+	Net.stats._trip = 100.0
+	game.net_world.set_test_move(Vector2.RIGHT)
+	alien.feel(feel)
+	for frame: int in 8:
+		alien.apply_snapshot(Vector3(0.0, 0.05, 0.0), 0.0, packed)
+		await _frames(1)
+	var went: float = alien.global_position.x
+	_check(went > 0.25, "own steps: we go before the host has heard of it (%.2f m)" % went)
+	feel[0] = 0
+	alien.feel(feel)
+	for frame: int in 30:
+		alien.apply_snapshot(Vector3(0.0, 0.05, 0.0), 0.0, packed)
+		await _frames(1)
+	_check(absf(alien.global_position.x) < 0.05, "own steps: the host says no, so we are where the host has us")
+	feel[0] = 1
+	alien.feel(feel)
+	alien.apply_snapshot(Vector3(-3.0, 0.05, 1.0), 0.0, packed | int(Alien.State.STUNNED))
+	await _frames(20)
+	_check(alien.global_position.distance_to(Vector3(-3.0, 0.05, 1.0)) < 0.1, "own steps: knocked over, we follow the host")
+	Net.stats._trip = -1.0
+	await _close(game)
+	var good: PackedInt32Array = [60, 30, 40, 60, 20]
+	_check(NetStats.trouble_of(good, [0, 30, 0, 60, 20]).is_empty(), "connection: nothing to complain about")
+	_check(NetStats.trouble_of([260, 30, 40, 60, 20], [0, 180, 0, 60, 20]) == "the host's internet", "connection: the host's internet is slow")
+	_check(NetStats.trouble_of([300, 220, 40, 60, 20], [0, 30, 0, 60, 20]) == "the internet here", "connection: ours is slow")
+	_check(NetStats.trouble_of([90, 30, 40, 60, 20], [0, 30, 0, 14, 90]).begins_with("the host's computer"), "connection: the host's computer is slow")
 
 
 func _test_memory_maze() -> void:

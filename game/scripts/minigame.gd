@@ -154,6 +154,11 @@ func is_board() -> bool:
 	return false
 
 
+## How long everybody waits for the start. Longer for a game with a way in of its own.
+func intro_seconds(after_guide: bool) -> float:
+	return INTRO_AFTER_GUIDE if after_guide else INTRO_SECONDS
+
+
 ## The big text while everybody waits for the start: 3, 2, 1.
 func intro_text() -> String:
 	return str(maxi(ceili(time_left), 1))
@@ -346,6 +351,8 @@ func _ready() -> void:
 		time_left = NO_LIMIT if Net.mode == Net.Mode.LOCAL else GUIDE_SECONDS
 		for alien: Alien in net_world.alien_list():
 			alien.pressed.connect(_on_guide_press)
+	else:
+		time_left = intro_seconds(false)
 	on_aliens_ready()
 	for alien: Alien in net_world.alien_list():
 		alien.was_shoved.connect(func(_who: Alien) -> void: add_shake(0.35))
@@ -402,7 +409,7 @@ func _tick_authority(delta: float) -> void:
 			_guide_done = _guide_done + delta if _everybody_ready() else 0.0
 			if time_left <= 0.0 or _guide_done > 0.5:
 				phase = Phase.INTRO
-				time_left = INTRO_AFTER_GUIDE
+				time_left = intro_seconds(true)
 		Phase.INTRO:
 			if time_left <= 0.0:
 				_begin_playing()

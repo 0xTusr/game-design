@@ -4,7 +4,7 @@ title: Netcode for 2 to 8 friends, host authoritative
 use: Touching online play: snapshots, prediction, latency
 tags: [netcode, enet, rpc, interpolation, prediction]
 related: [godot-engineering, game-feel, godot-rendering]
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 ## Use this when
 Touching `net.gd`, `net_world.gd`, puppet movement, minigame state sync, or latency feel.
@@ -23,12 +23,24 @@ Decision T2 (host authority, client predicts itself) is locked. See [[godot-engi
 - **CPUs online** (`Net.add_cpu`) are entries in `Net.players` with an id below zero (`-1 - seat`), so every screen knows them without a new
   message. Never send to such an id, count people with `Net.people()`, and only the host gives an alien a `Bot`. An alien whose seat goes
   from a CPU to a friend is made new (`NetWorld._sync_aliens`), or it would keep its brain.
+- **Your own alien goes first** (`own_steps.gd`, since 0.7.0). On a friend's screen the own alien walks, jumps, dashes and shoves at once, and every
+  message of the host pulls it 10% toward where the host has it. The host sends each friend seven bytes ("feel": may walk alone, speed, ice, jump, grip)
+  when they change. Off while the host says stunned, held, led, steered or ghost. **Not** `frozen`: that is always true on a friend's screen, which
+  kept it switched off without any error until `run_net_feel.sh` measured it. A new game that changes how aliens walk on the host needs nothing, as long as it
+  uses `speed_scale`, `grip`, `jump_scale` and `external_accel`.
+- **Things drawn ahead on a friend's screen must follow the same rule as at the host.** Paper planes were 2.6 m off online: only the host counted that
+  the outside of a bend is longer. A steady error that is the same on every friend's screen is a wrong rule, not a slow line; do not raise the limit of the test.
+- **Measure, do not guess:** `sh game/tests/run_net_feel.sh` plays through a bad line (45 ms each way, 1% lost) and prints per game how long a turn takes
+  to show and how far the host had to put us right; `--as-before` is the same without going first. 2026-12-24: 200 to 300 ms before, 40 to 150 ms now.
+- **What friends really have:** `net_stats.gd` asks every friend twice a second and keeps the last minutes. Pause menu: a table and "Copy connection report"
+  (no names, codes or addresses in it). It says in words whose computer or whose internet is slow. The report of the host covers everybody.
 - State goes out in parts: only changed keys (three times) and everything twice a second. `_on_state` puts it together.
 
 **Through the room server (browser, `RoomPeer`, see [the design](../design/09-web-version.md))**
 - Test it all with `ROOMS=ws://127.0.0.1:8787` in front of any `run_net_*.sh`, and in a real Chrome with `node web/browser_test.mjs`.
 - A browser stops drawing a covered tab, and Godot with it. While online, `web/shell.html` keeps the game going with a worker clock.
   It must start **before** the handshake (`_tell_page()` in `join_room`), or a slow tab is refused as "wrong password".
+- Two halves of a trip: `RoomPeer.trip` is to the room server and back (text "ping", answered by Cloudflare without waking the room), `Net.stats` is to the host and back.
 - WebSocket never loses anything but can stall. Movements are gathered for 30 ms and dropped when 48 KB is waiting.
 - Somebody left: throw away what they still had in the queue, or the engine complains about a stranger (`_forget`).
 - Say the reason first, close afterwards: a close code alone does not always arrive.
@@ -196,7 +208,7 @@ packet loses no animation; only 2 to 4 peers accepted, joins closed during match
 `_physics_process` and `_process` already run. Check for it first: Memory Maze read an empty list there, a crash in the game we hand out (found by `run_net_test.sh`).
 
 **Tests:** `run_net_test.sh` (basics), `run_net_flow.sh` (all games, real scene changes, release build), `run_net_chaos.sh`
-(leaving, coming back, kills, rubbish, 120 ms with 6% loss; `release` runs it in a release build, `SEED=n` varies it), `run_net_crowd.sh` (eight).
+(leaving, coming back, kills, rubbish, 120 ms with 6% loss; `release` runs it in a release build, `SEED=n` varies it), `run_net_crowd.sh` (eight), `run_net_feel.sh` (how it feels, a minute).
 
 ## Sources
 Linked inline. How well netfox handles one player shoving another is unverified.

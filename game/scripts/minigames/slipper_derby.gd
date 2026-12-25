@@ -101,12 +101,12 @@ func _grid_of(slot: int) -> Vector2:
 
 
 ## A smooth closed line through POINTS, one point every SPACING metres.
-static func make_line(scale_by: float = 1.0) -> PackedVector2Array:
+static func make_line(scale_by: float = 1.0, points: Array[Vector2] = POINTS) -> PackedVector2Array:
 	var rough := PackedVector2Array()
-	var count: int = POINTS.size()
+	var count: int = points.size()
 	for index: int in count:
 		for step: int in 20:
-			rough.append(scale_by * POINTS[index].cubic_interpolate(POINTS[(index + 1) % count], POINTS[(index - 1 + count) % count], POINTS[(index + 2) % count], float(step) / 20.0))
+			rough.append(scale_by * points[index].cubic_interpolate(points[(index + 1) % count], points[(index - 1 + count) % count], points[(index + 2) % count], float(step) / 20.0))
 	for turn: int in 90:
 		var before: PackedVector2Array = rough.duplicate()
 		for index: int in rough.size():

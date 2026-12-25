@@ -11,7 +11,7 @@ class Player {
 	constructor(room, options = {}) {
 		this.orders = []; this.letters = []; this.closed = null; this.status = 101;
 		this.ws = new WebSocket(`${SERVER}/room/${room}`, options);
-		this.ws.on("message", (data, binary) => binary ? this.letters.push(...open(data)) : this.orders.push(JSON.parse(data)));
+		this.ws.on("message", (data, binary) => binary ? this.letters.push(...open(data)) : String(data) === "pong" ? (this.pong = true) : this.orders.push(JSON.parse(data)));
 		this.ws.on("close", (code) => (this.closed = code));
 		this.ws.on("unexpected-response", (_q, answer) => { this.status = answer.statusCode; this.closed = -1; });
 		this.ws.on("error", () => {});
@@ -47,6 +47,8 @@ const a = await new Player(code).in(), b = await new Player(code.toLowerCase()).
 const [ia, ib] = [a.order("in")?.id, b.order("in")?.id];
 check(ia > 1 && ib > 1 && ia !== ib, "two friends join, small letters work too, both get an own number");
 await host.until(() => host.orders.filter((o) => o.t === "join").length === 2);
+a.ws.send("ping");
+check(await a.until(() => a.pong) && !host.orders.some((o) => o.t === "ping"), "the room answers how far away it is, without bothering anybody");
 const marks = host.orders.filter((o) => o.t === "join");
 check(marks[0]?.id === ia && marks[1]?.id === ib && /^[0-9a-f]{12}$/.test(marks[0].who), "the host hears who came, with a mark and no address");
 a.say([], "from a");

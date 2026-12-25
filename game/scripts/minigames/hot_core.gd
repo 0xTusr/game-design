@@ -91,7 +91,6 @@ func build_world() -> void:
 func on_aliens_ready() -> void:
 	super()
 	for alien: Alien in net_world.alien_list():
-		alien.dive_dodges = true
 		alien.hit_scale = 0.75
 		alien.stun_scale = 0.7
 		alien.safe_after_hit = 0.25
@@ -208,11 +207,6 @@ func _blow(carrier: Alien) -> void:
 		hurt(victim, -victim.facing() * 9.0, 1.0)
 
 
-func on_puff(at: Vector3) -> void:
-	if loose and _core_at.distance_to(at) < PUFF_REACH + 0.5:
-		_core_speed += ((_core_at - at) * Vector3(1.0, 0.0, 1.0)).normalized() * 7.0
-
-
 func collect_state() -> Dictionary:
 	var state: Dictionary = super()
 	state.merge({"h": holder, "f": fuse, "o": loose, "c": _core_at, "b": _booms})
@@ -234,7 +228,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if phase != Phase.PLAYING:
 		return
 	if alien.is_ghost():
-		bot_haunt(bot, alien)
 		return
 	bot.effort = bot.by_level(0.72, 0.88, 1.0)
 	var at: Vector3 = alien.global_position

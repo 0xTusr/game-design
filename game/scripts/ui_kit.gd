@@ -20,6 +20,13 @@ static func dress(made: Button, color: Color, corner: int = 14) -> void:
 	for face: Array in [["normal", color], ["hover", color.lightened(0.14)], ["pressed", color.darkened(0.2)], ["disabled", color.darkened(0.5)]]:
 		var box: StyleBoxFlat = _face(face[1] as Color)
 		box.set_corner_radius_all(corner)
+		# A thick lower edge, like a key you can push: pressed, the edge is on top instead.
+		var down: bool = face[0] == "pressed"
+		box.border_color = (face[1] as Color).darkened(0.32)
+		box.border_width_bottom = 0 if down else 5
+		box.border_width_top = 4 if down else 0
+		box.content_margin_top = 7.0 if down else 2.0
+		box.content_margin_bottom = 2.0 if down else 7.0
 		made.add_theme_stylebox_override(face[0] as String, box)
 	var focus: StyleBoxFlat = _face(Color.TRANSPARENT)
 	focus.set_corner_radius_all(corner)
@@ -117,6 +124,10 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 			func() -> void: Options.cpu_level = (Options.cpu_level + 1) % 3],
 		[func() -> String: return "How to play: " + ("Show" if Options.guide else "Skip"),
 			func() -> void: Options.guide = not Options.guide],
+		[func() -> String: return "Show names: " + ("On" if Options.show_names else "Off"),
+			func() -> void: Options.show_names = not Options.show_names],
+		[func() -> String: return "Connection: " + NetStats.SHOW_NAMES[Options.connection],
+			func() -> void: Options.connection = ((Options.connection + 1) % 3) as NetStats.Show],
 		[func() -> String: return "Board game: %d rounds" % Options.rounds,
 			func() -> void: Options.rounds = Options.ROUNDS[(Options.ROUNDS.find(Options.rounds) + 1) % Options.ROUNDS.size()]],
 	]
@@ -126,6 +137,12 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 				Options.picture = ((Options.picture + 1) % 3) as Options.Picture
 				WebPace.follow_setting()
 				Look.apply_quality(grid.get_viewport())])
+	if Net.stats.has_report():  # also in the main menu, after an evening that went wrong
+		var copied: Array[bool] = [false]
+		choices.append([func() -> String: return "Copied! Paste it in a chat" if copied[0] else "Copy connection report",
+			func() -> void:
+				DisplayServer.clipboard_set(Net.stats.report())
+				copied[0] = true])
 	for choice: Array in choices:
 		var name_of: Callable = choice[0]
 		var step: Callable = choice[1]

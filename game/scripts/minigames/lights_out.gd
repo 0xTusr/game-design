@@ -2,7 +2,7 @@ class_name LightsOut
 extends Survival
 ## Lights Out: sneak to the cookie jar while the giant sleeper snores, and carry a cookie home.
 ## When the snoring stutters, stop: the lamp comes on, and whoever moves in its light is caught. The first
-## two times you are put back one line, the third time you are out, as a ghost that blows at the others.
+## two times you are put back one line, the third time you are out, as a ghost that watches.
 ## The polished floor lets you slide on, big toys throw a shadow to hide in, and a shove moves somebody else.
 
 enum Step { SLEEP, STIR, LOOK }
@@ -277,7 +277,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	if phase != Phase.PLAYING:
 		return
 	if alien.is_ghost():
-		bot_haunt(bot, alien)
 		return
 	var seat: int = alien.player_index
 	var at: Vector3 = alien.global_position

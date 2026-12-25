@@ -19,24 +19,25 @@ static var room_size: float = 1.0
 
 ## Saturday morning in the bedroom.
 static func lobby(parent: Node3D, half: float) -> void:
+	var wide: float = half - 7.0  # the toys stand clear of the fence, however big the room is
 	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z, 0, Color("6f8fbd"), Color("7b9bc8"), Color("e9d6a4"))
 	prop(room, "bed", Vector3(-1.0, 0.0, -12.6), 0.0, 1.05, 0.25)
 	prop(room, "bunny", Vector3(8.6, 0.0, -11.0), -22.0, 1.15, 0.1)
-	lamp(room, "mushroom_lamp", Vector3(-9.6, 0.0, -10.6), 0.0, 1.35, Color("ffb27a"), 3.0, 9.0)
-	prop(room, "toy_box", Vector3(-13.4, 0.0, -7.0), 38.0, 1.2, 0.25)
-	prop(room, "books", Vector3(13.4, 0.0, -6.6), -30.0, 1.2, 0.25)
-	rug(room, Vector3(-13.5, 0.0, 0.6), 4.6, Color("d98f86"), Color("f3dfc6"))
-	prop(room, "train", Vector3(-11.6, 0.2, 0.4), -28.0, 1.0, 0.12)
-	stack(room, Vector3(-11.4, 0.0, -4.0), 15.0, ["block_star", "block_dot"], 0.95, 0.15)
-	prop(room, "block_moon", Vector3(-9.6, 0.0, -4.9), -20.0, 0.95, 0.15)
-	prop(room, "rings", Vector3(11.4, 0.0, -2.4), 0.0, 1.0, 0.15)
-	prop(room, "ball", Vector3(13.6, 0.0, 1.0), 20.0, 1.15, 0.15)
-	prop(room, "slipper", Vector3(10.9, 0.0, 3.2), 200.0, 0.95, 0.15)
-	prop(room, "slipper", Vector3(13.0, 0.0, 4.0), 172.0, 0.95, 0.15)
-	scatter(room, Vector3(-9.3, 0.0, 3.6), ["die", "button", "die"], 0.8)
-	scatter(room, Vector3(9.4, 0.0, 0.4), ["button", "die"], 0.8)
-	prop(room, "crayon", Vector3(-9.6, 0.0, 7.6), 62.0, 1.1, 0.3)
-	prop(room, "block_plus", Vector3(9.9, 0.0, 7.4), 24.0, 0.8, 0.3)
+	lamp(room, "mushroom_lamp", Vector3(-9.6 - wide, 0.0, -10.6), 0.0, 1.35, Color("ffb27a"), 3.0, 9.0)
+	prop(room, "toy_box", Vector3(-13.4 - wide, 0.0, -7.0), 38.0, 1.2, 0.25)
+	prop(room, "books", Vector3(13.4 + wide, 0.0, -6.6), -30.0, 1.2, 0.25)
+	rug(room, Vector3(-13.5 - wide, 0.0, 0.6), 4.6, Color("d98f86"), Color("f3dfc6"))
+	prop(room, "train", Vector3(-11.6 - wide, 0.2, 0.4), -28.0, 1.0, 0.12)
+	stack(room, Vector3(-11.4 - wide, 0.0, -4.0), 15.0, ["block_star", "block_dot"], 0.95, 0.15)
+	prop(room, "block_moon", Vector3(-9.6 - wide, 0.0, -4.9), -20.0, 0.95, 0.15)
+	prop(room, "rings", Vector3(11.4 + wide, 0.0, -2.4), 0.0, 1.0, 0.15)
+	prop(room, "ball", Vector3(13.6 + wide, 0.0, 1.0), 20.0, 1.15, 0.15)
+	prop(room, "slipper", Vector3(10.9 + wide, 0.0, 3.2), 200.0, 0.95, 0.15)
+	prop(room, "slipper", Vector3(13.0 + wide, 0.0, 4.0), 172.0, 0.95, 0.15)
+	scatter(room, Vector3(-9.3 - wide, 0.0, 3.6), ["die", "button", "die"], 0.8)
+	scatter(room, Vector3(9.4 + wide, 0.0, 0.4), ["button", "die"], 0.8)
+	prop(room, "crayon", Vector3(-9.6 - wide, 0.0, 7.6), 62.0, 1.1, 0.3)
+	prop(room, "block_plus", Vector3(9.9 + wide, 0.0, 7.4), 24.0, 0.8, 0.3)
 
 
 ## Battery Thieves: the messy workbench where a toy robot is being built.

@@ -19,7 +19,6 @@ const DOOM_WARNING: float = 2.4
 const DOOM_LAST: float = 52.0  # by then only the last few are left
 ## How far apart two middles may be for a plain jump to make it.
 const JUMP_REACH: float = 4.9
-const STOMP: float = 0.55
 const GONE: float = -2.5
 
 
@@ -60,7 +59,7 @@ func rules() -> String:
 func controls() -> Array:
 	var mine: Alien = my_alien()
 	if mine != null and mine.is_ghost():
-		return [["move", "Fly"], ["shove", "Stomp a cushion down"]]
+		return [["move", "Fly"]]
 	return [["move", "Move"], ["jump", "Jump"], ["lunge", "Dive"], ["shove", "Shove"]]
 
 
@@ -119,7 +118,6 @@ func on_aliens_ready() -> void:
 		alien.respawn_on_fall = false
 		alien.hit_scale = 0.85
 		alien.ghost_height = 3.2
-		alien.ghost_action.connect(_on_stomp)
 		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.7))
 
 
@@ -228,7 +226,7 @@ func _burn(alien: Alien) -> void:
 	var rise: float = 13.0
 	var seconds: float = rise / Alien.GRAVITY + sqrt(2.0 * maxf(rise * rise / (2.0 * Alien.GRAVITY) - _top_of(goal), 0.1) / Alien.GRAVITY)
 	var way: Vector3 = (goal.home - alien.global_position) * Vector3(1.0, 0.0, 1.0) / seconds
-	alien._safe_left = 0.0
+	alien.drop_guard()
 	alien.stun_scale = seconds / Alien.STUN_TIME
 	alien.global_position.y = 0.15
 	alien.receive_shove(way / alien.hit_scale)
@@ -252,17 +250,6 @@ func _best_landing(alien: Alien) -> Stone:
 			best_score = score
 			best = stone
 	return best
-
-
-## A ghost jumps on the cushion below it.
-func _on_stomp(ghost: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
-		return
-	for stone: Stone in _stones:
-		var offset: Vector3 = (ghost.global_position - stone.home) * Vector3(1.0, 0.0, 1.0)
-		if offset.length() < 1.7:
-			stone.sunk += STOMP
-			return
 
 
 func scores() -> Dictionary:
@@ -306,7 +293,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	bot.effort = bot.by_level(0.86, 1.0, 1.0)
 	var seat: int = alien.player_index
 	if alien.is_ghost():
-		_bot_haunt(bot, alien)
 		return
 	var here: Stone = null
 	for stone: Stone in _stones:
@@ -357,17 +343,6 @@ func _bot_shove_guest(bot: Bot, alien: Alien, here: Stone) -> void:
 			bot.steer(Vector2(offset.x, offset.z).normalized() * 0.5)
 			if alien.facing().dot(offset.normalized()) > 0.6:
 				bot.press("shove", 1.3)
-
-
-func _bot_haunt(bot: Bot, alien: Alien) -> void:
-	for stone: Stone in _stones:
-		for other: Alien in net_world.alien_list():
-			if _is_on(other, stone):
-				bot.effort = 0.7
-				bot.steer_to(stone.home, 0.3)
-				if ((stone.home - alien.global_position) * Vector3(1.0, 0.0, 1.0)).length() < 0.8:
-					bot.press("shove", 3.6)
-				return
 
 
 # ---- The picture ---------------------------------------------------------------------

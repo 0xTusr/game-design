@@ -209,8 +209,7 @@ func _check_crash(alien: Alien) -> void:
 			continue
 		var seat: int = alien.player_index
 		_hit_wait[seat] = 1.5
-		alien._safe_left = 0.0
-		alien._dodge_left = 0.0
+		alien.drop_guard()
 		alien.receive_shove(Vector3(signf(car.speed) * 5.0, 0.0, signf(alien.global_position.z - lane_z(car.lane) + randf_range(-0.2, 0.2)) * 9.0))
 		var lost: int = mini(parcels[seat] as int, 1)
 		parcels[seat] = (parcels[seat] as int) - lost

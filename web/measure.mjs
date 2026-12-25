@@ -2,7 +2,7 @@
 //   node web/measure.mjs [http://localhost:8787] load [megabits a second, 0 = no limit]
 //   node web/measure.mjs [http://localhost:8787] play [game,game] [2560x1271] [aliens]
 // GPU ms: from the first order to the last one done, so it also counts waiting; compare it, do not add it up.
-// SLOW=4 in front: a processor four times slower, like an old laptop. WINDOW=1: in a real window on the screen.
+// LEVEL=5 in front: always this level of the picture (Look.WEB_LEVELS), to compare. SLOW=4 in front: a processor four times slower, like an old laptop. WINDOW=1: in a real window on the screen.
 // load: first visit, then two more in the same browser. play: every game for a few seconds, one at a time.
 import { readFileSync } from "node:fs";
 import { Tab, finish, sleep } from "./chrome.mjs";
@@ -69,7 +69,7 @@ async function play() {
 	const games = MORE[0] ? MORE[0].split(",") : NAMES;
 	const [width, height] = (MORE[1] || "2560x1271").split("x").map(Number);
 	const aliens = Number(MORE[2] || 8);
-	const tab = await Tab.open(`${SITE}/play/?args=--local,--bots=${aliens - 1},--demo,--mix,--report,--hurry`, false, { width, height, before: METER });
+	const tab = await Tab.open(`${SITE}/play/?args=--local,--bots=${aliens - 1},--demo,--mix,--report,--hurry${process.env.LEVEL ? ",--level=" + process.env.LEVEL : ""}`, false, { width, height, before: METER });
 	if (process.env.SLOW) await tab.do("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SLOW) });
 	console.log(`${width} x ${height}, ${aliens} aliens`);
 	console.log("game               pictures/s  uneven  worst ms  start hitch  code ms   GPU ms  draws  shaders not ready");

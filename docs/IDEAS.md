@@ -1,7 +1,7 @@
 # Ideas to choose from
 
 Status: **suggestions by Claude, 2026-12-24. Nothing here is decided.** The founder says yes or no per number; a yes moves to `NEXT.md`, a no
-stays here with the word NO, so it is not suggested again. Checked against all 22 games, the board and `knowledge/party-design.md`.
+stays here with the word NO, so it is not suggested again. Checked against all 22 games of that day, the board and `knowledge/party-design.md`.
 Must have (founder): a comeback you earn, scream and laugh, replay. Must never: a grind, unfair to new players, waiting, hard to explain.
 
 Size: S = a small step, M = like one minigame, L = several minigames of work.
@@ -40,7 +40,7 @@ Size: S = a small step, M = like one minigame, L = several minigames of work.
 | 13 | **Say Cheese!** | pose | A toy camera takes a picture every few seconds, a frame on the floor shows where. Be in it, face it, shove others out. At the end **the real pictures are shown** with all the silly faces | M |
 | 14 | **Dust Bunny Roundup** | herd | Fluffy dust bunnies run away from you. Chase them into your slipper; one shout (shove) and they scatter, also out of a rival's slipper | M |
 | 15 | **Bed Bounce** | bounce | A giant bed. Press just as you land to go higher and grab socks from the mobile above. Land on somebody and they go flat | M |
-| 16 | **Paper Planes** | glide | Jump off the wardrobe on a paper plane, ride the warm air, bump others and land on the target. The first game in the air | M |
+| 16 | **Paper Planes** (built 2026-12-24 as Paper Pilots, a race) | glide | Jump off the wardrobe on a paper plane, ride the warm air, bump others and land on the target. The first game in the air | M |
 | 17 | **Domino Night** | build | Lay a line of dominoes to your bell while others knock yours over. At the end everything topples at once | L |
 | 18 | **Copy Cat** | copy | The cat dances, everybody copies the moves on the beat. Needs music (7) first | M |
 

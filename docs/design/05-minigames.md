@@ -1,6 +1,6 @@
 # Step 5: Minigames
 
-Status: **22 games built, no rules locked. The five newest are at the end, with their designs.** From the founder's Gemini
+Status: **23 games built, no rules locked. The newest are at the end, with their designs.** From the founder's Gemini
 sessions, saved 2026-12-20. Pick the first 3 in `../QUESTIONS.md` question 23.
 
 Shared controller for all of them: **Move + Grab/Throw + Shove/Lunge.**
@@ -263,3 +263,22 @@ A path lights up on a dark floor for five seconds, then it is gone, and you have
 - **Points:** first across 5, then 3, 2, 1 for everybody else who makes it in time. The round ends 6 seconds after the first one.
 - **For 2 to 8 players:** 6 tiles wide for two up to 11 for eight, and from five players on two paths that cross once, so there is no queue.
 - **CPUs:** each remembers the path with a few mistakes; easy ones forget about every fourth tile, hard ones about every twentieth.
+
+### Paper Pilots (the founder's idea, built 2026-12-24)
+
+You sit on the board on your tile. The board gets small, the bedroom around it gets big, a paper plane folds itself under you, and the whole room is the race track.
+
+- **Checked against what we have:** Slipper Derby is the other race, on the ground, on a track, with bumping. Here you fly, height is your fuel, and the room itself is the track. No other game has flying.
+- **How it flies:** up costs speed, down gives speed. Left, right, up, down with the stick, the plane goes forward by itself.
+- **Three laps, about 14 seconds each:** over the bed, through a cardboard tube, past the cat, under a hurdle of blocks, around the shelf and over a pile of books.
+- **It grows on you:** in lap two the toys on strings start to swing, in the last lap the cat's paw comes down.
+- **Buttons:** a dash (every 3 s) and a barrel roll (a toy on a string misses you, and a rival next to you is pushed away). Crash and you are a ball of paper for a moment, then you unfold and fly on past the thing you hit.
+- **Rings:** each gives 1% speed, up to 25%. The good line through all rings is not the shortest.
+- **For everybody:** who is behind gets a small tailwind (10%). The first one over the line starts a clock of 12 seconds for the others.
+- **Every number** (map size, speeds, dash, roll, rings) can be changed in the scene `paper_pilots.tscn`, in the inspector.
+
+### Changed on 2026-12-24 (founder's list)
+
+- **Slick Rink Brawl:** snowballs come twice as often, the ice tilts twice as fast and a little steeper, two rounds of 35 seconds, then a final on smaller ice.
+- **Sock Bop:** hearts, no way back from zero, two rounds and a final.
+- **Battery Thieves:** whoever shoves or dashes while carrying drops everything, and the dash of the robbed one is ready at once.

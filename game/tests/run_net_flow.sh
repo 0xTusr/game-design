@@ -25,7 +25,7 @@ pair() { # number, how, games, computer players
 pair 1 pad slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble 2 &
 pair 2 picker slipper_derby,laser_hop,bedroom_dash,biscuit_tower,snack_stack,card_flip 2 &
 pair 3 pad hot_core,toy_traffic,brick_breach,tumble_room,clone_audit 2 &
-pair 4 picker one_putt,big_catch,lights_out,bath_crossing,memory_maze 2 &
+pair 4 picker one_putt,big_catch,lights_out,bath_crossing,memory_maze,paper_pilots 2 &
 pair 5 board "" 0 &
 pair 6 board "" 2 &
 wait

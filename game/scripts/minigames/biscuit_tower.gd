@@ -59,7 +59,7 @@ func rules() -> String:
 func controls() -> Array:
 	var mine: Alien = my_alien()
 	if mine != null and mine.is_ghost():
-		return [["move", "Fly"], ["shove", "Crack a biscuit"]]
+		return [["move", "Fly"]]
 	return [["move", "Move"], ["jump", "Jump"], ["shove", "Shove"], ["lunge", "Dive"]]
 
 
@@ -113,7 +113,6 @@ func on_aliens_ready() -> void:
 		alien.hit_scale = 0.8
 		alien.stun_scale = 0.7
 		alien.safe_after_hit = 0.8
-		alien.ghost_action.connect(_on_crack)
 		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.6))
 
 
@@ -221,22 +220,6 @@ func _strike(alien: Alien) -> void:
 			biscuit.doom = PATCH_WARNING
 
 
-func _on_crack(ghost: Alien) -> void:
-	if not is_authority() or phase != Phase.PLAYING:
-		return
-	var best: Biscuit = null
-	var best_away: float = 1.6
-	for biscuit: Biscuit in _biscuits:
-		var away: float = Vector2(ghost.global_position.x - biscuit.home.x, ghost.global_position.z - biscuit.home.z).length()
-		if not biscuit.gone and biscuit.storey == _lowest_in_use() and away < best_away:
-			best_away = away
-			best = biscuit
-	if best != null and best.touched < 0.0:
-		if best.cracked:
-			best.touched = 0.0
-		best.cracked = true
-
-
 func scores() -> Dictionary:
 	var result: Dictionary = {}
 	for seat: int in seats():
@@ -281,12 +264,6 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	var seat: int = alien.player_index
 	bot.effort = bot.by_level(0.62, 0.82, 0.95)
 	if alien.is_ghost():
-		bot.effort = 0.7
-		for other: Alien in net_world.alien_list():
-			if not other.is_ghost():
-				bot.steer_to(other.global_position, 0.3)
-				bot.press("shove", 4.0)
-				return
 		return
 	var here: Biscuit = biscuit_under(alien.global_position)
 	var goal: Biscuit = _bot_goal.get(seat)

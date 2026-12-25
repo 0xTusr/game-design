@@ -8,7 +8,7 @@ extends Node
 ## uses the helpers below (steer_to, steer, press) to decide what to do.
 
 ## Easy CPUs wait longer between shoves, hard ones less. They never move faster than a person can.
-const SHOVE_WAIT: Array[float] = [2.0, 1.0, 0.7]
+const SHOVE_WAIT: Array[float] = [2.0, 1.0, 0.75]
 
 ## Share of full speed the bot uses (lower = a slower, easier opponent).
 var effort: float = 0.9
@@ -107,9 +107,10 @@ func steer(direction: Vector2) -> void:
 	_move = direction.limit_length(1.0).rotated(sway) * minf(effort, 1.0)
 
 
-## One number for easy, one for normal, one for hard.
+## One number for easy, one for normal, one for hard. `hard` is as good as the game allows; how much of the way
+## from normal to there a Hard computer player really goes is Alien.hard_edge (scenes/shared/alien.tscn).
 func by_level(easy: float, normal: float, hard: float) -> float:
-	return [easy, normal, hard][Session.cpu_level(_alien.player_index)]
+	return [easy, normal, lerpf(normal, hard, _alien.hard_edge)][Session.cpu_level(_alien.player_index)]
 
 
 func is_ready(action: String) -> bool:
@@ -121,7 +122,7 @@ func is_ready(action: String) -> bool:
 func press(action: String, cooldown: float = 0.5) -> bool:
 	if not is_ready(action):
 		return false
-	var wait: float = SHOVE_WAIT[Session.cpu_level(_alien.player_index)] if action == "shove" else 1.0
+	var wait: float = by_level(SHOVE_WAIT[0], SHOVE_WAIT[1], SHOVE_WAIT[2]) if action == "shove" else 1.0
 	_cooldowns[action] = cooldown * wait * randf_range(1.0, 1.5)
 	_alien.queue_action(action)
 	return true

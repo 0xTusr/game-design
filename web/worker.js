@@ -85,6 +85,7 @@ function visit(env, request, code, asHost) {
   const room = env.ROOMS.get(env.ROOMS.idFromName(code));
   const inside = new URL(request.url);
   inside.pathname = `/${code}/${asHost ? "host" : "friend"}`;
+  inside.search = `?near=${request.cf?.colo || ""}`; // the data center this player came in at, only told to them, for their connection report
   return room.fetch(new Request(inside, request));
 }
 
@@ -92,8 +93,15 @@ export class Room extends DurableObject {
   // Everything we must remember is attached to the sockets, so nothing is lost if Cloudflare moves us out of memory.
   counts = new Map();
 
+  constructor(ctx, env) {
+    super(ctx, env);
+    // How far away is the room? Answered by Cloudflare itself, without waking us up.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
   async fetch(request) {
     const [, code, role] = new URL(request.url).pathname.split("/");
+    const near = new URL(request.url).searchParams.get("near") || "";
     const host = this.hostSocket();
     if (role === "host" && this.ctx.getWebSockets().length > 0) return new Response("In use", { status: 409 });
 
@@ -114,9 +122,9 @@ export class Room extends DurableObject {
     ours.serializeAttachment({ id });
     if (role === "host") {
       await this.ctx.storage.setAlarm(Date.now() + LONGEST_MS);
-      say(ours, { t: "open", id, code });
+      say(ours, { t: "open", id, code, near });
     } else {
-      say(ours, { t: "in", id, code });
+      say(ours, { t: "in", id, code, near });
       say(host, { t: "join", id, who: await this.nameless(request, code) });
     }
     return answer;
@@ -145,6 +153,7 @@ export class Room extends DurableObject {
     const from = idOf(ws);
     if (this.tooMuch(ws)) return this.drop(ws, 4008, "too_much");
     if (typeof message === "string") {
+      if (message === "ping") return send(ws, "pong");
       if (from === HOST) this.hostSays(message);
       return;
     }

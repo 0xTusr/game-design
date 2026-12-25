@@ -8,6 +8,8 @@ const HOST: int = 1
 ## Movements may wait this long for company. Anything that has to arrive goes at once.
 const GATHER_MS: int = 30
 ## This much unsent means the connection is stuck: new movements are dropped, they would arrive too late.
+## How often we ask the room server for a sign of life, to know how far away it is. It answers without waking up the room.
+const ASK_EVERY_MS: int = 2000
 const STUCK_BYTES: int = 48 * 1024
 const MOST_BYTES: int = 60000
 const REASONS: Dictionary[String, String] = {
@@ -33,6 +35,9 @@ var _outbox: Array[Array] = []  # [receivers, flags, bytes]
 var _outbox_bytes: int = 0
 var _hurry: bool = false
 var _over: bool = false
+## Milliseconds to the room server and back, -1 = not known yet.
+var trip: int = -1
+var _asked: int = 0
 var _last_sent: int = 0
 var _target: int = 0
 var _channel: int = 0
@@ -81,11 +86,25 @@ func _poll() -> void:
 			reason = REASONS.get(_socket.get_close_reason(), "")
 		_over = true
 		return
-	if Time.get_ticks_msec() - _last_sent >= GATHER_MS:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_sent >= GATHER_MS:
 		_flush()
+	if _status == CONNECTION_CONNECTED and now - _asked >= ASK_EVERY_MS and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_asked = now
+		_socket.send_text("ping")
+
+
+## Our own stick turned: do not wait for company.
+func hurry() -> void:
+	_hurry = true
+	_flush.call_deferred()
 
 
 func _on_order(text: String) -> void:
+	if text == "pong":
+		var took: int = Time.get_ticks_msec() - _asked
+		trip = took if trip < 0 else roundi(lerpf(float(trip), float(took), 0.4))
+		return
 	var order: Dictionary = JSON.parse_string(text) as Dictionary
 	if order.is_empty():
 		return
@@ -93,9 +112,11 @@ func _on_order(text: String) -> void:
 	match order.get("t", "") as String:
 		"open":
 			code = order.get("code", "")
+			Net.last_near = str(order.get("near", ""))
 			_status = CONNECTION_CONNECTED
 		"in":
 			code = order.get("code", "")
+			Net.last_near = str(order.get("near", ""))
 			_id = id
 			_status = CONNECTION_CONNECTED
 			_who[HOST] = ""

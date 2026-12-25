@@ -30,7 +30,7 @@ duel() { # number, games: a host and one friend who leaves, so the host is alone
 A=slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble
 B=slipper_derby,laser_hop,bedroom_dash,biscuit_tower,snack_stack,card_flip
 C=hot_core,toy_traffic,brick_breach,tumble_room,clone_audit
-D=one_putt,big_catch,lights_out,bath_crossing,memory_maze
+D=one_putt,big_catch,lights_out,bath_crossing,memory_maze,paper_pilots
 (party 1 $A; duel 1 $A) & (party 2 $B; duel 2 $B) & (party 3 $C; duel 3 $C) & (party 4 $D; duel 4 $D) &
 # The board: people leave while it is on the screen, and while everybody is in a minigame.
 (party 5 big_little_house,big_little_house; duel 5 big_little_house) &

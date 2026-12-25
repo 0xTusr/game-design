@@ -12,10 +12,13 @@ uniform float arena = 7.0;
 // Only in the browser, where a lamp cannot throw a pattern: the panes of the window (Look._add_window), painted on the floor. a = how strong.
 uniform vec4 window_light : source_color = vec4(0.0);
 
+// For a room that grows round the players (Paper Pilots): the pattern grows with it.
+uniform float grown = 1.0;
+uniform vec3 grown_at = vec3(0.0);
 varying vec3 world;
 
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - grown_at) / grown;
 }
 
 // Signed distance to a jigsaw edge: a straight cut with a round knob in the middle.
@@ -106,7 +109,7 @@ void fragment() {
 		color *= 1.0 + bright_centre * (0.6 - out_there);
 	}
 	if (window_light.a > 0.0) {
-		color *= 1.0 + window_light.a * (0.36 * window_light.rgb * window_panes(world) - 0.27); // darker beside the panes
+		color *= 1.0 + window_light.a * (0.36 * window_light.rgb * window_panes(world * grown + grown_at) - 0.27); // darker beside the panes
 	}
 	ALBEDO = color;
 	NORMAL = tilt(NORMAL, VERTEX, h);

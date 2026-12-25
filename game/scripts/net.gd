@@ -39,6 +39,11 @@ var _alive_clock: float = 0.0
 var _joining: String = ""  # the address we are trying to reach
 ## Set while we play through the room server instead of straight from PC to PC.
 var room: RoomPeer
+## How the connection is doing, for everybody.
+var stats: NetStats = NetStats.new()
+## For the connection report, also after we left.
+var last_way_was_room: bool = false
+var last_near: String = ""
 ## peer id -> [seat, colour index, character index, hat]. Peer id 1 is always the host.
 ## A computer player has no PC of its own: its id is below zero (see cpu_id). Never send anything to one.
 var players: Dictionary = {}
@@ -49,6 +54,7 @@ var world: NetWorld
 
 func _ready() -> void:
 	add_child(door)
+	add_child(stats)
 	if WebReport.wanted():
 		add_child(WebReport.new())
 	# A browser stops drawing a tab nobody looks at. While we play online the page keeps us going (web/shell.html).
@@ -303,6 +309,7 @@ func host_game() -> Error:
 		return error
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
+	_new_evening()
 	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0]]}
 	return OK
 
@@ -319,6 +326,7 @@ func host_room() -> Error:
 	room = peer
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
+	_new_evening()
 	players = {1: [0, Session.color_indices[0], Session.character_indices[0], Session.hats[0]]}
 	_tell_page()
 	_tell_when_open(peer)
@@ -342,6 +350,7 @@ func join_room(code: String) -> Error:
 	room = peer
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.CLIENT
+	_new_evening()
 	_tell_page()  # from the first moment: a friend in a slow or covered tab has to answer the host in time
 	return OK
 
@@ -392,6 +401,7 @@ func join_game(address: String) -> Error:
 		return error
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.CLIENT
+	_new_evening()
 	return OK
 
 
@@ -414,6 +424,12 @@ func leave() -> void:
 func is_online_ready() -> bool:
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	return peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+func _new_evening() -> void:
+	stats.begin()
+	last_way_was_room = room != null
+	last_near = ""
 
 
 ## This machine's seat number (0 when playing locally).
@@ -702,8 +718,31 @@ func _rpc_action(tag: int, action: int) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _rpc_snapshot(tag: int, data: PackedByteArray) -> void:
+	stats.word()
 	if _is_for_us(tag, Mode.CLIENT):
 		world.receive_snapshot(data)
+
+
+## How our own alien moves right now, so it can answer our keys at once (OwnSteps).
+@rpc("authority", "call_remote", "unreliable")
+func _rpc_feel(tag: int, data: PackedByteArray) -> void:
+	if _is_for_us(tag, Mode.CLIENT) and world.alien_for_seat(local_seat()) != null:
+		world.alien_for_seat(local_seat()).feel(data)
+
+
+## How long does it take there and back? (NetStats)
+@rpc("any_peer", "call_remote", "unreliable")
+func _rpc_question(number: int, own: PackedInt32Array) -> void:
+	if mode == Mode.HOST:
+		var from: int = multiplayer.get_remote_sender_id()
+		stats.question(from, own)
+		_rpc_answer.rpc_id(from, number, stats.flat_table())
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _rpc_answer(number: int, table: PackedInt32Array) -> void:
+	if mode == Mode.CLIENT:
+		stats.answer(number, table)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)

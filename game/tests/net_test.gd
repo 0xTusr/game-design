@@ -196,7 +196,7 @@ func _rpc_compare(places: PackedVector3Array, time_left: float) -> void:
 		extra = ", %d boards" % (_game as ShelfScramble)._boards.size()
 		_check((_game as ShelfScramble)._boards.size() > 60, "client built the same shelf from the host's number")
 	_games_played += 1
-	_check(_game.phase == Minigame.Phase.PLAYING and _game.crowd == 2 and worst < 1.2 and absf(_game.time_left - time_left) < 0.5,
+	_check(_game.phase == Minigame.Phase.PLAYING and _game.crowd == 2 and worst < (1.2 + (_game as PaperPilots).drawn_ahead() if _game is PaperPilots else 1.2) and absf(_game.time_left - time_left) < 0.5,
 			"%s looks the same on both screens (aliens %.2f m off%s)" % [_game.title(), worst, extra])
 
 

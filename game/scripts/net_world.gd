@@ -19,6 +19,8 @@ const ALIEN_SCENE_PATH: String = "res://scenes/shared/alien.tscn"
 const SNAPSHOT_STRIDE: int = 11
 const PLACE_STEPS: float = 200.0  # half a centimetre, up to 163 m from the middle
 const STATUS_INTERVAL: float = 1.0
+## How our own alien moves goes to each friend when it changes, and now and then.
+const FEEL_EVERY: int = 12
 const MOVE_EVERY: int = 3  # ticks between "still holding the same direction"
 ## Actions from here on are not a button but a number from 0 to 1, in hundredths (see send_answer).
 const ANSWER: int = 100
@@ -39,6 +41,8 @@ var tag: int = 0
 
 var _scene_root: Node3D
 var _sent_status: Array = []
+var _sent_feel: Dictionary[int, PackedByteArray] = {}  # seat -> what its player was last told
+var _feel_ticks: int = 0
 var _sent_move: Vector2i = Vector2i.ZERO
 var _move_repeats: int = 0
 var _move_ticks: int = 0
@@ -104,6 +108,7 @@ func _physics_process(delta: float) -> void:
 	match Net.mode:
 		Net.Mode.HOST:
 			_send_snapshot()
+			_send_feel()
 			_status_clock += delta
 			if not status_text.is_empty() and (_status_clock >= STATUS_INTERVAL or _sent_status != [status_text, offer]):
 				_status_clock = 0.0
@@ -203,6 +208,18 @@ func _send_snapshot() -> void:
 		Net._rpc_snapshot.rpc(tag, pack_snapshot())
 
 
+func _send_feel() -> void:
+	_feel_ticks += 1
+	for seat: int in aliens:
+		var alien: Alien = aliens[seat]
+		if alien.controller != Alien.Controller.REMOTE or alien.peer_id <= 1:
+			continue
+		var data: PackedByteArray = OwnSteps.pack_feel(alien)
+		if _sent_feel.get(seat, PackedByteArray()) != data or _feel_ticks % FEEL_EVERY == 0:
+			_sent_feel[seat] = data
+			Net._rpc_feel.rpc_id(alien.peer_id, tag, data)
+
+
 func pack_snapshot() -> PackedByteArray:
 	var data := PackedByteArray()
 	data.resize(aliens.size() * SNAPSHOT_STRIDE)
@@ -231,12 +248,7 @@ func receive_snapshot(data: PackedByteArray) -> void:
 func _send_input() -> void:
 	if not Net.is_online_ready() or alien_for_seat(Net.local_seat()) == null:
 		return
-	var move: Vector2 = _test_move
-	if not _test_move_active:
-		move = Input.get_vector(
-				PlayerInput.action_name(0, "left"), PlayerInput.action_name(0, "right"),
-				PlayerInput.action_name(0, "up"), PlayerInput.action_name(0, "down"))
-	_send_move(Vector2i((move * 127.0).round()))
+	_send_move(Vector2i((my_move() * 127.0).round()))
 	for action: String in ["jump", "shove", "lunge", "grab", "block"] as Array[String]:
 		if Input.is_action_just_pressed(PlayerInput.action_name(0, action)):
 			send_action(action)
@@ -244,10 +256,22 @@ func _send_input() -> void:
 		send_action("jump_end")
 
 
+## A friend's own stick, right now.
+func my_move() -> Vector2:
+	if _test_move_active:
+		return _test_move
+	return Input.get_vector(
+			PlayerInput.action_name(0, "left"), PlayerInput.action_name(0, "right"),
+			PlayerInput.action_name(0, "up"), PlayerInput.action_name(0, "down"))
+
+
 ## A new direction goes out at once, and twice more in case one gets lost; after that now and then.
 func _send_move(move: Vector2i) -> void:
 	_move_ticks += 1
 	if move != _sent_move:
+		# A real turn goes at once; a stick that trembles may wait for company, the server counts messages.
+		if Net.room != null and Vector2(move - _sent_move).length() > 40.0:
+			Net.room.hurry()
 		_sent_move = move
 		_move_repeats = 3
 	if _move_repeats > 0 or _move_ticks >= MOVE_EVERY:
@@ -257,6 +281,9 @@ func _send_move(move: Vector2i) -> void:
 
 
 func send_action(action: String) -> void:
+	var own: Alien = alien_for_seat(Net.local_seat())
+	if own != null:
+		own.press_ahead(action)
 	Net._rpc_action.rpc_id(1, tag, ACTIONS.find(action))
 
 

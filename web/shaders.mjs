@@ -53,7 +53,7 @@ async function again() {
 
 async function everything() {
 	// The menu and its pages, on the best and on a low level of the picture.
-	for (const level of [4, 1]) {
+	for (const level of [5, 4, 1]) {
 		const tab = await open(`--report,--level=${level}`);
 		await tab.see("Solo", 90);
 		await sleep(2500);
