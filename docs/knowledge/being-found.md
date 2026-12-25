@@ -30,6 +30,18 @@ Search Console only shows words for which our own site already appeared, so thes
 | games like mario party (pc, free, online) | 2, but exactly what we are | `/games-like-mario-party/` |
 | party games for 8 players | in the suggestions | `/play-with-friends/` |
 
+**Real numbers, from Bing Webmaster Tools, Keyword Research** (times shown on Bing, 24 September to 21 December 2026; Google is many times that):
+
+| Words | Shown |
+| --- | --- |
+| minigames / mini games / mini games online | 31.6K / 63.1K / 3.6K |
+| multiplayer games / online multiplayer games / free online multiplayer games | 34.8K / 11K / 3K |
+| games to play with friends / online games to play with friends | 3.8K / 2.7K |
+| party games / party games online / online party games | 7.3K / 755 / 605 |
+| games like mario party, party invaders | too few to show |
+
+So "multiplayer" and "play with friends" stand in the titles, not only "party game". CrazyGames and Poki own the short words; the long ones are ours to win.
+
 - **The bare name belongs to a film.** "+1" (2013) is called "Party Invaders" in German and fills Google's first page. Realistic: "party invaders game", then the itch.io page
   and ours for the bare name as links come in. The start page says in one line that we are not the film.
 - One page per question, with something to read on it. Pages that only repeat words get a site ranked lower, so no page for every search word.
