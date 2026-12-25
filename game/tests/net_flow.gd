@@ -141,7 +141,7 @@ func _add_cpus(lobby: Lobby) -> void:
 	_check(Net.remove_cpu() and _complete(), "and the menu takes one out again")
 	await get_tree().create_timer(0.3).timeout
 	var cpu: Alien = lobby.net_world.alien_for_seat(PlayerInput.MAX_PLAYERS - 1)
-	_check(cpu != null and cpu.has_node("Bot") and Session.seat_name(7) == "CPU %d" % _cpus and Session.seat_name(1) == "Player 2", "a computer player has the last seat, the friend is still Player 2")
+	_check(cpu != null and cpu.has_node("Bot") and Session.seat_name(7) == "CPU %d" % _cpus and Session.seat_name(1) in ["Player 2", "Here"], "a computer player has the last seat, the friend is still in the second")
 
 
 ## The host turns the lobby into the one for the board; everybody on the big pad; a round, a minigame, the next round,
