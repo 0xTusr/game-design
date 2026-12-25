@@ -1,6 +1,6 @@
 # How a new version goes out
 
-One version, two ways to play it: the Windows zip (GitHub) and the browser version (Cloudflare). They are made from the same
+One version, three ways to play it: the Windows zip and the Mac zip (GitHub) and the browser version (Cloudflare). They are made from the same
 files and carry the same number. Follow this list from top to bottom, every time.
 
 **A version is only finished after step 7** (founder, 2026-12-23): GitHub and the website always have the same version.
@@ -13,8 +13,8 @@ Pushing to GitHub does not update the website.
 | 2b | Anything changed that you can see (a look, a map, a shader, an effect)? | `sh tools/web.sh shaders` with `sh tools/web.sh serve` running (twelve minutes), commit `web/shaders.json.br` | It ends with `web/dist is ready`. Otherwise the browser version stutters |
 | 3 | Test everything | `sh tools/check.sh` (about fifteen minutes) | `CHECK (all): ALL PASSED` |
 | 4 | Look with your own eyes | `python tools/pictures.py`, then open `web/pictures/sheet-games.jpg` and `sheet-online.jpg` | Every game looks right in the browser |
-| 5 | Build the Windows zip | `sh tools/build.sh` | It ends with the zip, both joins passed |
-| 6 | Commit on `main`, publish | `sh tools/publish.sh` | GitHub Actions is green and the release has its zip (about ten minutes) |
+| 5 | Build the Windows and the Mac zip | `sh tools/build.sh` | Both joins passed, and it ends with `ok: both kinds of Mac` |
+| 6 | Commit on `main`, publish | `sh tools/publish.sh` | GitHub Actions is green (it also opens the Mac game on real Macs; look at the pictures it keeps) and the release has **both** zips |
 | 7 | Put the browser version online | `sh tools/web.sh deploy` | It ends with `Online: https://...` and the new version number, after testing the real website |
 
 Step 7 needs two things on this PC that are not on GitHub: the Cloudflare sign-in (expired? `.\web login`, the founder clicks Allow)

@@ -22,7 +22,7 @@ async function page() {
 			document.querySelectorAll("img").forEach((i) => (i.loading = "eager"));
 			await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
 			return { broken: [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src), wide: document.documentElement.scrollWidth - innerWidth,
-				games: document.querySelectorAll(".games li").length, play: document.querySelector("a.button").href, zip: document.querySelector(".download").href,
+				games: document.querySelectorAll(".games li").length, play: document.querySelector("a.button").href, zip: document.querySelector(".download").href, mac: document.querySelector(".download-mac").href,
 				hint: !document.getElementById("phone").hidden };
 		})()`);
 		check(facts.broken.length === 0 && facts.wide <= 0, `page on a ${name}: every picture loads, nothing sticks out`);
@@ -30,6 +30,7 @@ async function page() {
 			check(facts.games === GAMES, `the page shows all ${GAMES} games (${facts.games})`);
 			check(facts.play === `${SITE}/play/`, "the big button leads to the game");
 			check(facts.zip.startsWith("https://github.com/0xTusr/game-design/releases/"), "the other button leads to the Windows game");
+			check(facts.mac.startsWith("https://github.com/0xTusr/game-design/releases/") && (facts.mac.includes("-Mac-") || facts.mac.endsWith("/latest")), "the third button leads to the Mac game");
 		} else check(facts.hint, "a phone is told to use a computer");
 		await tab.picture(`page-${name}`);
 		// GitHub limits how often its list of versions may be asked; the button then leads to its page.

@@ -6,7 +6,7 @@
   A free party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 22 minigames.<br>
   <b><a href="https://party.tushardev.com/play/">Play in your browser</a></b> &nbsp;·&nbsp;
   <a href="https://party.tushardev.com/">Website</a> &nbsp;·&nbsp;
-  <a href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a>
+  <a href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows or Mac</a>
 </p>
 
 <p align="center"><img src="docs/pictures/play.webp" width="640" alt="Aliens on ice, painting a floor, racing on slippers, jumping over lava, crossing a bath and catching food"></p>
@@ -95,4 +95,4 @@ Made with Godot 4.7 in typed GDScript. The aliens, toys and sound effects are ma
 - [docs/TOOLS.md](docs/TOOLS.md): engine and tooling verdicts
 
 Play from the source: double-click `play.bat`.
-How friends elsewhere join the Windows version: [docs/play-with-friends.md](docs/play-with-friends.md).
+How friends elsewhere join the downloaded version: [docs/play-with-friends.md](docs/play-with-friends.md).

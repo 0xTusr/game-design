@@ -61,6 +61,7 @@ header .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.4rem 4rem; }
 .two p + p { margin-top: .8rem; }
 .two h3 { font-size: 1.5rem; margin-bottom: .7rem; }
+.tag { font-size: .9rem; padding: .1em .6em; border-radius: 1em; background: #ffc93c; color: #3a2a12; vertical-align: middle; }
 .answers { gap: 2rem 4rem; }
 .answers h3 { font-size: 1.22rem; margin-bottom: .4rem; }
 .more { margin-top: .8rem; }

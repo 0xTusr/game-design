@@ -39,8 +39,8 @@
         "image": ["%SITE%/img/share.jpg", "%SITE%/icon-512.png"],
         "genre": ["Party game", "Physics game"],
         "applicationCategory": "GameApplication",
-        "gamePlatform": ["Web browser", "Windows"],
-        "operatingSystem": "Any computer with a current browser, or 64-bit Windows 10 or 11",
+        "gamePlatform": ["Web browser", "Windows", "macOS"],
+        "operatingSystem": "Any computer with a current browser, 64-bit Windows 10 or 11, or macOS 13 (Intel: 11)",
         "browserRequirements": "Needs JavaScript and WebGL 2",
         "playMode": ["MultiPlayer", "SinglePlayer"],
         "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 8 },
@@ -61,8 +61,8 @@
     <div class="wrap">
       <h1><img src="img/logo-small.webp" srcset="img/logo-small.webp 760w, img/logo.webp 1520w" sizes="(max-width: 800px) 92vw, 760px" width="760" height="378" fetchpriority="high" alt="Party Invaders"></h1>
       <p>A free party game for 2 to 8 friends. Small aliens shove each other around a giant bedroom in 22&nbsp;minigames.</p>
-      <p class="buttons"><a class="button" href="play/">Play in your browser</a> <a class="button second download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a></p>
-      <p class="small">The browser version starts after about 12&nbsp;MB. The Windows version looks best.</p>
+      <p class="buttons"><a class="button" href="play/">Play in your browser</a> <a class="button second download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a> <a class="button second download-mac" href="https://github.com/0xTusr/game-design/releases/latest">Download for Mac</a></p>
+      <p class="small">The browser version starts after about 12&nbsp;MB. The Windows version looks best. The Mac version is new and still a test.</p>
       <p class="small" id="phone" hidden>You need a keyboard or a controller, so open this page on a computer to play.</p>
     </div>
     <img class="scene" src="img/lobby-small.webp" srcset="img/lobby-small.webp 1120w, img/lobby.webp 2240w" sizes="(max-width: 1160px) 95vw, 1120px" width="1120" height="463" alt="Eight colourful aliens on a puzzle mat in a child's bedroom, in front of round pads that start the minigames">
@@ -71,7 +71,7 @@
   <main>
     <section>
       <div class="wrap">
-        <h2>Two ways to play</h2>
+        <h2>Three ways to play</h2>
         <div class="two">
           <div>
             <h3>In your browser</h3>
@@ -83,8 +83,14 @@
             <p>Nicer light and up to 120 pictures a second. Unzip the whole folder and open ProjectParty.exe.</p>
             <p class="more"><a class="download" href="https://github.com/0xTusr/game-design/releases/latest">Download the zip</a> <span id="version"></span></p>
           </div>
+          <div>
+            <h3>On a Mac <span class="tag">test</span></h3>
+            <p>For M1 and later (macOS 13) and Intel (macOS 11). Open the zip and drag Party Invaders into your Applications folder.</p>
+            <p class="more"><a class="download-mac" href="https://github.com/0xTusr/game-design/releases/latest">Download the zip</a> <span id="version-mac"></span></p>
+          </div>
         </div>
         <p class="note">Windows may say "Windows protected your PC", because this home-made game is not signed. If you downloaded it from this page and trust it, choose More info, then Run anyway.</p>
+        <p class="note">A Mac blocks it the first time for the same reason. If you trust it: click Done, open System Settings, Privacy &amp; Security, scroll down and choose Open Anyway. You only do this once.</p>
       </div>
     </section>
     <section class="friends">
@@ -100,7 +106,7 @@
             </ol>
           </div>
           <div>
-            <h3>On Windows</h3>
+            <h3>With the download</h3>
             <ol>
               <li>The host chooses Online, then Host a board game or Host minigames, and lets the game through the firewall.</li>
               <li>When the card says "Works from anywhere", press C and send the invite.</li>
@@ -108,7 +114,7 @@
             </ol>
           </div>
         </div>
-        <p class="note">Play all in the browser or all on Windows, not mixed. A Windows invite holds the host's internet address, so only send it to friends.</p>
+        <p class="note">Play all in the browser or all with the download, not mixed. The invite of the download holds the host's internet address, so only send it to friends.</p>
       </div>
     </section>
     <section>
@@ -179,7 +185,7 @@
           <div><h3>Is it free?</h3><p>Yes. There is nothing to buy, no advertising and no account to make.</p></div>
           <div><h3>How many people can play?</h3><p>2 to 8 in one party. Every map changes its size to the number of players. Alone works too, against 1 to 7 computer players, and online the host can fill empty places with them.</p></div>
           <div><h3>Do my friends have to install something?</h3><p>No. You host in the browser and send a link. They click it and stand in your lobby.</p></div>
-          <div><h3>Does it work on a Mac?</h3><p>Yes, in the browser. Only the download is for Windows.</p></div>
+          <div><h3>Does it work on a Mac?</h3><p>Yes, in the browser. There is also a download for Macs, but it is new and still a test.</p></div>
           <div><h3>Can I use a controller?</h3><p>Yes, PlayStation and Xbox controllers both work.</p></div>
           <div><h3>How long does a game take?</h3><p>A board game of six rounds is made for 15 to 20 minutes. Most minigames last about a minute. Play all 22 in a row, or choose only the ones you like.</p></div>
         </div>
@@ -190,10 +196,11 @@
         <h2>If it does not work</h2>
         <details><summary>The browser version is slow or does not start</summary><p>Close other heavy tabs and use the newest Chrome or Edge. In the browser's settings, hardware acceleration (graphics acceleration) has to be on.</p></details>
         <details><summary>"There is no room with that code"</summary><p>A room closes when the host leaves. Ask the host for a new invite.</p></details>
-        <details><summary>Windows: "No answer from ..." when joining</summary><p>The host's lobby has to be open. Ask for a new invite, because the address can change.</p></details>
+        <details><summary>Download: "No answer from ..." when joining</summary><p>The host's lobby has to be open. Ask for a new invite, because the address can change.</p></details>
         <details><summary>"Different versions of the game"</summary><p>Reload the page in the browser, or download the newest zip from here. The version is at the bottom right of the menu.</p></details>
-        <details><summary>Windows: the host's card says the router said no</summary><p>Switch on UPnP in the router's settings and host again, or play in the browser: that works behind every router.</p></details>
+        <details><summary>Download: the host's card says the router said no</summary><p>Switch on UPnP in the router's settings and host again, or play in the browser: that works behind every router.</p></details>
         <details><summary>Windows: the game does not open</summary><p>It needs 64-bit Windows 10 or 11 and a graphics card that supports Vulkan. Updating the graphics driver often helps.</p></details>
+        <details><summary>Mac: "Apple could not verify" or the game is blocked</summary><p>Click Done, not Move to Bin. Then open System Settings, Privacy &amp; Security, scroll down to Party Invaders and choose Open Anyway.</p></details>
       </div>
     </section>
   </main>
@@ -201,7 +208,7 @@
   <footer>
     <div class="wrap">
       <a class="button" href="play/">Play in your browser</a>
-      <p><a class="download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design/releases">All versions</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design">Source code</a></p>
+      <p><a class="download" href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows</a> &nbsp;·&nbsp; <a class="download-mac" href="https://github.com/0xTusr/game-design/releases/latest">Download for Mac</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design/releases">All versions</a> &nbsp;·&nbsp; <a href="https://github.com/0xTusr/game-design">Source code</a></p>
     </div>
   </footer>
 </body>

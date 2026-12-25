@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Windows game to send to friends, checks it, and zips it. Everything goes to drive D.
+# Builds the Windows game to send to friends, checks it, and zips it; then the Mac game (tools/build_mac.sh). Everything goes to drive D.
 # Usage: sh tools/build.sh      Raise config/version in game/project.godot first for every build you hand out.
 set -e
 GODOT="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
@@ -28,3 +28,5 @@ wait || true
 ZIP="$BUILDS/ProjectParty-$VERSION.zip"
 python -c "import shutil,sys; shutil.make_archive(sys.argv[1][:-4],'zip',sys.argv[2],'ProjectParty')" "$ZIP" "$OUT"
 ls -la "$ZIP"
+echo "== the Mac game"
+BUILDS="$BUILDS" GODOT="$GODOT" sh "$ROOT/tools/build_mac.sh"

@@ -1,6 +1,6 @@
 # Mac version
 
-Status: **plan, 2026-12-24. Not started.** The founder asked for it before new features. Until then Macs play in the browser, which works today.
+Status: **built, never opened on a Mac yet** (2026-12-24). Steps 1 and 2 are done; 3 and 6 are written and wait for the sign-in that lets this PC change GitHub's release job. The founder asked for it before new features. Until then Macs play in the browser, which works today.
 
 ## Can we? Yes
 
@@ -39,6 +39,14 @@ Status: **plan, 2026-12-24. Not started.** The founder asked for it before new f
 | 6 | Mac zip on every GitHub release, a Mac button on the website, `docs/RELEASING.md` | Both zips on one release |
 
 Needed from the founder: a yes to the download (step 1), one sign-in so this PC may change GitHub's test recipe (step 3), a MacBook evening (step 5).
+
+## Built so far
+
+- `sh tools/build_mac.sh` makes `PartyInvaders-Mac-<version>.zip` (151 MB) and checks it: both kinds of Mac, signed the free way, still marked as a program, right version.
+- Godot's Mac file: `D:/tools/godot-4.7.2/mac/macos.zip`, taken out of the official 4.7.2 export templates, checksum checked.
+- Mac only: always 60 frames a second, 3D picture at most 900 lines, own symbols font, no question for the NVIDIA temperature, no F11 in the menu.
+
+- GitHub's release job builds both zips, then `tools/build/try_mac.sh` checks the signature and plays on an M-series and an Intel Mac, before anything is published. Try it without a release: push to the branch `try`.
 
 ## What we cannot know yet
 

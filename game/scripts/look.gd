@@ -41,6 +41,8 @@ static func glow_material(color: Color, energy: float = 1.6) -> StandardMaterial
 ## On big screens the 3D picture is drawn with at most this many lines and enlarged (text stays
 ## sharp). A 1440p or 4K fullscreen would otherwise make the graphics card work 2 to 4 times as hard.
 const MOST_LINES: float = 1200.0
+## The same for a Mac: its screens are very sharp and its fan small, or missing.
+const MAC_LINES: float = 900.0
 ## 0 = low (weak PCs), 1 = high. Perf lowers it if a machine cannot hold 60 FPS.
 static var quality: int = 1
 ## The browser has more steps, because nobody knows the PC behind it. WebPace goes down and up between them.
@@ -251,7 +253,7 @@ static func apply_quality(viewport: Viewport) -> void:
 		_camera_attributes.dof_blur_near_enabled = high
 	if viewport != null:
 		viewport.msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_2X
-		viewport.scaling_3d_scale = (1.0 if quality > 0 else 0.75) * minf(1.0, MOST_LINES / maxf(viewport.get_window().size.y, 1.0))
+		viewport.scaling_3d_scale = (1.0 if quality > 0 else 0.75) * minf(1.0, (MAC_LINES if OS.has_feature("macos") else MOST_LINES) / maxf(viewport.get_window().size.y, 1.0))
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 
 

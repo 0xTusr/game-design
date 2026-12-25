@@ -53,24 +53,31 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--bench"):
 		_run_benchmark()
 		return
+	if OS.has_feature("macos"):  # a MacBook never tells how warm it is, and some have no fan: always 60
+		ceiling = SAFE_FPS
+		_bring_symbols()
 	_follow_screen()
 	if OS.has_feature("web"):  # the page keeps the beat (game/web/boot.js), WebPace the level of the picture
-		# Symbols like the dots for your lives: Windows takes them from another font, here we bring our own.
-		_letters = load("res://assets/fonts/Fredoka.ttf")
-		_letters.fallbacks = [load("res://assets/fonts/symbols.ttf") as Font]
+		_bring_symbols()
 		WebPace.begin()
 		get_tree().root.size_changed.connect(func() -> void:
 			Look.apply_quality(get_tree().root))
 		_build_label()
 		return
 	# Mailbox: no tearing, and unlike plain V-Sync a 144 Hz screen does not fight a 120 cap.
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if OS.has_feature("macos") else DisplayServer.VSYNC_MAILBOX)
 	# The 3D picture is limited on big screens, so tell it when the window changes size.
 	get_tree().root.size_changed.connect(func() -> void: Look.apply_quality(get_tree().root))
 	_open_log()
 	_write("start", "%s | %s | screen %.0f Hz | cap %d" % [
 			RenderingServer.get_video_adapter_name(), OS.get_processor_name(), _refresh, target_fps], 0.0)
 	_build_label()
+
+
+## Symbols like the dots for your lives: Windows takes them from another font, elsewhere we bring our own.
+func _bring_symbols() -> void:
+	_letters = load("res://assets/fonts/Fredoka.ttf")
+	_letters.fallbacks = [load("res://assets/fonts/symbols.ttf") as Font]
 
 
 ## Speed test: `--bench` runs one scene at the normal 120 cap and reports how much work each

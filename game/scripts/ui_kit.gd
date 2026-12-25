@@ -111,7 +111,7 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 			func() -> void: Options.rumble = Options.next_level(Options.rumble)],
 		[func() -> String: return "Buttons: " + ("PS5" if Options.ps5_buttons else "Xbox"),
 			func() -> void: Options.ps5_buttons = not Options.ps5_buttons],
-		[func() -> String: return "Screen: " + ("Full (F11)" if Options.fullscreen else "Window (F11)"),
+		[func() -> String: return "Screen: " + ("Full" if Options.fullscreen else "Window") + ("" if OS.has_feature("macos") else " (F11)"),  # on a Mac F11 shows the desktop
 			func() -> void: Options.fullscreen = not Options.fullscreen],
 		[func() -> String: return "CPUs: " + Options.CPU_NAMES[Options.cpu_level],
 			func() -> void: Options.cpu_level = (Options.cpu_level + 1) % 3],

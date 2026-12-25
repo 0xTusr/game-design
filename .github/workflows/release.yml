@@ -1,9 +1,11 @@
-# A version tag (v0.3.0) arrives -> run the smoke test, build the Windows game, put the zip on a release.
+# A version tag (v0.3.0) arrives -> run the smoke test, build the Windows and the Mac game, open the Mac game on a real Mac,
+# put both zips on a release. A push to the branch "try" does the same without making a release.
 # Start it with `sh tools/publish.sh`, never by hand-made tags: the tag must match config/version.
 name: Release
 on:
   push:
     tags: ["v*"]
+    branches: [try]
 permissions:
   contents: write
 concurrency:
@@ -11,7 +13,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2
 jobs:
-  windows-zip:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -19,14 +21,14 @@ jobs:
       - name: The tag must match the version in the game
         run: |
           VERSION="$(sed -n 's/^config\/version="\([^"]*\)".*/\1/p' game/project.godot)"
-          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME, but the game says $VERSION"; exit 1; }
+          [ "$GITHUB_REF_TYPE" = branch ] || [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME, but the game says $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - id: cache
         uses: actions/cache@v6
         with:
           path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}-windows
-      - name: Get Godot and its Windows template (official release, checksums checked)
+          key: godot-${{ env.GODOT_VERSION }}-windows-mac
+      - name: Get Godot and its Windows and Mac templates (official release, checksums checked)
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/godot "$RUNNER_TEMP/dl" && cd "$RUNNER_TEMP/dl"
@@ -40,16 +42,16 @@ jobs:
           EOF
           sha512sum -c sums
           unzip -q "$EDITOR_ZIP" && mv "Godot_v$GODOT_VERSION-stable_linux.x86_64" ~/godot/godot && chmod +x ~/godot/godot
-          unzip -qj "$TEMPLATES" templates/windows_release_x86_64.exe -d ~/godot
+          unzip -qj "$TEMPLATES" templates/windows_release_x86_64.exe templates/macos.zip -d ~/godot
       - name: Import the project
         run: ~/godot/godot --headless --path game --import > import.log 2>&1 || { tail -40 import.log; exit 1; }
       - name: Smoke test (six parts)
         timeout-minutes: 10
         run: GODOT="$HOME/godot/godot" sh game/tests/run_smoke.sh
-      - name: Build and zip
+      - name: Build and zip the Windows game
         run: |
-          # The preset points at the founder's drive D; here the template is somewhere else.
-          sed -i "s#^custom_template/release=.*#custom_template/release=\"$HOME/godot/windows_release_x86_64.exe\"#; s#^custom_template/debug=.*#custom_template/debug=\"\"#" game/export_presets.cfg
+          # The presets point at the founder's drive D; here the templates are somewhere else.
+          sed -i "s#D:/tools/godot-4.7.2/mac/#$HOME/godot/#; s#D:/tools/godot-4.7.2/templates/windows_release#$HOME/godot/windows_release#; s#D:/tools/godot-4.7.2/templates/windows_debug_x86_64.exe##" game/export_presets.cfg
           OUT="$RUNNER_TEMP/out/ProjectParty"
           mkdir -p "$OUT"
           cp tools/build/READ-ME-FIRST.txt "$OUT/"
@@ -60,10 +62,52 @@ jobs:
           [ -s "$OUT/LICENCES.txt" ]
           cd "$RUNNER_TEMP/out" && zip -qr "$GITHUB_WORKSPACE/ProjectParty-$VERSION.zip" ProjectParty
           ls -la "$OUT" "$GITHUB_WORKSPACE/ProjectParty-$VERSION.zip"
+      - name: Build, check and zip the Mac game
+        run: |
+          GODOT="$HOME/godot/godot" BUILDS="$RUNNER_TEMP/builds" sh tools/build_mac.sh || { tail -40 "$RUNNER_TEMP/builds/mac/build.log"; exit 1; }
+          cp "$RUNNER_TEMP/builds/mac/PartyInvaders-Mac-$VERSION.zip" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zips
+          path: "*-*.zip"
+          compression-level: 0
+          retention-days: 3
+
+  try-mac:
+    needs: build
+    strategy:
+      matrix:
+        on: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: zips
+      - name: The Mac accepts the app and plays a round with it
+        run: sh tools/build/try_mac.sh PartyInvaders-Mac-*.zip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-${{ matrix.on }}
+          path: mac-try/*.*
+          retention-days: 14
+
+  release:
+    needs: [build, try-mac]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: zips
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VERSION="${GITHUB_REF_NAME#v}"
           NOTES="docs/releases/$VERSION.md"
           [ -f "$NOTES" ] || { echo "Version $VERSION" > notes.md; NOTES=notes.md; }
-          gh release create "$GITHUB_REF_NAME" "ProjectParty-$VERSION.zip" --verify-tag --title "Project Party $VERSION" --notes-file "$NOTES"
+          gh release create "$GITHUB_REF_NAME" "ProjectParty-$VERSION.zip" "PartyInvaders-Mac-$VERSION.zip" --verify-tag --title "Party Invaders $VERSION" --notes-file "$NOTES"
