@@ -97,6 +97,9 @@ func _build(color: Color, picture: Texture2D) -> void:
 		image.position = frame.position + Vector3(0.0, 0.026, 0.0)
 		_cap.add_child(image)
 	_label = LobbyRooms.sign_text("", 0.0044 if radius > 2.0 else 0.0036)
+	if Brand.on(color) == Brand.INK:  # lettered like the buttons in the menus
+		_label.modulate = Brand.INK
+		_label.outline_modulate = Brand.CREAM
 	_label.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_label.scale = Vector3(1.0, 1.35, 1.0)  # lies flat: seen from the camera the letters get their own shape back
 	_label.position = Vector3(0.0, 0.03, (0.5 if radius > 2.5 else 0.58) * radius if picture != null else 0.0)

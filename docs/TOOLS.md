@@ -56,3 +56,15 @@ Not downloaded: KayKit Block Bits (not on the author's GitHub; the itch.io page 
 | [butler](https://itch.io/docs/butler/) 15.32.0 | **INSTALLED** at `D:/tools/butler` | itch.io's own upload tool, 10.9 MB, signed. `tools/itch.sh` uses it; it only sends what changed |
 | WebRTC in the browser (built into Godot's web export) with Cloudflare's free STUN server | USED since 0.12.1 | `game/scripts/straight_line.gd`. The Windows game would need an extra plugin, not used |
 | `tools/logo/` | OURS, working | Blender draws logo and icon from our aliens and Fredoka; `sizes.py` makes every size and the link preview |
+
+## Design skills (read for the colour audit of 2026-12-25)
+
+Cloned to `D:/tools/design-skills` as reading matter. None is installed in Claude Code, and nothing in them was run. What came out of it is our own `design/12-brand.md`.
+
+| Skill | Verdict | Facts |
+| --- | --- | --- |
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | **USED** for the method | Apache 2.0. Best audit: a checklist with a score, contrast, "one job per colour" |
+| [ahmed1921/mobile-game-ui-skill](https://github.com/ahmed1921/mobile-game-ui-skill) | **USED** for games | MIT, tiny and unknown, but the only one about games: which colour for start, agree, danger |
+| [Owl-Listener/designer-skills](https://github.com/Owl-Listener/designer-skills) | **USED** for brand and accessibility | MIT. How to judge a picture of a screen |
+| [wondelai/skills](https://github.com/wondelai/skills), refactoring-ui | READ | MIT. Greyscale first, few loud things |
+| [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | READ, not needed | MIT. Ready-made palettes for websites; ours comes from the logo |

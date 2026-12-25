@@ -12,7 +12,7 @@ Design steps (1 to 7) are cheap to change; everything after Step 8 costs code.
 | 4 | Items and sabotage | `design/02-economy-and-board-rules.md` | Five gadgets, built 2026-12-23. No doc of its own |
 | 5 | Minigames (format, categories, first 3) | `design/05-minigames.md` | **22 built** (2026-12-23), each for 2 to 8 players. Rules are proposals until playtested |
 | 6 | Board worlds, then the first board tile by tile | `design/06-board-maps.md` | First board, Big Little House: built 2026-12-23, simple look. Six more worlds are ideas |
-| 7 | Characters, art and audio direction | `design/07-art-and-audio.md` | In progress: four animated aliens and four themed maps (2026-12-22), twelve hats (2026-12-24). Open: mood, music, voices |
+| 7 | Characters, art and audio direction | `design/07-art-and-audio.md` | In progress: four animated aliens and four themed maps (2026-12-22), twelve hats (2026-12-24), nine pairs of glasses and one palette for everything (`design/12-brand.md`, 2026-12-25). Open: mood, music, voices |
 | 8 | Technical design (netcode, engine version, project layout) | `design/08-technical-design.md` | Locked (2026-12-20). Up to 8 players since 0.3.0 |
 | 8b | Browser version and website | `design/09-web-version.md` | **Built 2026-12-23** from 0.4.0, online on the founder's Cloudflare since 2026-12-23 |
 | 9 | Paper prototype and balance sim | `tools/board/sim.py`, findings in `design/02` | Simulation done 2026-12-23, no paper prototype |

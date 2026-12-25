@@ -71,4 +71,5 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
   `sh game/tests/run_net_chaos.sh` (people leaving, coming back, crashing, sending rubbish, bad internet; 70 s), then the same with `release`.
 - **How online feels**: `sh game/tests/run_net_feel.sh` (a minute, milliseconds per game; `--as-before` to compare). A friend's own alien goes first (`own_steps.gd`), the host puts it right. Friends report lag? Pause menu, "Copy connection report" (`net_stats.gd`), best from the host.
 - Online rules: no `@rpc` in a scene (all in `net.gd`), and other scenes only through `Net.change_scene()`. Why: `docs/knowledge/netcode.md`.
+- **Colours of menus, buttons, pads and words come from `Brand` (`game/scripts/brand.gd`), never a new hex code.** Which colour is for what: `docs/design/12-brand.md`.
 - `untyped_declaration` is set to an error in `project.godot`, so untyped GDScript fails to load.

@@ -24,7 +24,7 @@ h2 { font-size: clamp(1.9rem, 4.5vw, 2.8rem); margin-bottom: 1.6rem; }
 h3 { font-size: 1.22rem; font-weight: 600; }
 p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 a { color: inherit; }
-:focus-visible { outline: 4px solid var(--red); outline-offset: 3px; border-radius: 8px; }
+:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; border-radius: 8px; }
 .wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
 section { padding-block: clamp(3.2rem, 8vw, 5.5rem); }
 
@@ -70,6 +70,7 @@ header .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .note { margin-top: 2.2rem; color: var(--soft); }
 
 .friends { background: var(--ink); color: #fff; }
+.friends :focus-visible { outline-color: var(--gold); }
 .friends h3 { color: var(--gold); }
 .friends ol { margin: 0; padding-left: 1.3em; }
 .friends li { margin-bottom: .45rem; }

@@ -104,7 +104,7 @@ func _tile(index: int) -> Button:
 	var badge := Label.new()
 	badge.name = "Badge"
 	badge.text = "ON"
-	badge.add_theme_font_size_override("font_size", 11)
+	badge.add_theme_font_size_override("font_size", 13)
 	badge.add_theme_color_override("font_color", Brand.INK)
 	var face: StyleBoxFlat = UiKit._face(GOLD)
 	face.set_corner_radius_all(8)

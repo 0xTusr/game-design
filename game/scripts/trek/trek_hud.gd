@@ -46,6 +46,7 @@ func _ready() -> void:
 	_big = game._make_label(_root, 66, Control.PRESET_CENTER_TOP, Vector2(0.0, 122.0))
 	_big.add_theme_color_override("font_color", Brand.TITLE)
 	_small = game._make_label(_root, 27, Control.PRESET_CENTER_TOP, Vector2(0.0, 204.0))
+	_small.add_theme_stylebox_override("normal", ControlsBar.chip(5.0))
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 0)
 	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -74,7 +75,9 @@ func _ready() -> void:
 	_low = _chip("◄  LOW")
 	_high = _chip("HIGH  ►")
 	_turn_box = PanelContainer.new()
-	_turn_box.add_theme_stylebox_override("panel", _key(LIT, 18, 6.0))
+	var plate: StyleBoxFlat = _skin(Color(Brand.PLATE, 0.92), 20, 7.0)  # says something, so it must not look like a button
+	plate.set_border_width_all(4)
+	_turn_box.add_theme_stylebox_override("panel", plate)
 	_turn_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 0)
 	_turn_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_turn_box.offset_top = 66.0
@@ -270,6 +273,7 @@ func _process(delta: float) -> void:
 		game._title_label.text = "%s   round %d of %d" % [game.title(), mini(game.round_number, game.rounds), game.rounds]
 	_big.text = game.banner[0] if playing else ""
 	_small.text = game.banner[1] if playing else ""
+	_small.visible = not _small.text.is_empty()
 	var seat: int = game.turns.whose()
 	var state: TurnManager.State = game.turns.state
 	var in_turn: bool = playing and seat >= 0 and state > TurnManager.State.ROUND and state < TurnManager.State.NEXT
@@ -279,7 +283,7 @@ func _process(delta: float) -> void:
 		_turn.text = "YOUR TURN" if mine else "%s's turn" % Session.seat_name(seat, true)
 		if state == TurnManager.State.BATTLE and game.battle.size() == 4:
 			_turn.text = "%s against %s" % [Session.seat_name(game.battle[0], true), Session.seat_name(game.battle[1], true)]
-		_tint(_turn_box.get_theme_stylebox("panel") as StyleBoxFlat, game.seat_color(seat).darkened(0.25))
+		(_turn_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = game.seat_color(seat)
 	if state == TurnManager.State.BATTLE:  # room for the two of them
 		_big.text = ""
 		_small.text = ""
@@ -386,7 +390,7 @@ func _card(choice: Array) -> PanelContainer:
 	var head: Label = _text(column, choice[0] as String, 21, Color.WHITE)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not (choice[1] as String).is_empty():
-		var help: Label = _text(column, choice[1] as String, 15, Brand.SOFT)
+		var help: Label = _text(column, choice[1] as String, 15, Brand.TEXT)
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		help.custom_minimum_size.x = wide

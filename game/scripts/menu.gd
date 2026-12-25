@@ -212,13 +212,14 @@ func _address_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Friends by address"))
 	_password = _field("Lobby password (empty = none)", _kept_password())
 	page.add_child(_row([_password, UiKit.button("New", func() -> void: _password.text = Net.random_password(), QUIET)]))
-	var anywhere := CheckButton.new()
-	anywhere.text = "Friends can join from anywhere"
+	var anywhere: Button = UiKit.button("", Callable(), QUIET)
+	var say: Callable = func() -> void: anywhere.text = "Friends can join from anywhere: %s" % ("On" if Options.open_door else "Off")
+	say.call()
 	anywhere.tooltip_text = "Your router lets the game in while your lobby is open."
-	anywhere.button_pressed = Options.open_door
-	anywhere.toggled.connect(func(on: bool) -> void:
-		Options.open_door = on
-		Options.save())
+	anywhere.pressed.connect(func() -> void:
+		Options.open_door = not Options.open_door
+		Options.save()
+		say.call())
 	page.add_child(anywhere)
 	var host: Button = UiKit.button("Open my lobby", _on_host_pressed, FRIENDS)
 	page.add_child(host)
@@ -253,6 +254,7 @@ func _field(hint: String, text: String) -> LineEdit:
 	field.text = text
 	field.custom_minimum_size = Vector2(0.0, 44.0)
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.dress_field(field)
 	return field
 
 

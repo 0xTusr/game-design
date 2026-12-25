@@ -60,7 +60,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless" or OS.has_feature("movie"):
 		return
 	var layer := CanvasLayer.new()
-	layer.layer = 60
+	layer.layer = 20  # over the game, under every window
 	add_child(layer)
 	_label = Label.new()
 	_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 12)

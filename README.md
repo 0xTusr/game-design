@@ -13,7 +13,7 @@
 
 - Online with friends: one of you hosts and sends a link, the others click it. No account, nothing to install.
 - Alone against 1 to 7 computer players. Online the host can fill empty places with them.
-- Eight aliens (four of them medieval: archer, knight, mage and thief), ten colours and twelve silly hats.
+- Eight aliens (four of them medieval: archer, knight, mage and thief), ten colours, twelve silly hats and nine pairs of glasses.
 - A big board game with a minigame after every round, or just the minigames.
 - Keyboard, PlayStation and Xbox controllers.
 

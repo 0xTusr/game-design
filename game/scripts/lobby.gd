@@ -58,7 +58,7 @@ const TOGETHER: Array[Pad] = [Pad.BOARD, Pad.TREK, Pad.MIX]
 const BOARD_OF: Dictionary[Pad, int] = {Pad.BOARD: 0, Pad.TREK: 1}
 ## Room, place in the room, half its width, colour.
 const PADS: Dictionary[Pad, Array] = {
-	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Brand.GO],  # the experiment
+	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Brand.PICKED],  # the experiment
 	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.4, Brand.GO],
 	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.7, 0.0, -1.7), 2.9, Brand.GO],
 	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(3.7, 0.0, -1.7), 2.9, Brand.PICKED],
