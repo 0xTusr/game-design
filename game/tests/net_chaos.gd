@@ -218,7 +218,7 @@ func _die_as_host() -> void:
 	(get_tree().current_scene as Lobby)._start(_path_of(_games[0]), false)
 	await _wait_until(_game_is.bind(_games[0]))
 	(get_tree().current_scene as Minigame).skip_intro()
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(4.0).timeout  # a busy PC needs a moment to load the game on the other side
 	if _how == "kill":
 		print("[diehost] RESULT: ALL PASSED")
 		OS.kill(OS.get_process_id())

@@ -315,8 +315,9 @@ def star_light():
     """A neon sign: a star of light in a dark frame."""
     t = Toy("star_light", (-1.3, -.05, -.4), (1.3, 2.45, .4), .024)
     t.put(star((0, 1.2, -.12), 1.2, .10, .08, inner=.6), INK)
-    t.put(lambda p: np.hypot(star((0, 1.2, 0), .95, 9., .05, inner=.6)(p), p[..., 2] - .06) - .07, "ffd97a", .005)
-    t.put(lambda p: np.hypot(star((0, 1.2, 0), .55, 9., .05, inner=.6)(p), p[..., 2] - .06) - .06, "ff8fb0", .005)
+    for z in (.06, -.30):  # light on both sides: in Paper Pilots you fly up to its back
+        t.put(lambda p, z=z: np.hypot(star((0, 1.2, 0), .95, 9., .05, inner=.6)(p), p[..., 2] - z) - .07, "ffd97a", .005)
+        t.put(lambda p, z=z: np.hypot(star((0, 1.2, 0), .55, 9., .05, inner=.6)(p), p[..., 2] - z) - .06, "ff8fb0", .005)
     return t
 
 

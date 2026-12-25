@@ -848,6 +848,11 @@ func _poster(game: String, at: Vector3, yaw: float) -> void:
 	holder.add_child(node)
 
 
+## Something square to pile up. A die is smaller than the others.
+func _big_block(what: String, size: float) -> MeshInstance3D:
+	return RoomKit.prop(_world, what, Vector3.ZERO, 0.0, size * (1.64 if what == "die" else 1.0))
+
+
 func _build_course() -> void:
 	# Two lines of tape on the floor and a dashed one between them: where the course goes, seen from above.
 	for side: float in [-HALF, HALF]:
@@ -904,7 +909,7 @@ func _build_course() -> void:
 	# The gate: blocks.
 	for side: float in [-1.0, 1.0]:
 		for index: int in 3:
-			var block := RoomKit.prop(_world, ["block_star", "block_dot", "block_moon"][(index + int(side > 0.0)) % 3] as String, Vector3.ZERO, 0.0, 1.13)
+			var block := _big_block(["speaker", "crate", "die"][(index + int(side > 0.0)) % 3] as String, 1.13)
 			_world.remove_child(block)
 			_put_across(block, GATE.x * length, side * (GATE.y + 1.0), float(index) * 1.88)
 	var beam := Look.add_box(_world, Vector3((GATE.y + 2.1) * 2.0, GATE.w - GATE.z - 0.4, 1.7), Vector3.ZERO, Color("5aa9d8"), false)
@@ -912,11 +917,11 @@ func _build_course() -> void:
 	_put_across(beam, GATE.x * length, 0.0, (GATE.z + GATE.w) / 2.0 - 0.1)
 	# A row of small blocks to hop over.
 	for index: int in 7:
-		var block := RoomKit.prop(_world, ["block_dot", "block_plus", "block_star", "block_moon"][index % 4] as String, Vector3.ZERO, 0.0, 0.82)
+		var block := _big_block(["crate", "speaker", "die", "crate"][index % 4] as String, 0.82)
 		_world.remove_child(block)
 		_put_across(block, (HURDLE.x + HURDLE.y) / 2.0 * length, (float(index) - 3.0) * 1.45, 0.0)
 	for index: int in 4:
-		var top := RoomKit.prop(_world, ["block_star", "block_moon"][index % 2] as String, Vector3.ZERO, 0.0, 0.82)
+		var top := _big_block(["speaker", "die"][index % 2] as String, 0.82)
 		_world.remove_child(top)
 		_put_across(top, (HURDLE.x + HURDLE.y) / 2.0 * length, (float(index) - 1.5) * 2.6, 1.38)
 	# The lamp under the warm air.
