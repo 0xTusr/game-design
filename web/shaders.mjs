@@ -60,6 +60,16 @@ async function everything() {
 		for (const button of ["Settings", "Back", "Online", "Back", "Solo", "Minigames"]) { await tab.click(button); await sleep(700); }
 		await take(tab, "menu");
 	}
+	// One game to its end, with the explanation before it and the results after it.
+	const whole = await open("--local,--bots=3,--report,--everything");
+	await whole.until((s) => s.scene === "lobby", 90);
+	await whole.press("Tab"); await sleep(400); await whole.click("Everybody to the minigames"); await sleep(500);
+	await whole.walk(56.3, -1.7);
+	await whole.until((s) => s.phase === 3, 25);
+	await sleep(2500);
+	await whole.press(" "); await whole.until((s) => s.phase === 1, 20);
+	await whole.until((s) => s.phase === 2, 100); await sleep(2500);
+	await take(whole);
 	// Lobby, then all games with eight aliens, each to its real end but four times as fast: some shaders only show up late, for example
 	// high up in Shelf Scramble, where other lights reach.
 	const lobby = await open("--local,--bots=7,--report,--everything");
@@ -86,16 +96,6 @@ async function everything() {
 	await big.until((s) => s.scene === "great_bedroom" && s.phase === 1, 90);
 	await big.until((s) => s.phase === 2, 240); await sleep(2500);
 	await take(big);
-	// One game to its end, with the explanation before it and the results after it.
-	const whole = await open("--local,--bots=3,--report,--everything");
-	await whole.until((s) => s.scene === "lobby", 90);
-	await whole.press("Tab"); await sleep(400); await whole.click("Everybody to the minigames"); await sleep(500);
-	await whole.walk(56.3, -1.7);
-	await whole.until((s) => s.phase === 3, 25);
-	await sleep(2500);
-	await whole.press(" "); await whole.until((s) => s.phase === 1, 20);
-	await whole.until((s) => s.phase === 2, 100); await sleep(2500);
-	await take(whole);
 }
 
 try { await (MORE ? again() : everything()); } catch (error) { console.log("FAIL ", error.message); finish(1); await sleep(5000); }
