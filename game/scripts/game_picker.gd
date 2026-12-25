@@ -10,7 +10,7 @@ signal closed
 
 const COLUMNS: int = 8
 const TILE := Vector2(143.0, 106.0)
-const GOLD := Color("ffe08a")
+const GOLD := Brand.TITLE
 const PICTURES: String = "res://assets/game_pics/%s.jpg"
 
 var _tiles: Array[Button] = []
@@ -23,7 +23,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_small.shader = preload("res://shaders/small_picture.gdshader")
 	var shade := ColorRect.new()
-	shade.color = Color(0.08, 0.05, 0.18, 0.72)
+	shade.color = Brand.SHADE
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var center := CenterContainer.new()
@@ -50,10 +50,10 @@ func _ready() -> void:
 	column.add_child(_hint())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	_play = UiKit.button("", _on_play, Color("d98a3a"))
+	_play = UiKit.button("", _on_play, Brand.GO)
 	_play.size_flags_stretch_ratio = 2.4
-	for made: Button in [UiKit.button("Back", close, Color("4a3d86")), UiKit.button("All on", _set_all.bind(true), Color("4a3d86")),
-			UiKit.button("All off", _set_all.bind(false), Color("4a3d86")), _play] as Array[Button]:
+	for made: Button in [UiKit.button("Back", close, Brand.CHOICE), UiKit.button("All on", _set_all.bind(true), Brand.CHOICE),
+			UiKit.button("All off", _set_all.bind(false), Brand.CHOICE), _play] as Array[Button]:
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(made)
 	column.add_child(row)
@@ -68,7 +68,7 @@ func _hint() -> Label:
 	var square: String = "Square" if Options.ps5_buttons else "X"
 	label.text = "Press a picture to switch it on or off.   Only that one, right now: %s" % ("%s button, P or right click" % square if pad else "P or right click")
 	label.add_theme_font_size_override("font_size", 16)
-	label.modulate = Color(1.0, 1.0, 1.0, 0.8)
+	label.modulate = Brand.SOFT
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return label
 
@@ -78,7 +78,7 @@ func _tile(index: int) -> Button:
 	var tile: Button = UiKit.button("", func() -> void:
 		Options.set_chosen(path, not Options.is_chosen(path))
 		Options.save()
-		_refresh(), Color("2c2354"))
+		_refresh(), Brand.INK)
 	tile.custom_minimum_size = TILE
 	tile.clip_contents = true
 	var picture := TextureRect.new()
@@ -105,7 +105,7 @@ func _tile(index: int) -> Button:
 	badge.name = "Badge"
 	badge.text = "ON"
 	badge.add_theme_font_size_override("font_size", 11)
-	badge.add_theme_color_override("font_color", Color("2c2354"))
+	badge.add_theme_color_override("font_color", Brand.INK)
 	var face: StyleBoxFlat = UiKit._face(GOLD)
 	face.set_corner_radius_all(8)
 	face.content_margin_left = 7.0

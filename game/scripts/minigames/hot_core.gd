@@ -361,7 +361,7 @@ func _process(delta: float) -> void:
 	if _booms != _seen_booms:
 		_seen_booms = _booms
 		Fx.burst(self, _core_at, Color("ff8a2a"), 50, 13.0)
-		Fx.burst(self, _core_at, Color("ffe08a"), 30, 9.0)
+		Fx.burst(self, _core_at, Brand.TITLE, 30, 9.0)
 		Fx.ring(self, Vector3(_core_at.x, 0.1, _core_at.z), Color("ffb04a"), 3.4, 0.5)
 		Sfx.play("smash", 1.0, 0.55)
 		add_shake(0.9)

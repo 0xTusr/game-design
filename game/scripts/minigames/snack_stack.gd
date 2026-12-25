@@ -441,7 +441,7 @@ func _process(delta: float) -> void:
 		if served >= 0:
 			var plate: Vector3 = _plates[slot_of(served)]
 			Fx.burst(self, plate + Vector3.UP * 0.5, seat_color(served), 40, 9.0)
-			Fx.popup(self, plate + Vector3(0.0, 2.0, 0.0), "ORDER UP!", Color("ffe08a"), 130)
+			Fx.popup(self, plate + Vector3(0.0, 2.0, 0.0), "ORDER UP!", Brand.TITLE, 130)
 			Sfx.play("score", 0.0)
 
 

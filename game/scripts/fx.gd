@@ -109,7 +109,7 @@ static func popup(parent: Node, at: Vector3, text: String, color: Color, size: i
 	label.outline_size = 28
 	label.pixel_size = 0.007
 	label.modulate = color
-	label.outline_modulate = Color(0.12, 0.08, 0.22)
+	label.outline_modulate = Brand.OUTLINE
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

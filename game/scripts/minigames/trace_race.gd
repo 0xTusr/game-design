@@ -476,7 +476,7 @@ func _build_bar() -> void:
 		var piece := Label.new()
 		piece.add_theme_stylebox_override("normal", face)
 		piece.add_theme_font_size_override("font_size", 19)
-		piece.add_theme_color_override("font_color", Color(0.12, 0.08, 0.22) if color.get_luminance() > 0.3 else Color.WHITE)
+		piece.add_theme_color_override("font_color", Brand.INK if color.get_luminance() > 0.3 else Color.WHITE)
 		piece.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		piece.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		piece.size_flags_horizontal = Control.SIZE_EXPAND_FILL

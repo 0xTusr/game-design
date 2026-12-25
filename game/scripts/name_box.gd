@@ -31,7 +31,7 @@ static func make(at_once: bool = true, high: float = 44.0, letters: int = 19) ->
 	made.field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	made.field.add_theme_font_size_override("font_size", letters)
 	made.add_child(made.field)
-	var dice: Button = UiKit.button("Random", made._on_random, Color("4a3d86"))
+	var dice: Button = UiKit.button("Random", made._on_random, Brand.CHOICE)
 	dice.custom_minimum_size = Vector2(0.0, high)
 	dice.add_theme_font_size_override("font_size", letters - 3)
 	made.add_child(dice)
@@ -95,7 +95,7 @@ static func ask() -> CanvasLayer:
 	column.custom_minimum_size.x = 380.0
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
-	column.add_child(UiKit.label("What is your name?", 30, Color("ffe08a")))
+	column.add_child(UiKit.label("What is your name?", 30, Brand.TITLE))
 	var box: NameBox = make(false)
 	box.field.text = another("")
 	column.add_child(box)
@@ -103,9 +103,9 @@ static func ask() -> CanvasLayer:
 		var text: String = Session.clean_name(box.field.text)
 		Net.request_name(text if not text.is_empty() else another(""))
 		layer.queue_free()
-	var sure: Button = UiKit.button("That's me", done, Color("3f9e6b"))
+	var sure: Button = UiKit.button("That's me", done, Brand.YES)
 	column.add_child(sure)
-	column.add_child(UiKit.label("You can change it in the wardrobe.", 15, Color(1.0, 1.0, 1.0, 0.7)))
+	column.add_child(UiKit.label("You can change it in the wardrobe.", 15, Brand.SOFT))
 	box.entered.connect(done)
 	box.field.ready.connect(func() -> void:
 		box.field.edit()

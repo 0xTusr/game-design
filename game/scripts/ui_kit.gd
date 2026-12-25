@@ -3,7 +3,7 @@ extends RefCounted
 ## The look of buttons and panels, and the settings rows shared by the menu and the pause screen.
 
 
-static func button(text: String, handler: Callable, color: Color = Color("6a55b8")) -> Button:
+static func button(text: String, handler: Callable, color: Color = Brand.CHOICE) -> Button:
 	var made := Button.new()
 	made.text = text
 	made.custom_minimum_size = Vector2(0.0, 46.0)
@@ -17,23 +17,33 @@ static func button(text: String, handler: Callable, color: Color = Color("6a55b8
 
 
 static func dress(made: Button, color: Color, corner: int = 14) -> void:
-	for face: Array in [["normal", color], ["hover", color.lightened(0.14)], ["pressed", color.darkened(0.2)], ["disabled", color.darkened(0.5)]]:
+	for face: Array in [["normal", color], ["hover", color.lightened(0.14)], ["pressed", Brand.shade(color, 0.14)], ["disabled", Brand.shade(color, 0.5)]]:
 		var box: StyleBoxFlat = _face(face[1] as Color)
 		box.set_corner_radius_all(corner)
 		# A thick lower edge, like a key you can push: pressed, the edge is on top instead.
 		var down: bool = face[0] == "pressed"
-		box.border_color = (face[1] as Color).darkened(0.32)
+		box.border_color = Brand.shade(face[1] as Color)
 		box.border_width_bottom = 0 if down else 5
 		box.border_width_top = 4 if down else 0
 		box.content_margin_top = 7.0 if down else 2.0
 		box.content_margin_bottom = 2.0 if down else 7.0
 		made.add_theme_stylebox_override(face[0] as String, box)
+	made.add_theme_stylebox_override("focus", ring(corner))
+	for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		made.add_theme_color_override(state, Brand.on(color))
+
+
+## Round whatever the controller or keyboard is on: a cream line, and an ink one outside it, so it shows on every colour.
+static func ring(corner: int = 14) -> StyleBoxFlat:
 	var focus: StyleBoxFlat = _face(Color.TRANSPARENT)
-	focus.set_corner_radius_all(corner)
 	focus.draw_center = false
-	focus.set_border_width_all(3)
-	focus.border_color = Color("ffe08a")
-	made.add_theme_stylebox_override("focus", focus)
+	focus.set_corner_radius_all(corner + 3)
+	focus.set_expand_margin_all(3.0)
+	focus.set_border_width_all(4)
+	focus.border_color = Brand.CREAM
+	focus.shadow_color = Brand.INK
+	focus.shadow_size = 3
+	return focus
 
 
 ## A big choice: a name with a line under it that says what you get.
@@ -46,8 +56,8 @@ static func choice(text: String, line: String, handler: Callable, color: Color) 
 	words.add_theme_constant_override("separation", -4)
 	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.add_child(label(text, 34, Color.WHITE))
-	words.add_child(label(line, 17, Color(1.0, 1.0, 1.0, 0.85)))
+	words.add_child(label(text, 34, Brand.on(color)))
+	words.add_child(label(line, 17, Brand.on(color)))
 	made.add_child(words)
 	return made
 
@@ -76,7 +86,7 @@ static func card(text: String, line: String, picture: Texture2D, handler: Callab
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(image)
-	for row: Array in [[text, 26, HIGH + 10.0, Color.WHITE], [line, 15, HIGH + 47.0, Color(1.0, 1.0, 1.0, 0.85)]]:
+	for row: Array in [[text, 26, HIGH + 10.0, Brand.on(color)], [line, 15, HIGH + 47.0, Brand.on(color)]]:
 		var words: Label = label(row[0] as String, row[1] as int, row[3] as Color)
 		words.position = Vector2(8.0, row[2] as float)
 		words.size.x = WIDE
@@ -96,7 +106,7 @@ static func label(text: String, size: int, color: Color) -> Label:
 
 static func panel() -> PanelContainer:
 	var made := PanelContainer.new()
-	var face: StyleBoxFlat = _face(Color(0.16, 0.11, 0.30, 0.86))
+	var face: StyleBoxFlat = _face(Brand.PANEL)
 	face.set_corner_radius_all(26)
 	face.set_content_margin_all(24.0)
 	made.add_theme_stylebox_override("panel", face)
@@ -148,7 +158,7 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 	for choice: Array in choices:
 		var name_of: Callable = choice[0]
 		var step: Callable = choice[1]
-		var made: Button = button(name_of.call() as String, Callable(), Color("4a3d86"))
+		var made: Button = button(name_of.call() as String, Callable(), Brand.CHOICE)
 		for connection: Dictionary in made.pressed.get_connections():
 			made.pressed.disconnect(connection["callable"] as Callable)
 		made.pressed.connect(func() -> void:
@@ -173,15 +183,11 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 
 ## A box to type in that looks like it belongs to the buttons.
 static func dress_field(field: LineEdit) -> void:
-	var face: StyleBoxFlat = _face(Color(0.12, 0.08, 0.24, 0.92))
+	var face: StyleBoxFlat = _face(Brand.WELL)
 	face.content_margin_left = 10.0
 	face.content_margin_right = 10.0
 	field.add_theme_stylebox_override("normal", face)
-	var lit: StyleBoxFlat = _face(Color.TRANSPARENT)
-	lit.draw_center = false
-	lit.border_color = Color("ffe08a")
-	lit.set_border_width_all(3)
-	field.add_theme_stylebox_override("focus", lit)
+	field.add_theme_stylebox_override("focus", ring())
 
 
 static func _face(color: Color) -> StyleBoxFlat:

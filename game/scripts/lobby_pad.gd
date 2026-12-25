@@ -44,7 +44,7 @@ func press(count: int, full: bool, delta: float) -> void:
 	_cap.position.y = lerpf(_cap.position.y, STEP + (0.004 if down else TRAVEL), 1.0 - exp((-30.0 if down else -9.0) * delta))
 	var glow: float = (0.8 + 0.9 * beat if full else 0.7) if down else 0.12
 	_rim.emission_energy_multiplier = lerpf(_rim.emission_energy_multiplier, glow, 1.0 - exp(-12.0 * delta))
-	_paint.emission_energy_multiplier = lerpf(_paint.emission_energy_multiplier, 0.16 if down else 0.06, 1.0 - exp(-12.0 * delta))
+	_paint.emission_energy_multiplier = lerpf(_paint.emission_energy_multiplier, 0.3 if down else 0.2, 1.0 - exp(-12.0 * delta))
 
 
 func _build(color: Color, picture: Texture2D) -> void:
@@ -59,7 +59,7 @@ func _build(color: Color, picture: Texture2D) -> void:
 	rim.mesh = _disc(radius + 0.12, radius + 0.42, STEP)
 	rim.position.y = STEP / 2.0
 	_rim = Look.glow_material(Color.WHITE, 0.0)
-	_rim.albedo_color = color.darkened(0.5)
+	_rim.albedo_color = Brand.shade(color, 0.45)
 	_rim.emission = color.lightened(0.35)
 	rim.material_override = _rim
 	add_child(rim)
@@ -73,9 +73,9 @@ func _build(color: Color, picture: Texture2D) -> void:
 	_cap.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_cap.position.y = STEP + TRAVEL
 	add_child(_cap)
-	_paint = Look.glow_material(Color.WHITE, 0.06)
+	_paint = Look.glow_material(Color.WHITE, 0.2)  # so gold stays gold in a dark room
 	_paint.roughness = 0.35
-	_paint.albedo_color = color.darkened(0.08)
+	_paint.albedo_color = color
 	_paint.emission = color
 	for layer: Array in [[radius - 0.24, radius - 0.1, 0.1, -0.05], [radius - 0.1, radius - 0.1, 0.22, -0.21]]:  # a bevelled top on a straight side
 		var visual := MeshInstance3D.new()
@@ -88,7 +88,7 @@ func _build(color: Color, picture: Texture2D) -> void:
 		plane.size = Vector2(1.36, 0.765) * radius
 		var frame := MeshInstance3D.new()
 		frame.mesh = Look.rounded_box(Vector3(plane.size.x + 0.16, 0.04, plane.size.y + 0.16), 0.02)
-		frame.material_override = Look.toy_material(Color("fff6e6"), 0.7)
+		frame.material_override = Look.toy_material(Brand.CREAM, 0.7)
 		frame.position = Vector3(0.0, 0.01, -0.17 * radius)
 		_cap.add_child(frame)
 		var image := MeshInstance3D.new()

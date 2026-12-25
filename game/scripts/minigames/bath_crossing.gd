@@ -144,8 +144,8 @@ func build_world() -> void:
 		star.font_size = 130
 		star.outline_size = 30
 		star.pixel_size = 0.0085
-		star.modulate = Color("ffe08a")
-		star.outline_modulate = Color(0.12, 0.08, 0.22)
+		star.modulate = Brand.TITLE
+		star.outline_modulate = Brand.OUTLINE
 		star.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		star.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		star.position = Vector3(-half_x() + 0.3, 1.5, middle)
@@ -449,7 +449,7 @@ func _process(delta: float) -> void:
 			Sfx.play("dive", -3.0, 0.8)
 		var now: int = points.get(seat, 0)
 		if now != (_seen_points[seat] as int):
-			Fx.popup(self, at + Vector3(0.0, 1.7, 0.0), "+%d" % (now - (_seen_points[seat] as int)), Color("ffe08a"), 110)
+			Fx.popup(self, at + Vector3(0.0, 1.7, 0.0), "+%d" % (now - (_seen_points[seat] as int)), Brand.TITLE, 110)
 			Fx.burst(self, at + Vector3(0.0, 0.6, 0.0), seat_color(seat), 16, 6.0)
 			_seen_points[seat] = now
 			Sfx.play("score", -4.0)

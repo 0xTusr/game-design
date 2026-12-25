@@ -12,7 +12,7 @@ const SPACE: float = 60.0
 const PLACES: Array[Vector3] = [
 	Vector3.ZERO, Vector3(-SPACE, 0.0, 0.0), Vector3(SPACE, 0.0, 0.0), Vector3(-2.0 * SPACE, 0.0, 0.0), Vector3(2.0 * SPACE, 0.0, 0.0)]
 const MOODS: PackedStringArray = ["day", "bench", "night", "day", "race"]
-const COLORS: Array[Color] = [Color("ffe08a"), Color("9068e6"), Color("f0a21f"), Color("35a874"), Color("3f9be0")]
+const COLORS: Array[Color] = [Brand.TITLE, Brand.PURPLE, Brand.ORANGE, Brand.GREEN, Brand.BLUE]
 
 ## Half the width and depth of the floors.
 const HALL_HALF: float = 17.0
@@ -92,7 +92,7 @@ static func build(room: Room, parent: Node3D) -> void:
 
 static func _hall(room: Node3D) -> void:
 	Look.add_mat(room, HALL_HALF, Color("cdbb9c"), Color("bda787"), 0, Color.TRANSPARENT, HALL_DEEP)
-	RoomKit.fence(room, HALL_HALF, "blocks", [Color("5d5490"), Color("c9685a"), Color("d8a94e"), Color("4f9a86"), Color("4f83b8")] as Array[Color], HALL_DEEP)
+	RoomKit.fence(room, HALL_HALF, "blocks", [Brand.PURPLE, Brand.RED, Brand.GOLD, Brand.GREEN, Brand.BLUE] as Array[Color], HALL_DEEP)
 	RoomKit.lobby(room, HALL_HALF)
 	for house: Room in HOUSES:
 		_house(room, house)
@@ -242,10 +242,10 @@ static func _setup_room(room: Node3D) -> void:
 static func _floor(room: Node3D, light: Color, dark: Color, which: Room) -> void:
 	Look.add_mat(room, ROOM_HALF, light, dark, 0, Color.TRANSPARENT, ROOM_DEEP)
 	var color: Color = COLORS[which]
-	RoomKit.fence(room, ROOM_HALF, "blocks", [color.darkened(0.1), color.darkened(0.35), color.lightened(0.2)] as Array[Color], ROOM_DEEP)
+	RoomKit.fence(room, ROOM_HALF, "blocks", [color, Brand.shade(color, 0.22), color.lightened(0.3)] as Array[Color], ROOM_DEEP)
 	var mat := MeshInstance3D.new()
 	mat.mesh = Look.rounded_box(Vector3(EXIT_HALF.x * 2.0, 0.08, EXIT_HALF.y * 2.0), 0.04)
-	mat.material_override = Look.glow_material(Color("3f9e6b"), 0.25)
+	mat.material_override = Look.glow_material(Brand.CHOICE, 0.25)
 	mat.position = EXIT_AT + Vector3(0.0, 0.02, 0.0)
 	room.add_child(mat)
 	var text: Label3D = sign_text("BACK TO THE LOBBY", 0.0032)
@@ -263,7 +263,7 @@ static func sign_text(text: String, size: float) -> Label3D:
 	label.pixel_size = size
 	label.font_size = 128
 	label.outline_size = 34
-	label.outline_modulate = Color(0.13, 0.09, 0.27)
+	label.outline_modulate = Brand.OUTLINE
 	label.line_spacing = -26.0
 	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS  # solid letters: fog and glow do not wash them out
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

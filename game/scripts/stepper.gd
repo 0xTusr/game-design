@@ -8,7 +8,7 @@ var _step: Callable
 
 
 ## `say` gives the text for now, `step` gets -1 or 1.
-static func make(say: Callable, step: Callable, color: Color = Color("4a3d86")) -> Stepper:
+static func make(say: Callable, step: Callable, color: Color = Brand.CHOICE) -> Stepper:
 	var made := Stepper.new()
 	made._say = say
 	made._step = step

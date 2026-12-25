@@ -3,8 +3,8 @@ extends TabContainer
 ## The tabs of a menu, in the look of our buttons. Click one, or L1 and R1 on a controller (Q and E on a keyboard).
 ## A new tab: add_page("Its name", what is on it).
 
-const ON := Color("6d58c9")
-const OFF := Color("33265f")
+const ON := Brand.PICKED
+const OFF := Brand.CHOICE
 
 
 static func make() -> Tabs:
@@ -22,7 +22,7 @@ static func make() -> Tabs:
 		box.content_margin_top = 6.0
 		box.content_margin_bottom = 10.0
 		box.border_width_bottom = 5
-		box.border_color = (face[1] as Color).darkened(0.34)
+		box.border_color = Brand.shade(face[1] as Color)
 		box.expand_margin_left = -3.0
 		box.expand_margin_right = -3.0
 		made.add_theme_stylebox_override(face[0] as String, box)
@@ -30,12 +30,12 @@ static func make() -> Tabs:
 	focus.draw_center = false
 	focus.set_corner_radius_all(12)
 	focus.set_border_width_all(3)
-	focus.border_color = Color("ffe08a")
+	focus.border_color = Brand.CREAM
 	focus.expand_margin_left = -3.0
 	focus.expand_margin_right = -3.0
 	made.add_theme_stylebox_override("tab_focus", focus)
 	made.add_theme_color_override("font_selected_color", Color.WHITE)
-	made.add_theme_color_override("font_unselected_color", Color(1.0, 1.0, 1.0, 0.75))
+	made.add_theme_color_override("font_unselected_color", Brand.SOFT)
 	made.add_theme_color_override("font_hovered_color", Color.WHITE)
 	var page := StyleBoxEmpty.new()
 	page.content_margin_top = 14.0

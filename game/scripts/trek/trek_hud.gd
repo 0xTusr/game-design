@@ -3,9 +3,9 @@ extends CanvasLayer
 ## What you read on a big board: everybody's numbers, whose turn it is, the small map, and the menu of whoever chooses.
 
 const WIDEST_NAME: float = 118.0
-const DARK := Color("33265f")
-const LIT := Color("6d58c9")
-const YES := Color("2fa862")
+const DARK := Brand.CHOICE
+const LIT := Brand.PICKED
+const YES := Brand.YES
 const NO_ITEM := Color(1.0, 1.0, 1.0, 0.10)
 const DIE_ICON: Texture2D = preload("res://assets/icons/die.png")
 
@@ -44,7 +44,7 @@ func _ready() -> void:
 	_map.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_root.add_child(_map)
 	_big = game._make_label(_root, 66, Control.PRESET_CENTER_TOP, Vector2(0.0, 122.0))
-	_big.add_theme_color_override("font_color", Color("ffe08a"))
+	_big.add_theme_color_override("font_color", Brand.TITLE)
 	_small = game._make_label(_root, 27, Control.PRESET_CENTER_TOP, Vector2(0.0, 204.0))
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 0)
@@ -57,7 +57,7 @@ func _ready() -> void:
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bottom)
 	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _skin(Color(0.13, 0.09, 0.26, 0.78), 17, 4.0))
+	pill.add_theme_stylebox_override("panel", _skin(Brand.PLATE, 17, 4.0))
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(pill)
@@ -109,7 +109,7 @@ func _key(color: Color, corner: int, margin: float) -> StyleBoxFlat:
 
 func _tint(skin: StyleBoxFlat, color: Color, gold: bool = false) -> void:
 	skin.bg_color = color
-	skin.border_color = Color("ffe08a") if gold else color.darkened(0.38)
+	skin.border_color = Brand.CREAM if gold else Brand.shade(color)
 	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT] as Array[Side]:
 		skin.set_border_width(side, 3 if gold else 0)
 
@@ -192,7 +192,7 @@ func _update_reel(delta: float) -> void:
 
 func _build_list() -> void:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _skin(Color(0.13, 0.09, 0.26, 0.84), 20, 10.0))
+	panel.add_theme_stylebox_override("panel", _skin(Brand.PANEL, 20, 10.0))
 	panel.position = Vector2(14.0, 14.0)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(panel)
@@ -204,7 +204,7 @@ func _build_list() -> void:
 	_text(grid, "", 15, Color.WHITE)
 	_picture(grid, game.data.theme.goal_icon, 28.0)
 	_picture(grid, game.data.theme.coin_icon, 26.0)
-	_text(grid, "Items", 15, Color(1.0, 1.0, 1.0, 0.7))
+	_text(grid, "Items", 15, Brand.SOFT)
 	var size: int = 21 if game.crowd <= 4 else 18
 	for seat: int in game.here():
 		var who: Label = _text(grid, "", size, BoardShow._readable(game.seat_color(seat)))
@@ -246,7 +246,7 @@ func _update_list() -> void:
 		(row[1] as Label).text = str(game.parts[seat])
 		(row[1] as Label).add_theme_color_override("font_color", BoardShow.GOLD if game.parts[seat] == most else Color.WHITE)
 		(row[2] as Label).text = str(game.coins[seat])
-		(row[2] as Label).add_theme_color_override("font_color", Color("9ff0a8") if game.coins[seat] >= game.price_for(seat) else Color.WHITE)
+		(row[2] as Label).add_theme_color_override("font_color", Brand.GOOD if game.coins[seat] >= game.price_for(seat) else Color.WHITE)
 		var mine: PackedInt32Array = game.items[seat]
 		for slot: int in game.data.pockets:
 			var pocket := (row[3] as HBoxContainer).get_child(slot) as PanelContainer
@@ -386,7 +386,7 @@ func _card(choice: Array) -> PanelContainer:
 	var head: Label = _text(column, choice[0] as String, 21, Color.WHITE)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not (choice[1] as String).is_empty():
-		var help: Label = _text(column, choice[1] as String, 15, Color(1.0, 1.0, 1.0, 0.85))
+		var help: Label = _text(column, choice[1] as String, 15, Brand.SOFT)
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		help.custom_minimum_size.x = wide
@@ -396,13 +396,13 @@ func _card(choice: Array) -> PanelContainer:
 		space.custom_minimum_size.y = 3.0
 		column.add_child(space)
 		var pill := PanelContainer.new()
-		pill.add_theme_stylebox_override("panel", _skin(Color(0.07, 0.04, 0.17, 0.6), 13, 2.0))
+		pill.add_theme_stylebox_override("panel", _skin(Brand.WELL, 13, 2.0))
 		pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(pill)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 5)
 		pill.add_child(row)
 		_picture(row, game.data.theme.coin_icon, 22.0)
-		_text(row, str(choice[2]), 20, Color("ffe08a") if choice[3] else Color("ff9a8f"))
+		_text(row, str(choice[2]), 20, Brand.TITLE if choice[3] else Brand.BAD)
 	_cards.add_child(card)
 	return card

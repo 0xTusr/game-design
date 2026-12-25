@@ -77,6 +77,9 @@ func _run() -> void:
 		await get_tree().create_timer(0.2).timeout
 		await _shoot("lobby_menu_" + tab)
 	menu_of.close()
+	lobby.open_picker()
+	await get_tree().create_timer(0.5).timeout
+	await _shoot("lobby_picker")
 	lobby.queue_free()
 	await get_tree().process_frame
 	Net.leave()

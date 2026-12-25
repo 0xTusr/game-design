@@ -404,7 +404,7 @@ func _process(delta: float) -> void:
 		var change: int = now - (_seen.get(seat, 0) as int)
 		if change != 0:
 			_seen[seat] = now
-			Fx.popup(self, alien.picture_position() + Vector3(0.0, 1.7, 0.0), "%+d" % change, Color("ffe08a") if change > 0 else Color("ff8a7a"), 90)
+			Fx.popup(self, alien.picture_position() + Vector3(0.0, 1.7, 0.0), "%+d" % change, Brand.TITLE if change > 0 else Color("ff8a7a"), 90)
 			Sfx.play("pick" if change > 0 else "smash", -4.0)
 		alien.set_tag(str(now), seat_color(seat).lightened(0.35))
 
@@ -413,7 +413,7 @@ func _draw_big(time: float, delta: float) -> void:
 	if not _big.is_finite():
 		if _big_node != null:
 			Fx.burst(self, _big_node.position, Color("ffd07a"), 34, 8.0)
-			Fx.ring(self, _big_node.position, Color("ffe08a"), 3.0, 0.5)
+			Fx.ring(self, _big_node.position, Brand.TITLE, 3.0, 0.5)
 			Sfx.play("score", -2.0)
 			_big_node.queue_free()
 			_big_node = null
@@ -427,8 +427,8 @@ func _draw_big(time: float, delta: float) -> void:
 		_big_label.font_size = 150
 		_big_label.outline_size = 36
 		_big_label.pixel_size = 0.0085
-		_big_label.modulate = Color("ffe08a")
-		_big_label.outline_modulate = Color(0.12, 0.08, 0.22)
+		_big_label.modulate = Brand.TITLE
+		_big_label.outline_modulate = Brand.OUTLINE
 		_big_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_big_label.no_depth_test = true
 		_big_label.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -471,7 +471,7 @@ func _draw_boxes(time: float) -> void:
 		if not _box_nodes.has(id):
 			var node: Node3D = _parcel(Color("f2b84b"), Color("e4574f"))
 			node.position = _boxes[id]
-			Fx.ring(self, _boxes[id], Color("ffe08a"), 1.4, 0.4)
+			Fx.ring(self, _boxes[id], Brand.TITLE, 1.4, 0.4)
 			_box_nodes[id] = node
 		_box_nodes[id].position.y = 0.45 + sin(time * 3.0 + float(id)) * 0.1
 		_box_nodes[id].rotation.y = time * 1.2

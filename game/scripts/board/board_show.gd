@@ -11,8 +11,8 @@ const COLORS: Dictionary[String, Color] = {
 const SIGNS: Dictionary[String, String] = {"g": "+6", "r": "!", "p": "", "b": "VS", "y": "?"}
 const MEANINGS: Array[Array] = [["g", "+6 marbles"], ["r", "lose 5"], ["p", "gadget"], ["b", "duel the leader"], ["y", "surprise"]]
 const CREAM := Color("fff3d6")
-const GOLD := Color("ffe08a")
-const INK := Color(0.12, 0.08, 0.22)
+const GOLD := Brand.TITLE
+const INK := Brand.OUTLINE
 ## Where the top of a tile is drawn: a hair under the feet, so rings and shadows stay visible.
 const TOP: float = -0.01
 const DIE_HEIGHT: float = 2.55
@@ -203,7 +203,7 @@ func _build_panel() -> void:
 	_layer.add_child(root)
 	var panel: PanelContainer = UiKit.panel()
 	var skin := StyleBoxFlat.new()
-	skin.bg_color = Color(0.16, 0.11, 0.30, 0.82)
+	skin.bg_color = Brand.PANEL
 	skin.set_corner_radius_all(18)
 	skin.set_content_margin_all(12.0)
 	panel.add_theme_stylebox_override("panel", skin)
@@ -216,7 +216,7 @@ func _build_panel() -> void:
 	grid.add_theme_constant_override("v_separation", 3 if game.crowd <= 4 else -4)
 	panel.add_child(grid)
 	for head: String in ["", "Parts", "Marbles", "Flags", "Gadget"]:
-		_cell(grid, head, 15, Color(1.0, 1.0, 1.0, 0.7))
+		_cell(grid, head, 15, Brand.SOFT)
 	for seat: int in game.seats():
 		var row: Array = []
 		for column: int in 5:
@@ -290,7 +290,7 @@ func _update_panel() -> void:
 		for index: int in 3:
 			(row[index + 1] as Label).text = str(numbers[index])
 		(row[1] as Label).add_theme_color_override("font_color", GOLD if game.parts[seat] == best_parts else Color.WHITE)
-		(row[2] as Label).add_theme_color_override("font_color", Color("9ff0a8") if game.marbles[seat] >= game.price() else Color.WHITE)
+		(row[2] as Label).add_theme_color_override("font_color", Brand.GOOD if game.marbles[seat] >= game.price() else Color.WHITE)
 		(row[4] as Label).text = BoardGame.GADGET_NAMES[game.gadgets.get(seat, 0)]
 		(row[3] as Label).add_theme_color_override("font_color", GOLD if flags == most_flags else Color.WHITE)
 	if playing and game.phase == Minigame.Phase.PLAYING:
@@ -466,13 +466,13 @@ func _play_event(seat: int, kind: BoardGame.Kind, words: String) -> void:
 	var color: Color = Color.WHITE
 	match kind:
 		BoardGame.Kind.GOOD:
-			color = Color("9ff0a8")
+			color = Brand.GOOD
 			Sfx.play("score", -5.0 + loud)
 		BoardGame.Kind.BAD:
-			color = Color("ff9a8f")
+			color = Brand.BAD
 			Sfx.play("steal", -5.0 + loud)
 		BoardGame.Kind.PICK:
-			color = Color("9ff0a8")
+			color = Brand.GOOD
 			Sfx.play("pick", -5.0 + loud)
 		BoardGame.Kind.PART:
 			color = GOLD

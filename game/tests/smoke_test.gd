@@ -44,6 +44,7 @@ func _run() -> void:
 	if part in [0, 1]:
 		_test_ranking()
 		_test_colors()
+		_test_brand()
 		_test_guard()
 		_test_web_pace()
 		_test_pointer()
@@ -101,6 +102,19 @@ func _test_ranking() -> void:
 	_check(rows[0][0] == 1 and rows[0][2] == 1 and rows[0][3] == 4, "ranking: best score is 1st with 4 points")
 	_check(rows[1][2] == 2 and rows[2][2] == 2, "ranking: equal scores share a rank")
 	_check(rows[3][0] == 3 and rows[3][2] == 4 and rows[3][3] == 1, "ranking: last place gets 1 point")
+
+
+## The colours of the menus: readable, and all from one file (docs/design/12-brand.md).
+func _test_brand() -> void:
+	for color: Color in [Brand.GO, Brand.FRIENDS, Brand.YES, Brand.LEAVE, Brand.PICKED, Brand.CHOICE] as Array[Color]:
+		_check(Brand.contrast(color, Brand.on(color)) >= 4.5, "brand: letters on #%s can be read" % color.to_html(false))
+		_check(Brand.contrast(Brand.shade(color), color) >= 1.4, "brand: #%s has an edge you can see" % color.to_html(false))
+	for color: Color in [Brand.TITLE, Brand.TEXT, Brand.SOFT, Brand.GOOD, Brand.BAD] as Array[Color]:
+		_check(Brand.contrast(color, Color(Brand.PANEL, 1.0)) >= 4.5, "brand: #%s can be read on a panel" % color.to_html(false))
+	var own_paint := RegEx.create_from_string("(UiKit|font_color|outline|bg_color|border_color).*Color\\(\"[0-9a-f]{6}")
+	for file: String in ["ui_kit", "menu", "game_picker", "lobby_panel", "name_box", "pause_menu", "stepper", "tabs", "how_to", "controls_bar", "net_stats", "trek/trek_hud"]:
+		var strays: int = own_paint.search_all(FileAccess.get_file_as_string("res://scripts/%s.gd" % file)).size()
+		_check(strays == 0, "brand: %s takes its colours from Brand" % file)
 
 
 func _test_guard() -> void:

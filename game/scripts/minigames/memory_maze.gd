@@ -469,7 +469,7 @@ func _process(delta: float) -> void:
 		var bright: float = 1.0 if show_now else (0.7 if mine >> index & 1 == 1 else 0.0)
 		var paint: StandardMaterial3D = _paint[index]
 		var loose: bool = _loose[index] >= 0.0
-		var color: Color = Color("ff6a5a") if loose else (Color("7dffc0") if show_now else Color("ffe08a"))
+		var color: Color = Color("ff6a5a") if loose else (Color("7dffc0") if show_now else Brand.TITLE)
 		paint.emission = paint.emission.lerp(color, 1.0 - exp(-20.0 * delta))
 		paint.emission_energy_multiplier = lerpf(paint.emission_energy_multiplier, 0.8 if loose else bright * 0.95, 1.0 - exp(-14.0 * delta))
 		var tile: MeshInstance3D = _tiles[index]
@@ -485,7 +485,7 @@ func _process(delta: float) -> void:
 			Sfx.play("dive", -5.0, 0.7)
 		var now: int = points.get(seat, 0)
 		if now != (_seen_points[seat] as int):
-			Fx.popup(self, alien.picture_position() + Vector3(0.0, 1.7, 0.0), "+%d" % (now - (_seen_points[seat] as int)), Color("ffe08a"), 110)
+			Fx.popup(self, alien.picture_position() + Vector3(0.0, 1.7, 0.0), "+%d" % (now - (_seen_points[seat] as int)), Brand.TITLE, 110)
 			Fx.burst(self, alien.picture_position() + Vector3(0.0, 0.7, 0.0), seat_color(seat), 18, 6.0)
 			_seen_points[seat] = now
 			Sfx.play("score", -3.0)

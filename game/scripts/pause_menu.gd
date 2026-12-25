@@ -48,7 +48,7 @@ func open() -> void:
 	get_tree().paused = Net.mode == Net.Mode.LOCAL
 	Net.stats.menu_open = true
 	_root = ColorRect.new()
-	(_root as ColorRect).color = Color(0.08, 0.05, 0.18, 0.55)
+	(_root as ColorRect).color = Brand.SHADE
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	var center := CenterContainer.new()
@@ -65,7 +65,7 @@ func open() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 34)
 	column.add_child(title)
-	_first = UiKit.button("Keep playing", close, Color("3f9e6b"))
+	_first = UiKit.button("Keep playing", close, Brand.YES)
 	column.add_child(_first)
 	var tabs: Tabs = Tabs.make()
 	column.add_child(tabs)
@@ -98,7 +98,7 @@ func _menu_page() -> Control:
 				action.call())
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		page.add_child(made)
-	page.add_child(UiKit.button("Leave to main menu", _leave, Color("a8485a")))
+	page.add_child(UiKit.button("Leave to main menu", _leave, Brand.LEAVE))
 	return page
 
 

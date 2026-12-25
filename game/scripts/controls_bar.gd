@@ -74,7 +74,7 @@ func _add_row(keys: Dictionary[String, Key], who: String) -> void:
 	if show_everything and who.is_empty():
 		who = "Keyboard" if not keys.is_empty() else ("PS5" if Options.ps5_buttons else "Xbox")
 	if not who.is_empty():
-		var name_chip: PanelContainer = _chip_of([_text(who, Color("ffd98a"))])
+		var name_chip: PanelContainer = _chip_of([_text(who, Brand.TITLE)])
 		row.add_child(name_chip)
 	for move: Array in _moves:
 		var action: String = move[0]
@@ -96,7 +96,7 @@ func _chip_of(parts: Array[Control]) -> PanelContainer:
 
 ## The dark glass every small thing on the screen stands on.
 static func chip(margin: float = 4.0) -> StyleBoxFlat:
-	var box: StyleBoxFlat = _box(Color(0.075, 0.07, 0.15, 0.72), 11, margin + 6.0, margin)
+	var box: StyleBoxFlat = _box(Brand.PLATE, 11, margin + 6.0, margin)
 	box.border_color = Color(1.0, 1.0, 1.0, 0.14)
 	box.set_border_width_all(1)
 	return box
@@ -106,8 +106,8 @@ static func chip(margin: float = 4.0) -> StyleBoxFlat:
 static func key_cap(action: String, keys: Dictionary[String, Key]) -> PanelContainer:
 	var cap := PanelContainer.new()
 	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cap.add_theme_stylebox_override("panel", _box(Color("fff6e6"), 8, 9.0, 1.0))
-	cap.add_child(_text(_key_name(action, keys), Color("2b2050")))
+	cap.add_theme_stylebox_override("panel", _box(Brand.CREAM, 8, 9.0, 1.0))
+	cap.add_child(_text(_key_name(action, keys), Brand.INK))
 	return cap
 
 

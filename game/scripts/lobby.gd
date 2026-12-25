@@ -58,17 +58,17 @@ const TOGETHER: Array[Pad] = [Pad.BOARD, Pad.TREK, Pad.MIX]
 const BOARD_OF: Dictionary[Pad, int] = {Pad.BOARD: 0, Pad.TREK: 1}
 ## Room, place in the room, half its width, colour.
 const PADS: Dictionary[Pad, Array] = {
-	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Color("ee6f49")],  # the experiment
-	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.4, Color("9068e6")],
-	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.7, 0.0, -1.7), 2.9, Color("f0a21f")],
-	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(3.7, 0.0, -1.7), 2.9, Color("35a874")],
-	Pad.LOOK: [LobbyRooms.Room.LOOKS, Vector3(0.0, 0.0, -1.7), 2.4, Color("e8729f")],
-	Pad.ADD_CPU: [LobbyRooms.Room.SETUP, Vector3(-6.3, 0.0, -1.7), 1.6, Color("35a874")],
-	Pad.DROP_CPU: [LobbyRooms.Room.SETUP, Vector3(-2.1, 0.0, -1.7), 1.6, Color("ee6f49")],
-	Pad.LEVEL: [LobbyRooms.Room.SETUP, Vector3(2.1, 0.0, -1.7), 1.6, Color("9068e6")],
-	Pad.SETUP: [LobbyRooms.Room.SETUP, Vector3(6.3, 0.0, -1.7), 1.6, Color("3f9be0")],
-	Pad.CALL_BOARD: [LobbyRooms.Room.BOARD, Vector3(6.4, 0.0, 3.4), 1.35, Color("3f9be0")],
-	Pad.CALL_GAMES: [LobbyRooms.Room.GAMES, Vector3(7.0, 0.0, 3.6), 1.35, Color("3f9be0")],
+	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Brand.GO],  # the experiment
+	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.4, Brand.GO],
+	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.7, 0.0, -1.7), 2.9, Brand.GO],
+	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(3.7, 0.0, -1.7), 2.9, Brand.PICKED],
+	Pad.LOOK: [LobbyRooms.Room.LOOKS, Vector3(0.0, 0.0, -1.7), 2.4, Brand.PINK],
+	Pad.ADD_CPU: [LobbyRooms.Room.SETUP, Vector3(-6.3, 0.0, -1.7), 1.6, Brand.YES],
+	Pad.DROP_CPU: [LobbyRooms.Room.SETUP, Vector3(-2.1, 0.0, -1.7), 1.6, Brand.LEAVE],
+	Pad.LEVEL: [LobbyRooms.Room.SETUP, Vector3(2.1, 0.0, -1.7), 1.6, Brand.PICKED],
+	Pad.SETUP: [LobbyRooms.Room.SETUP, Vector3(6.3, 0.0, -1.7), 1.6, Brand.PICKED],
+	Pad.CALL_BOARD: [LobbyRooms.Room.BOARD, Vector3(6.4, 0.0, 3.4), 1.35, Brand.FRIENDS],
+	Pad.CALL_GAMES: [LobbyRooms.Room.GAMES, Vector3(7.0, 0.0, 3.6), 1.35, Brand.FRIENDS],
 }
 const SPAWNS: Array[Vector3] = [
 	Vector3(-1.6, 0.1, 3.4), Vector3(1.6, 0.1, 3.4), Vector3(-4.7, 0.1, 3.4), Vector3(4.7, 0.1, 3.4),
@@ -712,7 +712,7 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	_status = UiKit.label("", 19, Color.WHITE)
 	_status.add_theme_constant_override("outline_size", 7)
-	_status.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
+	_status.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	var chip := PanelContainer.new()
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override("panel", ControlsBar.chip())
@@ -785,7 +785,7 @@ func _person_row() -> PanelContainer:
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(dot)
 	for wide: float in [116.0, 28.0, 90.0]:
-		var words: Label = UiKit.label("", 16, Color.WHITE if wide > 100.0 else Color("ffe08a"))
+		var words: Label = UiKit.label("", 16, Color.WHITE if wide > 100.0 else Brand.TITLE)
 		words.custom_minimum_size.x = wide
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if wide < 40.0 else HORIZONTAL_ALIGNMENT_LEFT
 		words.clip_text = wide > 100.0
@@ -829,12 +829,12 @@ func _build_invite(layer: CanvasLayer) -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	_invite_line(column, "INVITE YOUR FRIENDS", 14, Color("ffe08a"))
+	_invite_line(column, "INVITE YOUR FRIENDS", 14, Brand.TITLE)
 	_invite_address = _invite_line(column, "", 20, Color.WHITE)
 	if Net.room == null or not Net.password.is_empty():
 		_invite_line(column, "Password   %s" % (Net.password if not Net.password.is_empty() else "(none)"), 20, Color.WHITE)
-	_invite_reach = _invite_line(column, "", 13, Color(1.0, 1.0, 1.0, 0.75))
-	_invite_note = _invite_line(column, "", 13, Color("ffe08a"))
+	_invite_reach = _invite_line(column, "", 13, Brand.SOFT)
+	_invite_note = _invite_line(column, "", 13, Brand.TITLE)
 	layer.add_child(panel)
 	Net.door.changed.connect(_refresh_invite)
 	_refresh_invite()

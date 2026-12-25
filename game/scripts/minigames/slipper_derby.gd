@@ -382,7 +382,7 @@ func _process(delta: float) -> void:
 			_seen_laps[seat] = lap
 			if alien.is_mine():
 				Sfx.play("score", -3.0)
-				Fx.popup(self, alien.picture_position() + Vector3(0.0, 2.6, 0.0), "LAST LAP!" if lap == LAPS else "LAP %d" % lap, Color("ffe08a"), 120)
+				Fx.popup(self, alien.picture_position() + Vector3(0.0, 2.6, 0.0), "LAST LAP!" if lap == LAPS else "LAP %d" % lap, Brand.TITLE, 120)
 		if racer.bumps != racer.seen_bumps:
 			racer.seen_bumps = racer.bumps
 			Sfx.play("pop", -3.0 if alien.is_mine() else -14.0, 0.75)

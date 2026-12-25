@@ -429,7 +429,7 @@ func _mark_yours() -> void:
 		mark.line_spacing = -34.0
 		mark.pixel_size = 0.0068
 		mark.modulate = seat_color(alien.player_index).lightened(0.3)
-		mark.outline_modulate = Color(0.12, 0.08, 0.22)
+		mark.outline_modulate = Brand.OUTLINE
 		mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		mark.no_depth_test = true
 		mark.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -653,6 +653,7 @@ func _build_hud() -> void:
 	_rules_label = _make_label(root, 26, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, -178.0))
 	_title_label.text = title()
 	_rules_label.text = rules()
+	_rules_label.add_theme_stylebox_override("normal", ControlsBar.chip(8.0))  # readable on a light floor too
 
 	_controls = ControlsBar.new()
 	root.add_child(_controls)
@@ -668,7 +669,7 @@ func _build_hud() -> void:
 	_results_label.scroll_active = false
 	_results_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.16, 0.11, 0.30, 0.86)
+	panel.bg_color = Brand.PANEL
 	panel.set_corner_radius_all(26)
 	panel.set_content_margin_all(14.0)
 	_results_label.add_theme_stylebox_override("normal", panel)
@@ -686,7 +687,7 @@ func _make_label(parent: Control, font_size: int, preset: Control.LayoutPreset, 
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", maxi(font_size / 6, 3))
-	label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
+	label.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.set_anchors_preset(preset)
 	label.grow_horizontal = Control.GROW_DIRECTION_BOTH

@@ -531,7 +531,7 @@ func _show_news(seat: int, word: String, good: bool) -> void:
 		return
 	var mine: bool = is_me(alien)
 	if mine or word.begins_with("+") or word.begins_with("WHALE") or word == "A BOOT!":
-		Fx.popup(self, alien.picture_position() + Vector3(0.0, 2.0, 0.0), word, Color("ffe08a") if good else Color("ff9a8a"), 96 if mine else 74)
+		Fx.popup(self, alien.picture_position() + Vector3(0.0, 2.0, 0.0), word, Brand.TITLE if good else Color("ff9a8a"), 96 if mine else 74)
 	var rod: Rod = _rods[seat]
 	var at := Vector3(rod.ring.x, WATER_Y + 0.1, rod.ring.y)
 	if word.begins_with("+") or word.begins_with("WHALE"):

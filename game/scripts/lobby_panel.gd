@@ -22,9 +22,9 @@ static func open(title: String, line: String, rows: Array) -> LobbyPanel:
 	column.custom_minimum_size.x = 390.0
 	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
-	column.add_child(UiKit.label(title, 32, Color("ffe08a")))
+	column.add_child(UiKit.label(title, 32, Brand.TITLE))
 	if not line.is_empty():
-		column.add_child(UiKit.label(line, 16, Color(1.0, 1.0, 1.0, 0.8)))
+		column.add_child(UiKit.label(line, 16, Brand.SOFT))
 	var pair: HBoxContainer = null
 	for row: Variant in rows:
 		var ready_made := row as Control if row is Control else null
@@ -32,7 +32,7 @@ static func open(title: String, line: String, rows: Array) -> LobbyPanel:
 			var action: Callable = (row as Array)[1]
 			ready_made = UiKit.button((row as Array)[0] as String, func() -> void:
 				made.close()
-				action.call(), Color("4a3d86"))
+				action.call(), Brand.CHOICE)
 			if rows.size() > ROWS_THAT_FIT:  # a full lobby: two next to each other
 				ready_made.custom_minimum_size.x = 191.0
 				ready_made.add_theme_font_size_override("font_size", 16)
@@ -45,7 +45,7 @@ static func open(title: String, line: String, rows: Array) -> LobbyPanel:
 				pair.add_child(ready_made)
 				continue
 		column.add_child(ready_made)
-	var done: Button = UiKit.button("Done", made.close, Color("3f9e6b"))
+	var done: Button = UiKit.button("Done", made.close, Brand.YES)
 	column.add_child(done)
 	for child: Node in column.get_children():
 		var button := child as Button
@@ -90,12 +90,12 @@ static func faces(now: Callable, pick: Callable) -> GridContainer:
 		for index: int in buttons.size():
 			buttons[index].set_pressed_no_signal(now.call() == index)
 	for kind: int in AlienRig.KINDS.size():
-		var made: Button = UiKit.button("", Callable(), Color("4a3d86"))
+		var made: Button = UiKit.button("", Callable(), Brand.CHOICE)
 		made.toggle_mode = true
 		made.button_group = group
 		made.custom_minimum_size = Vector2(91.0, 98.0)
 		var on := made.get_theme_stylebox("pressed").duplicate() as StyleBoxFlat
-		on.bg_color = Color("8a72e6")
+		on.bg_color = Brand.PICKED
 		made.add_theme_stylebox_override("pressed", on)
 		var face := TextureRect.new()
 		face.texture = load("res://assets/icons/face_%s.png" % AlienRig.KINDS[kind])
@@ -133,7 +133,11 @@ static func swatches(now: Callable, taken: Callable, pick: Callable) -> GridCont
 		for index: int in buttons.size():
 			var mine: bool = now.call() == index
 			buttons[index].text = "ON" if mine else "taken" if others.has(index) else ""
-			buttons[index].modulate.a = 0.35 if others.has(index) and not mine else 1.0
+			var gone: bool = others.has(index) and not mine
+			buttons[index].modulate.a = 0.55 if gone else 1.0
+			buttons[index].add_theme_color_override("font_color", Brand.TEXT if gone else Brand.on(Session.PALETTE[index]))
+			buttons[index].add_theme_constant_override("outline_size", 6 if gone else 0)
+			buttons[index].add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	for index: int in Session.PALETTE.size():
 		var color: Color = Session.PALETTE[index]
 		var made: Button = UiKit.button("", func() -> void:
@@ -141,8 +145,6 @@ static func swatches(now: Callable, taken: Callable, pick: Callable) -> GridCont
 			refresh.call(), color)
 		made.custom_minimum_size = Vector2(71.0, 46.0)
 		made.add_theme_font_size_override("font_size", 14)
-		for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-			made.add_theme_color_override(state, Color("2c2354") if color.get_luminance() > 0.45 else Color.WHITE)
 		buttons.append(made)
 		grid.add_child(made)
 	refresh.call()

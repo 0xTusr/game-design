@@ -64,10 +64,10 @@ func _ready() -> void:
 	add_child(layer)
 	_label = Label.new()
 	_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 12)
-	_label.position.y = 212.0  # under everything that stands top left: the points in the lobby, the list on the board
+	_label.position.y = 284.0  # under everything that stands top left: eight names in the lobby, the list on the board
 	_label.add_theme_font_size_override("font_size", 17)
 	_label.add_theme_constant_override("outline_size", 6)
-	_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
+	_label.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	_label.visible = false
 	layer.add_child(_label)
 
@@ -295,7 +295,7 @@ func _judge() -> void:
 	if why.is_empty() and Options.connection == Show.WHEN_SLOW:
 		return  # leave the words a moment longer
 	_label.text = line_of(_own_seat) + ("\nSlow: " + why if not why.is_empty() else "")
-	_label.modulate = Color("9be88f") if why.is_empty() else Color("ffc46b")
+	_label.modulate = Brand.GOOD if why.is_empty() else Brand.TITLE
 
 
 ## One player in a few words.

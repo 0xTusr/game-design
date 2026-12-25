@@ -527,7 +527,7 @@ func _process(delta: float) -> void:
 		if _squeaks[index] != _seen_squeaks[index]:
 			_seen_squeaks[index] = _squeaks[index]
 			node.scale = Vector3(1.5, 0.35, 1.5)
-			Fx.popup(self, node.position + Vector3(0.0, 1.0, 0.0), "SQUEAK!", Color("ffe08a"), 100)
+			Fx.popup(self, node.position + Vector3(0.0, 1.0, 0.0), "SQUEAK!", Brand.TITLE, 100)
 			Sfx.play("pop", 0.0, 2.2)
 		node.scale = node.scale.lerp(Vector3.ONE, 1.0 - exp(-7.0 * delta))
 	for index: int in _cleaner_nodes.size():
@@ -567,7 +567,7 @@ func _draw_giant(delta: float, time: float, share: float) -> void:
 		eye.scale.y = lerpf(eye.scale.y, 1.0 if share > 0.9 else 0.35, 1.0 - exp(-22.0 * delta))
 	_snore.position = _head.position + Vector3(3.2, 1.4 + 0.35 * sin(time * 2.2), 1.4)
 	_snore.text = "!" if step == Step.LOOK else ("?" if step == Step.TURN else "Z z z")
-	_snore.modulate = Color("ff8a6a") if step == Step.LOOK else (Color("ffe08a") if step == Step.TURN else Color("c9c2ff"))
+	_snore.modulate = Color("ff8a6a") if step == Step.LOOK else (Brand.TITLE if step == Step.TURN else Color("c9c2ff"))
 
 
 ## The bar at the top fills while it turns: green, yellow, red.
@@ -602,7 +602,7 @@ func _draw_player(alien: Alien) -> void:
 		cookies[index].visible = index < now
 	if now != (_seen_points[seat] as int):
 		var jar: Vector3 = jar_of(slot_of(seat)) + Vector3(0.0, 2.2, 0.0)
-		Fx.popup(self, jar, "+%d" % (now - (_seen_points[seat] as int)), Color("ffe08a"), 110)
+		Fx.popup(self, jar, "+%d" % (now - (_seen_points[seat] as int)), Brand.TITLE, 110)
 		Fx.burst(self, jar, Color("d99a5b"), 14, 5.0)
 		_seen_points[seat] = now
 		Sfx.play("score", -3.0 if is_me(alien) else -12.0)
@@ -731,7 +731,7 @@ func _build_giant() -> void:
 	_snore.font_size = 200
 	_snore.outline_size = 44
 	_snore.pixel_size = 0.012
-	_snore.outline_modulate = Color(0.12, 0.08, 0.22)
+	_snore.outline_modulate = Brand.OUTLINE
 	_snore.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_snore.no_depth_test = true
 	_snore.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -743,7 +743,7 @@ func _build_warning() -> void:
 	add_child(layer)
 	_warn = Panel.new()
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.1, 0.08, 0.2, 0.8)
+	back.bg_color = Brand.PLATE
 	back.set_corner_radius_all(15)
 	_warn.add_theme_stylebox_override("panel", back)
 	_warn.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -766,7 +766,7 @@ func _build_warning() -> void:
 	_warn_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_warn_text.add_theme_font_size_override("font_size", 20)
 	_warn_text.add_theme_constant_override("outline_size", 6)
-	_warn_text.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.2))
+	_warn_text.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	_warn.add_child(_warn_text)
 
 

@@ -5,8 +5,8 @@ extends CanvasLayer
 
 const FILMS: String = "res://assets/clips/%s.ogv"
 const FILM := Vector2(560.0, 315.0)
-const GOLD := Color("ffe08a")
-const GREEN := Color("8fe08a")
+const GOLD := Brand.TITLE
+const GREEN := Brand.GOOD
 
 var _game: Minigame
 var _chips: Dictionary = {}  # seat -> its Label
@@ -18,7 +18,7 @@ func setup(game: Minigame, moves: Array) -> void:
 	_game = game
 	layer = 5
 	var shade := ColorRect.new()
-	shade.color = Color(0.08, 0.05, 0.18, 0.62)
+	shade.color = Brand.SHADE
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
@@ -48,7 +48,7 @@ func setup(game: Minigame, moves: Array) -> void:
 	side.add_child(_buttons(moves))
 	column.add_child(_players())
 	column.add_child(_ask())
-	_clock = _text("", 17, Color(1.0, 1.0, 1.0, 0.7))
+	_clock = _text("", 17, Brand.SOFT)
 	column.add_child(_clock)
 
 

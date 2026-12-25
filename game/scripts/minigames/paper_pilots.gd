@@ -1139,7 +1139,7 @@ func _draw_meter() -> void:
 		return
 	var font: Font = load(FONT)
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.16, 0.11, 0.30, 0.82)
+	back.bg_color = Brand.PLATE
 	back.set_corner_radius_all(16)
 	_meter.draw_style_box(back, Rect2(Vector2.ZERO, _meter.size))
 	var gold := Color("ffc531")
@@ -1227,7 +1227,7 @@ func _draw_flyer(alien: Alien, flyer: Flyer, delta: float) -> void:
 	if lap > flyer.seen_lap:
 		flyer.seen_lap = lap
 		if mine and phase == Phase.PLAYING:
-			Fx.popup(self, at + alien.facing() * 14.0 + Vector3(0.0, 2.5, 0.0), "LAST LAP!" if lap == LAPS else "LAP %d" % lap, Color("ffe08a"), 190)
+			Fx.popup(self, at + alien.facing() * 14.0 + Vector3(0.0, 2.5, 0.0), "LAST LAP!" if lap == LAPS else "LAP %d" % lap, Brand.TITLE, 190)
 			Sfx.play("score", -3.0, 0.8)
 	# Nose up or down, lean into the turn, and once round for a roll.
 	if rolling:

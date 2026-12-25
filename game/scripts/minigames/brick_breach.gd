@@ -401,7 +401,7 @@ func _process(delta: float) -> void:
 			ball.picture.material_override = ball.paint
 			ball.picture.position = ball.at
 			add_child(ball.picture)
-			Fx.ring(self, ball.at, Color("ffe08a"), 2.4, 0.5)
+			Fx.ring(self, ball.at, Brand.TITLE, 2.4, 0.5)
 			Sfx.play("go", -8.0, 1.2)
 		var goal := Vector3(ball.at.x, BALL + 0.02, ball.at.z)
 		var moved: Vector3 = goal - ball.picture.position

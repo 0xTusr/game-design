@@ -440,7 +440,7 @@ func set_tag(text: String, color: Color = Color.WHITE, height: float = 1.75) -> 
 		_tag.font_size = 72
 		_tag.outline_size = 22
 		_tag.pixel_size = 0.0062
-		_tag.outline_modulate = Color(0.12, 0.08, 0.22)
+		_tag.outline_modulate = Brand.OUTLINE
 		_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_tag.no_depth_test = true
 		_visual.add_child(_tag)
@@ -1165,7 +1165,7 @@ func _draw_name() -> void:
 		_name.font = load("res://assets/fonts/fredoka_bold.tres")
 		_name.font_size = 64
 		_name.outline_size = 20
-		_name.outline_modulate = Color(0.12, 0.08, 0.22)
+		_name.outline_modulate = Brand.OUTLINE
 		_name.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_name.no_depth_test = true
 		_name.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

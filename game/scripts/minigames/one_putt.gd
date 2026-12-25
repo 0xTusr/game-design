@@ -661,7 +661,7 @@ func _draw_player(alien: Alien, delta: float) -> void:
 		_seen_places[seat] = ball.place
 		if ball.place > 0:
 			Fx.burst(self, at + Vector3(0.0, 0.8, 0.0), seat_color(seat), 22, 7.0)
-			Fx.popup(self, at + Vector3(0.0, 1.9, 0.0), "FIRST!" if ball.place == 1 else "IN!", Color("ffe08a"), 110)
+			Fx.popup(self, at + Vector3(0.0, 1.9, 0.0), "FIRST!" if ball.place == 1 else "IN!", Brand.TITLE, 110)
 			Sfx.play("score", -2.0)
 	var now: int = points.get(seat, 0)
 	if now != (_seen_points[seat] as int):

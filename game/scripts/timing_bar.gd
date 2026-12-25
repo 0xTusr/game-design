@@ -29,7 +29,7 @@ func _init() -> void:
 	_pips.no_depth_test = true
 	_pips.render_priority = 15
 	_pips.outline_render_priority = 14
-	_pips.outline_modulate = Color(0.12, 0.08, 0.22)
+	_pips.outline_modulate = Brand.OUTLINE
 	_pips.position.y = 0.42
 	add_child(_pips)
 

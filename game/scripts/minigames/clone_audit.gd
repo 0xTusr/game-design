@@ -436,7 +436,7 @@ func _process(_delta: float) -> void:
 			var at: Vector3 = alien.picture_position() + Vector3(0.0, 0.6, 0.0)
 			if gone:  # a puff, and gone. What it turns into, nobody sees
 				Fx.burst(self, at, Color("e9ebf5"), 26, 7.0)
-				Fx.popup(self, at + Vector3(0.0, 1.0, 0.0), "FOUND!", Color("ffe08a"), 110)
+				Fx.popup(self, at + Vector3(0.0, 1.0, 0.0), "FOUND!", Brand.TITLE, 110)
 				Sfx.play("pop", -1.0)
 				add_shake(0.35)
 			elif mine:  # only for your own eyes
@@ -450,7 +450,7 @@ func _process(_delta: float) -> void:
 			var change: int = now - (_seen_points[seat] as int)
 			_seen_points[seat] = now
 			if mine:
-				Fx.popup(self, alien.picture_position() + Vector3(0.0, 1.8, 0.0), "%+d" % change, Color("ffe08a") if change > 0 else Color("ff8a7a"), 100)
+				Fx.popup(self, alien.picture_position() + Vector3(0.0, 1.8, 0.0), "%+d" % change, Brand.TITLE if change > 0 else Color("ff8a7a"), 100)
 				Sfx.play("score" if change > 0 else "clack", -2.0)
 			(_board[seat] as Label).text = str(now)
 
@@ -485,6 +485,6 @@ func _build_board() -> void:
 		label.add_theme_font_size_override("font_size", 52)
 		label.add_theme_constant_override("outline_size", 12)
 		label.add_theme_color_override("font_color", seat_color(seat).lightened(0.2))
-		label.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.22))
+		label.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 		row.add_child(label)
 		_board[seat] = label

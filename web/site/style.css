@@ -9,11 +9,11 @@
   --mat: #f6e7c1;
   --paper: #fffaf0;
   --gold: #ffc93c;
-  --red: #e4685c;
-  --green: #8dbd95;
-  --blue: #8fb1dc;
-  --purple: #8d6fcb;
-  --orange: #ea9a5e;
+  --red: #d03c4b;
+  --green: #62cf7b;
+  --blue: #56b9f7;
+  --purple: #7a5be0;
+  --orange: #ff914f; /* the colours of the logo: docs/design/12-brand.md, game/scripts/brand.gd */
 }
 
 * { box-sizing: border-box; }

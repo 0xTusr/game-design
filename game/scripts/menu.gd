@@ -7,11 +7,10 @@ extends Control
 
 const LOBBY_PATH: String = "res://scenes/lobby/lobby.tscn"
 const LOGO: Texture2D = preload("res://assets/logo.webp")
-const GOLD := Color("ffe08a")
-const ORANGE := Color("d98a3a")
-const GREEN := Color("3f9e6b")
-const PURPLE := Color("8a5be0")
-const QUIET := Color("4a3d86")
+const GOLD := Brand.TITLE
+const START := Brand.GO
+const FRIENDS := Brand.FRIENDS
+const QUIET := Brand.CHOICE
 ## A host that has not answered by now is not going to.
 const NO_ANSWER_SECONDS: float = 12.0
 
@@ -90,11 +89,11 @@ func _build_ui() -> void:
 	column.add_child(_holder)
 	_status = UiKit.label("", 18, GOLD)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_color_override("font_outline_color", Color("2a1b4a"))
+	_status.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	_status.add_theme_constant_override("outline_size", 6)
 	column.add_child(_status)
-	var stamp: Label = UiKit.label("Version " + Net.version(), 16, Color(1.0, 1.0, 1.0, 0.8))
-	stamp.add_theme_color_override("font_outline_color", Color("2a1b4a"))
+	var stamp: Label = UiKit.label("Version " + Net.version(), 16, Brand.SOFT)
+	stamp.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	stamp.add_theme_constant_override("outline_size", 5)
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 10)
 	stamp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -135,14 +134,14 @@ func _back_button() -> Button:
 
 
 func _home_page(page: VBoxContainer) -> Control:
-	var solo: Button = UiKit.choice("Single Player", "Into the lobby, against 1 to 7 computer players", _walk_in, ORANGE)
+	var solo: Button = UiKit.choice("Single Player", "Into the lobby, against 1 to 7 computer players", _walk_in, START)
 	page.add_child(solo)
-	page.add_child(UiKit.choice("Multiplayer", "Opens a lobby, friends come in with a code" if _has_rooms() else "Opens a lobby, friends come in with your invite", _on_multiplayer, GREEN))
+	page.add_child(UiKit.choice("Multiplayer", "Opens a lobby, friends come in with a code" if _has_rooms() else "Opens a lobby, friends come in with your invite", _on_multiplayer, FRIENDS))
 	_code = _field("Got a code? Type it here" if _has_rooms() else "Got an invite? Paste it here", "")
 	UiKit.dress_field(_code)
 	var enter: Callable = _on_join_room if _has_rooms() else _on_join_invite
 	_code.text_submitted.connect(func(_text: String) -> void: enter.call())
-	var join: Button = UiKit.button("Join", enter, PURPLE)
+	var join: Button = UiKit.button("Join", enter, FRIENDS)
 	join.custom_minimum_size.x = 150.0
 	page.add_child(_row([_code, join]))
 	var small: Array[Control] = [UiKit.button("Options", func() -> void: _show_page(_options_page), QUIET)]
@@ -221,7 +220,7 @@ func _address_page(page: VBoxContainer) -> Control:
 		Options.open_door = on
 		Options.save())
 	page.add_child(anywhere)
-	var host: Button = UiKit.button("Open my lobby", _on_host_pressed, PURPLE)
+	var host: Button = UiKit.button("Open my lobby", _on_host_pressed, FRIENDS)
 	page.add_child(host)
 	page.add_child(HSeparator.new())
 	_address = _field("Host's address, or paste the invite", Options.friend_address)
@@ -230,7 +229,7 @@ func _address_page(page: VBoxContainer) -> Control:
 	_join_password = _field("Password", "")
 	_join_password.text_submitted.connect(func(_text: String) -> void: _on_join_pressed())
 	page.add_child(_address)
-	page.add_child(_row([_join_password, UiKit.button("Join", _on_join_pressed, GREEN)]))
+	page.add_child(_row([_join_password, UiKit.button("Join", _on_join_pressed, FRIENDS)]))
 	page.add_child(_back_button())
 	return host
 
@@ -275,7 +274,7 @@ func _on_address_typed(text: String) -> void:
 
 
 func _note(text: String) -> Label:
-	var label: Label = UiKit.label(text, 16, Color(1.0, 1.0, 1.0, 0.8))
+	var label: Label = UiKit.label(text, 16, Brand.SOFT)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 

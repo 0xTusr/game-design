@@ -4,7 +4,7 @@ extends Node3D
 ## and what flies through the air. The tiles and the path are TrekTrack's. It never changes a rule or a number.
 
 const CREAM := Color("fff3d6")
-const GOLD := Color("ffe08a")
+const GOLD := Brand.TITLE
 const DIE_AT: float = 2.7
 
 var game: TrekBoard
@@ -342,13 +342,13 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 	var color: Color = Color.WHITE
 	match kind:
 		TrekBoard.Kind.GOOD:
-			color = Color("9ff0a8")
+			color = Brand.GOOD
 			Sfx.play("score", -5.0 + loud)
 		TrekBoard.Kind.BAD:
-			color = Color("ff9a8f")
+			color = Brand.BAD
 			Sfx.play("steal", -5.0 + loud)
 		TrekBoard.Kind.GUESS:
-			color = Color("9ff0a8")
+			color = Brand.GOOD
 			Sfx.play("pick", -7.0 + loud)
 		TrekBoard.Kind.INFO:
 			color = GOLD

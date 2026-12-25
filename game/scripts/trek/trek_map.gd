@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.13, 0.09, 0.26, 0.9)
+	back.bg_color = Brand.PANEL
 	back.set_corner_radius_all(18)
 	draw_style_box(back, Rect2(Vector2.ZERO, WIDE))
 	for tile: TileNodeData in game.data.tiles:
