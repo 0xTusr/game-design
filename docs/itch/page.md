@@ -1,0 +1,30 @@
+# The page on itch.io
+
+What stands on it, so it can be changed here first. Updating the game there is a step of every release (`docs/RELEASING.md`); this text only changes when it is no longer true.
+
+- **Title:** Party Invaders. **Address ends in:** `party-invaders`
+- **In one line:** A free party game for 2 to 8 friends: small aliens, one giant bedroom, 23 silly minigames.
+- **Kind:** HTML (playable in the browser), plus the Windows and Mac downloads. **Price:** none, no payments. **Release status:** In development
+- **Frame:** click to launch in fullscreen
+- **Genre:** Action. **Tags:** party-game, multiplayer, funny, 3d, minigames, board-game, physics, aliens, cute, controller
+- **Made with:** Godot. **Inputs:** keyboard, gamepad. **Multiplayer:** online, 2 to 8. **AI:** has to be answered truthfully: the code was written with an AI
+- **Pictures:** `cover.png` here; from `web/pictures/` (made by the browser test): the menu, Slick Rink Brawl, Paper Pilots, Lava Carpet, the Great Bedroom, Big Catch
+
+## Text
+
+Small aliens have invaded a giant bedroom, and they shove. Party Invaders is a free party game for 2 to 8 friends, or for you alone against up to 7 computer players.
+
+**Play right here.** One of you clicks Multiplayer and sends the invite. The others click the link and are in. No account, nothing to install.
+
+**What is in it**
+- 23 minigames: shove each other off a tilting ice island, race on slippers, fly paper planes through the room, play mini golf with one putt a hole, sneak past a sleeping giant
+- A big board game: roll, collect marbles, buy items that ruin your friends' plans, and be the first to launch a rocket
+- Eight aliens, ten colours, twelve silly hats
+- Keyboard, PlayStation and Xbox controllers
+
+**Good to know**
+- It needs a keyboard or a controller, so a computer works best
+- It is still being made. Tell us below what was fun and what was not
+- The host should have the best internet of the group
+- Friends in your room can see your internet address, because the game connects you straight to each other. Options, "Straight to friends" switches that off
+- The downloads: nicer light on your own PC or Mac. Everybody plays in the browser, or everybody with the download, not mixed. Windows and Mac warn the first time, because this home-made game is not registered with them

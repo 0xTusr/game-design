@@ -17,6 +17,6 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   "vars": {
     // Other websites that may use our rooms, separated by commas. Our own site and the Windows game always may.
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "https://html-classic.itch.zone,https://html.itch.zone"
   }
 }

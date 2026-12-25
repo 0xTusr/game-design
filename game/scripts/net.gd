@@ -377,8 +377,9 @@ static func play_page() -> String:
 	return "" if page.is_empty() else page + "/play/"
 
 
+## On itch.io the page says where our website is (web/itch.mjs).
 static func _own_site() -> String:
-	return str(JavaScriptBridge.eval("location.origin", true))
+	return str(JavaScriptBridge.eval("window.partyHome || location.origin", true))
 
 
 ## The code in the address of the page, when a friend clicked on an invite.

@@ -68,7 +68,7 @@ deploy() {
 
 case "$1" in
 	build) build ;;
-	serve) cd "$ROOT/web" && exec $RUN dev --port "${PORT:-8787}" --ip 127.0.0.1 ;;
+	serve) cd "$ROOT/web" && exec $RUN dev --port "${PORT:-8787}" --ip 127.0.0.1 ${ITCH:+--var "ALLOWED_ORIGINS:https://html-classic.itch.zone,http://127.0.0.1:8790"} ;;
 	shaders) build; node "$ROOT/web/shaders.mjs" "http://localhost:${PORT:-8787}" "$2" && build ;;
 	login) $RUN login ;;
 	deploy) deploy ;;

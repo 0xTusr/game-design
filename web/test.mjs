@@ -76,6 +76,8 @@ const thief = new Player("new", { origin: "https://evil.example" }); await thief
 check(thief.status === 403, "another website cannot use our server");
 const own = await new Player("new", { origin: SERVER.replace("ws", "http") }).in();
 check(own.order("open"), "our own website can"); own.ws.close();
+const itch = await new Player("new", { origin: "https://html-classic.itch.zone" }).in();
+check(itch.order("open"), "our game on itch.io can"); itch.ws.close();
 
 for (const [what, bytes] of [["half a message", Buffer.from([1, 2, 3])], ["a lying length", Buffer.from([0, 2, 255, 255, 1])], ["200 receivers and nothing else", Buffer.from([200])], ["70 kB", Buffer.alloc(70000)]]) {
 	const p = await new Player(code).in(); p.ws.send(bytes);
