@@ -701,7 +701,7 @@ func _draw_card() -> void:
 	for index: int in range(recipe.size() - 1, -1, -1):
 		var row := Label.new()
 		var done: bool = index < count
-		row.text = "%s  %s" % ["✔" if done else str(index + 1), NAMES[recipe[index]]]
+		row.text = "%s  %s" % ["+" if done else str(index + 1), NAMES[recipe[index]]]
 		row.add_theme_font_size_override("font_size", 27 if index == count else 21)
 		row.add_theme_color_override("font_color", Color("3a2f4a") if not done else Color(0.23, 0.18, 0.29, 0.5))
 		var strip := StyleBoxFlat.new()

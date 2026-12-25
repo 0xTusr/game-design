@@ -1172,24 +1172,25 @@ func _test_lava_carpet() -> void:
 	var game := await _open("lava_carpet") as LavaCarpet
 	var first: Alien = game.alien_of(0)
 	var second: Alien = game.alien_of(1)
-	await _frames(40)
-	_check(game._stones.any(func(stone: LavaCarpet.Stone) -> bool: return stone.sunk > 0.1), "lava: a cushion sinks while you stand on it")
-	_put(first, game._stones[4].home + Vector3(1.75, 0.05, 0.0), Vector3.BACK)
+	_check(game.order.size() == LavaCarpet.Part.size() and first.is_on_floor(), "lava: a course of all six parts, and you start on the carpet")
+	var loose: LavaCarpet.Tile = game._tiles.filter(func(tile: LavaCarpet.Tile) -> bool: return tile.period > 0.0)[0]
+	var falls: float = loose.period - loose.down - loose.offset + loose.period * 4.0  # some moment it falls
+	loose.gone_at = INF
+	_check(game.depth(loose, falls - 0.1) < 0.0 and game.depth(loose, falls + 0.4) > 1.0 and game.depth(loose, falls - game.warning - 0.05) == 0.0, "lava: a tile shakes before it falls")
+	var back: LavaCarpet.Tile = game._tiles[0]
+	_check(game.depth(back, back.gone_at + 60.0) > 1.0 and game._tiles[-1].gone_at == INF, "lava: the carpet behind you falls for good, the finish stays")
+	_put(first, Vector3(game.place(12, 0).x, 0.1, game.half_z() + 1.0), Vector3.BACK)
 	await _frames(3)
-	_check(game.lives[0] == 2, "lava: touching it costs a life")
-	await _frames(110)
-	_check(not first.is_ghost() and first.is_on_floor() and game.lives[0] == 2, "lava: it throws you back onto a cushion")
-	for count: int in 20:
-		game._doom_one()
-	var left: Array[LavaCarpet.Stone] = game._stones.filter(game._usable)
-	_check(left.size() == 3 and game._all_in_reach(left), "lava: three cushions stay for two players, all within a jump")
-	game.lives[1] = 1
-	game._burn_wait[1] = 0.0
-	_put(second, game._stones[4].home + Vector3(1.75, 0.05, 0.0), Vector3.BACK)
-	await _frames(5)
-	_check(second.is_ghost() and game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "lava: no lives left means out, and the other one wins")
-	game.queue_free()
-	await _frames(2)
+	_check((game._burns[0] as int) == 1 and first.velocity.y > 3.0, "lava: it throws you back up")
+	await _frames(100)
+	_check(not first.is_ghost() and first.global_position.y > LavaCarpet.TOP - 0.2, "lava: and you land on the carpet")
+	_put(second, Vector3(game.finish_x + 1.0, LavaCarpet.TOP + 0.1, 0.0), Vector3.RIGHT)
+	await _frames(3)
+	_check(game._finish_at.has(1) and game._call_left > 10.0, "lava: the first one home starts the last call")
+	game._call_left = 0.0
+	await _frames(3)
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 1, "lava: whoever finished wins")
+	await _close(game)
 
 
 func _test_shelf_scramble() -> void:
@@ -1232,6 +1233,7 @@ func _test_shelf_scramble() -> void:
 	await _frames(70)
 	_check(climber.is_on_floor() and absf(climber.global_position.y - upper.home.y) < 0.2, "shelf: you jump up through a board and land on it (%.1f m, board at %.1f m)" % [climber.global_position.y, upper.home.y])
 	game._rise = 0.0
+	game.view = upper.home.y + 1.0  # nobody high up: nobody pulls
 	var calm: float = game.view
 	game._elapsed = 10.0
 	await _frames(30)
@@ -1475,32 +1477,43 @@ func _test_snack_stack() -> void:
 	var game := await _open("snack_stack") as SnackStack
 	_check(game.alien_of(0).rig.hat == 0, "snack stack: the hat makes room for the snacks")
 	Session.hats[0] = 0
-	game._clock = 99.0
-	game._drops.clear()
 	var first: Alien = game.alien_of(0)
 	var second: Alien = game.alien_of(1)
-	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
-	_put(second, Vector3(2.0, 0.05, 2.0), Vector3.RIGHT)
-	for kind: int in [0, 1, 2, 3, 4, 0]:
-		var drop := SnackStack.Drop.new()
-		drop.kind = kind
-		drop.id = 900 + game._drops.size()
-		drop.at = Vector3(0.0, 2.4 + 0.9 * float(game._drops.size()), 0.0)
-		game._drops.append(drop)
-	await _frames(150)
 	var stack: SnackStack.Stack = game._stacks[0]
-	_check(stack.layers.size() == 6, "snack: food that lands on your head stays there (%d)" % stack.layers.size())
+	_check(game.recipe.size() == game.recipe_length and game.recipe[0] == SnackStack.Food.BREAD and game.recipe[-1] == SnackStack.Food.BREAD, "snack: a recipe with bread at both ends")
+	game._bomb_clock = 999.0
+	for piece: SnackStack.Piece in game._pieces:
+		piece.away = 999.0
+	var next: SnackStack.Piece = game._pieces[0]
+	next.away = 0.0
+	next.at = Vector2(0.0, 0.0)
+	next.kind = game.recipe[1]
+	_put(second, Vector3(-3.0, 0.05, 2.5), Vector3.RIGHT)
+	_put(first, Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _frames(3)
+	_check(stack.count == 0, "snack: the wrong food stays where it is")
+	next.kind = game.recipe[0]
+	await _frames(3)
+	_check(stack.count == 1 and next.away > 0.0, "snack: the next one of the recipe goes on your head")
+	stack.count = 4
 	_put(second, Vector3(-1.2, 0.05, 0.0), Vector3.RIGHT)
 	await _frames(3)
 	second.queue_action("shove")
 	await _frames(12)
-	_check(stack.layers.size() < 6 and stack.layers.size() > 0, "snack: a shove knocks the top off (%d left)" % stack.layers.size())
+	_check(stack.count == 4 and not first.is_stunned(), "snack: nobody can shove")
+	var bomb := SnackStack.Bomb.new()
+	bomb.id = 900
+	bomb.at = Vector2(first.global_position.x + 0.5, first.global_position.z)
+	bomb.age = game.bomb_fall - 0.05
+	game._bombs.append(bomb)
+	_put(second, Vector3(-4.5, 0.05, 2.5), Vector3.RIGHT)
+	await _frames(8)
+	_check(stack.count == 4 - game.bomb_takes, "snack: a bomb blows the top off (%d left)" % stack.count)
 	await _frames(90)
-	var left: int = stack.layers.size()
+	stack.count = game.recipe.size()
 	_put(first, game._plates[0] + Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
-	await _frames(25)
-	_check(stack.points == SnackStack.worth(left) and stack.layers.is_empty(), "snack: your own plate turns it into points")
-	_check(SnackStack.worth(8) > 2 * SnackStack.worth(4), "snack: one tall one beats two small ones")
+	await _frames(6)
+	_check((game.wins.get(0, 0) as int) == 1 and game.rest != Rounds.Rest.NONE, "snack: a whole sandwich on your own plate wins the round")
 	await _close(game)
 
 
@@ -1735,37 +1748,43 @@ func _test_clone_audit() -> void:
 	var first: Alien = game.alien_of(0)
 	game.net_world._sync_aliens()  # as when somebody leaves in the middle
 	_check(first.rig.hat == 0 and first.character == CloneAudit.KIND, "clone audit: no hat gives you away, not even when somebody leaves")
+	Session.hats[0] = 0
 	var second: Alien = game.alien_of(1)
+	game._bell_clock = 999.0
 	var away := func() -> void:
 		for clone: CloneAudit.Clone in game._clones:
-			clone.at = Vector3(-6.5, 0.0, -4.5)
+			clone.at = Vector3(1.0 - game.half().x, 0.0, 1.0 - game.half().y)
 			clone.goal = clone.at
 			clone.wait = 30.0
 	away.call()
+	await _frames(3)
 	_check(first.body_color == second.body_color and first.character == second.character, "clones: all players look the same")
-	game._stamps[0] = Vector3(3.0, 0.0, 3.0)
-	_put(first, Vector3(3.0, 0.05, 3.0), Vector3.RIGHT)
-	_put(second, Vector3(5.5, 0.05, -3.0), Vector3.RIGHT)
-	await _frames(56)
-	_check(game.points[0] == 1 and game._stamps[0] != Vector3(3.0, 0.0, 3.0), "clones: standing on a stamp is a point, then it moves")
+	game.points[1] = 2
 	_put(first, Vector3(2.0, 0.05, 0.0), Vector3.RIGHT)
 	_put(second, Vector3(3.2, 0.05, 0.0), Vector3.BACK)
 	await _frames(3)
 	first.queue_action("shove")
 	await _frames(8)
-	_check(game.points[0] == 4 and (game._shown[1] as float) > 0.0, "clones: catching a rival is three points")
-	await _frames(100)
+	_check((game.points[0] as int) == game.catch_points and (game.points[1] as int) == 2 - game.caught_costs, "clones: finding a rival gives points, being found costs one")
+	_check((game.hidden[1] as float) > 0.0 and not second.picture().visible and first.body_color == second.body_color, "clones: whoever is found is out of sight, and nobody shows a colour")
+	var many: int = game._clones.size()
+	await _frames(int(game.hidden_seconds * 60.0) + 5)
+	_check((game.hidden[1] as float) <= 0.0 and second.picture().visible and game._clones.size() == many - 1, "clones: and comes back in the place of a clone")
 	away.call()
 	var clone: CloneAudit.Clone = game._clones[0]
-	clone.at = Vector3(3.2, 0.0, -2.0)
+	clone.at = Vector3(3.2, 0.0, 2.0)
 	clone.goal = clone.at
-	_put(second, Vector3(5.5, 0.05, 4.0), Vector3.RIGHT)
-	_put(first, Vector3(2.0, 0.05, -2.0), Vector3.RIGHT)
+	_put(second, Vector3(-3.0, 0.05, 3.0), Vector3.RIGHT)
+	_put(first, Vector3(2.0, 0.05, 2.0), Vector3.RIGHT)
 	await _frames(3)
 	first.queue_action("shove")
 	await _frames(8)
-	_check(game.points[0] == 3 and clone.down > 0.0 and first.body_color != CloneAudit.GREY, "clones: shoving a clone costs a point and shows who you are")
-	Session.hats[0] = 0
+	_check((game.points[0] as int) == game.catch_points - game.wrong_costs and clone.down > 0.0 and first.is_stunned(), "clones: a wrong one costs a point and stuns you")
+	await _frames(int(game.wrong_stun * 60.0) + 6)
+	_check(not first.is_stunned(), "clones: for half a second")
+	game._ring()
+	await _frames(80)
+	_check(game._bells == 1 and game._clones.all(func(one: CloneAudit.Clone) -> bool: return one.hop_in < 0.0) and not (game._hopped.get(0, false) as bool), "clones: at the bell all of them hop, you have to do it yourself")
 	await _close(game)
 
 
@@ -1809,20 +1828,23 @@ func _test_one_putt() -> void:
 	await _frames(3)
 	var one: OnePutt.Ball = game._balls[0]
 	var two: OnePutt.Ball = game._balls[1]
-	game.alien_of(0).set_physics_process(true)
+	_check(one.at == two.at and one.at == game.holes[0].tee, "putt: everybody starts from the same spot")
 	game.alien_of(0).queue_action("jump")
 	await _frames(3)
 	_check(one.power >= 0.0 and two.power < 0.0, "putt: the button stops your power meter, not that of others")
-	game.clock = OnePutt.AIM_SECONDS
+	game.clock = game.aim_seconds
 	await _frames(2)
 	_check(game.step == OnePutt.Step.ROLL and one.speed.length() > 2.0 and two.speed.length() > 2.0, "putt: everybody putts at the same moment, chosen or not")
-	one.at = game.cup_at(game.clock) + Vector2(-0.9, 0.0)
-	one.speed = Vector2(3.0, 0.0)
-	two.at = Vector2(0.0, 3.0)
+	one.at = game.holes[0].cup + Vector2(-2.0, 0.0)
+	one.speed = Vector2(4.0, 0.0)
+	two.at = game.holes[0].cup + Vector2(-1.4, 0.1)
 	two.speed = Vector2.ZERO
-	await _frames(20)
+	await _frames(1)
+	two.at = game.holes[0].tee + Vector2(1.0, 0.0)
+	two.speed = Vector2(7.0, 0.0)  # still rolling, or the hole would be over
+	await _frames(40)
 	_check(one.place == 1, "putt: a slow ball drops into the cup")
-	two.at = Vector2(-4.0, 3.2)
+	two.at = game.holes[0].tee + Vector2(3.0, 0.0)
 	two.speed = Vector2(0.4, 0.0)
 	game.alien_of(1).queue_action("shove")
 	await _frames(2)
@@ -1831,27 +1853,24 @@ func _test_one_putt() -> void:
 	game.alien_of(1).queue_action("shove")
 	await _frames(2)
 	_check(two.speed.length() < before, "putt: and only one")
-	var a := OnePutt.Ball.new()
-	var b := OnePutt.Ball.new()
-	a.at = Vector2(0.0, 0.0)
-	b.at = Vector2(1.0, 0.0)
-	a.speed = Vector2(5.0, 0.0)
-	game._knock(a, b)
-	_check(b.speed.x > 4.0 and a.speed.x < 1.0, "putt: balls knock each other away")
 	two.speed = Vector2.ZERO
+	two.at = game.holes[0].tee + Vector2(3.0, 0.0)
 	await _frames(60)
 	_check(game.step == OnePutt.Step.LOOK and (game.points[0] as int) == 7 and (game.points[1] as int) == 3, "putt: 7 for the first one in, 3 for the nearest")
-	await _frames(int(OnePutt.LOOK_SECONDS * 60.0) + 10)
+	await _frames(int(game.look_seconds * 60.0) + 10)
 	_check(game.hole == 1 and game.step == OnePutt.Step.AIM, "putt: on to the next hole")
+	var course: PuttCourse = game.holes[1].course
+	var state := PackedVector2Array([Vector2(-4.4 + 1.2, 0.0), Vector2.ZERO])
+	for step: int in 20:
+		game._roll(state, 0.0, 1.0 / 60.0)
+	_check(course.height(Vector2(-4.4, 0.0)) > 0.7 and state[1].x > 1.0, "putt: a hill pushes the ball down its side")
+	state = PackedVector2Array([Vector2(-10.0, 1.5), Vector2(3.0, 12.0)])
+	for step: int in 20:
+		game._roll(state, 0.0, 1.0 / 60.0)
+	_check(state[1].y < 0.0 and course.edge(state[0]) < 0.0, "putt: the edge sends it back")
 	for hole: int in OnePutt.HOLES:
 		game.hole = hole
-		game._build_hole()
-		var reached: bool = false
-		for number: int in 400:
-			if game._imagine(one.home, Vector2((game._cup - one.home).angle() + randf_range(-1.0, 1.0), randf())) == 0.0:
-				reached = true
-				break
-		_check(reached, "putt: hole %d can be done in one" % (hole + 1))
+		_check(game.imagine(game.holes[hole].hint) == 0.0, "putt: hole %d can be done in one" % (hole + 1))
 	await _close(game)
 
 
@@ -1920,37 +1939,47 @@ func _test_lights_out() -> void:
 	await _frames(3)
 	var thief: Alien = game.alien_of(0)
 	var other: Alien = game.alien_of(1)
+	_check(game.order.size() == LightsOut.Part.size() and game.jar_of(0) != game.jar_of(1), "lights: a course of five parts, and a jar for everybody")
 	game._step_left = 100.0
-	thief.global_position = game.jar() + Vector3(-1.5, 0.1, 0.0)
-	await _frames(5)
-	_check((game.points[0] as int) == LightsOut.TAKE and game._cookies[0] as bool, "lights: a cookie from the jar")
-	thief.global_position = Vector3(game.half().x * 0.6, 0.1, 2.0)
-	thief.velocity = Vector3.ZERO
-	other.global_position = Vector3(-1.0, 0.1, 1.0)
+	_put(thief, Vector3(0.0, 0.1, game.plate_z() + 1.4), Vector3.FORWARD)
+	await _frames(int(game.take_seconds * 60.0) * game.carry_most + 40)
+	_check((game._carry[0] as int) == game.carry_most, "lights: you take cookies until your hands are full")
+	_put(thief, game.jar_of(1) + Vector3(0.0, 0.1, -1.1), Vector3.FORWARD)
+	await _frames(4)
+	_check((game.points[0] as int) == 0 and (game.points[1] as int) == 0, "lights: the jar of somebody else does not count")
+	_put(thief, game.jar_of(0) + Vector3(0.0, 0.1, -1.1), Vector3.FORWARD)
+	await _frames(4)
+	_check((game.points[0] as int) == game.carry_most and (game._carry[0] as int) == 0, "lights: your own jar does")
+	# A place in the light, and one behind a big toy.
+	var open := Vector3(0.0, 0.1, game.home_z() - LightsOut.PART * 2.0 - 0.4)
+	for x: float in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]:
+		open.x = x
+		if not game.is_hidden(open):
+			break
+	var lamp: Vector3 = game.lamp_place()
+	var toy: Array = game._hides[0]
+	var behind: Vector3 = (toy[0] as Vector3) + ((toy[0] as Vector3) - Vector3(lamp.x, 0.0, lamp.z)).normalized() * ((toy[1] as float) + 0.5)
+	_check(game.is_hidden(behind) and not game.is_hidden(open), "lights: a big toy hides you")
+	game._carry[0] = 2
+	_put(thief, open, Vector3.FORWARD)
+	_put(other, game.jar_of(1) + Vector3(0.0, 0.1, -1.6), Vector3.FORWARD)
 	await _frames(20)
-	game.step = LightsOut.Step.LOOK
-	game._step_age = 1.0
-	await _frames(25)
-	var had: int = game.lives[0]
-	_check(had == 3, "lights: standing still in the light is safe")
+	game.step = LightsOut.Step.TURN
+	game._step_age = 0.0
+	game._step_left = game.turn_seconds
+	game._fake = false
+	await _frames(20)
+	_check(game.turned() > 0.0 and game.turned() < 0.5, "lights: the giant turns round slowly")
+	await _frames(int(game.turn_seconds * 60.0))
+	game._step_left = 5.0
+	await _frames(20)
+	_check(game.step == LightsOut.Step.LOOK and (game._caught[0] as int) == 0 and (game._carry[0] as int) == 2, "lights: standing still in the light is safe")
 	thief.velocity = Vector3(5.0, 0.0, 0.0)
 	await _frames(3)
-	_check((game.lives[0] as int) == had - 1 and thief.global_position.x < game.half().x * 0.4 and not (game._cookies[0] as bool), "lights: moving in the light puts you back a line, without the cookie")
-	var lamp: Vector3 = game.lamp_place()
-	var ball: Array = game._hides[1]
-	var behind: Vector3 = (ball[0] as Vector3) + ((ball[0] as Vector3) - Vector3(lamp.x, 0.0, lamp.z)).normalized() * 1.5
-	_check(game.is_hidden(behind) and not game.is_hidden(Vector3(-1.0, 0.0, 1.0)), "lights: a big toy hides you")
-	game.step = LightsOut.Step.SLEEP
-	game._cookies[0] = true
-	thief.global_position = Vector3(-game.half().x + 0.8, 0.1, 0.0)
-	await _frames(4)
-	_check((game.points[0] as int) == LightsOut.TAKE + LightsOut.BRING, "lights: bringing it home counts")
-	game.lives[1] = 1
-	game.step = LightsOut.Step.LOOK
-	game._step_age = 1.0
-	other.velocity = Vector3(5.0, 0.0, 0.0)
+	_check((game._caught[0] as int) == 1 and (game._carry[0] as int) == 0 and thief.global_position.z > open.z + 1.0 and not thief.is_ghost(), "lights: moving in the light puts you back a line, without the cookies")
+	game.points[0] = game.jar_size
 	await _frames(3)
-	_check(other.is_ghost(), "lights: caught too often means out")
+	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "lights: the first full jar wins")
 	await _close(game)
 
 
