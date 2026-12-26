@@ -1,6 +1,6 @@
 # iPhone and Android apps
 
-Status: **plan, nothing built** (2026-12-26). Asked for by the founder. The game already plays on phones in the browser since 0.15.0 (`09-web-version.md`); no one has tried it on a real phone yet.
+Status: **Android app built as a file for friends** (step 2, 2026-12-26); iPhone and the stores are still a plan. Asked for by the founder. The game already plays on phones in the browser since 0.15.0 (`09-web-version.md`); no one has tried it on a real phone yet.
 
 ## Can we? Yes, both, from the same project
 
@@ -24,7 +24,7 @@ Godot makes an Android app and an iPhone app from the game we have. The hardest 
 
 ## Design
 
-- **One party for everybody:** app, iPhone, Android and browser meet in the same rooms, by code or by tapping the invite. The code for it exists (`party/website`), app and browser in one lobby is not tested.
+- **One party for everybody:** app, iPhone, Android and browser meet in the same rooms, by code or by tapping the invite. The code for it exists (`party/website`) and is tested for app and browser.
 - **The look of the browser version** (Compatibility renderer): made for weak graphics, already tuned, one look to test instead of two. Windows and Mac stay as they are.
 - **Careful with heat:** never more than 60 pictures a second, start light, get finer only when it holds. A choice of 30 to save battery.
 - **Versions are the real problem.** Today everybody in a room must have exactly the same version. A website changes in minutes, a store may take days. So: the website keeps the last version that is in the stores, and an invite opens the version its host plays. An app that is too old says "Update the app". Must be built before the first store release.
@@ -53,6 +53,16 @@ Godot makes an Android app and an iPhone app from the game we have. The hardest 
 - The game looks made for children. Both stores ask for whom it is, and have stricter rules for children's apps. Answer truthfully, decide the age group before step 3.
 - Aliens have names people type themselves, and friends see each other's internet address on straight lines. Both belong on the privacy page.
 
+## How the Android app is made
+
+- **Built on GitHub**, not on this PC: `git push origin <branch>:try-android` builds only the app (about four minutes) and plays with it on a pretend phone (Android 14 emulator, taps only). A release and the branch `try` do it as well. The app is under Artifacts of the run for 14 days; it is **not** on the release page or the website until the founder says so.
+- `tools/build_android.sh`: 64 and 32 bit phones in one file of about 123 MB, Android 7 or newer, made for Android 16. It puts the address of our rooms into the game (taken from README.md) and counts the version number up.
+- **The key** it is signed with: `D:/ProjectParty/keys/` on the founder's PC, and hidden in GitHub's secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. Lost key = friends must remove the app before they can install a newer one. It must never be in the repository.
+- **What is different on a phone:** `phone.gd` (`Phone.app` = our app, `Phone.here` = any phone, also in the browser). Never above 60 pictures a second, the picture gets lighter or finer by itself (`web_pace.gd`), thumbs from the start, buttons and stick stay clear of the camera hole, Android's way back is Esc, the page moves up when the letters come (`letter_room.gd`), vibration with the Rumble setting, no Window, By address or Quit.
+- **Try it on this PC:** Godot with `--rendering-method gl_compatibility --resolution 1560x720 --path game -- --phone --touch --notch=60`.
+- **App and browser together:** `node web/app_test.mjs` (with `sh tools/web.sh serve`, 20 seconds): both ways round in one room, a game together, 21 checks. The app must have the same version as the website.
+- The emulator's old renderer (`-gpu swiftshader_indirect`) shows a white screen with every Godot game that uses 3D ("exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)", [godot#109550](https://github.com/godotengine/godot/issues/109550)); `-gpu lavapipe` works.
+
 ## Open questions for the founder
 
 1. Is it all right that the stores show your real name? (If not: a company, or stay with the browser.)
@@ -60,4 +70,4 @@ Godot makes an Android app and an iPhone app from the game we have. The hardest 
 
 ## Not known yet
 
-Speed and heat on real phones, how big the app gets (the Windows zip is 122 MB), whether GitHub's Mac can do every step up to TestFlight for us, and how long Apple and Google take.
+Speed and heat on real phones, whether GitHub's Mac can do every step up to TestFlight for us, and how long Apple and Google take.

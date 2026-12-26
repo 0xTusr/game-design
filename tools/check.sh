@@ -39,6 +39,7 @@ if [ "$WHAT" != game ]; then
 	fi
 	WEB_OUT="D:/ProjectParty/builds/flowtest-web"
 	run web-rooms "node '$ROOT/web/test.mjs' $ROOMS_AT"
+	run web-app "node '$ROOT/web/app_test.mjs' $SITE"
 	# Not a bare "wait": that also waits for the server above, for ever.
 	run web-crowd "ROOMS=$ROOMS_AT sh '$T/run_net_crowd.sh'" & A=$!; run web-friends "ROOMS=$ROOMS_AT sh '$T/run_net_test.sh'" & wait $A $!
 	run web-evening "FLOW_OUT=$WEB_OUT ROOMS=$ROOMS_AT sh '$T/run_net_flow.sh'"

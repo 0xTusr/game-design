@@ -18,6 +18,9 @@ Pushing to GitHub does not update the website.
 | 7 | Put the browser version online | `sh tools/web.sh deploy` | It ends with `Online: https://...` and the new version number, after testing the real website |
 | 8 | Put the same version on itch.io | `sh tools/itch.sh` (`look` behind it only shows what would go) | It ends with `On itch.io: https://...`, and the game starts on that page in Chrome |
 
+**The Android app** is made by step 6 as well and lies under Artifacts of that GitHub run (`android-app`), with pictures from a pretend phone (`pictures-android`): look at them.
+It must have the same version as the website, or friends with the app cannot come into a room with a browser. So whoever has the app needs the new file after every release.
+
 Step 8 needs itch.io's own tool, butler (`D:/tools/butler`), signed in once with `butler login` (the founder clicks Authorize). It sends the browser game, the Windows zip and the Mac zip,
 and only what changed. The text and pictures of the page: `docs/itch/page.md`. Changed how the game starts in the browser? `ITCH=1 sh tools/web.sh serve`, then
 `node web/itch.mjs <folder> http://localhost:8787` and `node web/itch_test.mjs <folder>` try it inside a frame of another website.
@@ -37,6 +40,7 @@ back at once. The Windows zip of every older version stays on GitHub.
 | `friends-feel` | Milliseconds until your own alien turns, on a bad line; read the numbers when online play changed |
 | `web-build` | Makes the website. No file may be over 25 MB, Cloudflare's limit |
 | `web-rooms` | The room server: codes, who hears what, limits, strangers kept out |
+| `web-app` | The Android app's way of playing (thumbs) and a browser in one room, both as host |
 | `web-crowd`, `web-friends`, `web-evening`, `web-trouble*` | The same evenings as above, but through room codes |
 | `web-browser` | A real Chrome with real clicks and keys: page on a computer and a phone, host, invite link, how-to-play, a game together, CPUs in a room, leaving, coming back, old links, and every minigame with eight aliens at 45 frames a second or more, without one error |
 | `web-late` | All minigames again, but every shader is built at the last moment, as if the list were empty |
