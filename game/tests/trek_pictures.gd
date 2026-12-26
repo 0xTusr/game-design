@@ -36,6 +36,8 @@ func _run() -> void:
 	await _save("all")
 	board.skip_intro()
 	if _stage:
+		while board.turns.state == T.ROUND or board.turns.index < 0:
+			await get_tree().process_frame
 		await _announcements(board)
 		return
 	if _me:  # my turn first
@@ -80,8 +82,10 @@ func _announcements(board: TrekBoard) -> void:
 	for scene: Array in [["round", A.ROUND, "ROUND 7", "18 to go", [], 0], ["item", A.ITEM, "BANANA PEEL", "Mia is in for it", [0, 1], 5], ["duel", A.DUEL, "DUEL!", "8 marbles, settled in the next minigame", [0, 2], 0],
 			["event", A.EVENT, "TEAM UP!", "The next two minigames are played in teams", [0], 3], ["teams", A.TEAMS, "TEAMS!", "The whole winning team is paid", [0, 2, -1, 1, 3], 0],
 			["trophy_asks", A.TROPHY, theme.awards[0], "goes to...", [], 0], ["trophy", A.TROPHY, theme.awards[1], "41 marbles earned", [1, 3], 1], ["winner", A.WINNER, "CPU 1 WINS!", "3 rocket parts and 41 marbles", [0], 0]]:
+		var about: Array[int] = []
+		about.assign(scene[4] as Array)
 		board.turns.go(TurnManager.State.USED, 30.0)
-		board.show_act(scene[1] as TrekBoard.Act, scene[2] as String, scene[3] as String, scene[4] as Array[int], scene[5] as int)
+		board.show_act(scene[1] as TrekBoard.Act, scene[2] as String, scene[3] as String, about, scene[5] as int)
 		await get_tree().create_timer(0.22).timeout
 		await _save("%s_a" % scene[0])
 		await get_tree().create_timer(1.3).timeout

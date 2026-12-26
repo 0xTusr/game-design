@@ -29,7 +29,7 @@ var _faces: Dictionary[int, Texture2D] = {}
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -70,7 +70,7 @@ func _begin(now: TrekBoard.Act) -> void:
 	_known = -1.0
 	_leaving = -1.0
 	if now == A.DUEL or now == A.TEAMS:
-		Sfx.play("shove", -5.0, 0.8)
+		Sfx.play("smash", -7.0, 0.8)
 
 
 ## Does the stage say it already? Then the list and the lines of the screen keep quiet.
