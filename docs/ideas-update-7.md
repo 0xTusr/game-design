@@ -1,7 +1,8 @@
 # Phones, a new way to choose, levels, better models (from a friend, 2026-12-25)
 
 Passed on by the founder while 0.14.1 was being tested: "maybe we can even do this what my friend said". The rest came an hour later, with: "do it properly one by one and also release that version in parallel as it finishes".
-So: **every version below goes out by itself when its checks pass** (GitHub, website, itch.io). The three new minigames were asked for here, so they may be built.
+And then: "all the work my friend gave do it in one release". So: **everything below is one version, 0.15.0**, out when all of it is built and its checks pass (GitHub, website, itch.io).
+Built on the branch `next` in `D:/ProjectParty/next`, part by part, so the version online stays whole meanwhile. The three new minigames were asked for here, so they may be built.
 
 ## The friend's words
 
@@ -66,18 +67,18 @@ So: **every version below goes out by itself when its checks pass** (GitHub, web
 - Lobby: a hall with four buildings; the rooms list has space for a fifth.
 - Nothing about a player is kept except name, look and settings.
 
-## The order, one version each
+## The order, all in one version (0.15.0)
 
 The friend's main priority first; then what everybody meets in every game; then the big building work.
 
-| Version | What | Blender | Godot |
+| Part | What | Blender | Godot |
 | --- | --- | --- | --- |
-| **0.15.0** | **Phones** (1), four aliens in the menu (2) | nothing | thumb controls (`touch.gd`), page and export settings, menu, pictures light enough for a phone |
-| **0.16.0** | **The board** (8) and points by place (6) | trophies, the small sign of the Experimental Board | rounds, pace, announcements, prices, team event, four trophies |
-| **0.17.0** | **Minigames** (6): teams, Slipper Derby twice as long, Card Flip stealing, preview texts | more track pieces | teams as one shared part, not once per game |
-| **0.18.0** | **Choosing** (3), **levels and achievements** (4) | fifth building, turntable, badges | card grid, save file, stats |
-| **0.19.0** | **Looks** (5) | aliens, buildings, props, a group at a time | water, lava, HD-2D try-out measured on web and phone |
-| **0.20.0 to 0.22.0** | **Three new minigames** (7), one at a time | balls and course, boats and buoys, coaster and targets | a camera of their own for everybody |
+| **A** | **Phones** (1), four aliens in the menu (2) | nothing | thumb controls (`touch.gd`), page and export settings, menu, pictures light enough for a phone |
+| **B** | **The board** (8) and points by place (6) | trophies, the small sign of the Experimental Board | rounds, pace, announcements, prices, team event, four trophies |
+| **C** | **Minigames** (6): teams, Slipper Derby twice as long, Card Flip stealing, preview texts | more track pieces | teams as one shared part, not once per game |
+| **D** | **Choosing** (3), **levels and achievements** (4) | fifth building, turntable, badges | card grid, save file, stats |
+| **E** | **Looks** (5) | aliens, buildings, props, a group at a time | water, lava, HD-2D try-out measured on web and phone |
+| **F, G, H** | **Three new minigames** (7), one at a time | balls and course, boats and buoys, coaster and targets | a camera of their own for everybody |
 
 **Choosing (3), the recommendation:** big toy cards in a grid with one clear moving frame, for games, boards and settings; a turntable for your alien, hat and glasses. The pads in the lobby stay as the doors to it.
 The same for controller, mouse and thumb. Not a radial wheel (23 games do not fit), not a carousel for the games (too long a way to the last card).
