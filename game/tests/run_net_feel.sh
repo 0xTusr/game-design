@@ -13,10 +13,10 @@ pair() { # number, games
 	wait $HOST; kill $STORM 2>/dev/null
 }
 MORE="$*"
-[ "${ONLY:-1}" = 1 ] && pair 1 slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet &
+[ "${ONLY:-1}" = 1 ] && pair 1 slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,high_tide &
 [ "${ONLY:-2}" = 2 ] && pair 2 shelf_scramble,laser_hop,bedroom_dash,biscuit_tower,snack_stack &
-[ "${ONLY:-3}" = 3 ] && pair 3 card_flip,hot_core,toy_traffic,brick_breach,tumble_room &
-[ "${ONLY:-4}" = 4 ] && pair 4 lights_out,bath_crossing,memory_maze,clone_audit,slipper_derby &
+[ "${ONLY:-3}" = 3 ] && pair 3 card_flip,hot_core,toy_traffic,brick_breach,tumble_room,rollaway &
+[ "${ONLY:-4}" = 4 ] && pair 4 lights_out,bath_crossing,memory_maze,clone_audit,slipper_derby,blaster_coaster &
 wait
 cat "$LOGS"/*-friend.log | grep -E "FEEL|FAIL|report|^P[0-9]|SCRIPT|gd:|^ +[0-9]"
 GOOD=$(cat "$LOGS"/*.log | grep -c "RESULT: ALL PASSED")

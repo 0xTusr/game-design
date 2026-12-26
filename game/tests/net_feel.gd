@@ -69,6 +69,7 @@ func _measure(file: String, game: Minigame) -> void:
 	var until: int = Time.get_ticks_msec() + 5000
 	var next_turn: int = 0
 	var turns: int = 0
+	var usual: float = 0.0  # metres a step
 	while Time.get_ticks_msec() < until and is_instance_valid(game) and game.is_inside_tree() and game.phase == Minigame.Phase.PLAYING and is_instance_valid(alien):
 		var now: int = Time.get_ticks_msec()
 		if now >= next_turn:
@@ -89,7 +90,8 @@ func _measure(file: String, game: Minigame) -> void:
 		last = alien.global_position
 		var flat := Vector2(step.x, step.z)
 		gone += minf(flat.length(), 1.0)
-		if flat.length() > 0.45:
+		usual = lerpf(usual, flat.length(), 0.1)
+		if flat.length() > maxf(0.45, usual * 3.4):  # a boat does 0.25 m a step, and now and then we only see every second or third
 			jumps += 1
 		if not seen and flat.dot(way) * 60.0 > 1.0:
 			seen = true
