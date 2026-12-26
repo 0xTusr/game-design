@@ -49,7 +49,7 @@ the others, or on rocket parts at a light that moves. Yellow tiles turn cards: t
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/lava_carpet.webp" alt="Lava Carpet"><br><b>Lava Carpet</b><br>Race over a carpet that falls into the lava, bit by bit.</td>
 <td width="25%" valign="top"><img src="web/site/img/shelf_scramble.webp" alt="Shelf Scramble"><br><b>Shelf Scramble</b><br>Climb a giant bookcase before the view leaves you behind.</td>
-<td width="25%" valign="top"><img src="web/site/img/slipper_derby.webp" alt="Slipper Derby"><br><b>Slipper Derby</b><br>Bumps, a hill and a ramp, on a slipper, a duck, a rocket or a train.</td>
+<td width="25%" valign="top"><img src="web/site/img/slipper_derby.webp" alt="Slipper Derby"><br><b>Slipper Derby</b><br>Bumps, hills and ramps, on a slipper, a duck, a rocket or a train.</td>
 <td width="25%" valign="top"><img src="web/site/img/laser_hop.webp" alt="Laser Hop"><br><b>Laser Hop</b><br>Jump the red beam, stay down for the blue one.</td>
 </tr>
 <tr>
