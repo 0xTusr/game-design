@@ -114,7 +114,7 @@ func _lay_out(moves: Array) -> void:
 		var far: float = main_radius + side_radius + 28.0 + (0.0 if near else side_radius * 2.0 + 10.0)
 		var at: Vector2 = middle + Vector2(-cos(angle), -sin(angle)) * far
 		_spots[actions[index]] = Vector3(at.x, at.y, side_radius)
-	_spots[PAUSE] = Vector3(screen.x * 0.5 + 250.0, 40.0, 28.0)
+	_spots[PAUSE] = Vector3(minf(screen.x * 0.5 + 345.0, screen.x - 290.0), 40.0, 28.0)
 
 
 ## A button has room for a word or two: "Shove them into the light" becomes "Shove".

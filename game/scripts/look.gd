@@ -314,7 +314,7 @@ static func add_camera(parent: Node3D, from: Vector3 = Vector3(0.0, 12.0, 18.4),
 ## What is this far from the camera is sharp. For a camera that moves closer, or away.
 static func focus_at(away: float) -> void:
 	_camera_attributes.dof_blur_far_distance = away + 7.5
-	_camera_attributes.dof_blur_near_distance = maxf(away - 8.0, 0.1)
+	_camera_attributes.dof_blur_near_distance = maxf(away - 9.5, 0.1)
 
 
 static func add_box(parent: Node3D, size: Vector3, center: Vector3, color: Color, solid: bool = true) -> Node3D:

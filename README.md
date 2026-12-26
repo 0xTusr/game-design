@@ -74,6 +74,11 @@ the others, or on rocket parts at a light that moves. Yellow tiles turn cards: t
 <td width="25%" valign="top"><img src="web/site/img/bath_crossing.webp" alt="Bathtime Crossing"><br><b>Bathtime Crossing</b><br>Hop over a big bath on ducks, sponges, soap and pink bubbles.</td>
 <td width="25%" valign="top"><img src="web/site/img/memory_maze.webp" alt="Memory Maze"><br><b>Memory Maze</b><br>See the path once, then walk it in the dark. What you find, only you see.</td>
 <td width="25%" valign="top"><img src="web/site/img/paper_pilots.webp" alt="Paper Pilots"><br><b>Paper Pilots</b><br>Three laps through a giant bedroom on a paper plane.</td>
+<td width="25%" valign="top"><img src="web/site/img/rollaway.webp" alt="Rollaway"><br><b>Rollaway</b><br>Roll a ball down a long, winding track. Red and white edges are open.</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/high_tide.webp" alt="High Tide"><br><b>High Tide</b><br>Three laps on a toy boat. Fly off the ramps, steer through the rings.</td>
+<td width="25%" valign="top"><img src="web/site/img/blaster_coaster.webp" alt="Blaster Coaster"><br><b>Blaster Coaster</b><br>Shoot the bedroom pests from a roller coaster. Duck when the sign says so.</td>
 </tr>
 </table>
 
