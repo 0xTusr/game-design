@@ -18,6 +18,7 @@ uniform float height = 1.4;
 uniform float gradient : hint_range(0.0, 1.0) = 0.30;
 uniform float shadow_paint : hint_range(0.0, 1.0) = 0.65;
 uniform float rim_strength : hint_range(0.0, 2.0) = 0.35;
+uniform float crisp : hint_range(0.0, 2.0) = 0.65; // the sharp line of light along the top of the outline
 uniform float roughness : hint_range(0.0, 1.0) = 0.42;
 uniform float flash : hint_range(0.0, 1.0) = 0.0; // just hit: blinks white, cannot be hit again
 uniform float softness : hint_range(0.0, 1.0) = 0.45; // how far light wraps round the body
@@ -40,7 +41,9 @@ void fragment() {
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float from_above = smoothstep(-0.2, 0.9, world_normal.y);
 	ALBEDO = mix(color, vec3(1.0), flash);
-	EMISSION = mix(color, rim_color.rgb, 0.5) * fresnel * from_above * rim_strength + vec3(flash * 0.35);
+	// A soft glow along the outline, and inside it a thin crisp line, as if a lamp stands behind the toy.
+	float line = smoothstep(0.66, 0.80, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+	EMISSION = mix(color, rim_color.rgb, 0.5) * (fresnel + line * crisp) * from_above * rim_strength + vec3(flash * 0.35);
 	ROUGHNESS = roughness;
 	SPECULAR = 0.45;
 	AO = mix(1.0, COLOR.a, 0.5);

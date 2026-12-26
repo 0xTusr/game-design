@@ -491,16 +491,18 @@ def die():
 
 def trophy():
     """The cup at the end of a board game."""
-    t = Toy("trophy", (-1.0, -.05, -.6), (1.0, 2.2, .6), .02)
+    t = Toy("trophy", (-1.0, -.05, -.7), (1.0, 2.2, .8), .016)
     t.put(can((0, .14, 0), .52, .15, .07), "5b4478").put(can((0, .36, 0), .36, .10, .05), "7a5be0")
     t.put(can((0, .62, 0), .13, .26, .06, top=.10), YELLOW, .06)
     cup = lambda p: np.linalg.norm((p - V(0, 1.72, 0)) * V(1, .78, 1), axis=-1) - .66
     t.put(lambda p: np.maximum(cup(p) * .85, p[..., 1] - 1.98), YELLOW, .05)
+    t.put(ring((0, 1.30, 0), .43, .035), "ffe08a", .02).put(ring((0, .885, 0), .115, .045), "ffe08a", .02)
     t.cut(lambda p: np.maximum((cup(p) + .13) * .85, 1.35 - p[..., 1]), .03)
     t.put(ring((0, 1.96, 0), .60, .075), "ffe08a", .02)
     for side in (-1, 1):
         t.put(curve([(side * .56, 1.80, 0), (side * .98, 1.72, 0), (side * .86, 1.28, 0), (side * .42, 1.16, 0)], [.085, .095, .09, .07]), YELLOW, .05)
-    t.put(star((0, 1.52, .60), .27, .07, .04), CREAM, .02)
+    t.put(star((0, 1.60, .66), .25, .09, .025), CREAM, .008)  # stands out in front, or the round cup swallows half of it
+    t.coat(box((0, .15, .52), (.26, .075, .06), .02), "ffe08a", .012)  # a plate for the name
     return t
 
 

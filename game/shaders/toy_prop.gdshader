@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
+#include "noise.gdshaderinc"
 // Sculpted toys (tools/props/toybox.py). Vertex colour = paint, alpha = baked soft shadow.
 // Same soft light as the aliens, so everything looks made of the same stuff.
 uniform vec4 shade_tint : source_color = vec4(0.62, 0.45, 0.80, 1.0);
@@ -8,9 +9,18 @@ uniform float quiet : hint_range(0.0, 1.0) = 0.0; // background toys: calmer, cl
 uniform float roughness : hint_range(0.0, 1.0) = 0.38;
 uniform float glow : hint_range(0.0, 4.0) = 0.0;
 uniform float softness : hint_range(0.0, 1.0) = 0.4;
+uniform float crisp : hint_range(0.0, 2.0) = 0.6; // the sharp line of light along the top of the outline
+uniform float brush : hint_range(0.0, 0.5) = 0.10; // painted by hand: long soft strokes, a little lighter and darker
+
+varying vec3 spot;
+
+void vertex() {
+	spot = VERTEX;
+}
 
 void fragment() {
 	vec3 color = COLOR.rgb;
+	color *= 1.0 + brush * (vnoise(vec2(spot.y * 11.0 + spot.z * 3.0, (spot.x + spot.z) * 2.4)) - 0.5);
 	float grey = dot(color, vec3(0.3, 0.59, 0.11));
 	color = mix(color, mix(vec3(grey), haze.rgb, 0.55), quiet * 0.6);
 	float crease = 1.0 - smoothstep(0.1, 0.95, COLOR.a);
@@ -18,7 +28,8 @@ void fragment() {
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float from_above = smoothstep(-0.2, 0.9, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	ALBEDO = color;
-	EMISSION = color * glow + mix(color, vec3(1.0, 0.95, 0.88), 0.4) * fresnel * from_above * 0.22;
+	float line = smoothstep(0.68, 0.82, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+	EMISSION = color * glow + mix(color, vec3(1.0, 0.95, 0.88), 0.4) * (fresnel + line * crisp * (1.0 - quiet)) * from_above * 0.22;
 	ROUGHNESS = roughness;
 	SPECULAR = 0.45;
 	AO = COLOR.a;

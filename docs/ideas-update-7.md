@@ -98,3 +98,14 @@ Clean quads, normals weighted by face, no loose parts, scale and rotation applie
 ## New numbers to tune (`@export`)
 
 - `touch.gd`: `stick_radius`, `stick_dead`, `stick_zone`, `main_radius`, `side_radius`, `reach`, `edge`, `glass`
+- `highlight.gd` (the white frame round what is chosen): `glide_seconds`, `gap`, `thick`, `breath`
+- `game_picker.gd`: `settle_seconds`, `film_after`
+- `wardrobe.gd` (the turning plate): `swing`, `swing_seconds`, `stick_speed`, `drag_turns`
+- `menu.gd` (aliens in the background): `stroll_crowd`, `stroll_speed`, `stroll_rest`, `stroll_apart`, `stroll_area`, `stroll_dances`, `stroll_hop`
+- `progress_rules.tres` (levels): `for_a_game`, `for_a_place`, `for_a_round`, `for_a_board_win`, `first_level`, `more_each`, `at_most`, `levels_a_title`, `titles`; `progress_toast.gd`: `badge_seconds`
+- `slipper_derby.gd`: `bump_rows`, `hills`, `ramps`, `ramp_kick`, `last_boost` (how much faster the last one is, 0.1 = 10%)
+- `boards/great_bedroom.tres` (`board_data.gd`): `place_pay` (marbles for place 1, 2, 3), `trophy_parts`, `price_factor`; its theme: `awards`, `award_lines`
+- `trek_board.gd`, how long every moment of the board takes: `round_seconds`, `spin_seconds`, `number_seconds`, `buy_seconds`, `land_seconds`, `event_seconds`, `draw_shows`, `battle_shows`, `use_seconds`, `duel_seconds`, `done_seconds`, `next_seconds`, `teams_seconds`, `award_seconds`, `award_suspense`, `sale_seconds`, `launch_seconds`, `cpu_pace`, `cpu_thinks`
+- `trek_stage.gd` (the big announcements): `come_seconds`, `leave_seconds`, `letter_seconds`
+
+Shaders (in the Inspector of a material): `toy_skin` and `toy_prop`: `crisp` (the sharp line of light on the outline), `toy_prop`: `brush` (painted strokes); `lava`: `plate`, `speed`, and its four colours; `water`: `deep`, `light`, `room`, `swirl`.

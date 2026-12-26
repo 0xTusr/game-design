@@ -171,6 +171,15 @@ func _finger(index: int, at: Vector2, down: bool) -> bool:
 	return false
 
 
+## Where the buttons are now: action -> [x, y]. Empty while nobody plays with thumbs. For the browser test.
+func spots() -> Dictionary:
+	var where: Dictionary = {}
+	if visible and on:
+		for action: String in _spots:
+			where[action] = [roundi(_spots[action].x), roundi(_spots[action].y)]
+	return where
+
+
 func _button_at(at: Vector2) -> String:
 	var best: String = ""
 	var nearest: float = 1.0

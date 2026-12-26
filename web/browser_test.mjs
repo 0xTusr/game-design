@@ -1,5 +1,5 @@
 // Plays the browser version in a real Chrome without a window, with real clicks and keys. About two and a half minutes.
-//   node web/browser_test.mjs [http://localhost:8787] [online|screen|games|page|found|lazy]    (start it with: sh tools/web.sh serve)
+//   node web/browser_test.mjs [http://localhost:8787] [online|phone|screen|games|page|found|lazy]    (start it with: sh tools/web.sh serve)
 // Pictures of everything end up in web/pictures/: look at them before a release.
 // Against the real website (https://...): the page, the start of the game, and a host with a friend in one room. The rest works on this PC only.
 import { readFileSync, readdirSync, rmSync } from "node:fs";
@@ -180,6 +180,45 @@ async function online() {
 	await lost.close();
 }
 
+/** A phone held sideways: only a finger, from the first page to a game. */
+async function phone() {
+	const tab = await Tab.open(`${SITE}/play/?args=--report`, true, { width: 844, height: 390 });
+	check(await tab.see("Single Player", 60), "a phone loads the game");
+	check(await tab.run("partyPhone === true"), "and is known as one");
+	await tab.picture("phone-1-menu");
+	await tab.tapOn("Single Player");
+	const lobby = await tab.until((s) => s.scene === "lobby" && s.aliens[0] && s.thumbs.jump, 25);
+	if (!check(lobby, "a finger opens the lobby, with a stick and buttons on the screen")) return tab.close();
+	await sleep(800); await tab.picture("phone-2-lobby");
+	await tab.finger("touchStart", 260, 520); await sleep(60); await tab.finger("touchMove", 380, 520); await sleep(900);
+	await tab.picture("phone-3-stick"); await tab.finger("touchEnd");
+	const walked = await tab.state();
+	check(walked.aliens[0][0] - lobby.aliens[0][0] > 1.5, `the thumb walks (${lobby.aliens[0]} to ${walked.aliens[0]})`);
+	await sleep(500);
+	const still = (await tab.state()).aliens[0]; await sleep(400);
+	check(Math.abs((await tab.state()).aliens[0][0] - still[0]) < 0.1, "and stops when it lets go");
+	await tab.tap(...lobby.thumbs.pause);
+	check(await tab.see("Keep playing", 5), "the button at the top opens the menu");
+	await sleep(400); await tab.picture("phone-4-menu");
+	await tab.tapOn("Everybody to the minigames");
+	await tab.until((s) => s.aliens[0][0] > 30, 5);
+	await sleep(600); await tab.picture("phone-5-minigames");
+	// The rest by the shortest way: the list of games.
+	await tab.tap(...(await tab.state()).thumbs.pause); await tab.tapOn("Choose games"); await sleep(900);
+	await tab.picture("phone-6-choose");
+	await tab.tapOn("Play only this one");
+	check(await tab.until((s) => s.phase === GUIDE, 25), "a finger chooses a game");
+	await sleep(1200); await tab.picture("phone-7-how-to-play");
+	await tab.tapOn("I am ready");
+	check(await tab.until((s) => s.phase === PLAYING && s.thumbs.jump, 25), "and is ready: the game starts, with its own buttons");
+	await sleep(1500); await tab.picture("phone-8-game");
+	const then = await tab.state(); await sleep(4000); const now = await tab.state();
+	const rate = (now.frames - then.frames) / (now.seconds - then.seconds);
+	check(rate >= 40, `it runs at ${rate.toFixed(0)} frames a second (this PC, not a real phone)`);
+	tab.fine("phone");
+	await tab.close();
+}
+
 /** Full screen at the first click, the choice is remembered, and the pointer is away for whoever plays with keys or a controller. */
 async function screen() {
 	const full = "!!document.fullscreenElement", pointer = "getComputedStyle(document.getElementById('canvas')).cursor";
@@ -210,8 +249,9 @@ async function screen() {
 	await tab.press("Tab"); await sleep(400); await tab.press("e"); await sleep(300);
 	check(await tab.see("Sound: ", 5), "they are on a tab of their own in the menu");
 	await tab.picture("options"); await tab.press("Escape"); await sleep(300);
-	await tab.walk(-12, 0.9);
-	check(await tab.until((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25), "the button in the hall starts the experimental board");
+	await menu(tab, "Everybody to the board games"); await tab.until((s) => s.aliens[0][0] < -30, 5);
+	await tab.walk(-66.5, 3.2, 0.5);
+	check(await tab.until((s) => s.scene === "big_little_house" && s.phase === GUIDE, 25), "the small button in the room of the boards starts the experimental one");
 	await tab.press(" ");
 	await tab.until((s) => s.phase === PLAYING, 20);
 	await move(tab);
@@ -262,9 +302,9 @@ async function cpus() {
 	check(await friend.until((s) => s.scene === "lobby" && all(s), 40) && await host.until(all, 5), `a friend sees the same ${players + 1} aliens`);
 	await through(friend, 8.2, -2.6);
 	await friend.walk(-120, -1.7, 0.5);
-	check(await friend.see("Your look", 5), "in front of the mirror the panel opens");
+	check(await friend.see("Glasses", 5), "in front of the mirror the wardrobe opens");
 	await sleep(800); await friend.picture("cpus-0b-wardrobe");
-	await friend.click("No hat");
+	await friend.click("Hat"); await sleep(400); await friend.picture("cpus-0c-hats"); await friend.click("Party hat");
 	const seat = (await friend.state()).seat;
 	const dressed = (s) => s.aliens[seat]?.[2] > 0;
 	check(await friend.until(dressed, 8) && await host.until(dressed, 5), "the friend puts on a hat, and the host sees it");
@@ -359,8 +399,8 @@ async function games(lazy = false) {
 }
 
 try {
-	const parts = { page, found, online, cpus, screen, board, big, games, live, lazy: () => games(true) };
-	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "cpus", "screen", "board", "big", "games"] : ["page", "found", "live"];
+	const parts = { page, found, online, cpus, phone, screen, board, big, games, live, lazy: () => games(true) };
+	const wanted = ONLY ? [ONLY] : HERE ? ["page", "found", "online", "cpus", "phone", "screen", "board", "big", "games"] : ["page", "found", "live"];
 	for (const part of wanted) await parts[part]();
 } catch (error) { check(false, `the test itself: ${error.message}`); }
 const { failures, passed } = score();

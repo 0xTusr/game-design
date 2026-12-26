@@ -303,9 +303,9 @@ static func add_camera(parent: Node3D, from: Vector3 = Vector3(0.0, 12.0, 18.4),
 	# A touch of blur in front of and behind the arena makes the room feel like a miniature.
 	_camera_attributes = CameraAttributesPractical.new()
 	focus_at(from.distance_to(target))
-	_camera_attributes.dof_blur_far_transition = 9.0
+	_camera_attributes.dof_blur_far_transition = 8.0
 	_camera_attributes.dof_blur_near_transition = 4.0
-	_camera_attributes.dof_blur_amount = 0.06
+	_camera_attributes.dof_blur_amount = 0.085
 	camera.attributes = _camera_attributes
 	apply_quality(parent.get_viewport())
 	return camera
@@ -313,7 +313,7 @@ static func add_camera(parent: Node3D, from: Vector3 = Vector3(0.0, 12.0, 18.4),
 
 ## What is this far from the camera is sharp. For a camera that moves closer, or away.
 static func focus_at(away: float) -> void:
-	_camera_attributes.dof_blur_far_distance = away + 9.0
+	_camera_attributes.dof_blur_far_distance = away + 7.5
 	_camera_attributes.dof_blur_near_distance = maxf(away - 8.0, 0.1)
 
 
@@ -381,7 +381,7 @@ static func floor_material(light: Color, dark: Color, cell: float, style: int) -
 ## Each face is a small grid squeezed toward the edges; every point is then pushed out
 ## from an inner box by the edge radius, which rounds edges and corners alike.
 ## Seen from its own corner of the inner box a point is the same in every box, so that is worked out once (_draw_corners).
-static func rounded_box(size: Vector3, radius: float = 0.16) -> ArrayMesh:
+static func rounded_box(size: Vector3, radius: float = 0.12) -> ArrayMesh:
 	var key: String = "%s/%s" % [size, radius]
 	if _rounded_cache.has(key):
 		return _rounded_cache[key]

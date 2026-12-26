@@ -311,6 +311,8 @@ func _test_lobby() -> void:
 	await _frames(70)
 	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
 	_check(aliens[1].visible, "lobby: and there are the others again")
+	on.call(0, Lobby.Pad.SETUP, 4.0)  # off the button first
+	await _frames(10)
 	on.call(0, Lobby.Pad.STATS)
 	await _frames(70)
 	_check(lobby._panel is ProgressPanel, "lobby: the button in the trophy room shows your level and badges")
