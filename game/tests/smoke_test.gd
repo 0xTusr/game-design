@@ -97,6 +97,7 @@ func _run() -> void:
 	if part in [0, 6]:
 		await _test_high_tide()
 		await _test_rollaway()
+		await _test_blaster_coaster()
 	print("RESULT: ", "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
 
@@ -2971,3 +2972,110 @@ func _test_rollaway() -> void:
 	await _frames(20)
 	_check(game.phase == Minigame.Phase.FINISHED and (game.scores()[0] as float) > (game.scores()[1] as float), "rollaway: over, and whoever got further is ahead")
 	await _close(game)
+
+
+func _test_blaster_coaster() -> void:
+	var game := await _open_with("blaster_coaster", 4) as BlasterCoaster
+	game.skip_intro()
+	await _frames(3)
+	var ride: CoasterRide = game.ride
+	_check(ride.seconds > 65.0 and ride.seconds < 85.0 and is_equal_approx(game.duration(), ride.seconds), "coaster: a ride of %.0f seconds" % ride.seconds)
+	var most: float = 0.0
+	var quickest: float = 0.0
+	for step: int in int(ride.seconds * 10.0) - 2:
+		var time: float = float(step) / 10.0
+		most = maxf(most, absf(ride._value(ride.banks, ride.along_at(time))))
+		var one: Vector3 = ride.eye(ride.along_at(time), 0.0).basis.z
+		quickest = maxf(quickest, rad_to_deg(one.angle_to(ride.eye(ride.along_at(time + 0.1), 0.0).basis.z)) * 10.0)
+	_check(rad_to_deg(most) < 40.0 and quickest < 70.0, "coaster: nobody gets sick (the view turns %.0f degrees a second at most)" % quickest)
+	var lost: int = ride.targets.filter(func(target: CoasterRide.Target) -> bool: return target.till - target.from < 0.4).size()
+	_check(lost <= ride.targets.size() / 12, "coaster: nearly every target can be seen (%d of %d cannot)" % [lost, ride.targets.size()])
+	_check(game.eye_of(game.riders[0], 20.0).origin.distance_to(game.eye_of(game.riders[2], 20.0).origin) < 0.01, "coaster: the first and the last car see the same")
+	# A dart.
+	var rider: BlasterCoaster.Rider = game.riders[0]
+	var index: int = _coaster_target(game, CoasterRide.Kind.BOARD)
+	_coaster_aim(game, rider, index)
+	_check(game.aimed_at(rider) == index, "coaster: the crosshair knows what it is on")
+	game._shoot(0, rider)
+	_check(rider.points == game.worth[0] and rider.chain == 1 and game.dead[index] >= 0.0, "coaster: a hit pays and the target is gone")
+	rider.chain = game.chain_triple - 1
+	index = _coaster_target(game, CoasterRide.Kind.CLOCK)
+	_coaster_aim(game, rider, index)
+	game._shoot(0, rider)
+	_check(rider.points == game.worth[0] + 3 * game.worth[3] and game.dead[index] < 0.0, "coaster: a long chain counts triple, and an alarm clock takes three darts")
+	rider.aim = Vector2(0.0, -5.0)
+	game._shoot(0, rider)
+	_check(rider.chain == 0, "coaster: a miss breaks the chain")
+	rider.darts = 1.0
+	game._shoot(0, rider)
+	_check(rider.reload > 0.5, "coaster: shot empty, it has to reload")
+	# What a friend's screen says is only believed when it can be true.
+	var friend: BlasterCoaster.Rider = game.riders[1]
+	index = _coaster_target(game, CoasterRide.Kind.BUNNY)
+	_coaster_aim(game, friend, index)
+	_check(game._can_have_hit(friend, game.elapsed, index, friend.aim) and not game._can_have_hit(friend, game.elapsed, index, friend.aim + Vector2(0.4, 0.0))
+			and not game._can_have_hit(friend, ride.targets[index].till + 2.0, index, friend.aim), "coaster: the host believes a good aim, not a bad one and not a target that has gone")
+	game.alien_of(1).controller = Alien.Controller.REMOTE
+	var claim := PackedByteArray()
+	claim.resize(9)
+	claim.encode_u8(0, BlasterCoaster.CLAIM_SHOT)
+	claim.encode_u16(1, roundi(game.elapsed * BlasterCoaster.CLOCKWORK))
+	claim.encode_u16(3, index)
+	claim.encode_s16(5, roundi(friend.aim.x * BlasterCoaster.AIM_STEPS))
+	claim.encode_s16(7, roundi(friend.aim.y * BlasterCoaster.AIM_STEPS))
+	game._on_claimed(game.alien_of(1), claim)
+	var once: int = friend.points
+	game._on_claimed(game.alien_of(1), claim)
+	for size: int in [0, 1, 3, 9, 16]:
+		var rubbish := PackedByteArray()
+		rubbish.resize(size)
+		rubbish.fill(255)
+		game._on_claimed(game.alien_of(1), rubbish)
+	_check(once > 0 and friend.points == once, "coaster: a friend's hit counts once, rubbish never")
+	game.alien_of(1).controller = Alien.Controller.LOCAL
+	# The bar.
+	for ducks: bool in [false, true]:
+		var bar: int = 2 if ducks else 1
+		for one: BlasterCoaster.Rider in game.riders.values():
+			one.next_bar = bar
+		game.elapsed = game.bar_time(bar) - 0.3
+		rider.points = 100
+		rider.chain = 7
+		rider.duck_from = -9.0
+		if ducks:
+			game.alien_of(0).queue_action("lunge")
+		await _frames(30)
+		if ducks:
+			_check(rider.points == 100 and rider.chain == 7, "coaster: duck in time and nothing happens")
+		else:
+			_check(rider.points == 100 - game.bonk_points and rider.chain == 0, "coaster: the bar costs points and the chain")
+	# The sock monster pays everybody for every dart, and twice at the end.
+	game.elapsed = ride.boss_from + 3.0
+	for one: BlasterCoaster.Rider in game.riders.values():
+		one.next_bar = ride.bridges.size()
+		one.chain = 0
+	var before: Vector2i = Vector2i(game.riders[2].points, game.riders[3].points)
+	game._settle(game.riders[2], game.elapsed, ride.boss)
+	game._settle(game.riders[3], game.elapsed, ride.boss)
+	_check(game.riders[2].points == before.x + 2 * game.worth[6] and game.riders[3].points == before.y + 2 * game.worth[6], "coaster: the sock monster pays everybody for every dart, double")
+	game.boss_left = 1
+	game._settle(game.riders[2], game.elapsed, ride.boss)
+	_check(not game.alive(ride.boss, game.elapsed), "coaster: and at last it falls apart")
+	# A picture of it for a friend.
+	var state: Dictionary = game.collect_state()
+	_check(var_to_bytes(state).size() < 260, "coaster: what goes to a friend is small (%d bytes)" % var_to_bytes(state).size())
+	await _close(game)
+
+
+func _coaster_aim(game: BlasterCoaster, rider: BlasterCoaster.Rider, index: int) -> void:
+	rider.aim = CoasterRide.aim_at(game.eye_of(rider, game.elapsed), game.ride.place_of(index, game.elapsed))
+
+
+func _coaster_target(game: BlasterCoaster, kind: CoasterRide.Kind) -> int:
+	for index: int in game.ride.targets.size():
+		var target: CoasterRide.Target = game.ride.targets[index]
+		if target.kind == kind and target.till - target.from > 1.5 and game.dead[index] < 0.0:
+			game.elapsed = (target.from + target.till) / 2.0
+			game._look_what_is_open()
+			return index
+	return -1

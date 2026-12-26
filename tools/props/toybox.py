@@ -526,6 +526,191 @@ def flags():
     return t
 
 
+# ---- Blaster Coaster ---------------------------------------------------------------------------
+
+def coaster_car():
+    """The tub of one coaster car, only its shape: the game paints it in the colour of who sits in it. Nose toward +Z."""
+    t = Toy("coaster_car", (-.68, -.02, -.86), (.68, 1.12, 1.02), .030)
+    t.put(box((0, .40, -.02), (.56, .32, .72), .13), WHITE)
+    t.put(ellipsoid((0, .34, .62), (.52, .27, .36)), WHITE, .10)
+    t.put(box((0, .74, -.66), (.44, .34, .10), .09), WHITE, .06)
+    t.cut(box((0, .78, -.10), (.43, .52, .47), .10), .03)
+    for s in (1, -1):
+        t.put(box((s * .57, .42, -.30), (.05, .13, .34), .05, rot(pitch=-14)), WHITE, .03)
+    return t
+
+
+def coaster_frame():
+    """What every car has in its own colours: wheels, bumper, lamps, the soft bar and the seat."""
+    t = Toy("coaster_frame", (-.74, -.22, -.90), (.74, 1.00, 1.10), .030)
+    t.near = 0.004  # many at once, or far away
+    t.put(box((0, .05, 0), (.42, .06, .66), .05), INK)
+    for x in (.50, -.50):
+        for z in (.44, -.46):
+            t.put(can((x, .02, z), .17, .07, .03, axis=0), INK).put(can((x * 1.14, .02, z), .08, .05, .02, axis=0), GOLD, .01)
+    t.put(box((0, .16, .92), (.44, .07, .06), .05), GOLD, .02)
+    for s in (1, -1):
+        t.put(ellipsoid((s * .27, .44, .92), (.12, .12, .09)), "fff2b8", .01)
+        t.put(limb((s * .40, .72, .34), (s * .40, .60, .20), .045, .045), STEEL)
+    t.put(limb((-.42, .74, .34), (.42, .74, .34), .065, .065), CORAL, .02)
+    t.put(box((0, .24, -.26), (.40, .08, .28), .07), NAVY)
+    t.put(star((0, .92, -.545), .15, .035, .02), GOLD, .01)
+    return t
+
+
+def foam_blaster():
+    """A toy that shoots foam darts: as thick as a loaf, orange and blue, with a drum of darts on top. Muzzle toward +Z."""
+    t = Toy("foam_blaster", (-.36, -.42, -.52), (.36, .46, .86), .022)
+    t.near = 0.0025  # many at once, or far away
+    t.put(box((0, 0, 0), (.15, .15, .40), .07), ORANGE)
+    t.put(can((0, .02, .50), .155, .22, .04, axis=2), "3f8fe6", .01)
+    t.put(ring((0, .02, .72), .17, .055, axis=2), YELLOW, .01)
+    t.cut(can((0, .02, .78), .10, .14, .02, axis=2), .01)
+    t.put(can((0, .22, .02), .20, .15, .05, axis=2), "3f8fe6", .02)
+    for a in range(6):
+        d = (.115 * math.cos(math.radians(a * 60)), .115 * math.sin(math.radians(a * 60)))
+        t.coat(ellipsoid((d[0], .22 + d[1], .18), (.040, .040, .04)), YELLOW, .01)
+    t.put(limb((0, -.10, -.22), (0, -.34, -.30), .085, .075), "3f8fe6", .02)
+    t.put(limb((0, -.12, .20), (0, -.28, .20), .075, .085), YELLOW, .02)
+    for s in (1, -1):
+        t.coat(star((s * .15, 0, -.10), .10, .03, .01, axis=0), WHITE, .01)
+        t.coat(box((s * .15, .0, .16), (.03, .10, .03), .01), WHITE, .01)
+    return t
+
+
+def foam_dart():
+    """Soft foam with a round rubber nose, toward +Z."""
+    t = Toy("foam_dart", (-.12, -.12, -.30), (.12, .12, .30), .022)
+    t.put(can((0, 0, -.04), .062, .20, .02, axis=2), "ff9d3c").put(ellipsoid((0, 0, .18), (.078, .078, .085)), "3f8fe6", .01)
+    return t
+
+
+def dust_bunny():
+    """What lives under every bed: a ball of fluff with ears. 1.1 m with the ears."""
+    t = Toy("dust_bunny", (-.72, -.04, -.62), (.72, 1.42, .66), .030)
+    t.near = 0.004  # many at once, or far away
+    fur, light = "a99cc6", "ddd3ee"
+    t.put(ellipsoid((0, .46, 0), (.46, .43, .42)), fur)
+    for i in range(16):  # tufts, so it is no ball
+        a, y = i * 2.4, .16 + .62 * ((i * .618) % 1.0)
+        w = .44 * math.sqrt(max(1 - ((y - .46) / .45) ** 2, .05))
+        d = V(math.cos(a), 0, math.sin(a))
+        if d[2] < .55 or y > .78:
+            t.put(limb((d[0] * w * .8, y, d[2] * w * .8), (d[0] * (w + .14), y + .05, d[2] * (w + .14)), .13, .035), fur, .05)
+    for s in (1, -1):
+        t.put(curve([(s * .14, .82, -.04), (s * .22, 1.08, -.06), (s * .36, 1.30, -.02)], [.10, .115, .06]), fur, .05)
+        t.coat(curve([(s * .16, .92, .05), (s * .23, 1.09, .05), (s * .35, 1.26, .07)], [.045, .06, .03]), "f0a8b8", .02)
+        t.put(ellipsoid((s * .165, .56, .37), (.125, .15, .08)), WHITE, .01)
+        t.coat(ellipsoid((s * .145, .55, .45), (.06, .085, .06)), INK, .01)
+        t.put(ellipsoid((s * .20, .08, .26), (.15, .09, .20)), light, .03)
+    t.put(ellipsoid((0, .40, .41), (.055, .04, .04)), "f0788c", .01)
+    t.put(box((0, .285, .405), (.055, .055, .03), .015), WHITE, .005)
+    return t
+
+
+def windup_mouse():
+    """A tin mouse on wheels with a key in its back, nose toward +Z. 1.3 m long."""
+    t = Toy("windup_mouse", (-.52, -.04, -.98), (.52, 1.00, .86), .030)
+    t.near = 0.004  # many at once, or far away
+    tin = "ff7a5c"
+    shell = lambda p: smax(ellipsoid((0, .24, -.02), (.40, .50, .66))(p), .10 - p[..., 1], .03)
+    t.put(shell, tin).put(ellipsoid((0, .28, .58), (.19, .18, .22)), tin, .10).put(ellipsoid((0, .30, .78), (.075, .07, .06)), INK, .01)
+    t.coat(lambda p: np.abs(p[..., 1] - .17) - .045, CREAM, .01)
+    for s in (1, -1):
+        t.put(can((s * .27, .72, .16), .20, .035, .03, axis=2, turn=rot(yaw=s * 12)), tin, .02)
+        t.coat(can((s * .27, .72, .20), .125, .04, .02, axis=2), "ffd0c4", .01)
+        t.put(ellipsoid((s * .15, .46, .56), (.075, .095, .06)), WHITE, .01); t.coat(ellipsoid((s * .14, .46, .62), (.04, .055, .05)), INK, .01)
+        for z in (.30, -.34):
+            t.put(can((s * .36, .11, z), .14, .05, .03, axis=0), INK).put(can((s * .42, .11, z), .06, .03, .01, axis=0), GOLD, .01)
+    t.put(limb((0, .66, -.30), (0, .84, -.36), .045, .045), GOLD)
+    for s in (1, -1):
+        t.put(ring((s * .11, .88, -.37), .085, .036, axis=2), GOLD, .01)
+    t.put(curve([(0, .24, -.60), (.10, .30, -.80), (-.04, .44, -.90)], [.045, .04, .03]), INK, .02)
+    return t
+
+
+def alarm_clock():
+    """It rings and yawns at you. 1.5 m tall, face toward +Z."""
+    t = Toy("alarm_clock", (-.76, -.04, -.40), (.76, 1.62, .42), .030)
+    t.near = 0.004  # many at once, or far away
+    t.put(can((0, .74, 0), .60, .24, .07, axis=2), "2fb7a6")
+    t.put(can((0, .74, .20), .49, .06, .02, axis=2), "fff6e0", .01)
+    for s in (1, -1):
+        lean = rot(roll=-s * 28)
+        t.put(lambda p, s=s: smax(ellipsoid((s * .34, 1.30, 0), (.25, .22, .25), rot(roll=-s * 28))(p), .30 - ((p - V(s * .34, 1.30, 0)) @ V(s * .47, .88, 0) + .36), .03), GOLD)
+        t.put(limb((s * .30, .24, 0), (s * .44, .04, .02), .09, .10), INK, .02)
+        t.put(ellipsoid((s * .185, .86, .27), (.115, .13, .05)), WHITE, .005); t.coat(ellipsoid((s * .16, .83, .31), (.055, .07, .05)), INK, .01)
+        t.put(box((s * .19, 1.00, .29), (.145, .035, .035), .025, rot(roll=s * -22)), INK, .005)
+    t.put(limb((0, 1.30, 0), (0, 1.48, 0), .04, .04), STEEL).put(can((0, 1.50, 0), .07, .13, .03, axis=0), CORAL, .01)
+    t.coat(ellipsoid((0, .56, .27), (.17, .10, .08)), "b8405a", .01)
+    for a in range(12):
+        d = (math.cos(math.radians(a * 30)) * .42, math.sin(math.radians(a * 30)) * .42)
+        t.coat(ellipsoid((d[0], .74 + d[1], .27), (.032, .032, .05)), INK, .01)
+    return t
+
+
+def gold_star():
+    """The rare one: a golden star with wings."""
+    t = Toy("gold_star", (-1.10, -.66, -.26), (1.10, .72, .30), .030)
+    t.near = 0.003  # many at once, or far away
+    t.put(star((0, 0, 0), .62, .13, .07), "ffc531")
+    for s in (1, -1):
+        for i, (l, up) in enumerate(((.62, .34), (.56, .12), (.42, -.06))):
+            t.put(limb((s * .34, .06 - i * .05, -.06), (s * (.34 + l), up, -.12), .075, .085), WHITE, .02)
+        t.put(ellipsoid((s * .13, .08, .13), (.065, .095, .05)), INK, .005)
+    t.coat(curve([(-.13, -.10, .14), (0, -.17, .15), (.13, -.10, .14)], [.025, .03, .025]), INK, .008)
+    return t
+
+
+def zed():
+    """A sleepy Z, a pillow of a letter."""
+    t = Toy("zed", (-.46, -.50, -.20), (.46, .50, .20), .034)
+    t.put(limb((-.27, .30, 0), (.27, .30, 0), .125, .125), "8fb4ff").put(limb((.25, .26, 0), (-.25, -.26, 0), .125, .125), "8fb4ff", .03).put(limb((-.27, -.30, 0), (.27, -.30, 0), .125, .125), "8fb4ff", .03)
+    return t
+
+
+def target_board():
+    """A bullseye on a spring, 1.9 m. Face toward +Z."""
+    t = Toy("target_board", (-.70, -.04, -.44), (.70, 2.02, .46), .030)
+    t.near = 0.0035  # many at once, or far away
+    t.put(can((0, 1.32, 0), .62, .07, .04, axis=2), "ff5a4f")
+    for r, c in ((.46, WHITE), (.31, "ff5a4f"), (.15, GOLD)):
+        t.coat(can((0, 1.32, .06), r, .06, .01, axis=2), c, .012)
+    for i in range(5):
+        t.put(ring((0, .20 + i * .115, 0), .125, .035), STEEL, .01)
+    t.put(can((0, .07, 0), .36, .08, .04), NAVY)
+    return t
+
+
+def sock_monster():
+    """The one that eats single socks: a giant striped sock in the seat of a robot vacuum cleaner. Looks toward +Z, 4 m tall."""
+    t = Toy("sock_monster", (-1.75, -.10, -1.75), (1.75, 4.45, 2.05), .062)
+    t.near = 0.008  # many at once, or far away
+    wool, stripe = "7b5fe0", "ffd35a"
+    t.put(can((0, .34, 0), 1.45, .30, .14), "eef0f6").put(can((0, .16, 0), 1.55, .12, .08), INK).put(can((0, .68, 0), 1.05, .10, .08), "ff914f")
+    for s in (1, -1):
+        t.put(ellipsoid((s * .55, .42, 1.40), (.16, .16, .10)), "ff5a4f", .01)
+    body = curve([(0, .6, -.10), (0, 1.7, -.25), (0, 2.8, -.20), (0, 3.45, .25)], [.92, .74, .78, .86])
+    t.put(body, wool, .06)
+    t.put(ellipsoid((0, 3.42, .62), (1.02, .62, .92)), wool, .20)   # upper jaw
+    t.put(ellipsoid((0, 2.62, .72), (.86, .34, .86)), wool, .14)    # lower jaw
+    t.cut(ellipsoid((0, 2.98, 1.05), (.86, .22, .95)), .05)
+    t.coat(ellipsoid((0, 2.98, 1.00), (.90, .30, 1.0)), "8a2145", .04)
+    t.put(ellipsoid((0, 2.82, 1.10), (.36, .10, .62)), "ff7d96", .03)
+    for i in range(-3, 4):  # felt teeth
+        z = 1.42 - .045 * i * i
+        t.put(limb((i * .24, 3.10, z), (i * .24, 2.95, z), .10, .035), WHITE, .01)
+    for y in (1.05, 1.65, 2.25):
+        t.coat(lambda p, y=y: np.maximum(np.abs(p[..., 1] - y) - .15, np.hypot(p[..., 0], p[..., 2] + .2) - 1.1), stripe, .04)
+    t.put(can((.42, 3.98, .72), .34, .10, .05, axis=2, turn=rot(pitch=-20)), WHITE, .02).put(can((-.44, 3.92, .74), .27, .10, .05, axis=2, turn=rot(pitch=-20)), "8fe0c0", .02)
+    t.coat(ellipsoid((.42, 3.98, .88), (.13, .14, .14)), INK, .02); t.coat(ellipsoid((-.44, 3.92, .88), (.10, .11, .14)), INK, .02)
+    for s in (1, -1):
+        t.put(box((s * .44, 4.26, .74), (.36, .07, .10), .05, rot(roll=s * -20)), INK, .01)
+        t.put(curve([(s * .72, 1.75, .0), (s * 1.30, 1.65, .35), (s * 1.35, 2.15, .85)], [.24, .22, .27]), wool, .06)
+        t.coat(ellipsoid((s * 1.35, 2.20, .88), (.34, .30, .34)), stripe, .04)
+    return t
+
+
 def button():
     t = Toy("button", (-.55, -.03, -.55), (.55, .25, .55), .012)
     t.put(can((0, .09, 0), .5, .09, .05), PINK).cut(can((0, .2, 0), .36, .06, .03), .02)
@@ -767,7 +952,8 @@ ALL = ["bed", "bunny", "robot", "rocket", "toy_box", "mushroom_lamp", "train", "
        "pillow", "flashlight", "star_light", "block_star", "block_moon", "block_dot", "block_plus", "crayon", "pencil", "screwdriver",
        "tape", "gear", "die", "trophy", "flags", "button", "cat_sleep", "cat_awake", "cat_paw", "vacuum", "banana",
        "chair", "guitar", "speaker", "crate", "mug", "plant", "sneaker", "basketball", "skateboard", "gamepad", "lava_lamp", "backpack", "soda",
-       "cap", "headphones", "monitor", "pawn", "house_board", "house_games", "house_looks", "house_setup", "house_stats"]
+       "cap", "headphones", "monitor", "pawn", "house_board", "house_games", "house_looks", "house_setup", "house_stats",
+       "coaster_car", "coaster_frame", "foam_blaster", "foam_dart", "dust_bunny", "windup_mouse", "alarm_clock", "gold_star", "zed", "target_board", "sock_monster"]
 
 
 def build(name, coarse=1.0):

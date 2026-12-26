@@ -12,7 +12,7 @@ signal start_requested(scene_path: String)
 const GAME_NAMES: PackedStringArray = ["SLICK RINK BRAWL", "BATTERY THIEVES", "TRACE RACE", "SOCK BOP", "LAVA CARPET", "SHELF SCRAMBLE", "SLIPPER DERBY",
 	"LASER HOP", "BEDROOM DASH", "BISCUIT TOWER", "SNACK STACK", "CARD FLIP", "HOT CORE", "TOY TRAFFIC", "BRICK BREACH", "TUMBLE ROOM", "CLONE AUDIT",
 	"ONE PUTT", "BIG CATCH", "LIGHTS OUT", "BATHTIME CROSSING", "MEMORY MAZE", "PAPER PILOTS",
-	"HIGH TIDE", "ROLLAWAY"]
+	"HIGH TIDE", "ROLLAWAY", "BLASTER COASTER"]
 const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/slick_rink.tscn",
 	"res://scenes/minigames/battery_thieves.tscn",
@@ -39,6 +39,7 @@ const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/paper_pilots.tscn",
 	"res://scenes/minigames/high_tide.tscn",
 	"res://scenes/minigames/rollaway.tscn",
+	"res://scenes/minigames/blaster_coaster.tscn",
 ]
 const GAME_COLORS: Array[Color] = [
 	Color(0.45, 0.78, 0.98), Color(1.0, 0.55, 0.35), Color(0.4, 0.85, 0.5), Color(0.78, 0.6, 0.98),
