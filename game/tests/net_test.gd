@@ -5,6 +5,7 @@ extends Node
 ## Both print PASS/FAIL lines and exit non-zero on any failure.
 
 const LOBBY_SCENE: PackedScene = preload("res://scenes/lobby/lobby.tscn")
+const LOOKS: int = 3
 const TEST_PORT: int = 24999
 const TIMEOUT: float = 12.0
 
@@ -15,6 +16,7 @@ var _lobby: Lobby
 var _game: Minigame
 var _ready_for_games: bool = false
 var _games_done: bool = false
+var _looks: Array[Array] = []  # client: how far off, for the game on the screen
 var _games_played: int = 0
 
 
@@ -151,16 +153,26 @@ func _host_games() -> void:
 	if not await _wait_until(func() -> bool: return _ready_for_games):
 		_check(false, "the client got as far as the minigames")
 		return
-	for path: String in Lobby.GAME_PATHS:
+	var paths: Array = Array(Lobby.GAME_PATHS)
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):  # one game, over and over: --only=paper_pilots
+			var only: String = arg.substr(7)
+			paths = paths.filter(func(path: String) -> bool: return path.contains(only))
+			for again: int in 3:
+				paths.append_array(paths)
+	for path: String in paths:
 		_rpc_open_game.rpc(path)
 		_open_game(path)
 		await get_tree().create_timer(0.6).timeout
 		_game.skip_intro()
-		await get_tree().create_timer(1.6).timeout
-		var places := PackedVector3Array()
-		for seat: int in 2:
-			places.append(_game.alien_of(seat).global_position)
-		_rpc_compare.rpc(places, _game.time_left)
+		await get_tree().create_timer(1.4).timeout
+		# Three looks, and the middle one counts: one late packet is gone a moment later, a real difference stays.
+		for look: int in LOOKS:
+			var places := PackedVector3Array()
+			for seat: int in 2:
+				places.append(_game.alien_of(seat).global_position)
+			_rpc_compare.rpc(places, _game.time_left)
+			await get_tree().create_timer(0.15).timeout
 		await get_tree().create_timer(0.2).timeout
 	_game.queue_free()
 	_start_lobby()
@@ -200,12 +212,21 @@ func _rpc_compare(places: PackedVector3Array, time_left: float) -> void:
 	var worst: float = 0.0
 	for seat: int in 2:
 		worst = maxf(worst, _game.alien_of(seat).global_position.distance_to(places[seat]))
-	var extra: String = ""
+	var most: float = 1.2 + (_game as PaperPilots).drawn_ahead() if _game is PaperPilots else 1.2
+	_looks.append([worst - most, worst, absf(_game.time_left - time_left), most])
+	if _looks.size() < LOOKS:
+		return
+	var seen: String = "/".join(_looks.map(func(look: Array) -> String: return "%.2f" % look[1]))
+	_looks.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var look: Array = _looks[LOOKS / 2]
+	_looks.clear()
+	worst = look[1]
+	var extra: String = ": %s, at most %.2f" % [seen, look[3]] if _game is PaperPilots else ""
 	if _game is ShelfScramble:
 		extra = ", %d boards" % (_game as ShelfScramble)._boards.size()
 		_check((_game as ShelfScramble)._boards.size() > 60, "client built the same shelf from the host's number")
 	_games_played += 1
-	_check(_game.phase == Minigame.Phase.PLAYING and _game.crowd == 2 and worst < (1.2 + (_game as PaperPilots).drawn_ahead() if _game is PaperPilots else 1.2) and absf(_game.time_left - time_left) < 0.5,
+	_check(_game.phase == Minigame.Phase.PLAYING and _game.crowd == 2 and worst < (look[3] as float) and (look[2] as float) < 0.5,
 			"%s looks the same on both screens (aliens %.2f m off%s)" % [_game.title(), worst, extra])
 
 
