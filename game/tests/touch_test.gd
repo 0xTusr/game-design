@@ -59,12 +59,13 @@ func _play() -> void:
 	await _wait(3)
 	_check(PlayerInput.in_menu() and Touch.on, "and opens it")
 	get_tree().paused = false
-	var louder := InputEventKey.new()
-	louder.keycode = KEY_VOLUMEUP
-	louder.pressed = true
-	Input.parse_input_event(louder)
+	for key_of_phone: Key in [KEY_VOLUMEUP, KEY_BACK]:  # Android sends its way back as a key as well
+		var pressed := InputEventKey.new()
+		pressed.keycode = key_of_phone
+		pressed.pressed = true
+		Input.parse_input_event(pressed)
 	await _wait(3)
-	_check(Touch.on, "the volume button of a phone is no keyboard")
+	_check(Touch.on, "volume and back of a phone are no keyboard")
 	_check(is_equal_approx(Phone.lift(600.0, 350.0, 720.0), 244.0) and Phone.lift(300.0, 350.0, 720.0) == 0.0 and Phone.lift(700.0, 0.0, 720.0) == 0.0,
 			"a box under the letters goes up, others stay")
 	var key := InputEventKey.new()

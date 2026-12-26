@@ -15,7 +15,7 @@ signal changed
 @export var edge := Vector2(34.0, 30.0)  ## from the corner of the screen
 @export_range(0.2, 1.0, 0.05) var glass: float = 0.72
 
-const SIDE_KEYS: Array[Key] = [KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]  # on the side of the phone, not a keyboard
+const SIDE_KEYS: Array[Key] = [KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE, KEY_BACK, KEY_MENU]  # the phone itself, not a keyboard
 const PAUSE: String = "pause"
 const COLORS: Dictionary[String, Color] = {
 	"jump": Brand.GREEN, "shove": Brand.ORANGE, "lunge": Brand.BLUE, "grab": Brand.GOLD, "block": Brand.PINK, "throw": Brand.GOLD,
