@@ -51,6 +51,22 @@ func _ready() -> void:
 		var node: MeshInstance3D = RoomKit.prop(stand, toy, Vector3.ZERO)
 		await _shoot(view, camera, node, "%s/%s.png" % [into, toy])
 		stand.free()
+	for index: int in range(1, AlienHat.FILES.size()):
+		var stand := Node3D.new()
+		stand.rotation_degrees = Vector3(14.0, 24.0, 0.0)
+		view.add_child(stand)
+		AlienHat.on_shelf(index, stand, Vector3.ZERO)
+		(stand.get_child(0) as Node3D).rotation = Vector3.ZERO
+		await _shoot(view, camera, stand, "%s/hat_%s.png" % [into, AlienHat.FILES[index]])
+		stand.free()
+	for index: int in range(1, AlienGlasses.FILES.size()):
+		var stand := Node3D.new()
+		stand.rotation_degrees = Vector3(8.0, 18.0, 0.0)
+		view.add_child(stand)
+		AlienGlasses.on_shelf(index, stand, Vector3.ZERO)
+		(stand.get_child(0) as Node3D).rotation = Vector3.ZERO
+		await _shoot(view, camera, stand, "%s/glasses_%s.png" % [into, AlienGlasses.FILES[index]])
+		stand.free()
 	for kind: int in AlienRig.KINDS.size():
 		var stand := Node3D.new()
 		stand.rotation_degrees = Vector3(6.0, 0.0, 0.0)
@@ -71,13 +87,18 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-func _shoot(view: SubViewport, camera: Camera3D, node: MeshInstance3D, file: String) -> void:
+func _shoot(view: SubViewport, camera: Camera3D, what: Node3D, file: String) -> void:
 	var low := Vector3.INF
 	var high := -Vector3.INF
-	for point: Vector3 in node.mesh.get_faces():
-		var at: Vector3 = node.global_transform * point
-		low = low.min(at)
-		high = high.max(at)
+	var pieces: Array[Node] = what.find_children("*", "MeshInstance3D", true, false)
+	if what is MeshInstance3D:
+		pieces.append(what)
+	for piece: Node in pieces:
+		var node := piece as MeshInstance3D
+		for point: Vector3 in node.mesh.get_faces():
+			var at: Vector3 = node.global_transform * point
+			low = low.min(at)
+			high = high.max(at)
 	camera.position = Vector3((low.x + high.x) / 2.0, (low.y + high.y) / 2.0, 20.0)
 	camera.size = maxf(high.x - low.x, high.y - low.y) * 1.14
 	for frame: int in 3:

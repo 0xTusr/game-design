@@ -10,6 +10,9 @@ import { Tab, finish, sleep } from "./chrome.mjs";
 const SITE = process.argv[2] || "http://localhost:8787";
 const LOBBY = readFileSync(new URL("../game/scripts/lobby.gd", import.meta.url), "utf8");
 const GAMES = [...LOBBY.split("GAME_PATHS")[1].split("]")[0].matchAll(/minigames\/(\w+)\.tscn/g)].length;
+// Up here, so that a mistake shows now and not after a quarter of an hour. A folder checked out by Windows has other line ends.
+const BOOT = readFileSync(new URL("../game/web/boot.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+const fingerprint = new Function(`${BOOT.match(/function fingerprint[\s\S]*?\n}\n/)[0]}; return fingerprint;`)();
 const found = new Map();
 const MORE = process.argv[3] || "";
 if (MORE) {
@@ -103,8 +106,6 @@ try { await (MORE ? again() : everything()); } catch (error) { console.log("FAIL
 // Most programs share nearly all of their text, so: a list of all lines once, and each text as stretches of that list.
 const lines = [], where = new Map(), texts = [], known = new Map(), pool = () => { const list = [], at = new Map(); return { list, put: (v) => { const k = JSON.stringify(v); if (!at.has(k)) { at.set(k, list.length); list.push(v); } return at.get(k); } }; };
 const facts = pool(), places = pool(), outputs = pool(), scenes = pool();
-const BOOT = readFileSync(new URL("../game/web/boot.js", import.meta.url), "utf8");
-const fingerprint = new Function(`${BOOT.match(/function fingerprint[\s\S]*?\n}\n/)[0]}; return fingerprint;`)();
 const keys = [];
 function text(source) {
 	if (known.has(source)) return known.get(source);

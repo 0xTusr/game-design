@@ -6,7 +6,9 @@ extends Minigame
 ## and CameraDirector draw what collect_state() says, on every machine.
 
 ## What happened, for the show: a sound, a colour, a puff.
-enum Kind { GOOD, BAD, INFO, PART, SHIELD, CAT, TRAP, THROW, DICE, MOVE, SWEEP, GUESS, HIT }
+enum Kind { GOOD, BAD, INFO, PART, SHIELD, CAT, TRAP, THROW, DICE, MOVE, SWEEP, HIT }
+## What everybody should look at now: TrekStage draws it big.
+enum Act { NONE, ROUND, EVENT, ITEM, DUEL, TEAMS, SALE, TROPHY, WINNER }
 
 const T := TurnManager.State
 const M := TurnManager.Menu
@@ -16,31 +18,40 @@ const ITEM := ItemDefinition.Effect
 const POCKET_MONEY: int = 8
 const LIFT: float = 3.6
 ## What we count for the prizes at the end; their names stand in the theme.
-const AWARD_KEYS: PackedStringArray = ["wins", "used", "events", "earned", "bitten"]
+const AWARD_KEYS: PackedStringArray = ["wins", "earned", "walked", "lost"]
 ## And what we count to balance prices (printed at the end of a --demo).
-const OTHER_KEYS: PackedStringArray = ["shopped", "bought"]
+const OTHER_KEYS: PackedStringArray = ["used", "events", "bitten", "shopped", "bought"]
 
 @export var data: BoardData
 @export_group("Seconds")
-@export var round_seconds: float = 2.4
-@export var spin_seconds: float = 1.5
-@export var number_seconds: float = 1.0
-@export var buy_seconds: float = 2.2
-@export var land_seconds: float = 1.25
-@export var event_seconds: float = 3.0
+@export var round_seconds: float = 3.0
+@export var spin_seconds: float = 1.7
+@export var number_seconds: float = 1.3
+@export var buy_seconds: float = 2.8
+@export var land_seconds: float = 1.8
+@export var event_seconds: float = 4.0
 ## How long everybody sees what the cards of a "?" tile stopped at, and how a battle ended.
-@export var draw_shows: float = 1.0
-@export var battle_shows: float = 1.7
-@export var use_seconds: float = 1.5
-@export var done_seconds: float = 0.45
-@export var award_seconds: float = 2.0
-@export var launch_seconds: float = 7.0
+@export var draw_shows: float = 1.6
+@export var battle_shows: float = 2.6
+## Who used what on whom, and who has a duel with whom.
+@export var use_seconds: float = 2.0
+@export var duel_seconds: float = 3.4
+## A breath at the end of every turn, while the camera goes ahead to whoever is next.
+@export var done_seconds: float = 1.0
+## Which minigame comes, and with whom you play it.
+@export var next_seconds: float = 3.4
+@export var teams_seconds: float = 5.0
+## One trophy: first everybody guesses who it will be, then we see it.
+@export var award_seconds: float = 4.4
+@export var award_suspense: float = 1.7
+@export var sale_seconds: float = 4.2
+@export var launch_seconds: float = 8.5
 ## A turn of a CPU goes this much faster.
-@export_range(1.0, 3.0, 0.1) var cpu_pace: float = 1.35
+@export_range(1.0, 3.0, 0.1) var cpu_pace: float = 1.0
 ## A turn goes this much faster when everybody who waits presses "Faster!".
 @export_range(1.0, 4.0, 0.1) var hurry_pace: float = 2.0
 ## How long a CPU looks at a menu.
-@export_range(0.2, 3.0, 0.1) var cpu_thinks: float = 0.8
+@export_range(0.2, 3.0, 0.1) var cpu_thinks: float = 1.3
 
 var turns := TurnManager.new()
 var round_number: int = 1
@@ -57,13 +68,16 @@ var steps: int = 0
 var menu: TurnManager.Menu = TurnManager.Menu.NONE
 var choices: Array = []
 var cursor: int = 0
-var guesses: Dictionary[int, int] = {}  # waiting players: -1 low, 1 high
 ## Which tile of the file lies where: the floor can turn over (shuffle_tiles). Only what a tile does moves, not its place or its ways.
 var tile_is: PackedInt32Array = PackedInt32Array()
 var drawn: int = -1  # the event the cards of a "?" tile stopped at, -1 while they turn
 ## A battle: the two seats, and what each of them rolled (0 = still rolling). Empty = none.
 var battle: PackedInt32Array = PackedInt32Array()
 var banner: PackedStringArray = ["", ""]  # an event or an award, in big letters
+## What is shown big, who it is about, and the number of the event, item or trophy.
+var act: Act = Act.NONE
+var act_seats: PackedInt32Array = PackedInt32Array()
+var act_number: int = -1
 var dark: bool = false
 var sale: bool = false
 var events: Array = []
@@ -95,6 +109,7 @@ var _hop_to: int = 0
 var _waiting_goal: int = -1
 var _step_done: int = 0
 var _awards: Array[int] = []
+var _award_given: bool = true
 var _battle_stake: int = 0
 var _battle_bots: Dictionary[int, float] = {}  # when a CPU stops its die
 var _walk_seconds: float = 0.2
@@ -129,7 +144,7 @@ func rules() -> String:
 
 
 func controls() -> Array:
-	return [["move", "Choose, or call high or low"], ["jump", "Yes, that one"], ["block", "Hold: the whole map"], ["lunge", "Faster! (somebody else's turn)"]]
+	return [["move", "Choose"], ["jump", "Yes, that one"], ["block", "Hold: the whole map"], ["lunge", "Faster! (somebody else's turn)"]]
 
 
 func _all_controls() -> Array:
@@ -143,7 +158,7 @@ func _all_controls() -> Array:
 	if turns.state == T.DRAW:
 		return [["jump", "Stop the cards"]] if turns.whose() == Net.local_seat() and drawn < 0 else map
 	if turns.whose() != Net.local_seat():
-		return [["move", "High or low"], ["lunge", "Faster!"]] + map
+		return [["lunge", "Faster!"]] + map
 	if turns.is_menu():
 		return [["move", "Choose"], ["jump", "Yes, that one"]] + ([["shove", "Back"]] if turns.state == T.CHOOSE else []) + map
 	return map
@@ -192,6 +207,7 @@ func _find_players() -> void:
 	if not _resumed:
 		BoardMatch.start(scene_file_path, Vector2i(data.tiles.size(), 1))
 	BoardMatch.duel_stake = data.duel_stake
+	BoardMatch.places = data.place_pay
 	rounds = Options.rounds
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--rounds="):
@@ -251,6 +267,7 @@ func on_playing_started() -> void:
 		if coins.has(duel[0]):
 			tell(duel[0] as int, Kind.GOOD if (duel[1] as int) > 0 else Kind.BAD, "Duel: %+d" % (duel[1] as int))
 	BoardMatch.settled.clear()
+	Teams.clear()
 	if round_number <= rounds:
 		_begin_round()
 	else:
@@ -278,9 +295,14 @@ func _restore() -> void:
 	traps.assign(saved["traps"] as Dictionary)
 	goals = saved["goals"]
 	tile_is = saved["tile_is"]
-	count.assign(saved["count"] as Dictionary)
+	for key: String in saved["count"] as Dictionary:
+		count[key] = (saved["count"] as Dictionary)[key]
 	for seat: Variant in BoardMatch.wins:
 		count["wins"][seat] = BoardMatch.wins[seat]
+
+
+func rounds_played() -> int:
+	return rounds
 
 
 func scores() -> Dictionary:
@@ -446,6 +468,7 @@ func pay(seat: int, much: int, words: String = "") -> void:
 func lose(seat: int, much: int, words: String = "", kind: Kind = Kind.BAD) -> int:
 	var lost: int = mini(much, coins[seat])
 	coins[seat] -= lost
+	_add("lost", seat, lost)
 	tell(seat, kind, "%s-%d" % [words, lost])
 	return lost
 
@@ -505,6 +528,12 @@ func tick_host(delta: float) -> void:
 				run_event(seat, data.events[drawn])
 		T.BATTLE:
 			_tick_battle(up)
+		T.DUEL:
+			if up:
+				turns.go(T.DONE, done_seconds)
+		T.USED:
+			if up:
+				_ready_menu()
 		T.DONE:
 			if up:
 				_next_turn()
@@ -512,11 +541,13 @@ func tick_host(delta: float) -> void:
 			if up:
 				_leave_for(_next_path)
 		T.AWARDS:
+			if not _award_given and turns.length - turns.left >= award_suspense:
+				_give_award()
 			if up:
 				_next_award()
 		T.SALE:
 			if up:
-				_launch()
+				_begin_trophies()
 		T.LAUNCH:
 			_hold_winner()
 			if up:
@@ -528,10 +559,12 @@ func _begin_round() -> void:
 	turns.index = -1
 	dark = false
 	sale = false
-	banner = PackedStringArray(["", ""])
+	_clear_act()
 	_more_goals()
 	turns.pace = _speed()
 	turns.go(T.ROUND, round_seconds + (1.2 if is_hot() else 0.0))
+	banner = PackedStringArray(["ROUND %d" % round_number, "of %d" % rounds])
+	act = Act.ROUND
 	if round_number >= 2 and crowd >= 3:
 		var line: Array[int] = standing()
 		if not line.is_empty() and items[line.back()].is_empty():
@@ -550,6 +583,18 @@ func _more_goals() -> void:
 		move_goal(goals.size() - 1)
 
 
+## Everybody's eyes on one thing: big words, who it is about, and which event, item or trophy it is.
+func show_act(what: Act, title_text: String, line: String, about: Array[int] = [], number: int = -1) -> void:
+	banner = PackedStringArray([title_text, line])
+	act = what
+	act_seats = PackedInt32Array(about)
+	act_number = number
+
+
+func _clear_act() -> void:
+	show_act(Act.NONE, "", "")
+
+
 func _speed() -> float:
 	return Options.BOARD_SPEEDS[Options.board_speed]
 
@@ -557,12 +602,11 @@ func _speed() -> float:
 func _next_turn() -> void:
 	menu = M.NONE
 	choices = []
-	guesses.clear()
 	die_shown = []
 	steps = 0
 	drawn = -1
 	battle = PackedInt32Array()
-	banner = PackedStringArray(["", ""])
+	_clear_act()
 	if not turns.advance(here()):
 		_end_round()
 		return
@@ -577,10 +621,20 @@ func _next_turn() -> void:
 func _end_round() -> void:
 	turns.index = -1
 	if with_minigames:
-		_next_path = BoardMatch.pick_game()
+		var in_teams: bool = BoardMatch.team_games > 0 and here().size() >= Teams.FEWEST
+		_next_path = BoardMatch.pick_game(in_teams)
 		Net.prepare_everywhere(_next_path)
 		next_game = Lobby.GAME_NAMES[Lobby.GAME_PATHS.find(_next_path)]
-		turns.go(T.NEXT, 2.6)
+		if in_teams:
+			BoardMatch.team_games -= 1
+			Teams.draw(here())
+			var line: Array[int] = []
+			line.assign(Array(Teams.members(0)) + [-1] + Array(Teams.members(1)))
+			show_act(Act.TEAMS, "TEAM UP!", "%s: the whole winning team gets %s each" % [next_game, data.theme.money(BoardMatch.places[0] * (2 if is_hot() else 1))], line)
+			turns.go(T.NEXT, teams_seconds)
+			return
+		show_act(Act.NONE, "", "")
+		turns.go(T.NEXT, next_seconds)
 		return
 	for seat: int in here():
 		pay(seat, POCKET_MONEY)
@@ -688,7 +742,7 @@ func _hurry(seat: int) -> void:
 		turns.length /= hurry_pace
 
 
-## Left and right move through the menu; whoever waits calls the roll with the same stick.
+## Left and right move through the menu.
 func _read_sticks() -> void:
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
@@ -705,8 +759,6 @@ func _read_sticks() -> void:
 		if seat == turns.whose():
 			if turns.is_menu() and not choices.is_empty():
 				_move_cursor(way)
-		elif can_guess() and way.x != 0:
-			guesses[seat] = way.x
 
 
 ## At a fork the stick points where you want to go; everywhere else it goes through the row.
@@ -728,10 +780,6 @@ func _move_cursor(way: Vector2i) -> void:
 		cursor = posmod(cursor + way.x, choices.size())
 		if choices[cursor][3]:
 			return
-
-
-func can_guess() -> bool:
-	return turns.state in [T.READY, T.CHOOSE] or turns.state == T.SPIN and die_shown.is_empty()
 
 
 func _think(seat: int, delta: float) -> void:
@@ -824,7 +872,7 @@ func _use(seat: int, slot: int) -> void:
 		ITEM.TO_GOAL:
 			_spend(seat, item)
 			_fly_to_goal(seat, it.power)
-	_ready_menu()
+	_show_used(seat, item)
 
 
 func _use_on(seat: int, other: int) -> void:
@@ -851,7 +899,18 @@ func _use_on(seat: int, other: int) -> void:
 				pay(seat, pulled)
 			ITEM.HAZARD:
 				bite(other, it.power, false)
-	_ready_menu()
+	_show_used(seat, _using, other)
+
+
+## Everybody sees who used what, and on whom. Then the menu comes back.
+func _show_used(seat: int, item: int, on: int = -1) -> void:
+	var about: Array[int] = [seat]
+	if on >= 0:
+		about.append(on)
+	menu = M.NONE
+	choices = []
+	show_act(Act.ITEM, data.items[item].title, "", about, item)
+	turns.go(T.USED, use_seconds)
 
 
 ## Back along the way you came, always the first way that leads here.
@@ -881,9 +940,6 @@ func _spin() -> void:
 	choices = []
 	die_shown = []
 	turns.go(T.SPIN, spin_seconds + number_seconds)
-	for seat: int in here():
-		if Session.is_bot(seat) and seat != turns.whose():
-			guesses[seat] = [-1, 1].pick_random()
 
 
 func _stop_dice(seat: int) -> void:
@@ -893,13 +949,6 @@ func _stop_dice(seat: int) -> void:
 		die_shown.append(number)
 		steps += number
 	tell(seat, Kind.DICE, str(steps))
-	if _picked > 0:
-		return
-	var high: bool = float(steps) > float(_dice_now) * float(data.die + 1) * 0.5
-	for other: int in guesses:
-		if here().has(other) and guesses[other] == (1 if high else -1):
-			coins[other] += data.good_guess
-			tell(other, Kind.GUESS, "+%d" % data.good_guess)
 
 
 func _walk_on() -> void:
@@ -938,6 +987,7 @@ func _step_to(seat: int, tile: int) -> void:
 	var toll: int = data.tiles[tile].toll
 	if toll > 0:
 		coins[seat] -= toll
+		_add("lost", seat, toll)
 		tell(seat, Kind.INFO, "-%d" % toll)
 		var last: int = standing().back()
 		if last != seat:
@@ -954,6 +1004,7 @@ func _tick_walk(seat: int, delta: float) -> void:
 	if _hop < 1.0:
 		return
 	tile_of[seat] = _hop_to
+	_add("walked", seat)
 	steps -= 1
 	_shopped = false
 	if steps > 0:
@@ -1077,10 +1128,10 @@ func _duel(seat: int) -> void:
 	if rival < 0 or BoardMatch.duels.has(Vector2i(rival, seat)) or BoardMatch.duels.has(Vector2i(seat, rival)):
 		pay(seat, data.gain)
 		return
+	show_act(Act.DUEL, "DUEL!", "%s, settled in the next minigame" % data.theme.money(data.duel_stake), [seat, rival] as Array[int])
+	turns.go(T.DUEL, duel_seconds)
 	if with_minigames:
 		BoardMatch.duels.append(Vector2i(seat, rival))
-		tell(seat, Kind.INFO, "Duel with %s!" % Session.seat_name(rival, true))
-		tell(rival, Kind.INFO, "Duel with %s!" % Session.seat_name(seat, true))
 		return
 	var winner: int = [seat, rival].pick_random()
 	pay(winner, lose(rival if winner == seat else seat, data.duel_stake, "Duel: "), "Duel: ")
@@ -1158,7 +1209,8 @@ func words_of(event: EventDefinition) -> PackedStringArray:
 
 
 func run_event(seat: int, it: EventDefinition) -> void:
-	banner = words_of(it)
+	var words: PackedStringArray = words_of(it)
+	show_act(Act.EVENT, words[0], words[1], [seat] as Array[int], data.events.find(it))
 	turns.go(T.EVENT, it.seconds if it.seconds > 0.0 else event_seconds)
 	it.run(self, seat)
 
@@ -1219,32 +1271,12 @@ func _face_rival(alien: Alien, delta: float) -> void:
 
 # ---- The end (host) ---------------------------------------------------------------------------
 
+## The last sale first, then the trophies: each counts as a part, so nobody knows who has won before the last one is out.
 func _begin_awards() -> void:
 	turns.index = -1
-	_awards = [0, 1, 2, 3, 4]
-	banner = PackedStringArray(["AWARDS!", "%s each" % data.theme.money(data.award)])
-	turns.go(T.AWARDS, award_seconds)
-
-
-func _next_award() -> void:
-	while not _awards.is_empty():
-		var which: int = _awards.pop_front()
-		var tally: Dictionary = count[AWARD_KEYS[which]]
-		var most: int = 0
-		for seat: int in here():
-			most = maxi(most, tally.get(seat, 0) as int)
-		if most == 0:
-			continue
-		var names: PackedStringArray = []
-		for seat: int in here():
-			if tally.get(seat, 0) == most:
-				names.append(Session.seat_name(seat, true))
-				pay(seat, data.award)
-		banner = PackedStringArray([data.theme.fill(data.theme.awards[which]).to_upper(), " and ".join(names)])
-		turns.go(T.AWARDS, award_seconds)
-		return
-	banner = PackedStringArray(["THE LAST SALE", "%s buy a %s, %d at most" % [data.theme.money(data.goal_price), data.theme.goal_long, data.last_sale]])
-	turns.go(T.SALE, 3.4)
+	turns.pace = _speed()
+	show_act(Act.SALE, "THE LAST SALE", "%s buy a %s, %d at most" % [data.theme.money(data.goal_price), data.theme.goal_long, data.last_sale])
+	turns.go(T.SALE, sale_seconds)
 	for seat: int in here():
 		var bought: int = mini(coins[seat] / data.goal_price, data.last_sale)
 		if bought > 0:
@@ -1253,9 +1285,48 @@ func _next_award() -> void:
 			tell(seat, Kind.PART, "+%s" % BoardGame.many(bought, data.theme.goal))
 
 
+func _begin_trophies() -> void:
+	_awards.assign(range(AWARD_KEYS.size()))
+	_award_given = true
+	show_act(Act.TROPHY, "TROPHIES!", "Each one counts as %s" % BoardGame.many(data.trophy_parts, data.theme.goal_long))
+	turns.go(T.AWARDS, sale_seconds)
+
+
+## Who has the most of this? With a tie, all of them.
+func best_at(which: int) -> Array[int]:
+	var tally: Dictionary = count[AWARD_KEYS[which]]
+	var most: int = 0
+	for seat: int in here():
+		most = maxi(most, tally.get(seat, 0) as int)
+	return here().filter(func(seat: int) -> bool: return most > 0 and tally.get(seat, 0) == most)
+
+
+func _next_award() -> void:
+	while not _awards.is_empty():
+		var which: int = _awards.pop_front()
+		if best_at(which).is_empty():
+			continue
+		_award_given = false
+		show_act(Act.TROPHY, data.theme.fill(data.theme.awards[which]).to_upper(), "And the trophy goes to...", [] as Array[int], which)
+		turns.go(T.AWARDS, award_seconds)
+		return
+	_launch()
+
+
+func _give_award() -> void:
+	_award_given = true
+	var best: Array[int] = best_at(act_number)
+	if best.is_empty():  # left in this very second
+		return
+	show_act(Act.TROPHY, banner[0], data.theme.fill(data.theme.award_lines[act_number]).format({"much": count[AWARD_KEYS[act_number]][best[0]]}), best, act_number)
+	for seat: int in best:
+		parts[seat] += data.trophy_parts
+		tell(seat, Kind.PART, "+%s" % BoardGame.many(data.trophy_parts, data.theme.goal))
+
+
 func _launch() -> void:
-	banner = PackedStringArray(["", ""])
 	launched = leader()
+	show_act(Act.WINNER, Session.seat_name(launched, true).to_upper() if launched >= 0 else "", "%s, %s" % [BoardGame.many(parts[launched], data.theme.goal), data.theme.money(coins[launched])] if launched >= 0 else "", [launched] as Array[int])
 	for seat: int in here():
 		tile_of[seat] = data.start
 	turns.go(T.LAUNCH, launch_seconds)
@@ -1340,7 +1411,7 @@ func _place_everybody(delta: float) -> void:
 
 func collect_state() -> Dictionary:
 	return {"g": turns.state, "l": snappedf(turns.left, 0.1), "L": turns.length, "o": turns.order, "i": turns.index, "r": round_number, "R": rounds, "t": tile_of, "m": coins,
-			"p": parts, "h": items, "n": traps, "b": goals, "d": die_shown, "s": steps, "M": menu, "c": choices, "u": cursor, "G": guesses, "B": banner,
+			"p": parts, "h": items, "n": traps, "b": goals, "d": die_shown, "s": steps, "M": menu, "c": choices, "u": cursor, "B": banner, "a": [act, act_number, act_seats],
 			"k": dark, "S": sale, "e": events, "x": next_game, "z": launched, "w": tile_is, "D": drawn, "f": battle}
 
 
@@ -1363,8 +1434,11 @@ func apply_state(state: Dictionary) -> void:
 	menu = clampi(state.get("M", menu) as int, 0, M.size() - 1) as TurnManager.Menu
 	choices = state.get("c", choices) as Array
 	cursor = clampi(state.get("u", cursor) as int, 0, maxi(choices.size() - 1, 0))
-	guesses.assign(state.get("G", guesses) as Dictionary)
 	banner = state.get("B", banner) as PackedStringArray
+	var show: Array = state.get("a", [act, act_number, act_seats]) as Array
+	act = clampi(show[0] as int, 0, Act.size() - 1) as Act
+	act_number = show[1] as int
+	act_seats = show[2] as PackedInt32Array
 	dark = state.get("k", dark) as bool
 	sale = state.get("S", sale) as bool
 	events = state.get("e", events) as Array

@@ -12,7 +12,13 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--into="):
 			_into = arg.substr(7)
+		elif arg == "--touch":
+			Touch.switch(true)
 	Options.nick = ""
+	Progress.forget()  # somebody who has played for a week or two
+	for index: int in 40:
+		Progress.game_over(Lobby.GAME_PATHS[index % 14], [1, 2, 1, 3, 4, 1][index % 6], 6, 6, index % 5 == 0, 0, index % 2 == 0)
+	Progress.board_over(2, 15, true)
 	_run.call_deferred()
 
 
@@ -56,10 +62,25 @@ func _run() -> void:
 		lobby.call_everybody(room as LobbyRooms.Room)
 		await get_tree().create_timer(1.3).timeout
 		await _shoot("lobby_%d" % room)
+	lobby.open_stats()
+	await get_tree().create_timer(0.6).timeout
+	await _shoot("lobby_badges")
+	(lobby._panel.find_children("*", "TabContainer", true, false)[0] as Tabs).turn(1)
+	await get_tree().create_timer(0.3).timeout
+	await _shoot("lobby_numbers")
+	(lobby._panel.find_children("*", "TabContainer", true, false)[0] as Tabs).turn(1)
+	await get_tree().create_timer(0.3).timeout
+	await _shoot("lobby_games")
+	lobby._panel.close()
+	await get_tree().process_frame
 	lobby.call_everybody(LobbyRooms.Room.LOOKS)
 	lobby._mine().global_position = Lobby.spot(Lobby.Pad.LOOK) + Vector3(0.0, 0.2, 0.0)
 	await get_tree().create_timer(2.6).timeout
 	await _shoot("lobby_look")
+	for tab: String in ["colour", "hat", "glasses"]:
+		(lobby._panel.find_children("*", "TabContainer", true, false)[0] as Tabs).turn(1)
+		await get_tree().create_timer(0.4).timeout
+		await _shoot("lobby_look_" + tab)
 	lobby._panel.close()
 	await get_tree().process_frame
 	lobby.call_everybody(LobbyRooms.Room.SETUP)
@@ -80,6 +101,12 @@ func _run() -> void:
 	lobby.open_picker()
 	await get_tree().create_timer(0.5).timeout
 	await _shoot("lobby_picker")
+	var picker: GamePicker = lobby._picker
+	picker._toggle_mix(2)
+	picker._toggle_team(21)
+	picker._tiles[21].grab_focus()
+	await get_tree().create_timer(1.6).timeout
+	await _shoot("lobby_picker_low")
 	lobby.queue_free()
 	await get_tree().process_frame
 	Net.leave()

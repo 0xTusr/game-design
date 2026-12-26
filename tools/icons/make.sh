@@ -3,7 +3,7 @@
 #   sh tools/icons/make.sh            all of them (one small window, 15 s)
 # A new item or event? Add its toy to the list. The toys are baked finely for the picture and left coarser for the game.
 G="${GODOT:-D:/tools/godot-4.7.2/bin/Godot_v4.7.2-stable_win64_console.exe}"
-FINE="item_dice2 item_dice3 item_loaded item_plane item_swap item_hand item_magnet item_coupon item_catnip item_umbrella marble"
+FINE="item_dice2 item_dice3 item_loaded item_plane item_swap item_hand item_magnet item_coupon item_catnip item_umbrella marble trophy flags"
 TOYS="$FINE banana pillow rocket die cat_awake skateboard vacuum flashlight backpack crate sneaker"
 cd "$(dirname "$0")/../.." || exit 1
 T="${TMPDIR:-/tmp}/party-icons"; mkdir -p "$T" game/assets/icons; rm -f "$T"/*.png

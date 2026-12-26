@@ -54,7 +54,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "The path lights up for five seconds: remember it, then walk it in the dark.\nOne wrong tile and you start again. The tiles you found light up for you alone."
+	return "Remember the path, then walk it in the dark!\nIt lights up for five seconds. One wrong tile and you start again. The tiles you found light up for you alone."
 
 
 func controls() -> Array:

@@ -87,6 +87,7 @@ func _state() -> Dictionary:
 		"window": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y],
 		"straight": Net.room.lines.keys().filter(func(id: int) -> bool: return Net.room.line_works(id)).size() if Net.room != null else 0,
 		"trip": Net.stats.trip_ms(),
+		"thumbs": Touch.spots(),
 		"built": scene.get("built") != false,
 		"frames": _frames,
 		"seconds": _spent,
@@ -111,8 +112,13 @@ func _collect(node: Node, into: Array) -> void:
 		var middle: Vector2 = control.get_global_transform_with_canvas() * (control.size * 0.5)
 		var says: String = control.get("text")
 		if says.is_empty() and control is Button:  # the big ones have their words inside
-			var words: Array[Node] = control.find_children("*", "Label", true, false)
-			says = (words[0] as Label).text if not words.is_empty() else ""
+			var words: Array = control.find_children("*", "Label", true, false).map(func(one: Node) -> String: return (one as Label).text)
+			says = ": ".join(words.slice(0, 2).filter(func(word: String) -> bool: return not word.is_empty()))  # "Sound: Full"
 		into.append([says, roundi(middle.x), roundi(middle.y), control is Button])
-	for child: Node in node.get_children():
+	var tabs := node as TabBar
+	if tabs != null and tabs.is_visible_in_tree():
+		for index: int in tabs.tab_count:
+			var spot: Vector2 = tabs.get_global_transform_with_canvas() * tabs.get_tab_rect(index).get_center()
+			into.append([tabs.get_tab_title(index), roundi(spot.x), roundi(spot.y), true])
+	for child: Node in node.get_children(node is TabContainer):  # its row of tabs is hidden inside
 		_collect(child, into)

@@ -51,7 +51,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Guard the bricks in your colour!\nBlock the ball, or shove it at someone else's wall.\nA ball in your own colour cannot hurt your wall."
+	return "Guard the bricks in your colour!\nBlock the ball, or shove it at somebody else's wall. A ball in your own colour cannot hurt you."
 
 
 func controls() -> Array:
@@ -301,7 +301,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return seats().size() > 1 and _out_at.size() >= seats().size() - 1
+	return seats().size() > 1 and _out_at.size() >= seats().size() - 1 or Teams.settled(seats().filter(func(seat: int) -> bool: return not _out_at.has(seat)))
 
 
 func collect_state() -> Dictionary:

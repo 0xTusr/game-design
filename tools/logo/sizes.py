@@ -56,7 +56,7 @@ shade.paste(Image.new("RGBA", sign.size, INK), (235, 22), sign.getchannel("A").p
 card = Image.alpha_composite(card, shade.filter(ImageFilter.GaussianBlur(9)))
 card.alpha_composite(sign, (235, 12))
 font = ImageFont.truetype(os.path.join(FROM, "fredoka-700.ttf"), 38)
-text = "23 minigames for 2 to 8 friends. Free, in your browser."
+text = "26 minigames for 2 to 8 friends. Free, in your browser."
 brush = ImageDraw.Draw(card)
 long = brush.textlength(text, font=font)
 brush.rounded_rectangle((600 - long / 2 - 34, 556, 600 + long / 2 + 34, 620), 32, fill=INK)

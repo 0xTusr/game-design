@@ -5,7 +5,7 @@
 <h1 align="center">Party Invaders: a free online party game for 2 to 8 friends</h1>
 
 <p align="center">
-  Small aliens shove each other around a giant bedroom in 23 multiplayer minigames and a board game. In your browser, no download, made with Godot 4.<br>
+  Small aliens shove each other around a giant bedroom in 26 multiplayer minigames and a board game. In your browser, no download, made with Godot 4.<br>
   <b><a href="https://party.tushardev.com/play/">Play in your browser</a></b> &nbsp;·&nbsp;
   <a href="https://party.tushardev.com/">Website</a> &nbsp;·&nbsp;
   <a href="https://github.com/0xTusr/game-design/releases/latest">Download for Windows or Mac</a> &nbsp;·&nbsp;
@@ -18,14 +18,14 @@
 - Alone against 1 to 7 computer players. Online the host can fill empty places with them.
 - Eight aliens (four of them medieval: archer, knight, mage and thief), ten colours, twelve silly hats and nine pairs of glasses.
 - A big board game with a minigame after every round, or just the minigames.
-- Keyboard, PlayStation and Xbox controllers.
+- Keyboard, PlayStation and Xbox controllers, and thumbs on a phone (new, in the browser).
 
 ## The board
 
 <img src="web/site/img/great_bedroom.webp" width="480" align="right" alt="A red alien on a board of coloured tiles in front of a toy shop called Toy Box">
 
 **The Great Bedroom.** One after the other over a map full of forks. Green tiles give marbles, red ones take them. Spend them in four little shops on items that ruin the plans of
-the others, or on rocket parts at a light that moves. Yellow tiles turn cards: tiles that change places, a pillow fight, the cat. While somebody rolls, everybody else guesses: high or low?
+the others, or on rocket parts at a light that moves. Yellow tiles turn cards: tiles that change places, a pillow fight, the cat. Sometimes the next minigames are played in two teams.
 
 <br clear="right">
 
@@ -35,7 +35,7 @@ the others, or on rocket parts at a light that moves. Yellow tiles turn cards: t
 
 <br clear="right">
 
-## The 23 minigames
+## The 26 minigames
 
 [The rules of every minigame](https://party.tushardev.com/minigames/) &nbsp;·&nbsp; [How to play online with friends](https://party.tushardev.com/play-with-friends/) &nbsp;·&nbsp; [How it compares with other games like Mario Party](https://party.tushardev.com/games-like-mario-party/)
 
@@ -49,7 +49,7 @@ the others, or on rocket parts at a light that moves. Yellow tiles turn cards: t
 <tr>
 <td width="25%" valign="top"><img src="web/site/img/lava_carpet.webp" alt="Lava Carpet"><br><b>Lava Carpet</b><br>Race over a carpet that falls into the lava, bit by bit.</td>
 <td width="25%" valign="top"><img src="web/site/img/shelf_scramble.webp" alt="Shelf Scramble"><br><b>Shelf Scramble</b><br>Climb a giant bookcase before the view leaves you behind.</td>
-<td width="25%" valign="top"><img src="web/site/img/slipper_derby.webp" alt="Slipper Derby"><br><b>Slipper Derby</b><br>Bumps, a hill and a ramp, on a slipper, a duck, a rocket or a train.</td>
+<td width="25%" valign="top"><img src="web/site/img/slipper_derby.webp" alt="Slipper Derby"><br><b>Slipper Derby</b><br>Bumps, hills and ramps, on a slipper, a duck, a rocket or a train.</td>
 <td width="25%" valign="top"><img src="web/site/img/laser_hop.webp" alt="Laser Hop"><br><b>Laser Hop</b><br>Jump the red beam, stay down for the blue one.</td>
 </tr>
 <tr>
@@ -74,6 +74,11 @@ the others, or on rocket parts at a light that moves. Yellow tiles turn cards: t
 <td width="25%" valign="top"><img src="web/site/img/bath_crossing.webp" alt="Bathtime Crossing"><br><b>Bathtime Crossing</b><br>Hop over a big bath on ducks, sponges, soap and pink bubbles.</td>
 <td width="25%" valign="top"><img src="web/site/img/memory_maze.webp" alt="Memory Maze"><br><b>Memory Maze</b><br>See the path once, then walk it in the dark. What you find, only you see.</td>
 <td width="25%" valign="top"><img src="web/site/img/paper_pilots.webp" alt="Paper Pilots"><br><b>Paper Pilots</b><br>Three laps through a giant bedroom on a paper plane.</td>
+<td width="25%" valign="top"><img src="web/site/img/rollaway.webp" alt="Rollaway"><br><b>Rollaway</b><br>Roll a ball down a long, winding track. Red and white edges are open.</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="web/site/img/high_tide.webp" alt="High Tide"><br><b>High Tide</b><br>Three laps on a toy boat. Fly off the ramps, steer through the rings.</td>
+<td width="25%" valign="top"><img src="web/site/img/blaster_coaster.webp" alt="Blaster Coaster"><br><b>Blaster Coaster</b><br>Shoot the bedroom pests from a roller coaster. Duck when the sign says so.</td>
 </tr>
 </table>
 
@@ -93,7 +98,7 @@ The bar at the bottom of the screen always shows what works in a minigame.
 
 ## Where we are
 
-All 23 minigames, both boards, online rooms and the browser version work.
+All 26 minigames, both boards, online rooms and the browser version work.
 Party Invaders is a working title.
 
 ## For developers

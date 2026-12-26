@@ -76,6 +76,7 @@ func _run() -> void:
 		await _test_biscuit_tower()
 		await _test_snack_stack()
 		await _test_card_flip()
+		await _test_teams()
 		await _test_hot_core()
 		await _test_toy_traffic()
 		await _test_brick_breach()
@@ -93,13 +94,50 @@ func _run() -> void:
 	for third: int in 3:  # the most work, so three parts
 		if part in [0, 4 + third]:
 			await _test_every_crowd([[2, 3, 4], [5, 6], [7, 8]][third] as Array)
+	if part in [0, 6]:
+		await _test_high_tide()
+		await _test_rollaway()
+		await _test_blaster_coaster()
 	print("RESULT: ", "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
 
 
+func _test_teams() -> void:
+	Session.reset_points()
+	var bots_before: int = Session.bot_count
+	Session.bot_count = 0
+	Options.team_games = ["sock_bop", "clone_audit"]
+	var game := await _open_with("sock_bop", 4) as SockBop
+	game.skip_intro()
+	await _frames(3)
+	_check(Teams.are_on() and Teams.members(0).size() == 2 and Teams.members(1).size() == 2, "teams: two against two (%s)" % Teams.sides)
+	Teams.sides.assign({0: 0, 1: 0, 2: 1, 3: 1})
+	await _frames(3)
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	_check(first._team_ring != null and game.sentences(game.rules()).size() == 4, "teams: a ring in the colour of the team, and rules that read a line at a time")
+	_put(first, Vector3(0.0, 0.05, 2.0), Vector3.RIGHT)
+	_put(second, Vector3(1.1, 0.05, 2.0), Vector3.BACK)
+	_check(first._nearby_aliens(2.0, true).is_empty(), "teams: you cannot punch your own team")
+	game.knock_out(game.alien_of(2))
+	await _frames(2)
+	_check(game.rest == Rounds.Rest.NONE, "teams: one of the others is still in")
+	game.knock_out(game.alien_of(3))
+	await _frames(2)
+	_check(game.rest == Rounds.Rest.WINNER and game.wins[0] == 1 and game.wins[1] == 1 and game.wins[2] == 0, "teams: only one team left, the round is theirs, all of them")
+	await _close(game)
+	game = null
+	var audit: Minigame = await _open_with("clone_audit", 4)
+	_check(not Teams.are_on(), "teams: not in a game where nobody knows who is who")
+	await _close(audit)
+	Options.team_games = []
+	Session.bot_count = bots_before
+	Session.player_count = 2
+
+
 func _test_ranking() -> void:
 	var rows: Array = Minigame.rank({0: 5.0, 1: 9.0, 2: 5.0, 3: 1.0})
-	_check(rows[0][0] == 1 and rows[0][2] == 1 and rows[0][3] == 4, "ranking: best score is 1st with 4 points")
+	_check(rows[0][0] == 1 and rows[0][2] == 1 and rows[0][3] == 6 and rows[1][3] == 3, "ranking: best score is 1st with 6 points, 3 more than 2nd")
 	_check(rows[1][2] == 2 and rows[2][2] == 2, "ranking: equal scores share a rank")
 	_check(rows[3][0] == 3 and rows[3][2] == 4 and rows[3][3] == 1, "ranking: last place gets 1 point")
 
@@ -264,17 +302,26 @@ func _test_lobby() -> void:
 	on.call(0, Lobby.Pad.LOOK)
 	await _frames(70)
 	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the button in the wardrobe opens your own panel")
-	_check(lobby._panel.find_children("*", "TextureRect", true, false).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
+	_check(lobby._panel.find_children("*", "Button", true, false).filter(func(one: Node) -> bool: return one is ToyCard and (one as ToyCard).is_visible_in_tree()).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
 	for what: Array in [[1, 2], [0, 8], [2, 5], [3, 4]]:
 		lobby._change_look(what[0] as int, what[1] as int)
 	_check(aliens[0].glasses == 4 and aliens[0].rig.glasses == 4 and Options.glasses == 4, "lobby: glasses go on at once, and are remembered")
 	_check(aliens[0].character == 2 and aliens[0].hat == 5 and aliens[0].body_color == Session.PALETTE[8] and aliens[1].hat == 0, "lobby: alien, colour and hat change at once, only yours")
 	await _frames(3)
 	await _frames(60)
-	_check(absf(angle_difference(aliens[0].picture().rotation.y, atan2(-Lobby.LOOK_VIEW[0].x, -Lobby.LOOK_VIEW[0].z))) < 0.1, "lobby: your alien turned round to the camera")
+	_check(absf(angle_difference(aliens[0].picture().rotation.y, atan2(-Lobby.LOOK_VIEW[0].x, -Lobby.LOOK_VIEW[0].z))) < 0.6, "lobby: your alien turned round to the camera, and swings a little on its plate")
+	_check(not aliens[1].visible and aliens[0].visible, "lobby: nobody stands in front of you while you dress")
 	lobby._panel.close()
 	await _frames(70)
 	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
+	_check(aliens[1].visible, "lobby: and there are the others again")
+	on.call(0, Lobby.Pad.SETUP, 4.0)  # off the button first
+	await _frames(10)
+	on.call(0, Lobby.Pad.STATS)
+	await _frames(70)
+	_check(lobby._panel is ProgressPanel, "lobby: the button in the trophy room shows your level and badges")
+	lobby._panel.close()
+	await _frames(3)
 	Session.color_indices = [0, 1, 2, 3, 4, 5, 6, 7]
 	Session.character_indices = AlienRig.BY_SEAT.duplicate()
 	Session.hats[0] = 0
@@ -306,7 +353,7 @@ func _test_lobby() -> void:
 	await _frames(20)
 	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same button")
 	await _frames(int(lobby.countdown_seconds) * 60 + 40)
-	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.HALL, "lobby: the experimental board starts, and afterwards you are back in the hall")
+	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the experimental board starts, and afterwards you are back among the board games")
 	lobby._starting = false
 	on.call(0, Lobby.Pad.TREK)
 	on.call(1, Lobby.Pad.TREK, 1.0)
@@ -376,7 +423,7 @@ func _test_slick_rink() -> void:
 	second.global_position = Vector3(30.0, 0.1, 0.0)
 	await _frames(60)
 	_check(second.is_ghost(), "slick rink: an alien that falls off becomes a ghost")
-	_check(game.rest == Rounds.Rest.WINNER and game.standing[0] == 2 and game.standing[1] == 1 and first.frozen, "slick rink: a round ends when one player is left")
+	_check(game.rest == Rounds.Rest.WINNER and game.standing[0] == 4 and game.standing[1] == 1 and first.frozen, "slick rink: a round ends when one player is left")
 	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 10)
 	_check(game.round_now == 2 and game.rest == Rounds.Rest.NONE and not second.is_ghost() and second.is_on_floor() and not first.frozen, "slick rink: everybody plays the second round")
 	_check(game.radius > game.start_radius * 0.95 and game._boulders.is_empty(), "slick rink: on the whole island again")
@@ -388,7 +435,7 @@ func _test_slick_rink() -> void:
 	await _frames(70)
 	_check(game.phase == Minigame.Phase.FINISHED, "slick rink: the game ends with the final")
 	_check(game.results.size() == 2 and game.results[0][0] == 0, "slick rink: whoever wins the final is ranked first")
-	_check(Session.points[0] == 2 and Session.points[1] == 1, "slick rink: points are awarded by placing")
+	_check(Session.points[0] == 4 and Session.points[1] == 1, "slick rink: points are awarded by placing")
 	game.queue_free()
 	await _frames(2)
 
@@ -742,7 +789,7 @@ func _test_bots() -> void:
 		get_tree().root.add_child(lobby)
 		await _frames(10)
 		var me: Alien = lobby.get_aliens()[0]
-		var spot: Vector3 = Lobby.spot(Lobby.Pad.BOARD if board else Lobby.Pad.MIX) + Vector3(0.9, 0.0, 0.9)  # in everybody's way
+		var spot: Vector3 = Lobby.spot(Lobby.Pad.TREK if board else Lobby.Pad.MIX) + Vector3(0.9, 0.0, 0.9)  # in everybody's way
 		me.global_position = spot + Vector3(0.0, 0.1, 0.0)
 		var hit: bool = false
 		for frame: int in 480:
@@ -1120,7 +1167,7 @@ func _test_sock_bop() -> void:
 	await _frames(3)
 	second.queue_action("shove")
 	await _frames(26)
-	_check(first.is_ghost() and game.rest == Rounds.Rest.WINNER and game.standing[1] == 2, "sock bop: no hearts left is out, and the round is over")
+	_check(first.is_ghost() and game.rest == Rounds.Rest.WINNER and game.standing[1] == 4, "sock bop: no hearts left is out, and the round is over")
 	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 10)
 	_check(game.round_now == 2 and not first.is_ghost() and game.hearts[0] == game.hearts_each, "sock bop: the next round starts with all hearts")
 	# A block stops it: the heart stays, and the puncher staggers.
@@ -1424,7 +1471,7 @@ func _test_slipper_derby() -> void:
 	_check(racer.facing().angle_to(racer.ride_way) < racer.ride_limit + 0.25 and absf(game._racers[0].side) < game.half_width, "derby: nobody ends up driving back, or off the road")
 	racer.set_remote_move(Vector2.ZERO)
 	# Up the ramp, and off it.
-	var before_ramp: float = game.ramp_at * game.length - 7.0
+	var before_ramp: float = game.ramps[0] * game.length - 7.0
 	_put(racer, game.spot_at(before_ramp, 0.0, 0.05), Vector3(game.way_at(before_ramp).x, 0.0, game.way_at(before_ramp).y))
 	racer.velocity = racer.facing() * game.top_speed
 	game._racers[0].index = roundi(before_ramp / SlipperDerby.SPACING)
@@ -1434,7 +1481,7 @@ func _test_slipper_derby() -> void:
 	for tick: int in 110:
 		await _frames(1)
 		top = maxf(top, racer.global_position.y)
-		in_air += int(not racer.is_on_floor() and game._racers[0].along > game.ramp_at * game.length)
+		in_air += int(not racer.is_on_floor() and game._racers[0].along > game.ramps[0] * game.length)
 	_check(top > game.ramp_high + 0.5 and in_air > 18, "derby: the ramp is a real jump (%.1f m high, %.1f s in the air)" % [top, float(in_air) / 60.0])
 	_check(racer.is_on_floor() and racer.global_position.y < 1.4, "derby: and you land on the road again")
 	var tightest: float = INF
@@ -1442,6 +1489,7 @@ func _test_slipper_derby() -> void:
 		var turn: float = absf(game._way_of(index).angle_to(game._way_of((index + 6) % game._line.size())))
 		tightest = minf(tightest, 3.0 / maxf(turn, 0.001))
 	_check(tightest > 5.5, "derby: no bend is tighter than your speed allows (%.1f m)" % tightest)
+	_check(game.length > 205.0, "derby: the track is twice as long as it was (%.0f m)" % game.length)
 	var before: float = game._racers[0].progress
 	var far: Vector2 = game.point_at(before + game.length * 0.5)
 	_put(racer, Vector3(far.x, 0.1, far.y), Vector3.BACK)
@@ -1519,6 +1567,7 @@ func _test_menu_with_pad() -> void:
 		await _tap_pad(device, JOY_BUTTON_B)
 		_check(menu.find_children("*", "LineEdit", true, false).size() <= 1, "menu: Circle on controller %d goes back" % (device + 1))
 	await _test_picker(menu)
+	_test_progress()
 	await _test_menu_pages(menu as Menu)
 	menu.queue_free()
 	await _frames(2)
@@ -1532,7 +1581,7 @@ func _test_menu_with_pad() -> void:
 	_check(opened and pause._root == null, "pause: Options opens it, X on Keep playing closes it")
 	await _tap_pad(2, JOY_BUTTON_START)
 	var tabs := pause.find_children("*", "TabContainer", true, false)[0] as Tabs
-	var words := func() -> String: return " ".join(tabs.get_current_tab_control().find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text))
+	var words := func() -> String: return " ".join((tabs.get_current_tab_control().find_children("*", "Button", true, false) + tabs.get_current_tab_control().find_children("*", "Label", true, false)).map(func(what: Node) -> String: return str(what.get("text"))))
 	_check(tabs.get_tab_title(0) == "Menu" and not (words.call() as String).contains("Sound"), "pause: the settings are out of sight")
 	await _tap_pad(2, JOY_BUTTON_RIGHT_SHOULDER)
 	var page: Control = tabs.get_current_tab_control()
@@ -1588,6 +1637,32 @@ func _test_picker(menu: Control) -> void:
 	await _tap_pad(0, JOY_BUTTON_B)
 	await _frames(3)
 	_check(not is_instance_valid(picker), "picker: Circle closes it")
+
+
+## Levels and badges: they count right, never go down, and a broken file does no harm.
+func _test_progress() -> void:
+	Progress.forget()
+	_check(Progress.level() == 1 and Progress.points == 0, "levels: everybody begins at 1")
+	var news: Progress.News = Progress.game_over(Lobby.GAME_PATHS[0], 1, 4, 4, false, 0, false)
+	_check(news.points > 0 and Progress.points == news.points, "levels: a game brings points")
+	_check(news.badges.has("first") and news.badges.has("win") and not news.badges.has("friends"), "badges: first game and first win (%s)" % [news.badges])
+	var last: Progress.News = Progress.game_over(Lobby.GAME_PATHS[1], 4, 4, 4, false, 0, true)
+	_check(last.points > 0 and last.badges.has("friends") and not last.badges.has("win"), "levels: the last one gets points too, and no badge twice (%s)" % [last.badges])
+	Progress.game_over(Lobby.GAME_PATHS[1], 1, 8, 8, true, 3, false)
+	_check(Progress.badges.has("team") and Progress.badges.has("full") and Progress.badges.has("hard"), "badges: as a team, with eight, against hard CPUs (%s)" % [Progress.badges])
+	var before: int = Progress.level()
+	for index: int in 60:
+		Progress.game_over(Lobby.GAME_PATHS[index % Lobby.GAME_PATHS.size()], 8, 8, 8, false, 0, false)
+	_check(Progress.level() > before and Progress.badges.has("all_kinds") and Progress.badges.has("last"), "levels: they go up, also without winning")
+	_check(Progress.board_over(1, 25, true).badges.has("board_win"), "badges: a board won")
+	for at_level: int in range(1, 60):
+		if Progress.title_of(at_level).is_empty() or Progress.step_of(at_level) <= 0:
+			_check(false, "levels: level %d has a title and an end" % at_level)
+	for badge: String in Progress.BADGES:
+		_check(Progress.picture_of(badge) != null, "badges: %s has a picture" % badge)
+	Progress.read_from({"points": "many", "numbers": [1], "games": {"x": 3, "trace_race": [2, 1]}, "badges": ["win", "win", "rubbish"]})
+	_check(Progress.points == 0 and Progress.badges == ["win"] and Progress.games.size() == 1, "levels: a broken file does no harm")
+	Progress.forget()
 
 
 func _close(game: Minigame) -> void:
@@ -1747,9 +1822,7 @@ func _test_card_flip() -> void:
 	await _frames(3)
 	second.queue_action("grab")
 	await _frames(3)
-	_check(game.pairs[1] == 0 and game.pairs[0] == 1, "cards: the twin of a rival's open card is a pair for nobody")
-	await _frames(70)
-	_check(game._cards[6].opened_by < 0 and game._cards[7].opened_by < 0 and game._cards[6].owner < 0, "cards: and both turn back")
+	_check(game.pairs[1] == 1 and game.pairs[0] == 1 and game._cards[6].owner == 1 and game._cards[7].owner == 1, "cards: the twin of a rival's open card steals the pair")
 	flip.call(first, 8)
 	await _frames(3)
 	first.queue_action("shove")
@@ -2014,7 +2087,7 @@ func _test_guide() -> void:
 	Options.guide = true
 	var missing: PackedStringArray = []
 	for path: String in Lobby.GAME_PATHS:
-		if not ResourceLoader.exists(HowTo.FILMS % path.get_file().get_basename()) or GamePicker.picture_of(path) == null:
+		if not ResourceLoader.exists(GameFilm.FILMS % path.get_file().get_basename()) or GamePicker.picture_of(path) == null:
 			missing.append(path.get_file())
 	_check(missing.is_empty(), "guide: every game has a film and a picture %s" % missing)
 
@@ -2638,3 +2711,371 @@ func _push(game: BoardGame, seat: int, way: Vector3) -> void:
 func _stop_pushing() -> void:
 	for side: String in ["right", "left", "down", "up"]:
 		Input.action_release("p0_" + side)
+
+
+func _test_high_tide() -> void:
+	Session.reset_points()
+	var game := await _open("high_tide") as HighTide
+	var one: HighTide.Boat = game.boats[0]
+	var two: HighTide.Boat = game.boats[1]
+	for seat: int in 2:
+		game.alien_of(seat).controller = Alien.Controller.REMOTE
+	_check(game.length > 309.75 * 1.4, "high tide: a longer lap than Paper Pilots (%.0f m)" % game.length)
+	var lost: float = 0.0
+	for step: int in 100:
+		var along: float = game.length * float(step) / 100.0
+		lost = maxf(lost, absf(game.course.main.find(game.course.main.point_at(along, 2.0), along).y - 2.0))
+	_check(lost < 0.1, "high tide: every place on the course finds itself again")
+	# Water: a boat lies on the waves you see.
+	game.put_on(one, 70.0, 0.0, 10.0)
+	game.put_on(two, 400.0, -4.0, 0.0)
+	await _frames(20)
+	_check(absf(one.high - game.water_at(0, one.along, one.at)) < 0.35 and one.wet, "high tide: a boat floats on the waves")
+	# It slides on for a moment when it turns: momentum.
+	game.alien_of(0).set_remote_move(Vector2(1.0, 0.0))
+	await _frames(14)
+	_check(absf(Vector2.from_angle(one.yaw).angle_to(one.go)) > 0.05, "high tide: in a bend it slides sideways")
+	game.alien_of(0).set_remote_move(Vector2.ZERO)
+	# A ring, and next to a ring.
+	var ring: Vector4 = (game.course.plan["rings"] as Array)[2]
+	game.put_on(one, ring.x - 1.0, ring.y, 14.0)
+	game.put_on(two, ring.x - 1.0, ring.y + 5.0, 14.0)
+	one.rings = 0
+	two.rings = 0
+	await _frames(10)
+	_check(one.rings == 1 and two.rings == 0 and one.push > 0.0, "high tide: a ring gives a push")
+	_check(is_equal_approx(game._bonus(one), 1.0 + game.ring_bonus), "high tide: and 1% for the whole race")
+	one.rings = 200
+	_check(is_equal_approx(game._bonus(one), 1.0 + game.ring_bonus_most), "high tide: but never more than the most")
+	one.rings = 0
+	# The same ramp without a dash, and with one in its last metres.
+	var flights: Array[float] = []
+	for dashes: bool in [false, true]:
+		var ramp: Dictionary = game.course.ramps[0]
+		game.put_on(two, 200.0, 0.0, 0.0)
+		game.put_on(one, (ramp["lip"] as float) - 11.0, ramp["side"] as float, 14.0)
+		var landed: float = 0.0
+		var flew: bool = false
+		for frame: int in 240:
+			if dashes and one.dash_wait <= 0.0 and one.progress > (ramp["lip"] as float) - game.perfect_metres + 0.3:
+				game.alien_of(0).queue_action("lunge")
+			await _frames(1)
+			if one.progress > (ramp["lip"] as float) + 2.0 and not one.wet:
+				flew = true
+			if flew and one.wet:
+				landed = one.progress - (ramp["lip"] as float)
+				break
+		flights.append(landed)
+		if dashes:
+			_check(one.push > 0.5 and one.lost <= 0.0, "high tide: a perfect landing is fast, and on the course")
+	_check(flights[0] > 5.0 and flights[1] > flights[0] * 1.7, "high tide: a dash on the ramp flies much further (%.0f m, without it %.0f m)" % [flights[1], flights[0]])
+	# The short cut opens only for whoever dashes.
+	for dashes: bool in [false, true]:
+		var ramp: Dictionary = game.course.ramps[2]
+		game.put_on(one, (ramp["lip"] as float) - 11.0, ramp["side"] as float, 17.0)
+		var cut: bool = false
+		for frame: int in 200:
+			if dashes and one.dash_wait <= 0.0 and one.progress > (ramp["lip"] as float) - game.perfect_metres + 0.3:
+				game.alien_of(0).queue_action("lunge")
+			await _frames(1)
+			cut = cut or one.line == 1 and one.along > (game.course.cuts[0].shelf.x + 1.0) and one.wet
+		_check(cut == dashes, "high tide: the drawer %s" % ("is a short cut for a good dash" if dashes else "is out of reach without one"))
+	# A dash anywhere else, and the wait after it.
+	game.put_on(one, 75.0, 0.0, 14.0)
+	game.alien_of(0).queue_action("lunge")
+	await _frames(12)
+	_check(one.dash > 0.0 and one.dash_wait > game.dash_every - 0.4 and one.go.length() > 15.0, "high tide: a dash on the water is a short burst")
+	# The canal carries you.
+	game.put_on(one, 165.0, 0.0, 0.0)
+	await _frames(30)
+	_check(one.progress > 166.5 and one.water > 1.0, "high tide: the canal carries you up")
+	# The waterfall.
+	game.put_on(one, 233.0, 0.0, 12.0)
+	await _frames(110)
+	_check(one.progress > 245.0 and one.water < 1.0 and one.lost <= 0.0, "high tide: over the edge of the tub and on")
+	# Shove, but not your own team.
+	for teams: bool in [false, true]:
+		game.put_on(one, 75.0, -1.0, 10.0)
+		game.put_on(two, 75.0, 1.0, 10.0)
+		Teams.sides.assign({0: 0, 1: 0} if teams else {})
+		game.alien_of(0).queue_action("shove")
+		await _frames(4)
+		var aside: float = absf(two.go.dot(Vector2.from_angle(two.yaw).orthogonal()))
+		_check(aside < 2.0 if teams else aside > 3.0, "high tide: a shove %s (%.1f)" % ["leaves your team alone" if teams else "pushes the boat next to you aside", aside])
+	Teams.sides.clear()
+	# Beyond the ropes: a second later you are back.
+	game.put_on(one, 75.0, 0.0, 5.0)
+	one.at = game.course.main.point_at(75.0, 11.5)
+	one.side = 11.5
+	await _frames(4)
+	_check(one.lost > 0.0, "high tide: off the course")
+	await _frames(70)
+	_check(one.lost <= 0.0 and absf(one.side) < 4.0 and one.safe > 0.0, "high tide: and back on it a second later")
+	# What the host sends, a friend's screen understands.
+	game.put_on(one, 323.4, -2.5, 11.0)
+	one.rings = 7
+	one.bumps = 3
+	var state: Dictionary = game.collect_state()
+	var place: Vector2 = one.at
+	_check((state["b"] as PackedByteArray).size() == 2 * HighTide.STRIDE, "high tide: %d bytes a boat" % HighTide.STRIDE)
+	game.put_on(one, 20.0, 0.0, 0.0)
+	one.rings = 0
+	one.past.clear()
+	game.apply_state(state)
+	_check(one.at.distance_to(place) < 0.1 and absf(one.progress - 323.4) < 0.3 and one.rings == 7, "high tide: friends get the same places")
+	# Over the line.
+	game.put_on(one, game.length * HighTide.LAPS - 1.0, 0.0, 14.0)
+	game.put_on(two, game.length * HighTide.LAPS - 20.0, 0.0, 14.0)
+	await _frames(20)
+	_check(one.finish > 0.0 and two.finish < 0.0 and game._last_call > game.last_call_seconds - 1.0, "high tide: first over the line, and the clock starts for the others")
+	await _frames(100)
+	_check(two.finish > one.finish and (game.scores()[0] as float) > (game.scores()[1] as float), "high tide: the first one wins")
+	await _close(game)
+
+
+func _test_rollaway() -> void:
+	var game := await _open("rollaway") as Rollaway
+	var one: Rollaway.Ball = game.balls[0]
+	var two: Rollaway.Ball = game.balls[1]
+	var course: RollCourse = game.course
+	for seat: int in 2:
+		game.alien_of(seat).controller = Alien.Controller.REMOTE
+	var set_ball := func(ball: Rollaway.Ball, way: float, side: float, speed: float) -> void:
+		ball.road = 0
+		ball.along = way
+		ball.way = way
+		ball.side = side
+		ball.at = course.spot_at(0, way, side, Rollaway.BALL)
+		ball.speed = course.main.ahead * speed
+		ball.grounded = true
+		ball.lost = 0.0
+		ball.still = 0.0
+		ball.still_at = way
+		ball.dash_wait = 0.0
+	# The course: long, down all the way, three ramps, one big spiral, and nothing hangs too low over anything.
+	_check(course.main.long > 400.0 and course.main.at[0].y - course.main.at[-1].y > 30.0, "rollaway: a long way down")
+	var turned: float = 0.0
+	for index: int in range(int(course.starts["spiral 1"] / RollCourse.STEP), int(course.starts["way out"] / RollCourse.STEP)):
+		turned += course.main.bend[index] * RollCourse.STEP
+	_check(turned > TAU * 2.0, "rollaway: the spiral goes round more than twice (%.1f)" % (turned / TAU))
+	var lowest: float = INF
+	for upper: int in range(0, course.main.at.size(), 2):
+		for lower: int in range(upper + 60, course.main.at.size(), 2):
+			var off: Vector3 = course.main.at[upper] - course.main.at[lower]
+			if Vector2(off.x, off.z).length() < course.main.half[lower] + 1.0:
+				lowest = minf(lowest, off.y)
+	_check(lowest > 5.0, "rollaway: room for ball and camera under every bridge (%.1f m)" % lowest)
+	# The slope pulls, also without a stick; braking is slower.
+	set_ball.call(one, course.starts["chute"] + 2.0, -1.5, 3.0)
+	set_ball.call(two, course.starts["chute"] + 2.0, 1.5, 3.0)
+	game.alien_of(1).set_remote_move(Vector2(0.0, 1.0))
+	await _frames(40)
+	_check(one.speed.length() > 3.5 and one.way > two.way + 0.5, "rollaway: the slope pulls, and you can brake")
+	game.alien_of(1).set_remote_move(Vector2.ZERO)
+	# Right through each other.
+	set_ball.call(one, course.starts["chute"] + 1.0, 0.0, 9.0)
+	set_ball.call(two, course.starts["chute"] + 3.0, 0.0, 3.0)
+	await _frames(60)
+	_check(one.way > two.way + 0.5 and absf(one.side) < 0.3 and absf(two.side) < 0.3, "rollaway: balls roll through each other (%.1f m ahead)" % (one.way - two.way))
+	# Dash and hop.
+	set_ball.call(one, course.starts["landing 1"] + 1.0, 0.0, 6.0)
+	set_ball.call(two, course.starts["landing 1"] + 1.0, 1.0, 6.0)
+	game.alien_of(0).queue_action("lunge")
+	game.alien_of(1).queue_action("jump")
+	await _frames(12)
+	_check(one.speed.length() > 9.0 and one.dash_wait > 0.0, "rollaway: a dash is a burst of speed")
+	_check(not two.grounded, "rollaway: a hop leaves the road")
+	# Every ramp carries you over its gap, even when you roll up slowly.
+	for ramp: int in [1, 2, 3] as Array[int]:
+		set_ball.call(one, course.starts["ramp %d" % ramp] - 1.0, 0.0, 3.0)
+		var backs: int = one.backs
+		game.alien_of(0).set_remote_move(Vector2(0.0, -1.0))
+		var landed: bool = false
+		for frame: int in 260:
+			await _frames(1)
+			landed = landed or one.grounded and one.way > course.starts["landing %d" % ramp]
+			if landed:
+				break
+		_check(landed and one.backs == backs, "rollaway: ramp %d gets you across" % ramp)
+	# Both short cuts lead somewhere, and are shorter.
+	for index: int in [1, 2] as Array[int]:
+		var cut: RollCourse.Road = course.roads[index]
+		_check(cut.long < cut.to - cut.from - 5.0, "rollaway: short cut %d is short (%.0f instead of %.0f m)" % [index, cut.long, cut.to - cut.from])
+		set_ball.call(one, cut.from - 1.0, Rollaway.CUTS[index - 1]["side"] as float, 9.0)
+		var backs: int = one.backs
+		var used: bool = false
+		for frame: int in 420:
+			course.roads[one.road].aim(one.along)
+			var off: float = one.side if one.road == index else 0.0
+			game.alien_of(0).set_remote_move(Vector2(clampf(-off * 2.0, -1.0, 1.0), -1.0))
+			await _frames(1)
+			used = used or one.road == index and one.along > cut.long / 2.0
+			if one.road == 0 and one.way > cut.to + 1.0:
+				break
+		_check(used and one.way > cut.to and one.backs == backs, "rollaway: short cut %d can be done" % index)
+	game.alien_of(0).set_remote_move(Vector2.ZERO)
+	# Over the open edge of the spiral: down, and back at the last flag, rolling on.
+	var drop: float = course.starts["spiral 5"]
+	set_ball.call(one, drop, -2.6, 6.0)
+	one.flag = 0
+	game.alien_of(0).set_remote_move(Vector2(-1.0, 0.0))
+	var before: int = one.backs
+	for frame: int in 180:
+		await _frames(1)
+		if one.backs != before:
+			break
+	_check(one.backs == before + 1 and one.way < drop + 8.0 and one.way > drop - 45.0 and one.speed.length() > 2.0, "rollaway: over the edge and back at the last flag")
+	game.alien_of(0).set_remote_move(Vector2.ZERO)
+	# The yo-yo knocks you away.
+	var yoyo: Rollaway.Thing = game.things[0]
+	set_ball.call(two, yoyo.way - 2.2, game.thing_at(yoyo, game.elapsed + 0.05), 6.0)
+	two.hits = 0
+	await _frames(10)
+	_check(two.hits > 0, "rollaway: a yo-yo knocks you away")
+	# Nobody lies still for ever.
+	set_ball.call(two, course.main.long - 60.0, 0.0, 0.0)
+	game.stuck_seconds = 0.4
+	before = two.backs
+	for frame: int in 60:
+		two.speed = Vector3.ZERO
+		await _frames(1)
+	_check(two.backs > before, "rollaway: who is stuck goes back to the flag")
+	game.stuck_seconds = 4.5
+	# A friend's screen: a ball a little off glides back, one far off jumps, and a fall it saw first is not undone.
+	set_ball.call(two, 60.0, 0.0, 6.0)
+	two.past_when = [Time.get_ticks_msec()]
+	two.past_at = [two.at]
+	two.past_speed = [two.speed]
+	two.past_backs = [two.backs]
+	var here: Vector3 = two.at
+	game._heard(two, here + course.main.aside, two.speed, 0, 60.0, two.backs, 0.25, 0.0)
+	_check(two.at.distance_to(here) > 0.1 and two.at.distance_to(here) < 0.4, "rollaway: a friend's ball is put right softly")
+	game._heard(two, here + course.main.ahead * 9.0, two.speed, 0, 69.0, two.backs, 0.25, 0.0)
+	_check(two.at.distance_to(here) > 8.0, "rollaway: and at once when it is far off")
+	game._put_back(two)
+	here = two.at
+	game._heard(two, here + Vector3.UP * 9.0, Vector3.ZERO, 0, 80.0, two.backs - 1, 0.25, 0.1)
+	_check(two.at.is_equal_approx(here), "rollaway: a friend who is back at the flag stays there")
+	var state: Dictionary = game.collect_state()
+	_check((state["b"] as PackedByteArray).size() == 46, "rollaway: 23 bytes a ball")
+	one.finish = -1.0
+	var spot: Vector3 = one.at
+	game.apply_state(state)
+	_check(one.at.distance_to(spot) < 1.0 and one.finish < 0.0, "rollaway: what goes out comes in again")
+	# The finish: the first one is timed, the others get a last call, then it is over.
+	set_ball.call(one, game.goal - 1.0, 0.0, 9.0)
+	set_ball.call(two, 100.0, 0.0, 0.0)
+	await _frames(20)
+	_check(one.finish > 0.0 and game._last_call > 13.0 and not game.is_over(), "rollaway: the first one is in, the others get a last call")
+	_check(one.place == 1 and two.place == 2 and game.clock_text().begins_with("1st"), "rollaway: places")
+	game._last_call = 0.05
+	await _frames(20)
+	_check(game.phase == Minigame.Phase.FINISHED and (game.scores()[0] as float) > (game.scores()[1] as float), "rollaway: over, and whoever got further is ahead")
+	await _close(game)
+
+
+func _test_blaster_coaster() -> void:
+	var game := await _open_with("blaster_coaster", 4) as BlasterCoaster
+	game.skip_intro()
+	await _frames(3)
+	var ride: CoasterRide = game.ride
+	_check(ride.seconds > 65.0 and ride.seconds < 85.0 and is_equal_approx(game.duration(), ride.seconds), "coaster: a ride of %.0f seconds" % ride.seconds)
+	var most: float = 0.0
+	var quickest: float = 0.0
+	for step: int in int(ride.seconds * 10.0) - 2:
+		var time: float = float(step) / 10.0
+		most = maxf(most, absf(ride._value(ride.banks, ride.along_at(time))))
+		var one: Vector3 = ride.eye(ride.along_at(time), 0.0).basis.z
+		quickest = maxf(quickest, rad_to_deg(one.angle_to(ride.eye(ride.along_at(time + 0.1), 0.0).basis.z)) * 10.0)
+	_check(rad_to_deg(most) < 40.0 and quickest < 70.0, "coaster: nobody gets sick (the view turns %.0f degrees a second at most)" % quickest)
+	var lost: int = ride.targets.filter(func(target: CoasterRide.Target) -> bool: return target.till - target.from < 0.4).size()
+	_check(lost <= ride.targets.size() / 12, "coaster: nearly every target can be seen (%d of %d cannot)" % [lost, ride.targets.size()])
+	_check(game.eye_of(game.riders[0], 20.0).origin.distance_to(game.eye_of(game.riders[2], 20.0).origin) < 0.01, "coaster: the first and the last car see the same")
+	# A dart.
+	var rider: BlasterCoaster.Rider = game.riders[0]
+	var index: int = _coaster_target(game, CoasterRide.Kind.BOARD)
+	_coaster_aim(game, rider, index)
+	_check(game.aimed_at(rider) == index, "coaster: the crosshair knows what it is on")
+	game._shoot(0, rider)
+	_check(rider.points == game.worth[0] and rider.chain == 1 and game.dead[index] >= 0.0, "coaster: a hit pays and the target is gone")
+	rider.chain = game.chain_triple - 1
+	index = _coaster_target(game, CoasterRide.Kind.CLOCK)
+	_coaster_aim(game, rider, index)
+	game._shoot(0, rider)
+	_check(rider.points == game.worth[0] + 3 * game.worth[3] and game.dead[index] < 0.0, "coaster: a long chain counts triple, and an alarm clock takes three darts")
+	rider.aim = Vector2(0.0, -5.0)
+	game._shoot(0, rider)
+	_check(rider.chain == 0, "coaster: a miss breaks the chain")
+	rider.darts = 1.0
+	game._shoot(0, rider)
+	_check(rider.reload > 0.5, "coaster: shot empty, it has to reload")
+	# What a friend's screen says is only believed when it can be true.
+	var friend: BlasterCoaster.Rider = game.riders[1]
+	index = _coaster_target(game, CoasterRide.Kind.BUNNY)
+	_coaster_aim(game, friend, index)
+	_check(game._can_have_hit(friend, game.elapsed, index, friend.aim) and not game._can_have_hit(friend, game.elapsed, index, friend.aim + Vector2(0.4, 0.0))
+			and not game._can_have_hit(friend, ride.targets[index].till + 2.0, index, friend.aim), "coaster: the host believes a good aim, not a bad one and not a target that has gone")
+	game.alien_of(1).controller = Alien.Controller.REMOTE
+	var claim := PackedByteArray()
+	claim.resize(9)
+	claim.encode_u8(0, BlasterCoaster.CLAIM_SHOT)
+	claim.encode_u16(1, roundi(game.elapsed * BlasterCoaster.CLOCKWORK))
+	claim.encode_u16(3, index)
+	claim.encode_s16(5, roundi(friend.aim.x * BlasterCoaster.AIM_STEPS))
+	claim.encode_s16(7, roundi(friend.aim.y * BlasterCoaster.AIM_STEPS))
+	game._on_claimed(game.alien_of(1), claim)
+	var once: int = friend.points
+	game._on_claimed(game.alien_of(1), claim)
+	for size: int in [0, 1, 3, 9, 16]:
+		var rubbish := PackedByteArray()
+		rubbish.resize(size)
+		rubbish.fill(255)
+		game._on_claimed(game.alien_of(1), rubbish)
+	_check(once > 0 and friend.points == once, "coaster: a friend's hit counts once, rubbish never")
+	game.alien_of(1).controller = Alien.Controller.LOCAL
+	# The bar.
+	for ducks: bool in [false, true]:
+		var bar: int = 2 if ducks else 1
+		for one: BlasterCoaster.Rider in game.riders.values():
+			one.next_bar = bar
+		game.elapsed = game.bar_time(bar) - 0.3
+		rider.points = 100
+		rider.chain = 7
+		rider.duck_from = -9.0
+		if ducks:
+			game.alien_of(0).queue_action("lunge")
+		await _frames(30)
+		if ducks:
+			_check(rider.points == 100 and rider.chain == 7, "coaster: duck in time and nothing happens")
+		else:
+			_check(rider.points == 100 - game.bonk_points and rider.chain == 0, "coaster: the bar costs points and the chain")
+	# The sock monster pays everybody for every dart, and twice at the end.
+	game.elapsed = ride.boss_from + 3.0
+	for one: BlasterCoaster.Rider in game.riders.values():
+		one.next_bar = ride.bridges.size()
+		one.chain = 0
+	var before: Vector2i = Vector2i(game.riders[2].points, game.riders[3].points)
+	game._settle(game.riders[2], game.elapsed, ride.boss)
+	game._settle(game.riders[3], game.elapsed, ride.boss)
+	_check(game.riders[2].points == before.x + 2 * game.worth[6] and game.riders[3].points == before.y + 2 * game.worth[6], "coaster: the sock monster pays everybody for every dart, double")
+	game.boss_left = 1
+	game._settle(game.riders[2], game.elapsed, ride.boss)
+	_check(not game.alive(ride.boss, game.elapsed), "coaster: and at last it falls apart")
+	# A picture of it for a friend.
+	var state: Dictionary = game.collect_state()
+	_check(var_to_bytes(state).size() < 260, "coaster: what goes to a friend is small (%d bytes)" % var_to_bytes(state).size())
+	await _close(game)
+
+
+func _coaster_aim(game: BlasterCoaster, rider: BlasterCoaster.Rider, index: int) -> void:
+	rider.aim = CoasterRide.aim_at(game.eye_of(rider, game.elapsed), game.ride.place_of(index, game.elapsed))
+
+
+func _coaster_target(game: BlasterCoaster, kind: CoasterRide.Kind) -> int:
+	for index: int in game.ride.targets.size():
+		var target: CoasterRide.Target = game.ride.targets[index]
+		if target.kind == kind and target.till - target.from > 1.5 and game.dead[index] < 0.0:
+			game.elapsed = (target.from + target.till) / 2.0
+			game._look_what_is_open()
+			return index
+	return -1

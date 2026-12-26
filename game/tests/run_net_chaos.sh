@@ -29,9 +29,9 @@ party() { # number, games: a host, three friends (one leaves all the time, one s
 duel() { # number, games: a host and one friend who leaves, so the host is alone in the game
 	for ROLE in host quitter; do copy "duel$1-$ROLE" --role=$ROLE --friends=1 --port=2512$1 --games=$2 & done; wait
 }
-A=slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble
+A=slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble,high_tide
 B=slipper_derby,laser_hop,bedroom_dash,biscuit_tower,snack_stack,card_flip
-C=hot_core,toy_traffic,brick_breach,tumble_room,clone_audit
+C=hot_core,toy_traffic,brick_breach,tumble_room,clone_audit,rollaway,blaster_coaster
 D=one_putt,big_catch,lights_out,bath_crossing,memory_maze,paper_pilots
 # The host vanishes, politely or not.
 gone() { # number, how, game

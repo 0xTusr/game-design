@@ -72,7 +72,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Keep moving! A cracked biscuit breaks under your feet.\nFive floors down and you're out. Stars break a rival's floor."
+	return "Be the last one on the tower!\nA cracked biscuit breaks under your feet, so keep moving. Five floors down and you are out. A star breaks a rival's floor."
 
 
 func controls() -> Array:
@@ -252,7 +252,7 @@ func _strike(alien: Alien) -> void:
 	var best: Alien = null
 	var best_score: float = -INF
 	for other: Alien in net_world.alien_list():
-		if other == alien or other.is_ghost():
+		if other == alien or other.is_ghost() or Teams.together(alien.player_index, other.player_index):
 			continue
 		var offset: Vector3 = (other.global_position - alien.global_position) * Vector3(1.0, 0.0, 1.0)
 		var score: float = alien.facing().dot(offset.normalized())
@@ -276,7 +276,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return seats().size() > 1 and _out_at.size() >= seats().size() - 1
+	return seats().size() > 1 and _out_at.size() >= seats().size() - 1 or Teams.settled(seats().filter(func(seat: int) -> bool: return not _out_at.has(seat)))
 
 
 ## One small number per biscuit: whole, cracked, glowing, gone, plus a star.

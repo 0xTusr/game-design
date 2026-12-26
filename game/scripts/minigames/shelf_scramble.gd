@@ -76,7 +76,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Keep jumping up! Fall out of the bottom of the screen\nand you're out. The higher you get, the faster it climbs."
+	return "Keep jumping up!\nFall out of the bottom of the screen and you are out. The higher you get, the faster it climbs."
 
 
 func controls() -> Array:
@@ -346,7 +346,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return _out_at.size() >= maxi(seats().size() - 1, 1)
+	return _out_at.size() >= maxi(seats().size() - 1, 1) or Teams.settled(seats().filter(func(seat: int) -> bool: return not _out_at.has(seat)))
 
 
 func collect_state() -> Dictionary:

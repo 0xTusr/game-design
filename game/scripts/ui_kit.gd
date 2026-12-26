@@ -28,22 +28,9 @@ static func dress(made: Button, color: Color, corner: int = 14) -> void:
 		box.content_margin_top = 7.0 if down else 2.0
 		box.content_margin_bottom = 2.0 if down else 7.0
 		made.add_theme_stylebox_override(face[0] as String, box)
-	made.add_theme_stylebox_override("focus", ring(corner))
+	made.add_theme_stylebox_override("focus", StyleBoxEmpty.new())  # the Highlight shows where you are
 	for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		made.add_theme_color_override(state, Brand.on(color))
-
-
-## Round whatever the controller or keyboard is on: a cream line, and an ink one outside it, so it shows on every colour.
-static func ring(corner: int = 14) -> StyleBoxFlat:
-	var focus: StyleBoxFlat = _face(Color.TRANSPARENT)
-	focus.draw_center = false
-	focus.set_corner_radius_all(corner + 3)
-	focus.set_expand_margin_all(3.0)
-	focus.set_border_width_all(4)
-	focus.border_color = Brand.CREAM
-	focus.shadow_color = Brand.INK
-	focus.shadow_size = 3
-	return focus
 
 
 ## A big choice: a name with a line under it that says what you get.
@@ -158,27 +145,52 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 	for choice: Array in choices:
 		var name_of: Callable = choice[0]
 		var step: Callable = choice[1]
-		var made: Button = button(name_of.call() as String, Callable(), Brand.CHOICE)
-		for connection: Dictionary in made.pressed.get_connections():
-			made.pressed.disconnect(connection["callable"] as Callable)
+		var made := Button.new()
+		dress(made, Brand.CHOICE)
+		spread(made, name_of.call() as String, 17)
 		made.pressed.connect(func() -> void:
 			step.call()
 			Options.save()
-			made.text = name_of.call() as String
+			spread(made, name_of.call() as String, 17)
 			Sfx.play("select", -6.0)
 			if on_change.is_valid():
 				on_change.call())
-		made.add_theme_font_size_override("font_size", 17)
-		made.custom_minimum_size = Vector2(0.0, 38.0)
+		made.custom_minimum_size = Vector2(0.0, 40.0)
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(made)
-		if made.text.begins_with("Screen: "):  # F11 or the browser can switch it as well
+		if str(name_of.call()).begins_with("Screen: "):  # F11 or the browser can switch it as well
 			var look := Timer.new()
 			look.wait_time = 0.2
 			look.autostart = true
-			look.timeout.connect(func() -> void: made.text = name_of.call() as String)
+			look.timeout.connect(func() -> void: spread(made, name_of.call() as String, 17))
 			made.add_child(look)
 	return grid
+
+
+## "Name: value" on a button, the name on the left, the value on the right. Anything without a colon stands in the middle.
+static func spread(made: Button, text: String, points: int, edge: float = 14.0) -> void:
+	var row := made.get_node_or_null("Row") as HBoxContainer
+	if row == null:
+		row = HBoxContainer.new()
+		row.name = "Row"
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = edge
+		row.offset_right = -edge
+		row.offset_bottom = -5.0
+		for index: int in 2:
+			var words: Label = label("", points, Brand.SOFT if index == 0 else Color.WHITE)
+			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL if index == 0 else Control.SIZE_SHRINK_END
+			words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			row.add_child(words)
+		made.add_child(row)
+	var pieces: PackedStringArray = text.split(": ", true, 1)
+	var first := row.get_child(0) as Label
+	var last := row.get_child(1) as Label
+	first.text = pieces[0]
+	first.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if pieces.size() > 1 else HORIZONTAL_ALIGNMENT_CENTER
+	last.text = pieces[1] if pieces.size() > 1 else ""
+	made.custom_minimum_size.x = maxf(made.custom_minimum_size.x, row.get_combined_minimum_size().x + edge * 2.0)
 
 
 ## A box to type in that looks like it belongs to the buttons.
@@ -187,7 +199,7 @@ static func dress_field(field: LineEdit) -> void:
 	face.content_margin_left = 10.0
 	face.content_margin_right = 10.0
 	field.add_theme_stylebox_override("normal", face)
-	field.add_theme_stylebox_override("focus", ring())
+	field.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
 static func _face(color: Color) -> StyleBoxFlat:

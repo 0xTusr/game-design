@@ -13,6 +13,8 @@ signal status_received(text: String)
 signal offer_received(offer: PackedInt32Array)
 signal state_received(phase: int, time_left: float, whole: bool, part: Dictionary)
 signal results_received(results: Array, after_text: String)
+## Host: a friend's screen says what happened there. The game checks whether that can be.
+signal claimed(alien: Alien, data: PackedByteArray)
 
 const ALIEN_SCENE_PATH: String = "res://scenes/shared/alien.tscn"
 ## One alien in a snapshot: seat (1 byte), place (3 x 2), direction (2), what it is doing (2).
@@ -24,6 +26,7 @@ const FEEL_EVERY: int = 12
 const MOVE_EVERY: int = 3  # ticks between "still holding the same direction"
 ## Actions from here on are not a button but a number from 0 to 1, in hundredths (see send_answer).
 const ANSWER: int = 100
+const CLAIM_MOST: int = 16  # bytes in a claim (see send_claim)
 const ACTIONS: PackedStringArray = ["jump", "jump_end", "shove", "lunge", "grab", "block"]
 
 ## Text the lobby wants every client to show. The host fills this in.
@@ -299,6 +302,17 @@ func send_action(action: String) -> void:
 ## Timing games: this PC tells the host where the marker was, so a slow connection never makes you miss.
 func send_answer(value: float) -> void:
 	Net._rpc_action.rpc_id(1, tag, ANSWER + roundi(clampf(value, 0.0, 1.0) * 100.0))
+
+
+## The same for a game where one number is not enough: a few bytes of its own (Blaster Coaster: when, at what, and which way).
+func send_claim(data: PackedByteArray) -> void:
+	Net._rpc_claim.rpc_id(1, tag, data)
+
+
+func receive_claim(peer: int, data: PackedByteArray) -> void:
+	var alien: Alien = _alien_of_peer(peer)
+	if alien != null:
+		claimed.emit(alien, data)
 
 
 func receive_move(peer: int, move: Vector2) -> void:

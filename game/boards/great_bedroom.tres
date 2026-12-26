@@ -16,12 +16,14 @@
 [ext_resource type="Script" path="res://scripts/trek/events/event_move_goals.gd" id="14"]
 [ext_resource type="Script" path="res://scripts/trek/events/event_sale.gd" id="15"]
 [ext_resource type="Script" path="res://scripts/trek/events/event_sweep.gd" id="16"]
-[ext_resource type="Script" path="res://scripts/trek/events/event_tile_swap.gd" id="17"]
-[ext_resource type="Script" path="res://scripts/trek/events/event_trade_places.gd" id="18"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_teams.gd" id="17"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_tile_swap.gd" id="18"]
+[ext_resource type="Script" path="res://scripts/trek/events/event_trade_places.gd" id="19"]
 [ext_resource type="Texture2D" path="res://assets/icons/backpack.png" id="icon_backpack"]
 [ext_resource type="Texture2D" path="res://assets/icons/banana.png" id="icon_banana"]
 [ext_resource type="Texture2D" path="res://assets/icons/cat_awake.png" id="icon_cat_awake"]
 [ext_resource type="Texture2D" path="res://assets/icons/crate.png" id="icon_crate"]
+[ext_resource type="Texture2D" path="res://assets/icons/flags.png" id="icon_flags"]
 [ext_resource type="Texture2D" path="res://assets/icons/flashlight.png" id="icon_flashlight"]
 [ext_resource type="Texture2D" path="res://assets/icons/item_catnip.png" id="icon_item_catnip"]
 [ext_resource type="Texture2D" path="res://assets/icons/item_coupon.png" id="icon_item_coupon"]
@@ -651,7 +653,7 @@ power = 3
 weight = 0.9
 
 [sub_resource type="Resource" id="e3"]
-script = ExtResource("18")
+script = ExtResource("19")
 title = "MUSICAL CHAIRS!"
 line = "Two of you change places"
 icon = ExtResource("icon_item_swap")
@@ -696,7 +698,7 @@ power = 3
 weight = 0.9
 
 [sub_resource type="Resource" id="e8"]
-script = ExtResource("17")
+script = ExtResource("18")
 title = "THE FLOOR TURNS OVER!"
 line = "{power} tiles change places"
 icon = ExtResource("icon_crate")
@@ -740,6 +742,15 @@ icon = ExtResource("icon_pillow")
 color = Color(1.000, 0.690, 0.784, 1)
 power = 7
 weight = 1.6
+
+[sub_resource type="Resource" id="e13"]
+script = ExtResource("17")
+title = "TEAM UP!"
+line = "The next {power} minigames are played in two teams"
+icon = ExtResource("icon_flags")
+color = Color(0.494, 0.784, 1.000, 1)
+power = 2
+weight = 1.2
 
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("6")
@@ -790,6 +801,6 @@ script = ExtResource("1")
 theme = SubResource("theme")
 tiles = Array[ExtResource("2")]([SubResource("t0"), SubResource("t1"), SubResource("t2"), SubResource("t3"), SubResource("t4"), SubResource("t5"), SubResource("t6"), SubResource("t7"), SubResource("t8"), SubResource("t9"), SubResource("t10"), SubResource("t11"), SubResource("t12"), SubResource("t13"), SubResource("t14"), SubResource("t15"), SubResource("t16"), SubResource("t17"), SubResource("t18"), SubResource("t19"), SubResource("t20"), SubResource("t21"), SubResource("t22"), SubResource("t23"), SubResource("t24"), SubResource("t25"), SubResource("t26"), SubResource("t27"), SubResource("t28"), SubResource("t29"), SubResource("t30"), SubResource("t31"), SubResource("t32"), SubResource("t33"), SubResource("t34"), SubResource("t35"), SubResource("t36"), SubResource("t37"), SubResource("t38"), SubResource("t39"), SubResource("t40"), SubResource("t41"), SubResource("t42"), SubResource("t43"), SubResource("t44"), SubResource("t45"), SubResource("t46"), SubResource("t47"), SubResource("t48"), SubResource("t49"), SubResource("t50"), SubResource("t51"), SubResource("t52"), SubResource("t53"), SubResource("t54"), SubResource("t55"), SubResource("t56"), SubResource("t57"), SubResource("t58"), SubResource("t59")])
 items = Array[ExtResource("3")]([SubResource("i0"), SubResource("i1"), SubResource("i2"), SubResource("i3"), SubResource("i4"), SubResource("i5"), SubResource("i6"), SubResource("i7"), SubResource("i8"), SubResource("i9"), SubResource("i10"), SubResource("i11")])
-events = Array[ExtResource("4")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7"), SubResource("e8"), SubResource("e9"), SubResource("e10"), SubResource("e11"), SubResource("e12")])
+events = Array[ExtResource("4")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7"), SubResource("e8"), SubResource("e9"), SubResource("e10"), SubResource("e11"), SubResource("e12"), SubResource("e13")])
 shops = Array[ExtResource("6")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3")])
 start = 0

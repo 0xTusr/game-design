@@ -104,6 +104,18 @@ export class Tab {
 		await sleep(80);
 		await this.do("Input.dispatchMouseEvent", { ...at, type: "mouseReleased" });
 	}
+	/** One finger, in the game's own units: down, moved to, up. */
+	async finger(kind, x, y) {
+		const state = await this.state(), points = kind === "touchEnd" ? [] : [{ x: (x * this.width) / state.window[0], y: (y * this.height) / state.window[1] }];
+		await this.do("Input.dispatchTouchEvent", { type: kind, touchPoints: points });
+	}
+	async tap(x, y) { await this.finger("touchStart", x, y); await sleep(90); await this.finger("touchEnd"); }
+	async tapOn(text) {
+		const state = await this.until((s) => s.texts.some(([t, , , button]) => button && t.includes(text)));
+		if (!state) throw new Error(`nothing to tap: "${text}"`);
+		const [, x, y] = state.texts.find(([t, , , button]) => button && t.includes(text));
+		await this.tap(x, y);
+	}
 	key(key, down) { const [code, number] = KEYS[key]; return this.do("Input.dispatchKeyEvent", { type: down ? "rawKeyDown" : "keyUp", key, code, windowsVirtualKeyCode: number }); }
 	async write(text) { // letter by letter, with the letter itself, for a box to type in
 		for (const letter of text) {

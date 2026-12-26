@@ -55,7 +55,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Run over cubes to paint them, steal everybody else's!\nClose a ring and all inside is yours, if no rival stands in it. You get faster and faster!"
+	return "Paint the most cubes!\nRun over them, also over everybody else's. Close a ring and all inside is yours, if no rival stands in it. You get faster and faster."
 
 
 func duration() -> float:

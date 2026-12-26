@@ -95,7 +95,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Build the sandwich on the card! Fetch the food in the right order,\nthen run to YOUR plate. Bombs cost you the top. Best of three."
+	return "Build the sandwich on the card!\nFetch the food in the right order, then run to your plate. A bomb costs you the top. Best of three."
 
 
 func controls() -> Array:

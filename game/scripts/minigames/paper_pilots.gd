@@ -156,12 +156,16 @@ var _meter: Control
 var _meter_joy: float = 0.0  # just flew through a ring
 
 
+func team_ring() -> float:
+	return 0.0
+
+
 func title() -> String:
 	return "PAPER PILOTS"
 
 
 func rules() -> String:
-	return "Three laps on a paper plane! Dive to go fast, climbing slows you.\nEvery ring makes you 1% faster for the whole race."
+	return "Three laps on a paper plane!\nDive to go fast, climbing slows you down. Every ring makes you 1% faster for the whole race."
 
 
 func controls() -> Array:

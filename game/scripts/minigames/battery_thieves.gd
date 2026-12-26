@@ -116,7 +116,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Carry or THROW batteries into your own circle, and snatch them out of the others!\nShoved, or shove or dash yourself, and you spill it all. Look out: the bench joins in! Most batteries wins."
+	return "Bring the most batteries into your own circle!\nCarry them or throw them, and snatch them out of the other circles. A shove or a dash makes you spill yours. Look out for the bench: it joins in."
 
 
 func controls() -> Array:

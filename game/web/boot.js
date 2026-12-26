@@ -12,7 +12,7 @@
 // A browser (almost) stops calling a page that is not on screen, also behind another window. When you host a room and look at your
 // chat for a moment, the game would stop for everybody. So while playing online (the game sets partyOnline), a small timer keeps it
 // going at a calm pace. Playing alone it simply pauses.
-const rhythm = window.partyRhythm = { most: 84, rate: 60, every: 1, work: 0 }; // most: the game sets it (Perf), 84 or 120
+const rhythm = window.partyRhythm = { most: 84, /* a phone: 60, it has no fan */ rate: 60, every: 1, work: 0 }; // most: the game sets it (Perf), 84 or 120
 (() => {
 	const real = window.requestAnimationFrame.bind(window);
 	const waiting = new Map();
@@ -34,7 +34,7 @@ const rhythm = window.partyRhythm = { most: 84, rate: 60, every: 1, work: 0 }; /
 		if (steps.length >= 60) { // the quicker ones tell how fast the screen is; the slow ones are pictures that came late
 			rhythm.rate = 1000 / steps.sort((a, b) => a - b)[12];
 			steps.length = 0;
-			rhythm.every = Math.max(1, Math.ceil(rhythm.rate / (Math.min(rhythm.most, 120) * 1.03)));
+			rhythm.every = Math.max(1, Math.ceil(rhythm.rate / (Math.min(rhythm.most, window.partyPhone ? 60 : 120) * 1.03)));
 		}
 		if (++beats % rhythm.every) return ask();
 		run(now);
@@ -362,7 +362,9 @@ function problem(text) {
 const asked = HERE && new URLSearchParams(location.search).get("args");
 if (asked) CONFIG.args = ["--", ...asked.split(",")];
 
-if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) element("small").hidden = false;
+// A phone or a tablet: only thumbs. The game shows its buttons at once (scripts/touch.gd) and starts with a lighter picture (web_pace.gd).
+window.partyPhone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+document.documentElement.classList.toggle("phone", window.partyPhone);
 
 // Keys belong to the game, also after a click next to it.
 addEventListener("pointerdown", () => canvas.focus());
@@ -389,7 +391,7 @@ if (fill) {
 		if (event.type === "keydown" && (event.key.length > 1 && event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) || event.target.closest?.("a")) return;
 		for (const kind of ["pointerup", "keydown"]) removeEventListener(kind, first, true);
 		element("full").hidden = true;
-		if (!isFull()) Promise.resolve(fill.call(root)).catch(() => {});
+		if (!isFull()) Promise.resolve(fill.call(root)).then(() => window.partyPhone && screen.orientation?.lock?.("landscape")).catch(() => {}); // iPhones do neither
 	};
 	if (wish.get() !== "window") {
 		element("full").hidden = false;

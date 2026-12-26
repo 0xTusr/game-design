@@ -907,6 +907,14 @@ func _rpc_action(tag: int, action: int) -> void:
 		world.receive_action(multiplayer.get_remote_sender_id(), action)
 
 
+## A friend's own screen tells what happened there, in a few bytes ("at this second I shot at that one"). What they mean and
+## whether it can be true, only the game itself knows (see BlasterCoaster).
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_claim(tag: int, data: PackedByteArray) -> void:
+	if _is_for_us(tag, Mode.HOST) and data.size() <= NetWorld.CLAIM_MOST:
+		world.receive_claim(multiplayer.get_remote_sender_id(), data)
+
+
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _rpc_snapshot(tag: int, data: PackedByteArray) -> void:
 	stats.word()

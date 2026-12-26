@@ -74,10 +74,13 @@ async function play() {
 	console.log(`${width} x ${height}, ${aliens} aliens`);
 	console.log("game               pictures/s  uneven  worst ms  start hitch  code ms   GPU ms  draws  shaders not ready");
 	let before = null;
-	// Only as far as the last game that was asked for: all of them take four minutes.
-	for (const name of NAMES.slice(0, Math.max(...games.map((g) => NAMES.indexOf(g))) + 1)) {
-		const begun = await tab.until((s) => s.phase >= 0 && s.scene === name && s.scene !== before, 40);
-		if (!begun) { console.log(name, "did not start", JSON.stringify((await tab.state()).scene)); break; }
+	// In any order (Shuffle All shuffles), and no further than the last game that was asked for: all of them take four minutes.
+	const seen = new Set();
+	while (games.some((game) => !seen.has(game))) {
+		const begun = await tab.until((s) => s.phase >= 0 && NAMES.includes(s.scene) && s.scene !== before, 40);
+		if (!begun || seen.has(begun.scene)) { console.log("no new game", JSON.stringify((await tab.state()).scene)); break; }
+		const name = begun.scene;
+		seen.add(name);
 		await tab.until((s) => s.phase === PLAYING, 20);
 		if (games.includes(name)) {
 			const a = await tab.run("({ at: meter.shown.length, gpu: meter.gpu.length, programs: meter.waited() })");
@@ -88,7 +91,7 @@ async function play() {
 			console.log(`${name.padEnd(18)} ${(1000 / mean(gaps)).toFixed(1).padStart(9)} ${(later.filter((g) => Math.abs(g - usual) > usual * 0.4).length / later.length * 100).toFixed(1).padStart(6)}% ${Math.max(...later).toFixed(0).padStart(8)} ${Math.max(...early).toFixed(0).padStart(11)} ${mean(r.work).toFixed(1).padStart(9)} ${mean(r.gpu).toFixed(1).padStart(8)} ${mean(r.draws).toFixed(0).padStart(6)} ${String(r.programs).padStart(6)}`);
 		}
 		before = name;
-		if (name === NAMES.at(-1)) break;
+		if (games.every((game) => seen.has(game))) break;
 		await tab.press("Tab");
 		await tab.click("Skip this minigame");
 	}

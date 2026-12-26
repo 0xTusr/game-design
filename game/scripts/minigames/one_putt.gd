@@ -98,12 +98,16 @@ func allows_block() -> bool:
 	return false
 
 
+func team_ring() -> float:
+	return 0.0
+
+
 func title() -> String:
 	return "ONE PUTT"
 
 
 func rules() -> String:
-	return "Mini golf with one putt a hole! Aim, stop the power meter, and nudge once\nwhile you roll. Slopes pull your ball. In the cup: 5 points, first one in: 7."
+	return "Mini golf with one putt a hole!\nAim, stop the power meter, and nudge the ball once while you roll. The cup brings 5 points, and 7 for the first one in."
 
 
 func controls() -> Array:

@@ -42,6 +42,9 @@ var auto_leave: bool = true
 ## False while the scene is still being built, piece by piece (Net.build_in_pieces).
 var built: bool = false
 
+## The first one gets this much more than the step from place to place.
+const FIRST_EXTRA: int = 2
+
 var _awake: Array[bool] = []
 var _skip_asked: bool = false
 var _prepared: bool = false
@@ -66,6 +69,7 @@ var _confetti: GPUParticles3D
 var _leaving: bool = false
 var _after_text: String = ""
 var _controls: ControlsBar
+var _shown_sides: Dictionary = {}
 var _said: String = ""
 var _title_label: Label
 var _timer_label: Label
@@ -320,8 +324,13 @@ static func rank(score_by_seat: Dictionary) -> Array:
 			var previous: float = score_by_seat[seat_list[index - 1]]
 			if not is_equal_approx(score, previous):
 				rank_number = index + 1
-		rows.append([seat, score, rank_number, seat_list.size() - rank_number + 1])
+		rows.append([seat, score, rank_number, points_for(rank_number, seat_list.size())])
 	return rows
+
+
+## The last one gets 1 point, everybody before them one more, and the first three more than the second.
+static func points_for(place: int, players: int) -> int:
+	return players - place + 1 + (FIRST_EXTRA if place == 1 else 0)
 
 
 func seat_color(seat: int) -> Color:
@@ -355,6 +364,29 @@ func _ready() -> void:
 			piece.call()
 
 
+## Host: two teams, when this game is set to that. On a board, the board has drawn them already.
+func _draw_teams() -> void:
+	if is_authority() and not BoardMatch.running:
+		Teams.clear()
+		if Options.team_games.has(scene_file_path.get_file().get_basename()) and Teams.suits(scene_file_path):
+			Teams.draw(seats())
+
+
+## The size of the ring under your feet that shows your team. 0: a game where a ring makes no sense, there the names do it.
+func team_ring() -> float:
+	return 1.0
+
+
+## Friends hear about the teams a moment after they are here, and the board draws new ones every time.
+func _dress_teams() -> void:
+	if is_board() or _shown_sides == Teams.sides:
+		return
+	_shown_sides = Teams.sides.duplicate()
+	for alien: Alien in net_world.alien_list():
+		if Teams.sides.has(alien.player_index) and team_ring() > 0.0:
+			alien.show_team(Teams.color_of(alien.player_index), team_ring())
+
+
 func _add_aliens() -> void:
 	net_world = NetWorld.new()
 	net_world.name = "NetWorld"
@@ -364,6 +396,7 @@ func _add_aliens() -> void:
 	if not _awake.is_empty():
 		net_world.process_mode = Node.PROCESS_MODE_DISABLED  # there is no floor yet: nobody may fall
 	add_child(net_world)
+	_draw_teams()
 	_set_all_frozen(true)
 
 
@@ -544,7 +577,7 @@ func _finish() -> void:
 	for seat: int in final.keys():
 		if alien_of(seat) == null:  # left before the end
 			final.erase(seat)
-	var rows: Array = rank(final)
+	var rows: Array = Teams.share(rank(final)) if Teams.are_on() and not is_board() else rank(final)
 	if BoardMatch.running and not is_board():
 		BoardMatch.settle(rows)
 	_apply_results(rows)
@@ -584,6 +617,7 @@ func _apply_results(final_results: Array) -> void:
 		if alien != null:
 			alien.set_facing(Vector3.BACK)  # celebrate (or sulk) toward the camera
 			alien.rig.mood = AlienRig.Mood.WIN if (row[2] as int) == 1 else AlienRig.Mood.LOSE
+	_count_progress()
 	Sfx.play("win", -4.0)
 	_confetti.restart()
 	_confetti.emitting = true
@@ -600,6 +634,8 @@ func _send_state() -> void:
 	var state: Dictionary = collect_state()
 	if phase == Phase.GUIDE:
 		state["ready"] = _ready_seats
+	if not is_board():
+		state["teams"] = Teams.sides
 	var whole: bool = _state_count % STATE_WHOLE_EVERY == 0
 	_state_count += 1
 	var part: Dictionary = {}
@@ -631,6 +667,8 @@ func _on_state(new_phase: int, new_time_left: float, whole: bool, part: Dictiona
 	for key: Variant in _state_bytes:
 		state[key] = bytes_to_var(_state_bytes[key] as PackedByteArray)
 	_ready_seats = state.get("ready", _ready_seats) as Dictionary
+	if not is_board():
+		Teams.sides.assign(state.get("teams", {}) as Dictionary)
 	apply_state(state)
 
 
@@ -656,8 +694,9 @@ func _build_hud() -> void:
 	_banner_label = _make_label(root, 110, Control.PRESET_CENTER, Vector2(0.0, -40.0))
 	_rules_label = _make_label(root, 26, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, -178.0))
 	_title_label.text = title()
-	_rules_label.text = rules()
-	_rules_label.add_theme_stylebox_override("normal", ControlsBar.chip(8.0))  # readable on a light floor too
+	_rules_label.text = sentences(rules())[0]  # the rest was on the screen before this
+	_rules_label.add_theme_stylebox_override("normal", ControlsBar.chip(10.0))  # readable on a light floor too
+	_rules_label.add_theme_constant_override("line_spacing", 5)
 
 	_controls = ControlsBar.new()
 	root.add_child(_controls)
@@ -687,6 +726,20 @@ func _build_hud() -> void:
 	root.add_child(_results_label)
 
 
+## The rules, a sentence at a time: every line says one thing and none breaks in the middle.
+static func sentences(text: String) -> PackedStringArray:
+	var found := PackedStringArray()
+	var now: String = ""
+	for word: String in text.replace("\n", " ").split(" ", false):
+		now += ("" if now.is_empty() else " ") + word
+		if word.right(1) in [".", "!", "?"]:
+			found.append(now)
+			now = ""
+	if not now.is_empty():
+		found.append(now)
+	return found
+
+
 func _make_label(parent: Control, font_size: int, preset: Control.LayoutPreset, offset: Vector2) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", font_size)
@@ -701,6 +754,7 @@ func _make_label(parent: Control, font_size: int, preset: Control.LayoutPreset, 
 
 
 func _update_hud() -> void:
+	_dress_teams()
 	_say_countdown()
 	var waiting: bool = not is_authority() and not _state_known  # a friend who has heard nothing yet
 	_controls.visible = phase in [Phase.INTRO, Phase.PLAYING] and not waiting
@@ -722,7 +776,8 @@ func _update_hud() -> void:
 		Phase.INTRO:
 			_timer_label.text = ""
 			_banner_label.text = "" if waiting else intro_text()
-			_rules_label.visible = true
+			_title_label.text = title() if not Teams.are_on() or is_board() else "%s  -  TEAMS" % title()
+			_rules_label.visible = not Touch.on  # the thumbs are there, and it was on the screen before this
 			_results_label.visible = false
 		Phase.PLAYING:
 			_timer_label.text = clock_text()
@@ -754,12 +809,47 @@ func _say_countdown() -> void:
 		Sfx.play("count", -7.0, 1.3 if now.begins_with("last") else 1.0)
 
 
+## Level and badges of whoever plays at this screen (never of a computer player, and not in a demo).
+func _count_progress() -> void:
+	var seat: int = 0 if Net.mode == Net.Mode.LOCAL else Net.local_seat()
+	if Session.demo or Session.is_bot(seat):
+		return
+	var place: int = 0
+	var worst: int = 1
+	for row: Array in results:
+		worst = maxi(worst, row[2] as int)
+		if (row[0] as int) == seat:
+			place = row[2]
+	if place == 0:
+		return
+	var others: Array[int] = seats().filter(func(one: int) -> bool: return one != seat)
+	var friends: bool = Net.mode != Net.Mode.LOCAL and others.any(func(one: int) -> bool: return not Session.is_bot(one))
+	var news: Progress.News
+	if is_board():
+		news = Progress.board_over(place, rounds_played(), friends)
+	else:
+		var hard: int = others.filter(func(one: int) -> bool: return Session.is_bot(one)).size() if Net.mode != Net.Mode.CLIENT and Options.cpu_level == 2 else 0
+		news = Progress.game_over(scene_file_path, place, results.size(), worst, Teams.are_on(), hard, friends)
+	ProgressToast.say(news, self)
+
+
+## Only a board has rounds that count for the level.
+func rounds_played() -> int:
+	return 0
+
+
 func _results_text() -> String:
 	# Up to four in one row, more in two.
 	var many: bool = results.size() > 4
 	_results_label.add_theme_font_size_override("normal_font_size", 19 if many else 24)
 	_results_label.add_theme_font_size_override("bold_font_size", 23 if many else 28)
-	var text: String = "[table=%d]" % (ceili(float(results.size()) / 2.0) if many else results.size())
+	var text: String = ""
+	if Teams.are_on() and not is_board() and not results.is_empty():
+		var best: Array = results.filter(func(row: Array) -> bool: return (row[2] as int) == 1 and Teams.sides.has(row[0]))
+		var both: bool = best.size() == results.size()
+		var side: int = 0 if best.is_empty() else Teams.sides[best[0][0]]
+		text = "[center][b][color=#%s]%s[/color][/b][/center]\n" % [(Brand.TITLE if both else Teams.COLORS[side]).to_html(false), "Both teams win!" if both else "The %s team wins!" % Teams.NAMES[side].to_lower()]
+	text += "[table=%d]" % (ceili(float(results.size()) / 2.0) if many else results.size())
 	for row: Array in results:
 		var seat: int = row[0]
 		var rank_number: int = row[2]

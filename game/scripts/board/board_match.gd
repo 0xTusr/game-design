@@ -24,6 +24,10 @@ static var double_pay: bool = false
 ## What a duel is about (a board may change it), and who won how many minigames.
 static var duel_stake: int = DUEL
 static var wins: Dictionary[int, int] = {}
+## What the places of a minigame bring: first, second, ... and everybody after that the last number. Empty = from FIRST_PAY to LAST_PAY.
+static var places: PackedInt32Array = []
+## So many of the coming minigames are played in two teams.
+static var team_games: int = 0
 static var _next_text: String = ""
 
 
@@ -45,11 +49,14 @@ static func stop() -> void:
 	double_pay = false
 	duel_stake = DUEL
 	wins.clear()
+	places = []
+	team_games = 0
+	Teams.clear()
 	_next_text = ""
 
 
-## One of the games that are switched on, none twice before all of them had their turn.
-static func pick_game() -> String:
+## One of the games that are switched on, none twice before all of them had their turn. `in_teams`: only what suits two teams.
+static func pick_game(in_teams: bool = false) -> String:
 	var fresh: Array[String] = []
 	for path: String in Options.chosen_games():
 		if not played.has(path):
@@ -57,13 +64,18 @@ static func pick_game() -> String:
 	if fresh.is_empty():
 		played.clear()
 		fresh.assign(Array(Options.chosen_games()))
+	if in_teams:
+		var suited: Array[String] = fresh.filter(func(one: String) -> bool: return Teams.suits(one))
+		fresh = suited if not suited.is_empty() else fresh
 	var path: String = fresh.pick_random()
 	played.append(path)
 	return path
 
 
-## 10 marbles for the first, 6 for the last, the others in between. Twice that before the last sale.
+## What a place in a minigame brings. Twice that before the last sale.
 static func pay(place: int, players: int) -> int:
+	if not places.is_empty():
+		return places[clampi(place - 1, 0, places.size() - 1)] * (2 if double_pay else 1)
 	var share: float = float(place - 1) / float(maxi(players - 1, 1))
 	return roundi(lerpf(FIRST_PAY, LAST_PAY, share)) * (2 if double_pay else 1)
 
@@ -79,6 +91,7 @@ static func settle(rows: Array) -> void:
 		if (row[2] as int) == 1:
 			wins[row[0] as int] = (wins.get(row[0] as int, 0) as int) + 1
 		purse[row[0]] = (purse.get(row[0], 0) as int) + (row[3] as int)
+		_note("earned", row[0] as int, row[3] as int)
 	var lines: PackedStringArray = []
 	for duel: Vector2i in duels:
 		if not place.has(duel.x) or not place.has(duel.y):
@@ -91,12 +104,20 @@ static func settle(rows: Array) -> void:
 		var taken: int = mini(duel_stake, purse.get(loser, 0) as int)
 		purse[loser] = (purse[loser] as int) - taken
 		purse[winner] = (purse[winner] as int) + taken
+		_note("earned", winner, taken)
+		_note("lost", loser, taken)
 		settled.append([winner, taken])
 		settled.append([loser, -taken])
 		lines.append("Duel: %s takes %d from %s" % [Session.seat_name(winner, true), taken, Session.seat_name(loser, true)])
 	duels.clear()
 	saved["marbles"] = purse
 	_next_text = "\n".join(lines.slice(0, 3)) if not lines.is_empty() else "Back to the board"
+
+
+## For the trophies at the end, on a board that counts such things.
+static func _note(what: String, seat: int, much: int) -> void:
+	var tally: Dictionary = (saved.get("count", {}) as Dictionary).get(what, {})
+	tally[seat] = (tally.get(seat, 0) as int) + much
 
 
 ## Host: skipped in the pause menu. Everybody gets the same.

@@ -312,6 +312,10 @@ func _restore() -> void:
 	_count.assign(saved["count"] as Dictionary)
 
 
+func rounds_played() -> int:
+	return rounds
+
+
 func scores() -> Dictionary:
 	var result: Dictionary = {}
 	for seat: int in seats():

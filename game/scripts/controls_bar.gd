@@ -25,6 +25,21 @@ func _init() -> void:
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
+func _enter_tree() -> void:
+	Touch.listen_to(self)
+	Touch.changed.connect(_rebuild)
+
+
+func _exit_tree() -> void:
+	Touch.forget(self)
+	Touch.changed.disconnect(_rebuild)
+
+
+## What counts right now, for the buttons on a touch screen.
+func moves() -> Array:
+	return _moves
+
+
 ## `moves` is a list of [action, what it does], for example [["shove", "Shove"], ["grab", "Take"]].
 func show_moves(moves: Array) -> void:
 	if moves == _moves:
@@ -53,7 +68,7 @@ func _rebuild() -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
-	if _moves.is_empty():
+	if _moves.is_empty() or Touch.on:  # with thumbs the buttons themselves say it
 		return
 	var two_on_keyboard: bool = Net.mode == Net.Mode.LOCAL and Session.human_count() > 1
 	if show_everything or not _pad:

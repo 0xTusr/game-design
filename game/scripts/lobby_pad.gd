@@ -30,6 +30,11 @@ func say(text: String) -> void:
 		_label.text = text
 
 
+## Without its words, while something else stands on it.
+func hush(on: bool) -> void:
+	_label.visible = not on
+
+
 func has_on_it(alien: Alien) -> bool:
 	var off: Vector3 = alien.global_position - global_position
 	return Vector2(off.x, off.z).length() < radius and off.y < 0.7

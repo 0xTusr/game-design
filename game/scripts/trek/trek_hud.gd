@@ -15,14 +15,10 @@ var _rows: Dictionary[int, Array] = {}
 var _turn: Label
 var _turn_box: PanelContainer
 var _line: Label
-var _big: Label
-var _small: Label
+var _stage: TrekStage
 var _cards: HBoxContainer
 var _built: Array = []
 var _made: Array[PanelContainer] = []
-var _guess: HBoxContainer
-var _low: PanelContainer
-var _high: PanelContainer
 var _map: TrekMap
 var _was_cursor: int = -1
 var _reel: PanelContainer  # the turning cards of a "?" tile
@@ -43,10 +39,6 @@ func _ready() -> void:
 	_map.game = game
 	_map.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_root.add_child(_map)
-	_big = game._make_label(_root, 66, Control.PRESET_CENTER_TOP, Vector2(0.0, 122.0))
-	_big.add_theme_color_override("font_color", Brand.TITLE)
-	_small = game._make_label(_root, 27, Control.PRESET_CENTER_TOP, Vector2(0.0, 204.0))
-	_small.add_theme_stylebox_override("normal", ControlsBar.chip(5.0))
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 0)
 	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -68,12 +60,6 @@ func _ready() -> void:
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	_cards.add_theme_constant_override("separation", 10)
 	bottom.add_child(_cards)
-	_guess = HBoxContainer.new()
-	_guess.alignment = BoxContainer.ALIGNMENT_CENTER
-	_guess.add_theme_constant_override("separation", 12)
-	bottom.add_child(_guess)
-	_low = _chip("◄  LOW")
-	_high = _chip("HIGH  ►")
 	_turn_box = PanelContainer.new()
 	var plate: StyleBoxFlat = _skin(Color(Brand.PLATE, 0.92), 20, 7.0)  # says something, so it must not look like a button
 	plate.set_border_width_all(4)
@@ -85,6 +71,9 @@ func _ready() -> void:
 	_root.add_child(_turn_box)
 	_turn = _text(_turn_box, "", 26, Color.WHITE)
 	_build_reel()
+	_stage = TrekStage.new()
+	_stage.game = game
+	_root.add_child(_stage)
 
 
 func _skin(color: Color, corner: int, margin: float) -> StyleBoxFlat:
@@ -141,14 +130,6 @@ func _picture(parent: Control, what: Texture2D, size: float) -> TextureRect:
 	made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(made)
 	return made
-
-
-func _chip(text: String) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", _key(DARK, 16, 6.0))
-	_text(chip, text, 22, Color.WHITE)
-	_guess.add_child(chip)
-	return chip
 
 
 ## The cards of a "?" tile: a big one in the middle that keeps changing until somebody stops it.
@@ -271,31 +252,19 @@ func _process(delta: float) -> void:
 	_map.visible = not game.dark and game.phase != Minigame.Phase.FINISHED
 	if playing:
 		game._title_label.text = "%s   round %d of %d" % [game.title(), mini(game.round_number, game.rounds), game.rounds]
-	_big.text = game.banner[0] if playing else ""
-	_small.text = game.banner[1] if playing else ""
-	_small.visible = not _small.text.is_empty()
 	var seat: int = game.turns.whose()
 	var state: TurnManager.State = game.turns.state
 	var in_turn: bool = playing and seat >= 0 and state > TurnManager.State.ROUND and state < TurnManager.State.NEXT
-	_turn_box.visible = in_turn and game.banner[0].is_empty() and state != TurnManager.State.SHOP or state == TurnManager.State.BATTLE
+	_turn_box.visible = in_turn and not _stage.is_busy() and state != TurnManager.State.SHOP or state == TurnManager.State.BATTLE
 	var mine: bool = _is_mine(seat)
 	if in_turn:
 		_turn.text = "YOUR TURN" if mine else "%s's turn" % Session.seat_name(seat, true)
 		if state == TurnManager.State.BATTLE and game.battle.size() == 4:
 			_turn.text = "%s against %s" % [Session.seat_name(game.battle[0], true), Session.seat_name(game.battle[1], true)]
 		(_turn_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = game.seat_color(seat)
-	if state == TurnManager.State.BATTLE:  # room for the two of them
-		_big.text = ""
-		_small.text = ""
 	_line.text = _advice(seat, mine) if playing else ""
 	(_line.get_parent() as Control).visible = not _line.text.is_empty()
 	_show_cards(mine)
-	var call: bool = in_turn and game.can_guess() and _waits()
-	_guess.visible = call
-	if call:
-		var said: int = game.guesses.get(Net.local_seat(), 0) as int
-		_tint(_low.get_theme_stylebox("panel") as StyleBoxFlat, YES if said < 0 else DARK)
-		_tint(_high.get_theme_stylebox("panel") as StyleBoxFlat, YES if said > 0 else DARK)
 
 
 func _is_mine(seat: int) -> bool:
@@ -303,18 +272,12 @@ func _is_mine(seat: int) -> bool:
 	return alien != null and alien.is_mine() and not Session.is_bot(seat)
 
 
-func _waits() -> bool:
-	return not Session.demo and _is_mine(Net.local_seat()) and game.turns.whose() != Net.local_seat()
-
-
 func _advice(seat: int, mine: bool) -> String:
 	var who: String = Session.seat_name(seat, true) if seat >= 0 else ""
 	match game.turns.state:
 		TurnManager.State.ROUND:
-			return "%s buy a %s. They are in the light" % [game.data.theme.money(game.price()), game.data.theme.goal_long] if game.banner[0].is_empty() else ""
+			return "%s buy a %s. They are in the light" % [game.data.theme.money(game.price()), game.data.theme.goal_long]
 		TurnManager.State.READY, TurnManager.State.SPIN:
-			if not mine and _waits() and game.can_guess():
-				return "Will it be high or low? Right = +%d" % game.data.good_guess
 			return "Roll, or use an item first" if mine and game.choices.size() > 1 else ""
 		TurnManager.State.CHOOSE:
 			if game.menu == TurnManager.Menu.NUMBER:

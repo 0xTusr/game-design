@@ -1,6 +1,6 @@
 # Step 5: Minigames
 
-Status: **23 games built, no rules locked. The newest are at the end, with their designs.** From the founder's Gemini
+Status: **26 games built, no rules locked. The newest are at the end, with their designs.** From the founder's Gemini
 sessions, saved 2026-12-20. Pick the first 3 in `../QUESTIONS.md` question 23.
 
 Shared controller for all of them: **Move + Grab/Throw + Shove/Lunge.**
@@ -314,3 +314,19 @@ You sit on the board on your tile. The board gets small, the bedroom around it g
 - **Battery Thieves:** batteries lie spread evenly, equally far from every goal, and goals start empty. Tape rolls past batteries. The magnet only pulls loose ones.
 - **Sock Bop:** players are 25% easier to hit (`hitbox_scale`), and holding your gloves up blocks a punch.
 - **Shelf Scramble:** shelves are solid on every screen, not only for the host.
+
+## Changed in 0.15.0 (founder's friend's list, 2026-12-25)
+
+- **Teams:** every game except Clone Audit can be played two against two up to four against four, switched on per game in the picker, drawn at random. On the board an event switches it on for a round.
+- **Points:** places pay 3 more for the first than for the second, and so on down; on the board 5, 2 and 1 marbles for the first three.
+- **Slipper Derby:** a track twice as long, two hills and two ramps, and whoever is last drives 10% faster.
+- **Card Flip:** stealing is back: flip the twin of a rival's open card and the pair is yours.
+- **Bathtime Crossing, Lava Carpet:** new water and lava (`water.gdshader`, `lava.gdshader`), same rules.
+
+Three new ones, asked for by the friend. Checked against the table above first:
+
+| Game | Closest one we have | What is different |
+| --- | --- | --- |
+| **Rollaway** | Slipper Derby (a race on the ground), One Putt (you are in a ball) | One long way down, not laps; the ball has weight and rolls by the slope; open edges, and hits only bump, they never throw you off |
+| **High Tide** | Slipper Derby, Paper Pilots (laps, rings) | Water with real waves that carry the boat, jumps off ramps with a dash at the right moment, rings lie on the water and in the air |
+| **Blaster Coaster** | Laser Hop (duck and jump), nothing with aiming | The only shooting game: everybody rides by itself on the same rails and aims, hits in a row multiply |

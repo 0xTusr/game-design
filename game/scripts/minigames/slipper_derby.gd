@@ -1,38 +1,39 @@
 class_name SlipperDerby
 extends Minigame
 ## Slipper Derby: three laps round the bedroom floor on goofy rides that go forward by themselves. You only steer, left
-## and right, and slide through the bends. The road has rows of bumps, a hill and a ramp to jump off. Turbo on the dive
+## and right, and slide through the bends. The road has rows of bumps, hills and two ramps to jump off. Turbo on the dive
 ## button, zig-zag strips give a free boost, spilled milk is slippery (hop over it), and shoving works. Soft bumpers
 ## along both sides throw you back onto the track, and strips and milk lie somewhere else in every lap.
 
 const LAPS: int = 3
-const GAME_SECONDS: float = 100.0
+const GAME_SECONDS: float = 170.0
 const LAST_CALL: float = 10.0  # seconds the others get after the first one is in
 const SPACING: float = 0.5
 const LOST_AT: float = 5.0  # further than this from our stretch of track is lost
 const LOST_SECONDS: float = 0.9
 ## Half the room, before it grows with the track.
-const ROOM := Vector2(25.0, 19.5)
+const ROOM := Vector2(31.5, 30.0)
 const WALL_HIGH: float = 17.0
-## No bend is tighter than 6.5 m, so you can always hold your speed.
+## About 210 m, twice as long as before 0.15.0. No bend is tighter than 7 m, so you can always hold your speed.
 const POINTS: Array[Vector2] = [
-	Vector2(-2.0, 13.2), Vector2(5.0, 13.2), Vector2(12.0, 12.2), Vector2(17.2, 8.6), Vector2(18.4, 2.8), Vector2(15.2, -2.0),
-	Vector2(10.0, -4.2), Vector2(5.4, -7.4), Vector2(0.4, -11.4), Vector2(-6.0, -13.2), Vector2(-12.4, -12.0), Vector2(-17.0, -7.6),
-	Vector2(-17.6, -1.6), Vector2(-15.4, 3.4), Vector2(-14.0, 8.0), Vector2(-9.0, 12.4),
+	Vector2(-5.9, 15.7), Vector2(3.5, 15.5), Vector2(11.6, 17.6), Vector2(21.0, 17.7), Vector2(25.7, 10.7), Vector2(22.9, 3.5), Vector2(17.0, 1.3),
+	Vector2(9.8, 1.7), Vector2(2.4, 5.4), Vector2(-5.0, 3.1), Vector2(-7.4, -4.1), Vector2(-2.9, -10.4), Vector2(7.4, -10.9), Vector2(14.1, -8.3),
+	Vector2(21.3, -8.6), Vector2(25.7, -14.5), Vector2(23.3, -22.1), Vector2(14.1, -24.4), Vector2(-0.2, -19.8), Vector2(-10.6, -20.2),
+	Vector2(-13.4, -20.3), Vector2(-20.9, -16.9), Vector2(-23.0, -9.7), Vector2(-20.2, -0.9), Vector2(-19.5, 0.4), Vector2(-17.0, 6.3), Vector2(-13.4, 11.0),
 ]
 const RIDES: Array[String] = ["slipper", "duck", "rocket", "train"]
 const LIFT: float = 0.14  # the road lies this high on the floor
 ## For every lap: where along it (0 to 1) and how far to the side. The leader starts the next set.
-## In every lap there is one just before the ramp. Milk never lies on bumps or behind the ramp.
+## In every lap there is one just before each ramp. Milk never lies on bumps or behind a ramp.
 const STRIPS: Array[Array] = [
-	[Vector2(0.18, 0.0), Vector2(0.355, 0.7), Vector2(0.86, -0.6)],
-	[Vector2(0.02, -0.8), Vector2(0.355, -0.7), Vector2(0.70, 0.0)],
-	[Vector2(0.25, 0.8), Vector2(0.355, 0.0), Vector2(0.84, 0.3)],
+	[Vector2(0.125, -0.4), Vector2(0.212, 0.7), Vector2(0.5, 0.0), Vector2(0.655, -0.7), Vector2(0.86, -0.6)],
+	[Vector2(0.02, -0.8), Vector2(0.212, -0.7), Vector2(0.42, 0.5), Vector2(0.655, 0.6), Vector2(0.845, 0.0)],
+	[Vector2(0.212, 0.0), Vector2(0.335, 0.6), Vector2(0.52, -0.6), Vector2(0.655, 0.0), Vector2(0.955, 0.3)],
 ]
 const PUDDLES: Array[Array] = [
-	[Vector2(0.27, 0.9), Vector2(0.53, -0.8), Vector2(0.71, 0.7), Vector2(0.90, 0.9), Vector2(0.21, -1.0), Vector2(0.95, -0.8), Vector2(0.32, -0.9), Vector2(0.745, -0.8)],
-	[Vector2(0.18, 0.8), Vector2(0.30, 0.2), Vector2(0.74, 0.9), Vector2(0.52, -0.9), Vector2(0.88, -0.6), Vector2(0.24, -1.0), Vector2(0.95, 0.8), Vector2(0.67, -1.0)],
-	[Vector2(0.21, -0.8), Vector2(0.32, 0.8), Vector2(0.70, 0.4), Vector2(0.91, -0.1), Vector2(0.53, 0.9), Vector2(0.27, -1.0), Vector2(0.86, -1.0), Vector2(0.75, -0.9)],
+	[Vector2(0.322, 0.9), Vector2(0.958, -0.9), Vector2(0.635, -0.2), Vector2(0.145, 0.8), Vector2(0.812, 0.9), Vector2(0.521, -0.2), Vector2(0.417, -0.2), Vector2(0.748, -0.8), Vector2(0.577, -0.8), Vector2(0.196, -1), Vector2(0.37, 0.9), Vector2(0.839, -1), Vector2(0.603, 0.8), Vector2(0.344, -1), Vector2(0.551, 1), Vector2(0.175, 1)],
+	[Vector2(0.627, -0.9), Vector2(0.123, 0.8), Vector2(0.957, 0.2), Vector2(0.375, 0.9), Vector2(0.812, 0.9), Vector2(0.5, -0.8), Vector2(0.19, -0.9), Vector2(0.565, 0.9), Vector2(0.748, -1), Vector2(0.315, -1), Vector2(0.871, -1), Vector2(0.16, 1), Vector2(0.535, -0.8), Vector2(0.6, 0.9), Vector2(0.34, 0.9), Vector2(0.397, -1)],
+	[Vector2(0.585, -0.8), Vector2(0.123, -1), Vector2(0.871, -0.9), Vector2(0.355, -0.9), Vector2(0.748, 1), Vector2(0.497, 1), Vector2(0.191, 0.9), Vector2(0.417, 0.2), Vector2(0.813, -0.9), Vector2(0.634, 0.2), Vector2(0.543, 0.9), Vector2(0.315, 0.9), Vector2(0.153, 1), Vector2(0.843, 1), Vector2(0.384, 0.9), Vector2(0.171, -1)],
 ]
 const PUDDLE_RADIUS: float = 0.95
 
@@ -42,18 +43,18 @@ const PUDDLE_RADIUS: float = 0.95
 @export var track_sizes: Vector4 = Vector4(1.0, 1.08, 1.16, 1.32)
 @export var half_widths: Vector4 = Vector4(2.3, 2.5, 2.7, 3.1)
 ## Rows of bumps: x where it begins (0 to 1 round the lap), y how many.
-@export var bump_rows: Array[Vector2] = [Vector2(0.055, 3.0), Vector2(0.775, 2.0)]
+@export var bump_rows: Array[Vector2] = [Vector2(0.045, 4.0), Vector2(0.77, 2.0)]
 @export_range(0.0, 0.6, 0.01) var bump_high: float = 0.3
 @export_range(1.5, 6.0, 0.1) var bump_long: float = 3.4
-## One wide hill: from where to where (0 to 1), and how high.
-@export var hill: Vector3 = Vector3(0.555, 0.665, 0.9)
-@export_group("Ramp")
-## Where round the lap it ends (0 to 1), how long it climbs, and how high it is at its end.
-@export_range(0.0, 1.0, 0.005) var ramp_at: float = 0.43
+## Wide hills: from where to where (0 to 1), and how high.
+@export var hills: Array[Vector3] = [Vector3(0.43, 0.487, 0.9), Vector3(0.88, 0.935, 0.7)]
+@export_group("Ramps")
+## Where round the lap they end (0 to 1), how long they climb, and how high they are at the end.
+@export var ramps: Array[float] = [0.255, 0.70]
 @export_range(2.0, 12.0, 0.25) var ramp_long: float = 6.0
 @export_range(0.0, 2.5, 0.05) var ramp_high: float = 1.2
 ## It throws you up a little more than its slope would.
-@export_range(0.0, 8.0, 0.25) var ramp_kick: float = 2.25
+@export_range(0.0, 8.0, 0.25) var ramp_kick: float = 2.75
 @export_group("Bumpers")
 ## How much of the speed into a bumper comes back, and the least it throws you back with.
 @export_range(0.0, 2.0, 0.05) var bumper_bounce: float = 0.75
@@ -65,6 +66,8 @@ const PUDDLE_RADIUS: float = 0.95
 @export_range(0.5, 12.0, 0.25) var grip: float = 5.0
 ## How much the nose follows the road when you do not steer. 0: not at all, 3: nearly drives itself.
 @export_range(0.0, 3.0, 0.1) var road_help: float = 0.9
+## So much faster is whoever is last, and everybody in between a part of it: 0.1 is 10%.
+@export_range(0.0, 0.5, 0.01) var last_boost: float = 0.1
 @export_group("Camera")
 @export_range(3.0, 14.0, 0.1) var camera_back: float = 6.4
 @export_range(1.0, 10.0, 0.1) var camera_high: float = 3.5
@@ -116,12 +119,16 @@ func allows_block() -> bool:
 	return false
 
 
+func team_ring() -> float:
+	return 1.7
+
+
 func title() -> String:
 	return "SLIPPER DERBY"
 
 
 func rules() -> String:
-	return "Three laps, and your ride never stops: just steer!\nZig-zags boost, hop over the milk: both move every lap."
+	return "Three laps, and your ride never stops!\nJust steer. Orange arrows make you faster, milk makes you slide: hop over it. Whoever is last rolls a little faster."
 
 
 func controls() -> Array:
@@ -222,11 +229,13 @@ func height_at(along: float) -> float:
 		var into: float = at - row.x * length
 		if into > 0.0 and into < row.y * bump_long:
 			high += bump_high * (0.5 - 0.5 * cos(TAU * into / bump_long))
-	if at > hill.x * length and at < hill.y * length:
-		high += hill.z * (0.5 - 0.5 * cos(TAU * (at - hill.x * length) / ((hill.y - hill.x) * length)))
-	var climbed: float = 1.0 - (ramp_at * length - at) / ramp_long
-	if climbed > 0.0 and climbed <= 1.0:
-		high += ramp_high * pow(climbed, 1.4)
+	for hill: Vector3 in hills:
+		if at > hill.x * length and at < hill.y * length:
+			high += hill.z * (0.5 - 0.5 * cos(TAU * (at - hill.x * length) / ((hill.y - hill.x) * length)))
+	for ramp: float in ramps:
+		var climbed: float = 1.0 - (ramp * length - at) / ramp_long
+		if climbed > 0.0 and climbed <= 1.0:
+			high += ramp_high * pow(climbed, 1.4)
 	return high
 
 
@@ -344,8 +353,8 @@ func _follow(alien: Alien, racer: Racer, delta: float) -> void:
 		var way: Vector2 = way_at(racer.along)
 		alien.set_facing(Vector3(way.x, 0.0, way.y))
 	_drive(alien, racer, delta)
-	# Whoever is behind rolls a little faster, so the pack stays together.
-	alien.speed_scale = (1.0 + 0.035 * float(racer.place - 1)) * racer.pace * (0.8 if racer.milk > 0.0 else 1.0)
+	# Whoever is behind rolls a little faster, whoever is last the most, so the pack stays together.
+	alien.speed_scale = (1.0 + last_boost * float(racer.place - 1) / float(maxi(_racers.size() - 1, 1))) * racer.pace * (0.8 if racer.milk > 0.0 else 1.0)
 	if racer.finish >= 0.0:
 		alien.speed_scale = 0.62
 	elif racer.progress >= length * float(LAPS):
@@ -375,12 +384,13 @@ func _drive(alien: Alien, racer: Racer, delta: float) -> void:
 				racer.milk = 0.55
 	alien.ride_grip = 0.5 if racer.milk > 0.0 else grip
 	alien.ride_turn = steering * (0.35 if racer.milk > 0.0 else 1.0)
-	# Off the end of the ramp.
-	var lip: float = ramp_at * length
-	if racer.before <= lip and racer.along > lip and racer.along - lip < 2.0 and not alien.is_stunned() \
-			and alien.global_position.y < LIFT + ramp_high + 0.35:
-		var fast: float = Vector2(alien.velocity.x, alien.velocity.z).length()
-		alien.velocity.y = maxf(alien.velocity.y, slope_at(lip) * fast + ramp_kick * clampf(fast / top_speed, 0.0, 1.2))
+	# Off the end of a ramp.
+	for ramp: float in ramps:
+		var lip: float = ramp * length
+		if racer.before <= lip and racer.along > lip and racer.along - lip < 2.0 and not alien.is_stunned() \
+				and alien.global_position.y < LIFT + ramp_high + 0.35:
+			var fast: float = Vector2(alien.velocity.x, alien.velocity.z).length()
+			alien.velocity.y = maxf(alien.velocity.y, slope_at(lip) * fast + ramp_kick * clampf(fast / top_speed, 0.0, 1.2))
 
 
 ## The bumpers: past them there is no way, whoever drives, hops or is shoved into one flies back.
@@ -637,9 +647,10 @@ func _build_track() -> void:
 	for step: int in _line.size():
 		var here: float = float(step) * SPACING
 		_rows.append(here)
-		for part: float in [ramp_at * length, ramp_at * length + 0.03]:  # the end of the ramp is a sharp edge
-			if part > here and part < here + SPACING:
-				_rows.append(part)
+		for ramp: float in ramps:  # the end of a ramp is a sharp edge
+			for part: float in [ramp * length, ramp * length + 0.03]:
+				if part > here and part < here + SPACING:
+					_rows.append(part)
 	_rows.append(length)
 	_road_mesh()
 	for side: float in [-1.0, 1.0]:
@@ -647,7 +658,7 @@ func _build_track() -> void:
 		_side_mesh(side * (half_width + 0.42))
 	for step: int in range(0, _line.size(), 6):
 		var here: float = float(step) * SPACING
-		if absf(here + 0.5 - ramp_at * length) > 0.8:
+		if ramps.all(func(ramp: float) -> bool: return absf(here + 0.5 - ramp * length) > 0.8):
 			_decal(here, 0.0, Vector3(0.1, 0.02, 1.1), Look.toy_material(Color("fbf4e6"), 0.9), 0.006)
 	# Checkered start line.
 	for column: int in 8:
@@ -656,9 +667,10 @@ func _build_track() -> void:
 			_decal((float(row) - 0.5) * 0.5, (float(column) - 3.5) * half_width * 0.25, Vector3(half_width * 0.25, 0.02, 0.5), Look.toy_material(Color("3a3350") if dark else Color("ffffff"), 0.7), 0.014)
 	# Arrows up the ramp: hold on.
 	var arrow_paint: StandardMaterial3D = Look.glow_material(Color("fff3cf"), 0.35)
-	for index: int in 3:
-		for side: float in [-1.0, 1.0]:
-			_decal(ramp_at * length - 1.0 - 1.5 * float(index), side * 0.5, Vector3(0.24, 0.03, 1.35), arrow_paint, 0.03).rotate_object_local(Vector3.UP, side * 0.85)
+	for ramp: float in ramps:
+		for index: int in 3:
+			for side: float in [-1.0, 1.0]:
+				_decal(ramp * length - 1.0 - 1.5 * float(index), side * 0.5, Vector3(0.24, 0.03, 1.35), arrow_paint, 0.03).rotate_object_local(Vector3.UP, side * 0.85)
 	for index: int in LAPS:
 		var group := Node3D.new()
 		group.position.y = 0.0 if index == 0 else -0.2
@@ -683,7 +695,7 @@ func _build_layout(group: Node3D, number: int) -> void:
 		pulse.tween_property(glow, "emission_energy_multiplier", 0.3, 0.35)
 		pulse.tween_property(glow, "emission_energy_multiplier", 1.2, 0.35)
 	var milk: StandardMaterial3D = Look.toy_material(Color("fdfcff"), 0.12)
-	for puddle: Vector2 in PUDDLES[number].slice(0, crowd):
+	for puddle: Vector2 in PUDDLES[number].slice(0, crowd * 2):
 		for blob: Vector3 in [Vector3(0.0, 0.0, 0.85), Vector3(0.6, 0.35, 0.5), Vector3(-0.5, 0.5, 0.42), Vector3(-0.35, -0.6, 0.38)]:
 			var disc := CylinderMesh.new()
 			disc.top_radius = blob.z
@@ -733,9 +745,10 @@ func _road_color(along: float) -> Color:
 		var into: float = along - row.x * length
 		if into >= 0.0 and into < row.y * bump_long:
 			return Color("7fc4c4") if fposmod(into / bump_long, 1.0) > 0.25 and fposmod(into / bump_long, 1.0) < 0.75 else Color("d8ecdf")
-	var before_lip: float = ramp_at * length - along
-	if before_lip > 0.0 and before_lip <= ramp_long:
-		return Color("f08a3c") if int(before_lip / 1.0) % 2 == 0 else Color("f6a04c")
+	for ramp: float in ramps:
+		var before_lip: float = ramp * length - along
+		if before_lip > 0.0 and before_lip <= ramp_long:
+			return Color("f08a3c") if int(before_lip / 1.0) % 2 == 0 else Color("f6a04c")
 	return Color("e9d9b6")
 
 
@@ -755,9 +768,10 @@ func _road_mesh() -> void:
 			for corner: Array in [[from, 0], [to, 0], [from, 1], [from, 1], [to, 0], [to, 1]]:
 				var along: float = corner[0]
 				var way: Vector2 = way_at(along)
-				var rise: float = 0.0 if absf(along - ramp_at * length) < 0.05 else (height_at(along + 0.15) - height_at(along - 0.15)) / 0.3
-				if absf(along - ramp_at * length) < 0.02:
-					rise = slope_at(along)
+				var rise: float = (height_at(along + 0.15) - height_at(along - 0.15)) / 0.3
+				for ramp: float in ramps:
+					if absf(along - ramp * length) < 0.05:
+						rise = slope_at(along) if absf(along - ramp * length) < 0.02 else 0.0
 				tool.set_normal(Vector3(-way.x * rise, 1.0, -way.y * rise).normalized())
 				var spot: Vector3 = spot_at(along, columns[column + (corner[1] as int)])
 				tool.add_vertex(spot)
@@ -853,22 +867,23 @@ func _build_room() -> void:
 			["laser_hop", Vector3(-half.x + 0.3, 9.0, -4.0), 90.0], ["snack_stack", Vector3(9.0, 9.0, half.y - 0.3), 180.0], ["toy_traffic", Vector3(-9.0, 9.0, half.y - 0.3), 180.0]]:
 		RoomKit.game_poster(walls, poster[0] as String, poster[1] as Vector3, poster[2] as float, 0.72)
 	# Large and calm along the walls and in the corners.
-	for toy: Array in [["bed", Vector2(17.5, -14.5), 0.0, 1.45, 4.0], ["toy_box", Vector2(-21.5, 14.0), 120.0, 1.7, 2.2], ["bunny", Vector2(-21.5, -15.0), 40.0, 1.8, 2.0],
-			["books", Vector2(21.8, 15.6), -40.0, 1.8, 2.0], ["robot", Vector2(22.6, -7.6), -70.0, 1.6, 1.6], ["pillow", Vector2(-22.4, 4.0), 80.0, 1.5, 2.0],
+	for toy: Array in [["bed", Vector2(-24.0, 21.0), 90.0, 1.6, 4.0], ["toy_box", Vector2(-27.0, -24.5), 40.0, 1.8, 2.2], ["bunny", Vector2(27.6, 25.0), -40.0, 2.0, 2.0],
+			["books", Vector2(-26.4, 6.0), 80.0, 1.8, 2.0], ["robot", Vector2(28.6, -2.8), -80.0, 1.8, 1.8], ["pillow", Vector2(0.0, 25.4), 10.0, 1.7, 2.2], ["crate", Vector2(28.4, -26.4), -30.0, 1.6, 2.0],
 			# And on the rugs in the middle.
-			["train", Vector2(2.6, 5.6), 20.0, 1.5, 1.8], ["ball", Vector2(9.6, 3.6), 0.0, 1.5, 1.6], ["rings", Vector2(-8.6, -5.0), 0.0, 1.5, 1.6], ["block_plus", Vector2(-4.4, 3.2), 25.0, 1.5, 1.4],
-			["crayon", Vector2(-1.6, -2.6), 40.0, 1.5, 1.4], ["die", Vector2(5.6, 0.4), 20.0, 1.4, 1.2], ["gear", Vector2(-9.0, 3.6), 0.0, 1.3, 1.2], ["tape", Vector2(-5.6, -7.6), 0.0, 1.4, 1.4]]:
+			["train", Vector2(12.0, 9.6), 20.0, 1.7, 2.0], ["ball", Vector2(18.6, 10.4), 0.0, 1.6, 1.6], ["rings", Vector2(-14.6, -8.6), 0.0, 1.8, 1.8], ["block_plus", Vector2(-13.0, -2.0), 25.0, 1.6, 1.5],
+			["crayon", Vector2(4.0, -3.0), 40.0, 1.7, 1.6], ["die", Vector2(10.0, -4.6), 20.0, 1.5, 1.3], ["gear", Vector2(-12.6, 3.6), 0.0, 1.5, 1.3], ["tape", Vector2(-9.0, -13.4), 0.0, 1.5, 1.5],
+			["duck", Vector2(15.6, -16.0), -60.0, 1.8, 1.6], ["guitar", Vector2(5.6, 10.6), 60.0, 1.3, 1.6], ["rocket", Vector2(0.4, -3.6), 0.0, 1.5, 1.4]]:
 		var at: Vector2 = (toy[1] as Vector2) * size
 		if _is_free(at, toy[4] as float * 0.6):
 			RoomKit.deco(self, toy[0] as String, Vector3(at.x, 0.0, at.y), toy[2] as float, (toy[3] as float), 0.1)
-	RoomKit.rug(self, Vector3(6.0, 0.0, 3.0) * size, 4.6, Color("5f9a6a"), Color("8fc28a"))
-	RoomKit.rug(self, Vector3(-7.0, 0.0, -2.0) * size, 4.4, Color("d98f86"), Color("f3dfc6"))
-	RoomKit.lamp(self, "mushroom_lamp", Vector3(-1.0, 0.0, 0.6) * size, 0.0, 2.2, Color("ffb27a"), 4.0, 14.0)
+	RoomKit.rug(self, Vector3(12.0, 0.0, 9.6) * size, 5.0, Color("5f9a6a"), Color("8fc28a"))
+	RoomKit.rug(self, Vector3(-13.6, 0.0, -5.4) * size, 5.2, Color("d98f86"), Color("f3dfc6"))
+	RoomKit.lamp(self, "mushroom_lamp", Vector3(1.6, 0.0, -1.4) * size, 0.0, 2.4, Color("ffb27a"), 4.0, 14.0)
 
 
 ## The milk that lies there now. A small field needs less of it.
 func _puddles() -> Array:
-	return PUDDLES[layout].slice(0, crowd)
+	return PUDDLES[layout].slice(0, crowd * 2)
 
 
 ## Under the road and all round it, for whoever flies off.

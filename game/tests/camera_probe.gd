@@ -3,7 +3,7 @@ extends Node
 ## at 60; every frame we look how much the speed of the camera changed. A camera that trembles changes it all the time.
 ## godot --headless --path game --fixed-fps 120 res://tests/camera_probe.tscn    (one game: -- --game=one_putt)
 
-const GAMES: PackedStringArray = ["slipper_derby", "paper_pilots", "one_putt", "shelf_scramble", "bedroom_dash", "lava_carpet", "lights_out", "biscuit_tower", "slick_rink", "tumble_room"]
+const GAMES: PackedStringArray = ["slipper_derby", "paper_pilots", "one_putt", "rollaway", "high_tide", "shelf_scramble", "bedroom_dash", "lava_carpet", "lights_out", "biscuit_tower", "slick_rink", "tumble_room"]
 const SECONDS: float = 7.0
 ## Metres a second, every second; a dash of the camera to somebody else is fine, trembling never stops.
 const MOST: float = 45.0

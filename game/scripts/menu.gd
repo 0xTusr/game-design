@@ -17,19 +17,19 @@ const NO_ANSWER_SECONDS: float = 12.0
 static var _invite_used: bool = false
 static var _args_used: bool = false
 
-@export_group("Showing off", "dance_")
-## The aliens behind the menu show off one after the other. How long after one the next begins (seconds).
-@export_range(0.2, 6.0, 0.1) var dance_stagger: float = 1.7
-## How long one alien is at it, and how long all stand still before the first begins again.
-@export_range(0.5, 8.0, 0.1) var dance_length: float = 2.6
-@export_range(0.0, 10.0, 0.1) var dance_rest: float = 1.5
-## How many hops in that time, and how high (metres).
-@export_range(0, 6) var dance_hops: int = 2
-@export_range(0.0, 0.6, 0.01) var dance_height: float = 0.15
-## How far it turns left and right (degrees).
-@export_range(0.0, 60.0, 1.0) var dance_turn: float = 14.0
-## How gently it begins and ends (part of the time, each side).
-@export_range(0.05, 0.5, 0.01) var dance_ease: float = 0.28
+@export_group("Aliens in the background", "stroll_")
+## So many walk about behind the menu, others every time.
+@export_range(1, 8) var stroll_crowd: int = 4
+@export_range(0.3, 4.0, 0.1) var stroll_speed: float = 1.5
+## How long one stands still between two walks (seconds, shortest and longest).
+@export var stroll_rest := Vector2(0.8, 2.8)
+## They keep so far from each other (metres).
+@export_range(0.5, 3.0, 0.1) var stroll_apart: float = 1.5
+## Where they walk: right of the buttons. Left, back, width, depth (metres).
+@export var stroll_area := Rect2(-0.6, -2.4, 5.2, 5.4)
+## Some rests are a little dance: how many of ten, and how high they hop.
+@export_range(0, 10) var stroll_dances: int = 6
+@export_range(0.0, 0.6, 0.01) var stroll_hop: float = 0.17
 
 var _status: Label
 var _tries: int = 0
@@ -40,9 +40,17 @@ var _code: LineEdit
 var _holder: VBoxContainer
 var _logo: TextureRect
 var _parent_page: Callable = Callable()  # where Back goes; nothing on the home page
-var _me: AlienRig
-var _dancers: Array[AlienRig] = []
-var _clock: float = 0.0
+var _strollers: Array[Stroller] = []
+
+
+## One alien behind the menu, and where it is going.
+class Stroller extends RefCounted:
+	var rig: AlienRig
+	var goal: Vector3
+	var speed: float = 0.0
+	var rest: float = 0.0
+	var dance: float = -1.0  # seconds into its little dance, -1 = none
+	var dance_long: float = 1.0
 
 
 func _ready() -> void:
@@ -281,7 +289,7 @@ func _note(text: String) -> Label:
 	return label
 
 
-## The bedroom behind the menu: your own alien in front, all other kinds showing off behind it.
+## The bedroom behind the menu, with a few aliens strolling through it: others each time the menu opens.
 func _build_backdrop() -> void:
 	var room := Node3D.new()
 	add_child(room)
@@ -289,46 +297,88 @@ func _build_backdrop() -> void:
 	Look.add_camera(room, Vector3(-2.6, 3.0, 11.0), Vector3(-2.2, 1.5, 0.0))
 	Look.add_mat(room, 7.0, Color("d8c39c"), Color("c9b089"))
 	RoomKit.lobby(room, 7.0)
-	_me = _add_dancer(room, Session.character_indices[0], Session.color_indices[0], Vector3(0.2, 0.0, 3.0))
-	_me.set_hat(Session.hats[0])
-	_me.set_glasses(Session.glasses[0])
-	var spots: Array[Vector3] = [Vector3(-1.15, 0.0, 1.2), Vector3(1.85, 0.0, 1.5), Vector3(0.45, 0.0, -0.6), Vector3(3.3, 0.0, 0.2), Vector3(-1.5, 0.0, -2.0), Vector3(2.75, 0.0, -2.2), Vector3(4.75, 0.0, -1.3)]
-	for step: int in range(1, AlienRig.KINDS.size()):
-		_dancers.append(_add_dancer(room, posmod(Session.character_indices[0] + step, AlienRig.KINDS.size()), Session.color_indices[step], spots[step - 1]))
-		_dancers[-1].set_hat(AlienHat.for_cpu(step) if _dancers[-1].kind < 4 else 0)  # the medieval four came with their own
-		_dancers[-1].set_glasses(AlienGlasses.for_cpu(step))
+	var kinds: Array = range(AlienRig.KINDS.size())
+	var colors: Array = range(Session.PALETTE.size())
+	kinds.shuffle()
+	colors.shuffle()
+	for index: int in mini(stroll_crowd, kinds.size()):
+		var one := Stroller.new()
+		one.rig = AlienRig.new()
+		room.add_child(one.rig)
+		one.rig.set_kind(kinds[index] as int)
+		one.rig.set_color(Session.PALETTE[colors[index % colors.size()] as int])
+		one.rig.set_hat(AlienHat.for_cpu(randi() % 8) if one.rig.kind < 4 else 0)  # the medieval four came with their own
+		one.rig.set_glasses(AlienGlasses.for_cpu(randi() % 8))
+		one.rig.position = _free_spot(null)
+		one.rig.rotation.y = randf_range(-0.6, 0.6)
+		one.goal = one.rig.position
+		one.rest = randf_range(0.1, 0.9) + 0.7 * float(index)
+		_strollers.append(one)
 
 
-func _add_dancer(room: Node3D, kind: int, color: int, at: Vector3) -> AlienRig:
-	var rig := AlienRig.new()
-	room.add_child(rig)
-	rig.set_kind(kind)
-	rig.set_color(Session.PALETTE[color])
-	rig.position = at
-	rig.rotation.y = 0.0  # face the camera, not the game's "forward"
-	return rig
+## Somewhere nobody stands or goes to. After a few tries the best of them.
+func _free_spot(me: Stroller) -> Vector3:
+	var best: Vector3 = Vector3.ZERO
+	var best_gap: float = -1.0
+	for attempt: int in 14:
+		var spot := Vector3(stroll_area.position.x + randf() * stroll_area.size.x, 0.0, stroll_area.position.y + randf() * stroll_area.size.y)
+		var gap: float = 3.0 if me == null else minf(spot.distance_to(me.rig.position), 3.0)  # not just one step
+		for other: Stroller in _strollers:
+			if other != me:
+				gap = minf(gap, minf(spot.distance_to(other.goal), spot.distance_to(other.rig.position)))
+		if gap > best_gap:
+			best_gap = gap
+			best = spot
+	return best
 
 
 func _process(delta: float) -> void:
-	_clock += delta
 	_logo.visible = not _parent_page.is_valid() or _status.text.is_empty()  # room for what we have to say
-	var all: Array[AlienRig] = [_me]
-	all.append_array(_dancers)
-	for index: int in all.size():
-		_show_off(all[index], index, all.size())
-		all[index].tick(delta, all[index].position, PI, Alien.State.NORMAL, true, false)
+	for one: Stroller in _strollers:
+		_stroll(one, minf(delta, 0.05))
+		one.rig.tick(delta, one.rig.position, one.rig.rotation.y - PI, Alien.State.NORMAL, true, false)
 
 
-## One after the other, with a soft beginning and end: every number starts and stops at zero, so nothing jumps.
-func _show_off(rig: AlienRig, index: int, crowd: int) -> void:
-	var whole: float = dance_stagger * float(crowd) + maxf(dance_rest, dance_length - dance_stagger)
-	var part: float = fposmod(_clock - 0.8 - dance_stagger * float(index), whole) / dance_length
-	if _clock < 0.8 + dance_stagger * float(index) or part >= 1.0:
-		rig.cheer = 0.0
+func _stroll(one: Stroller, delta: float) -> void:
+	var rig: AlienRig = one.rig
+	var way: Vector3 = one.goal - rig.position
+	if one.rest > 0.0:  # stands, looks at us, sometimes dances
+		one.rest -= delta
+		one.speed = move_toward(one.speed, 0.0, 6.0 * delta)
+		rig.rotation.y = lerp_angle(rig.rotation.y, 0.0, 1.0 - exp(-4.0 * delta))
+		_dance(one, delta)
+		if one.rest <= 0.0:
+			one.goal = _free_spot(one)
+			one.dance = -1.0
+			rig.cheer = 0.0
 		return
-	rig.cheer = smoothstep(0.0, dance_ease, part) * smoothstep(1.0, 1.0 - dance_ease, part)
-	rig.cheer_hop = rig.cheer * dance_height * (0.5 - 0.5 * cos(part * TAU * float(dance_hops)))
-	rig.cheer_turn = rig.cheer * deg_to_rad(dance_turn) * sin(part * TAU)
+	if way.length() < 0.15:
+		one.rest = randf_range(stroll_rest.x, stroll_rest.y)
+		if randi() % 10 < stroll_dances:
+			one.rest = maxf(one.rest, 1.8)
+			one.dance = -0.35  # turns to us first
+			one.dance_long = one.rest - 0.5
+		return
+	var push := Vector3.ZERO  # round the others, never through them
+	for other: Stroller in _strollers:
+		var gap: Vector3 = rig.position - other.rig.position
+		if other != one and gap.length() < stroll_apart:
+			push += (gap.normalized() + gap.normalized().cross(Vector3.UP) * 0.8) * (stroll_apart - gap.length()) / stroll_apart
+	var dir: Vector3 = (way.normalized() + push * 2.2).normalized()
+	rig.rotation.y = lerp_angle(rig.rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-6.0 * delta))
+	one.speed = move_toward(one.speed, stroll_speed * clampf(way.length() / 0.7, 0.35, 1.0), 4.0 * delta)
+	rig.position += Vector3(sin(rig.rotation.y), 0.0, cos(rig.rotation.y)) * one.speed * delta
+
+
+## Two hops and a turn, with a soft beginning and end: every number starts and stops at zero, so nothing jumps.
+func _dance(one: Stroller, delta: float) -> void:
+	if one.dance < -0.5:
+		return
+	one.dance += delta
+	var part: float = clampf(one.dance / one.dance_long, 0.0, 1.0)
+	one.rig.cheer = smoothstep(0.0, 0.25, part) * smoothstep(1.0, 0.75, part)
+	one.rig.cheer_hop = one.rig.cheer * stroll_hop * (0.5 - 0.5 * cos(part * TAU * 2.0))
+	one.rig.cheer_turn = one.rig.cheer * 0.25 * sin(part * TAU)
 
 
 func _handle_cmdline() -> void:

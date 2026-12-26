@@ -54,8 +54,15 @@ Above that, rooms stop until the next day (the page keeps working). Files are fr
 
 Done on 2026-12-23, with an own address.
 
+## Phones and tablets (0.15.0)
+
+- **Who gets it:** a device with only a finger, no mouse (`partyPhone` in `game/web/boot.js`). It must be held sideways, otherwise a sign says so. Fullscreen and turning the picture work on Android; an iPhone allows neither.
+- **Thumbs:** autoload `Touch` (`game/scripts/touch.gd`): the stick appears where the left thumb lands, the buttons on the right carry the words of this very game (`controls()`), those it does not use are not there. A tap on a menu is a click. A keyboard or controller hides everything again.
+- **Speed:** 60 pictures a second at most (no fan), and the picture starts at a light level (`WebPace.PHONE`) and gets finer by itself.
+- **Try it on this PC:** `play.bat -- --touch`, with `--resolution 1560x720` for the shape. In a real Chrome: `node web/browser_test.mjs http://localhost:8787 phone` (from the first tap to a running game, eight pictures `web/pictures/phone-*.jpg`).
+- **No test covers** a real phone's speed and heat, Safari, and how the thumbs feel. Letters are small on a small phone: menus are laid out for a screen 720 lines high.
+
 ## Later, if wanted
 
 - Room codes in the Windows game as well, also together with browser friends: put the address in the project setting
   `party/website`. The code is there; Windows and browser together in one lobby is **not tested yet**.
-- WebRTC, touch controls for phones.

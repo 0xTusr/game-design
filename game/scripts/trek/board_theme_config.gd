@@ -30,7 +30,9 @@ extends Resource
 ## Rolls along the swept tiles.
 @export var sweeper_model: String = "skateboard"
 ## Names of the prizes at the end, in the order of TrekBoard.AWARD_KEYS.
-@export var awards: PackedStringArray = PackedStringArray(["Minigame hero", "Best customer", "Most ? tiles", "Most {coins} made", "The cat's favourite"])
+@export var awards: PackedStringArray = PackedStringArray(["Minigame hero", "Richest pockets", "Longest walk", "Hole in the pocket"])
+## What each of them was for; {much} is how often or how many.
+@export var award_lines: PackedStringArray = PackedStringArray(["{much} minigames won", "{much} {coins} earned", "{much} tiles walked", "{much} {coins} lost"])
 
 @export_group("Tiles and path")
 ## By kind of tile (TileNodeData.Kind): plain, adds, takes, event, duel, item, shop. Green is lighter than red, so they also differ for the colour-blind.

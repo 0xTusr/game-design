@@ -22,9 +22,9 @@ pair() { # number, how, games, computer players
 	[ $? -eq 0 ] || echo "pair $1: FAIL, the friend stopped with an error or crashed" >> "$LOGS/end.txt"
 	wait $A || echo "pair $1: FAIL, the host stopped with an error or crashed" >> "$LOGS/end.txt"
 }
-pair 1 pad slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble 2 &
+pair 1 pad slick_rink,battery_thieves,trace_race,sock_bop,lava_carpet,shelf_scramble,high_tide 2 &
 pair 2 picker slipper_derby,laser_hop,bedroom_dash,biscuit_tower,snack_stack,card_flip 2 &
-pair 3 pad hot_core,toy_traffic,brick_breach,tumble_room,clone_audit 2 &
+pair 3 pad hot_core,toy_traffic,brick_breach,tumble_room,clone_audit,rollaway,blaster_coaster 2 &
 pair 4 picker one_putt,big_catch,lights_out,bath_crossing,memory_maze,paper_pilots 2 &
 pair 5 board "" 0 &
 pair 6 board "" 2 &

@@ -92,6 +92,16 @@ static func looks_corner(parent: Node3D) -> void:
 	prop(room, "backpack", Vector3(12.0, 0.0, 0.4), -60.0, 0.95, 0.05)
 
 
+## Behind the door "TROPHIES": a quiet corner for what you won.
+static func stats_corner(parent: Node3D) -> void:
+	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 1, Color("5b4a8c"), Color("6a589c"), Color("ffe6b0"))
+	light_strip(room, WALL_Z + 3.3, 9.6, 26.0)
+	prop(room, "trophy", Vector3(-11.6, 0.0, -2.4), 24.0, 1.5)
+	prop(room, "trophy", Vector3(11.6, 0.0, -2.4), -24.0, 1.5)
+	prop(room, "rocket", Vector3(12.4, 0.0, 2.2), -30.0, 1.1, 0.05)
+	prop(room, "pawn", Vector3(-12.0, 0.0, 1.8), 20.0, 1.0, 0.05)
+
+
 ## Behind the door "SETTINGS": the desk with the PC.
 static func setup_corner(parent: Node3D) -> void:
 	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 1, Color("6f86a8"), Color("667c9e"), Color("3d4a66"))

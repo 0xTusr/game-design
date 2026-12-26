@@ -95,7 +95,7 @@ func _run_host() -> void:
 			most_in = _game.title()
 		var places := PackedVector3Array()
 		for seat: int in PLAYERS:
-			places.append(_game.alien_of(seat).global_position)
+			places.append(_place_of(seat))
 		_rpc_compare.rpc(places)
 		await get_tree().create_timer(0.2).timeout
 	print("[host] most data out: %.2f Mbit/s in %s, for %d friends" % [most, most_in, PLAYERS - 1])
@@ -132,12 +132,17 @@ func _rpc_open(path: String) -> void:
 	_game.net_world.set_test_move(Vector2.from_angle(TAU * float(Net.local_seat()) / float(PLAYERS)) * 0.25)
 
 
+## A game that draws things elsewhere on every screen, on purpose, says itself where they really are.
+func _place_of(seat: int) -> Vector3:
+	return _game.call("true_place", seat) if _game.has_method("true_place") else _game.alien_of(seat).global_position
+
+
 @rpc("authority", "call_remote", "reliable")
 func _rpc_compare(places: PackedVector3Array) -> void:
 	var worst: float = 0.0
 	for seat: int in PLAYERS:
 		var alien: Alien = _game.alien_of(seat)
-		var off: float = 99.0 if alien == null else alien.global_position.distance_to(places[seat])
+		var off: float = 99.0 if alien == null else _place_of(seat).distance_to(places[seat])
 		# Our own ride never stops and is drawn one trip ahead of the host, on purpose. All others must be where they are.
 		if _game is SlipperDerby and alien != null and alien.is_mine():
 			off -= Vector2(alien.velocity.x, alien.velocity.z).length() * minf(float(Net.stats.trip_ms()) / 1000.0, 0.2)
@@ -146,11 +151,11 @@ func _rpc_compare(places: PackedVector3Array) -> void:
 		var own: Alien = _game.alien_of(Net.local_seat())
 		var fast: float = Vector2(own.velocity.x, own.velocity.z).length()
 		print("[%s] rides %.2f m off, own ride %.2f m at %.1f m a second, trip %d ms" % [_role, worst, own.global_position.distance_to(places[Net.local_seat()]), fast, Net.stats.trip_ms()])
-	if _game is PaperPilots:
-		print("[%s] planes %.2f m off, drawn %.2f m ahead, trip %d ms" % [_role, worst, (_game as PaperPilots).drawn_ahead(), Net.stats.trip_ms()])
+	if _game.has_method("drawn_ahead"):
+		print("[%s] planes %.2f m off, drawn %.2f m ahead, trip %d ms" % [_role, worst, _game.call("drawn_ahead") as float, Net.stats.trip_ms()])
 	_played += 1
 	# Planes are drawn one trip further than the host said, on purpose: that far they may differ.
-	var allowed: float = 1.5 + (_game as PaperPilots).drawn_ahead() if _game is PaperPilots else 1.5
+	var allowed: float = 1.5 + (_game.call("drawn_ahead") as float) if _game.has_method("drawn_ahead") else 1.5
 	if worst > allowed or _game.crowd != PLAYERS or _game.phase != Minigame.Phase.PLAYING:
 		_off += 1
 		_worst_text += ", %s %.2f m" % [_game.title(), worst] + (" (%.2f m allowed)" % allowed)

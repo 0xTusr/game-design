@@ -2,7 +2,7 @@ class_name Lobby
 extends Node3D
 ## The lobby: a big bedroom floor with four buildings you walk into. Behind each door is a room of its own:
 ## BOARD GAMES, MINIGAMES (SHUFFLE ALL, or choose your own), WARDROBE (alien, colour, hat, glasses, name) and SETTINGS (CPUs, players).
-## The experimental board has a button of its own, out in the hall.
+## The experimental board has a small button of its own among the board games.
 ## The rooms themselves are built in LobbyRooms, the round buttons on the floor are LobbyPads, the menus at the side LobbyPanels.
 ## When EVERYBODY stands on the same gold or purple button for a few seconds, it starts. Nobody waits for a computer player.
 ## Online the host decides where everybody is and when the countdown ends; every screen shows the room its own player is in.
@@ -11,7 +11,8 @@ signal start_requested(scene_path: String)
 
 const GAME_NAMES: PackedStringArray = ["SLICK RINK BRAWL", "BATTERY THIEVES", "TRACE RACE", "SOCK BOP", "LAVA CARPET", "SHELF SCRAMBLE", "SLIPPER DERBY",
 	"LASER HOP", "BEDROOM DASH", "BISCUIT TOWER", "SNACK STACK", "CARD FLIP", "HOT CORE", "TOY TRAFFIC", "BRICK BREACH", "TUMBLE ROOM", "CLONE AUDIT",
-	"ONE PUTT", "BIG CATCH", "LIGHTS OUT", "BATHTIME CROSSING", "MEMORY MAZE", "PAPER PILOTS"]
+	"ONE PUTT", "BIG CATCH", "LIGHTS OUT", "BATHTIME CROSSING", "MEMORY MAZE", "PAPER PILOTS",
+	"HIGH TIDE", "ROLLAWAY", "BLASTER COASTER"]
 const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/slick_rink.tscn",
 	"res://scenes/minigames/battery_thieves.tscn",
@@ -36,6 +37,9 @@ const GAME_PATHS: PackedStringArray = [
 	"res://scenes/minigames/bath_crossing.tscn",
 	"res://scenes/minigames/memory_maze.tscn",
 	"res://scenes/minigames/paper_pilots.tscn",
+	"res://scenes/minigames/high_tide.tscn",
+	"res://scenes/minigames/rollaway.tscn",
+	"res://scenes/minigames/blaster_coaster.tscn",
 ]
 const GAME_COLORS: Array[Color] = [
 	Color(0.45, 0.78, 0.98), Color(1.0, 0.55, 0.35), Color(0.4, 0.85, 0.5), Color(0.78, 0.6, 0.98),
@@ -44,25 +48,28 @@ const GAME_COLORS: Array[Color] = [
 	Color("ff9a4a"), Color("9aa6c8"), Color("e48ad0"), Color("7fd0b0"), Color("c4c8d8"),
 	Color("8ecb86"), Color("5cc0e0"), Color("8a86d8"), Color("7fe0e8"), Color("d890f0"),
 	Color("ff8f6b"),
+	Color("74bff5"),
 	Color(0.93, 0.68, 0.2),
+	Color("45c4dc"),
 ]
 ## The boards. Not in GAME_PATHS: a board game is chosen by itself, and plays minigames in between.
 const BOARD_PATHS: PackedStringArray = ["res://scenes/board/big_little_house.tscn", "res://scenes/board/great_bedroom.tscn"]
 const BOARD_NAMES: PackedStringArray = ["EXPERIMENTAL BOARD", "THE GREAT BEDROOM"]
 
 ## The buttons on the floor of the rooms.
-enum Pad { BOARD, MIX, CHOOSE, LOOK, ADD_CPU, DROP_CPU, LEVEL, SETUP, CALL_BOARD, CALL_GAMES, TREK }
+enum Pad { BOARD, MIX, CHOOSE, LOOK, ADD_CPU, DROP_CPU, LEVEL, SETUP, CALL_BOARD, CALL_GAMES, TREK, STATS }
 ## These start something when everybody stands on them. The others need one player.
 const TOGETHER: Array[Pad] = [Pad.BOARD, Pad.TREK, Pad.MIX]
 ## Which board a button starts.
 const BOARD_OF: Dictionary[Pad, int] = {Pad.BOARD: 0, Pad.TREK: 1}
 ## Room, place in the room, half its width, colour.
 const PADS: Dictionary[Pad, Array] = {
-	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Brand.PICKED],  # the experiment
+	Pad.BOARD: [LobbyRooms.Room.BOARD, Vector3(-6.5, 0.0, 3.2), 1.45, Brand.PICKED],  # the experiment: a small one in the corner
 	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.4, Brand.GO],
 	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.0, 0.0, -1.7), 3.3, Brand.GO],
 	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(4.6, 0.0, -1.9), 2.4, Brand.PICKED],
 	Pad.LOOK: [LobbyRooms.Room.LOOKS, Vector3(0.0, 0.0, -1.7), 2.4, Brand.PINK],
+	Pad.STATS: [LobbyRooms.Room.STATS, Vector3(0.0, 0.0, -1.7), 2.4, Brand.PINK],
 	Pad.ADD_CPU: [LobbyRooms.Room.SETUP, Vector3(-6.3, 0.0, -1.7), 1.6, Brand.YES],
 	Pad.DROP_CPU: [LobbyRooms.Room.SETUP, Vector3(-2.1, 0.0, -1.7), 1.6, Brand.LEAVE],
 	Pad.LEVEL: [LobbyRooms.Room.SETUP, Vector3(2.1, 0.0, -1.7), 1.6, Brand.PICKED],
@@ -78,7 +85,7 @@ const SPAWNS: Array[Vector3] = [
 const HALL_VIEW: Array[Vector3] = [Vector3(0.0, 15.6, 25.6), Vector3(0.0, 3.0, -1.4)]
 const ROOM_VIEW: Array[Vector3] = [Vector3(0.0, 13.6, 20.4), Vector3(0.0, 0.9, -0.7)]
 ## In the wardrobe, seen from your own alien: right in front of it, with room for the panel at the side.
-const LOOK_VIEW: Array[Vector3] = [Vector3(1.15, 1.95, 6.4), Vector3(1.15, 0.95, 0.0)]
+const LOOK_VIEW: Array[Vector3] = [Vector3(1.62, 1.95, 6.4), Vector3(1.62, 0.95, 0.0)]
 
 ## What SHUFFLE ALL plays. Tests make it shorter.
 var all_games: PackedStringArray = GAME_PATHS
@@ -115,6 +122,7 @@ var _age: float = 0.0
 var _picker: GamePicker
 var _panel: LobbyPanel
 var _dressing: bool = false  # the wardrobe panel is open
+var _plate: Node3D  # turns under whoever dresses up
 var _look_done: bool = false  # step off the button first, then it works again
 var _press_clocks: Dictionary[int, float] = {}  # seat -> seconds on a button, below zero = done
 var _countdown_left: float = -1.0
@@ -318,6 +326,11 @@ func _follow_me(delta: float) -> void:
 	_status.text = _host_says if not _host_says.strip_edges().is_empty() else _hint()
 	(_status.get_parent() as Control).visible = _panel == null
 	_people_list.visible = not _dressing
+	if _dressing and _panel is Wardrobe:
+		var turned: float = (_panel as Wardrobe).turn
+		me.pose_for(me.global_position + LOOK_VIEW[0].rotated(Vector3.UP, turned))
+		_plate.global_position = me.global_position
+		_plate.rotation.y = turned
 	if _invite_card != null:
 		_invite_card.visible = _panel == null
 
@@ -331,6 +344,8 @@ func _hint() -> String:
 			return "Everybody on SHUFFLE ALL: every game once, in a new order"
 		LobbyRooms.Room.LOOKS:
 			return "Step on the button to change your look"
+		LobbyRooms.Room.STATS:
+			return "Your level and your badges. Step on the button to see more"
 		LobbyRooms.Room.SETUP:
 			return "Step on a button" if Net.mode != Net.Mode.CLIENT else "Only the host can change these"
 	return "Walk into a building to choose what you play"
@@ -354,7 +369,7 @@ func _check_pads(delta: float) -> void:
 			continue  # online the games and the CPUs belong to the host
 		var on: int = -1
 		for pad: Pad in _pads:
-			if not TOGETHER.has(pad) and pad != Pad.LOOK and alien.is_on_floor() and _pads[pad].has_on_it(alien):
+			if not TOGETHER.has(pad) and pad != Pad.LOOK and pad != Pad.STATS and alien.is_on_floor() and _pads[pad].has_on_it(alien):
 				on = pad
 		if on < 0:
 			_press_clocks.erase(seat)
@@ -443,15 +458,15 @@ func open_settings() -> void:
 
 func settings_rows() -> Array:
 	var rows: Array = [
-		Stepper.make(func() -> String: return "CPU players: %d" % _cpu_count(), func(way: int) -> void: change_cpus(way)),
+		Stepper.make(func() -> String: return "CPU players: %d" % _cpu_count(), func(way: int) -> void: change_cpus(way), func() -> Vector2i: return Vector2i(_cpu_count(), PlayerInput.MAX_PLAYERS)),
 		Stepper.make(func() -> String: return "CPU level: %s" % Options.CPU_NAMES[Options.cpu_level], func(way: int) -> void:
 			Options.cpu_level = posmod(Options.cpu_level + way, Options.CPU_NAMES.size())
-			_tell_offer()),
+			_tell_offer(), func() -> Vector2i: return Vector2i(Options.cpu_level, Options.CPU_NAMES.size())),
 		Stepper.make(func() -> String: return "Board game: %d rounds" % Options.rounds, func(way: int) -> void:
-			Options.rounds = Options.ROUNDS[posmod(Options.ROUNDS.find(Options.rounds) + way, Options.ROUNDS.size())]),
-		Stepper.make(func() -> String: return "Big board: %s" % Options.BOARD_SPEED_NAMES[Options.board_speed].to_lower(), func(way: int) -> void:
-			Options.board_speed = posmod(Options.board_speed + way, Options.BOARD_SPEEDS.size())),
-		Stepper.make(func() -> String: return "How to play: %s" % ("show" if Options.guide else "skip"), func(_way: int) -> void: Options.guide = not Options.guide),
+			Options.rounds = Options.ROUNDS[posmod(Options.ROUNDS.find(Options.rounds) + way, Options.ROUNDS.size())], func() -> Vector2i: return Vector2i(Options.ROUNDS.find(Options.rounds), Options.ROUNDS.size())),
+		Stepper.make(func() -> String: return "Board speed: %s" % Options.BOARD_SPEED_NAMES[Options.board_speed], func(way: int) -> void:
+			Options.board_speed = posmod(Options.board_speed + way, Options.BOARD_SPEEDS.size()), func() -> Vector2i: return Vector2i(Options.board_speed, Options.BOARD_SPEEDS.size())),
+		Stepper.make(func() -> String: return "How to play: %s" % ("Show" if Options.guide else "Skip"), func(_way: int) -> void: Options.guide = not Options.guide, func() -> Vector2i: return Vector2i(int(Options.guide), 2)),
 		["Choose games", open_picker],
 	]
 	if Net.mode == Net.Mode.HOST:
@@ -470,7 +485,8 @@ func _check_look_pad(delta: float) -> void:
 	var me: Alien = _mine()
 	if me == null or Session.is_bot(me.player_index) or _panel != null or _starting:
 		return
-	if not _pads[Pad.LOOK].has_on_it(me):
+	var on_stats: bool = _pads[Pad.STATS].has_on_it(me)
+	if not _pads[Pad.LOOK].has_on_it(me) and not on_stats:
 		_look_done = false
 		_press_clocks.erase(-1)
 		return
@@ -479,31 +495,47 @@ func _check_look_pad(delta: float) -> void:
 	_press_clocks[-1] = (_press_clocks.get(-1, 0.0) as float) + delta
 	if _press_clocks[-1] >= press_seconds:
 		_look_done = true
-		open_wardrobe()
+		if on_stats:
+			open_stats()
+		else:
+			open_wardrobe()
+
+
+## Your level, badges and numbers. Only on your own screen.
+func open_stats() -> void:
+	if _panel != null or _picker != null or _starting:
+		return
+	_panel = ProgressPanel.show_me()
+	_panel.closed.connect(func() -> void: _panel = null)
+	add_child(_panel)
 
 
 func open_wardrobe() -> void:
-	_open_panel("Your look", "", look_rows())
-	if _panel == null:
+	if _panel != null or _picker != null or _starting:
 		return
 	var me: Alien = _mine()
+	_panel = Wardrobe.dress_up(func(what: int) -> int: return _look()[what], _change_look, _taken_colors)
 	_dressing = true
-	me.pose_for(me.global_position + LOOK_VIEW[0])
+	if _plate == null:
+		_plate = LobbyRooms.turntable()
+		add_child(_plate)
+	_plate.visible = true
+	_pads[Pad.LOOK].hush(true)
+	_alone(true)
 	_panel.closed.connect(func() -> void:
+		_panel = null
 		_dressing = false
+		_plate.visible = false
+		_pads[Pad.LOOK].hush(false)
+		_alone(false)
 		me.stop_posing())
+	add_child(_panel)
 
 
-func look_rows() -> Array:
-	return [
-		NameBox.make(),
-		LobbyPanel.faces(func() -> int: return _look()[1], func(kind: int) -> void: _change_look(1, kind)),
-		Stepper.make(func() -> String: return AlienHat.TITLES[_look()[2]], func(way: int) -> void: _change_look(2, AlienHat.next(_look()[2], way))),
-		Stepper.make(func() -> String: return AlienGlasses.TITLES[_look()[3]], func(way: int) -> void: _change_look(3, AlienGlasses.next(_look()[3], way))),
-		LobbyPanel.swatches(func() -> int: return _look()[0], _taken_colors, func(color: int) -> void:
-			if not _taken_colors().has(color):
-				_change_look(0, color)),
-	]
+## While you dress nobody stands between you and the camera. Only on your own screen, the others notice nothing.
+func _alone(yes: bool) -> void:
+	for alien: Alien in get_aliens():
+		alien.visible = not yes or alien == _mine()
 
 
 ## What we wear, or just asked the host for: colour, alien, hat, glasses.
@@ -579,7 +611,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 		return
 	var seat: int = alien.player_index
 	var here: LobbyRooms.Room = LobbyRooms.room_of(alien.global_position)
-	var crowd: Array[int] = [0, 0, 0, 0, 0]
+	var crowd: Array[int] = [0, 0, 0, 0, 0, 0]
 	for other: Alien in get_aliens():
 		if not Session.is_bot(other.player_index):
 			crowd[LobbyRooms.room_of(other.global_position)] += 1
@@ -630,7 +662,7 @@ func _begin_match(pad: Pad) -> void:
 
 func _start(path: String, fresh_points: bool) -> void:
 	_starting = true
-	come_back_to = LobbyRooms.Room.HALL if path == BOARD_PATHS[BOARD_OF[Pad.BOARD]] else LobbyRooms.Room.BOARD if BOARD_PATHS.has(path) else LobbyRooms.Room.GAMES
+	come_back_to = LobbyRooms.Room.BOARD if BOARD_PATHS.has(path) else LobbyRooms.Room.GAMES
 	if not fresh_points or BOARD_PATHS.has(path):
 		Session.stop_mix()
 	if fresh_points:
@@ -666,7 +698,7 @@ func _build_rooms() -> void:
 		var made: LobbyPad = LobbyPad.make(plan[1] as Vector3, plan[2] as float, plan[3] as Color, picture)
 		_rooms[plan[0] as int].add_child(made)
 		_pads[pad] = made
-	for text: Array in [[Pad.BOARD, "EXPERIMENTAL\nBOARD"], [Pad.TREK, "THE GREAT\nBEDROOM"], [Pad.MIX, "SHUFFLE\nALL"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
+	for text: Array in [[Pad.BOARD, "EXPERIMENTAL\nBOARD"], [Pad.TREK, "THE GREAT\nBEDROOM"], [Pad.MIX, "SHUFFLE\nALL"], [Pad.LOOK, "YOUR\nLOOK"], [Pad.STATS, "MY\nBADGES"], [Pad.ADD_CPU, "ADD\nA CPU"], [Pad.DROP_CPU, "ONE CPU\nLESS"],
 			[Pad.SETUP, "MORE\nSETTINGS"], [Pad.CALL_BOARD, "CALL\nEVERYBODY"], [Pad.CALL_GAMES, "CALL\nEVERYBODY"]]:
 		_pads[text[0] as Pad].say(text[1] as String)
 	show_offer(PackedInt32Array([Options.chosen_games().size(), Options.cpu_level]))
@@ -809,6 +841,11 @@ func _build_invite(layer: CanvasLayer) -> void:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", ControlsBar.chip(9.0))
 	_invite_card = panel
+	panel.gui_input.connect(func(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			_copy_invite())
+	Touch.changed.connect(_refresh_invite)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
@@ -829,11 +866,11 @@ func _refresh_invite() -> void:
 	if Net.room != null:
 		_invite_address.text = "Room code   %s" % Net.room.code
 		_invite_reach.text = "Works from anywhere. The invite has a\nlink, so friends only have to click."
-		_invite_note.text = "Press C to copy the invite"
+		_invite_note.text = "%s to copy the invite" % ("Tap here" if Touch.on else "Press C")
 		return
 	var addresses: PackedStringArray = Net.share_addresses()
 	var best: String = addresses[0] if not addresses.is_empty() else ""
-	_invite_note.text = "Press C to copy the invite"
+	_invite_note.text = "%s to copy the invite" % ("Tap here" if Touch.on else "Press C")
 	if Net.door.state == FrontDoor.State.OPENING:
 		_invite_address.text = "Address   one moment..."
 		_invite_reach.text = "Asking your router to let friends in."
