@@ -94,6 +94,8 @@ func _run() -> void:
 	for third: int in 3:  # the most work, so three parts
 		if part in [0, 4 + third]:
 			await _test_every_crowd([[2, 3, 4], [5, 6], [7, 8]][third] as Array)
+	if part in [0, 6]:
+		await _test_rollaway()
 	print("RESULT: ", "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
 
@@ -2671,3 +2673,144 @@ func _push(game: BoardGame, seat: int, way: Vector3) -> void:
 func _stop_pushing() -> void:
 	for side: String in ["right", "left", "down", "up"]:
 		Input.action_release("p0_" + side)
+
+
+func _test_rollaway() -> void:
+	var game := await _open("rollaway") as Rollaway
+	var one: Rollaway.Ball = game.balls[0]
+	var two: Rollaway.Ball = game.balls[1]
+	var course: RollCourse = game.course
+	for seat: int in 2:
+		game.alien_of(seat).controller = Alien.Controller.REMOTE
+	var set_ball := func(ball: Rollaway.Ball, way: float, side: float, speed: float) -> void:
+		ball.road = 0
+		ball.along = way
+		ball.way = way
+		ball.side = side
+		ball.at = course.spot_at(0, way, side, Rollaway.BALL)
+		ball.speed = course.main.ahead * speed
+		ball.grounded = true
+		ball.lost = 0.0
+		ball.still = 0.0
+		ball.still_at = way
+		ball.dash_wait = 0.0
+	# The course: long, down all the way, three ramps, one big spiral, and nothing hangs too low over anything.
+	_check(course.main.long > 400.0 and course.main.at[0].y - course.main.at[-1].y > 30.0, "rollaway: a long way down")
+	var turned: float = 0.0
+	for index: int in range(int(course.starts["spiral 1"] / RollCourse.STEP), int(course.starts["way out"] / RollCourse.STEP)):
+		turned += course.main.bend[index] * RollCourse.STEP
+	_check(turned > TAU * 2.0, "rollaway: the spiral goes round more than twice (%.1f)" % (turned / TAU))
+	var lowest: float = INF
+	for upper: int in range(0, course.main.at.size(), 2):
+		for lower: int in range(upper + 60, course.main.at.size(), 2):
+			var off: Vector3 = course.main.at[upper] - course.main.at[lower]
+			if Vector2(off.x, off.z).length() < course.main.half[lower] + 1.0:
+				lowest = minf(lowest, off.y)
+	_check(lowest > 5.0, "rollaway: room for ball and camera under every bridge (%.1f m)" % lowest)
+	# The slope pulls, also without a stick; braking is slower.
+	set_ball.call(one, course.starts["chute"] + 2.0, -1.5, 3.0)
+	set_ball.call(two, course.starts["chute"] + 2.0, 1.5, 3.0)
+	game.alien_of(1).set_remote_move(Vector2(0.0, 1.0))
+	await _frames(40)
+	_check(one.speed.length() > 3.5 and one.way > two.way + 0.5, "rollaway: the slope pulls, and you can brake")
+	game.alien_of(1).set_remote_move(Vector2.ZERO)
+	# Right through each other.
+	set_ball.call(one, course.starts["chute"] + 1.0, 0.0, 9.0)
+	set_ball.call(two, course.starts["chute"] + 3.0, 0.0, 3.0)
+	await _frames(60)
+	_check(one.way > two.way + 0.5 and absf(one.side) < 0.3 and absf(two.side) < 0.3, "rollaway: balls roll through each other (%.1f m ahead)" % (one.way - two.way))
+	# Dash and hop.
+	set_ball.call(one, course.starts["landing 1"] + 1.0, 0.0, 6.0)
+	set_ball.call(two, course.starts["landing 1"] + 1.0, 1.0, 6.0)
+	game.alien_of(0).queue_action("lunge")
+	game.alien_of(1).queue_action("jump")
+	await _frames(12)
+	_check(one.speed.length() > 9.0 and one.dash_wait > 0.0, "rollaway: a dash is a burst of speed")
+	_check(not two.grounded, "rollaway: a hop leaves the road")
+	# Every ramp carries you over its gap, even when you roll up slowly.
+	for ramp: int in [1, 2, 3] as Array[int]:
+		set_ball.call(one, course.starts["ramp %d" % ramp] - 1.0, 0.0, 3.0)
+		var backs: int = one.backs
+		game.alien_of(0).set_remote_move(Vector2(0.0, -1.0))
+		var landed: bool = false
+		for frame: int in 260:
+			await _frames(1)
+			landed = landed or one.grounded and one.way > course.starts["landing %d" % ramp]
+			if landed:
+				break
+		_check(landed and one.backs == backs, "rollaway: ramp %d gets you across" % ramp)
+	# Both short cuts lead somewhere, and are shorter.
+	for index: int in [1, 2] as Array[int]:
+		var cut: RollCourse.Road = course.roads[index]
+		_check(cut.long < cut.to - cut.from - 5.0, "rollaway: short cut %d is short (%.0f instead of %.0f m)" % [index, cut.long, cut.to - cut.from])
+		set_ball.call(one, cut.from - 1.0, Rollaway.CUTS[index - 1]["side"] as float, 9.0)
+		var backs: int = one.backs
+		var used: bool = false
+		for frame: int in 420:
+			course.roads[one.road].aim(one.along)
+			var off: float = one.side if one.road == index else 0.0
+			game.alien_of(0).set_remote_move(Vector2(clampf(-off * 2.0, -1.0, 1.0), -1.0))
+			await _frames(1)
+			used = used or one.road == index and one.along > cut.long / 2.0
+			if one.road == 0 and one.way > cut.to + 1.0:
+				break
+		_check(used and one.way > cut.to and one.backs == backs, "rollaway: short cut %d can be done" % index)
+	game.alien_of(0).set_remote_move(Vector2.ZERO)
+	# Over the open edge of the spiral: down, and back at the last flag, rolling on.
+	var drop: float = course.starts["spiral 5"]
+	set_ball.call(one, drop, -2.6, 6.0)
+	one.flag = 0
+	game.alien_of(0).set_remote_move(Vector2(-1.0, 0.0))
+	var before: int = one.backs
+	for frame: int in 180:
+		await _frames(1)
+		if one.backs != before:
+			break
+	_check(one.backs == before + 1 and one.way < drop + 8.0 and one.way > drop - 45.0 and one.speed.length() > 2.0, "rollaway: over the edge and back at the last flag")
+	game.alien_of(0).set_remote_move(Vector2.ZERO)
+	# The yo-yo knocks you away.
+	var yoyo: Rollaway.Thing = game.things[0]
+	set_ball.call(two, yoyo.way - 2.2, game.thing_at(yoyo, game.elapsed + 0.05), 6.0)
+	two.hits = 0
+	await _frames(10)
+	_check(two.hits > 0, "rollaway: a yo-yo knocks you away")
+	# Nobody lies still for ever.
+	set_ball.call(two, course.main.long - 60.0, 0.0, 0.0)
+	game.stuck_seconds = 0.4
+	before = two.backs
+	for frame: int in 60:
+		two.speed = Vector3.ZERO
+		await _frames(1)
+	_check(two.backs > before, "rollaway: who is stuck goes back to the flag")
+	game.stuck_seconds = 4.5
+	# A friend's screen: a ball a little off glides back, one far off jumps, and a fall it saw first is not undone.
+	set_ball.call(two, 60.0, 0.0, 6.0)
+	two.past_when = [Time.get_ticks_msec()]
+	two.past_at = [two.at]
+	two.past_speed = [two.speed]
+	two.past_backs = [two.backs]
+	var here: Vector3 = two.at
+	game._heard(two, here + course.main.aside, two.speed, 0, 60.0, two.backs, 0.25, 0.0)
+	_check(two.at.distance_to(here) > 0.1 and two.at.distance_to(here) < 0.4, "rollaway: a friend's ball is put right softly")
+	game._heard(two, here + course.main.ahead * 9.0, two.speed, 0, 69.0, two.backs, 0.25, 0.0)
+	_check(two.at.distance_to(here) > 8.0, "rollaway: and at once when it is far off")
+	game._put_back(two)
+	here = two.at
+	game._heard(two, here + Vector3.UP * 9.0, Vector3.ZERO, 0, 80.0, two.backs - 1, 0.25, 0.1)
+	_check(two.at.is_equal_approx(here), "rollaway: a friend who is back at the flag stays there")
+	var state: Dictionary = game.collect_state()
+	_check((state["b"] as PackedByteArray).size() == 46, "rollaway: 23 bytes a ball")
+	one.finish = -1.0
+	var spot: Vector3 = one.at
+	game.apply_state(state)
+	_check(one.at.distance_to(spot) < 1.0 and one.finish < 0.0, "rollaway: what goes out comes in again")
+	# The finish: the first one is timed, the others get a last call, then it is over.
+	set_ball.call(one, game.goal - 1.0, 0.0, 9.0)
+	set_ball.call(two, 100.0, 0.0, 0.0)
+	await _frames(20)
+	_check(one.finish > 0.0 and game._last_call > 13.0 and not game.is_over(), "rollaway: the first one is in, the others get a last call")
+	_check(one.place == 1 and two.place == 2 and game.clock_text().begins_with("1st"), "rollaway: places")
+	game._last_call = 0.05
+	await _frames(20)
+	_check(game.phase == Minigame.Phase.FINISHED and (game.scores()[0] as float) > (game.scores()[1] as float), "rollaway: over, and whoever got further is ahead")
+	await _close(game)
