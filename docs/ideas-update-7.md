@@ -1,5 +1,7 @@
 # Phones, a new way to choose, levels, better models (from a friend, 2026-12-25)
 
+**Released as 0.15.0 on 2026-12-26** (GitHub, website, itch.io). Not tried yet by a person: a real phone, the three new minigames with friends, aiming in Blaster Coaster with a controller.
+
 Passed on by the founder while 0.14.1 was being tested: "maybe we can even do this what my friend said". The rest came an hour later, with: "do it properly one by one and also release that version in parallel as it finishes".
 And then: "all the work my friend gave do it in one release". So: **everything below is one version, 0.15.0**, out when all of it is built and its checks pass (GitHub, website, itch.io).
 Built on the branch `next` in `D:/ProjectParty/next`, part by part, so the version online stays whole meanwhile. The three new minigames were asked for here, so they may be built.
@@ -112,3 +114,9 @@ Clean quads, normals weighted by face, no loose parts, scale and rotation applie
 - `trek_stage.gd` (the big announcements): `come_seconds`, `leave_seconds`, `letter_seconds`
 
 Shaders (in the Inspector of a material): `toy_skin` and `toy_prop`: `crisp` (the sharp line of light on the outline), `toy_prop`: `brush` (painted strokes); `lava`: `plate`, `speed`, and its four colours; `water`: `deep`, `light`, `room`, `swirl`.
+
+## Weak spots of the new games, seen while building
+
+- High Tide: with many rings the speed limit is reached early in lap 3; another boat right in front of the camera is hidden for a moment.
+- Rollaway: with eight players the back row stands between camera and front row at the start; somebody who does nothing keeps falling at the first bend.
+- Blaster Coaster: little to shoot under the bed (seconds 24 to 27); hard computer players win clearly (`bot_think`); no rolling sound of the wheels yet.

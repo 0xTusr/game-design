@@ -10,7 +10,7 @@ Pushing to GitHub does not update the website.
 | --- | --- | --- | --- |
 | 1 | New number and what is new | `config/version` in `game/project.godot`, `docs/releases/<version>.md` | The notes are written for players |
 | 2 | The website, if games were added | one `<li>` per game in `web/site/index.html`, its picture in `web/site/img/` (made by `tools/films/make.sh ... pics`), the number of games in the texts, in `game/web/shell.html`, in `README.md` and in `tools/logo/sizes.py` (the picture for shared links) | Step 3 counts them |
-| 2b | Anything changed that you can see (a look, a map, a shader, an effect)? | `sh tools/web.sh shaders` with `sh tools/web.sh serve` running (twelve minutes), commit `web/shaders.json.br` | It ends with `web/dist is ready`. Otherwise the browser version stutters |
+| 2b | Anything changed that you can see (a look, a map, a shader, an effect)? | `sh tools/web.sh shaders` with `sh tools/web.sh serve` running (sixteen minutes), commit `web/shaders.json.br` | It ends with `web/dist is ready`. Otherwise the browser version stutters |
 | 3 | Test everything | `sh tools/check.sh` (about half an hour) | `CHECK (all): ALL PASSED` |
 | 4 | Look with your own eyes | `python tools/pictures.py`, then open `web/pictures/sheet-games.jpg` and `sheet-online.jpg` | Every game looks right in the browser |
 | 5 | Build the Windows and the Mac zip | `sh tools/build.sh` | Both joins passed, and it ends with `ok: both kinds of Mac` |
