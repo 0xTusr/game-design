@@ -1,6 +1,7 @@
 # News post for 0.14.1 on itch.io
 
-Asked for by the founder on 2026-12-25. Goes up after the release is live. Kind: a small update, not "Major Update".
+Posted on 2026-12-25 at the founder's request, as "General Update", with the 0.14.1 files and English as language, without a picture of its own.
+Address: `https://tushardev.itch.io/party-invaders/devlog/1912454/party-invaders-0141-online-games-start-on-time`
 
 **Title:** Party Invaders 0.14.1: online games start on time
 
