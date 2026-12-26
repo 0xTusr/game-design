@@ -7,7 +7,7 @@ const LENGTH: float = 7.0
 ## Seconds into the game where the film starts. The others: 3.
 const FROM: Dictionary[String, float] = {
 	"one_putt": 2.5, "memory_maze": 1.5, "lights_out": 1.0, "biscuit_tower": 6.0, "slick_rink": 7.0, "lava_carpet": 6.0,
-	"shelf_scramble": 6.0, "bedroom_dash": 4.0, "card_flip": 6.0, "trace_race": 6.0, "snack_stack": 6.0, "slipper_derby": 2.0, "paper_pilots": 1.5,
+	"shelf_scramble": 6.0, "bedroom_dash": 4.0, "card_flip": 6.0, "trace_race": 6.0, "snack_stack": 6.0, "slipper_derby": 2.0, "paper_pilots": 1.5, "blaster_coaster": 18.0,
 	"big_little_house": 6.2, "great_bedroom": 0.9,
 }
 
