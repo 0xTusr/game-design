@@ -45,7 +45,7 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
 - All minigames in a row: `-- --mix`. Game picker right away: `-- --page=games`. Settings live in `scripts/options.gd`, sounds in the `Sfx` autoload, effects in `scripts/fx.gd`.
 - Fullscreen check (fills the screen for 15 s, run it alone): `godot --path game res://tests/fullscreen_check.tscn -- --local --bots=3 --demo`
 - Build for friends: `sh tools/build.sh` (raise `config/version` first). Drive C is nearly full: tools, downloads and builds go to drive D.
-- **Releasing: follow `docs/RELEASING.md`, every time.** `sh tools/check.sh` tests Windows and browser together (about fifteen minutes, must end `ALL PASSED`).
+- **Releasing: follow `docs/RELEASING.md`, every time.** `sh tools/check.sh` tests Windows and browser together (about half an hour, must end `ALL PASSED`).
 - **Browser version** (`docs/design/09-web-version.md`): `sh tools/web.sh build`, then `serve` (http://localhost:8787, game at `/play/`), `deploy` puts it online.
   Website: `web/site/`, room server: `web/worker.js`, page round the game: `game/web/shell.html` and `boot.js`. Real-Chrome test: `node web/browser_test.mjs` (pictures in `web/pictures/`).
   Anything only for the browser hangs on `Look.simple`, `OS.has_feature("web")` or a `.web` setting: the Windows look never changes.
@@ -69,7 +69,7 @@ Project is in `game/`. Windows console exe: `Godot_v4.7.2-stable_win64_console.e
 - Network test (host + client processes, must end `ALL PASSED` twice): `sh game/tests/run_net_test.sh`
 - **Anything online changed? Run these too.** A script error only prints in the editor, but crashes the game we hand out:
   `sh game/tests/run_net_flow.sh` (all games in a row with real scene changes, in a release build, 45 s) and
-  `sh game/tests/run_net_chaos.sh` (people leaving, coming back, crashing, sending rubbish, bad internet; 70 s), then the same with `release`.
+  `sh game/tests/run_net_chaos.sh` (people leaving, coming back, crashing, sending rubbish, bad internet; two and a half minutes), then the same with `release`.
 - **How online feels**: `sh game/tests/run_net_feel.sh` (a minute, milliseconds per game; `--as-before` to compare). A friend's own alien goes first (`own_steps.gd`), the host puts it right. Friends report lag? Pause menu, "Copy connection report" (`net_stats.gd`), best from the host.
 - Online rules: no `@rpc` in a scene (all in `net.gd`), and other scenes only through `Net.change_scene()`. Why: `docs/knowledge/netcode.md`.
 - **Colours of menus, buttons, pads and words come from `Brand` (`game/scripts/brand.gd`), never a new hex code.** Which colour is for what: `docs/design/12-brand.md`.

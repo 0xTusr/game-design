@@ -295,8 +295,9 @@ func _friend() -> void:
 				print("[quitter] %s: GO came %d ms after it was built here" % [file, Time.get_ticks_msec() - since])
 				await get_tree().create_timer(1.0 + _dice.randf()).timeout
 			elif moment == 2:
-				await _wait_until(func() -> bool: return not is_instance_valid(game) or game.phase == Minigame.Phase.FINISHED)
-			if not is_instance_valid(game):  # so slow that this game is over already: leaving now would miss the next one
+				await _wait_until(_at_results, 80.0 if BOARDS.has(file) else PATIENCE)
+			var in_between: bool = BOARDS.has(file) and get_tree().current_scene is Minigame  # a board makes way for a minigame
+			if not is_instance_valid(game) and not in_between:  # so slow that this game is over already: leaving now would miss the next one
 				print("[quitter] %s was over before I could leave" % file)
 				continue
 			left += 1
@@ -312,6 +313,12 @@ func _friend() -> void:
 		_check(left >= maxi(_games.size() - 1, 1), "left and came back in %d of %d games" % [left, _games.size()])
 	_check(true, "all %d games survived" % _games.size())
 	await _wait_until(func() -> bool: return Net.mode == Net.Mode.LOCAL, 40.0)
+
+
+## The results of whatever is on now (between two rounds of a board that is a minigame), or it is all over.
+func _at_results() -> bool:
+	var now := get_tree().current_scene as Minigame
+	return _in_lobby() or now != null and now.phase == Minigame.Phase.FINISHED
 
 
 func _lonely() -> void:

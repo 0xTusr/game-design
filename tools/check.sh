@@ -1,5 +1,5 @@
 #!/bin/sh
-# Everything that has to work before a release, for Windows and for the browser. About fifteen minutes, no windows.
+# Everything that has to work before a release, for Windows and for the browser. About half an hour, no windows.
 #   sh tools/check.sh            all of it
 #   sh tools/check.sh game       only the game and friends PC to PC (Windows)
 #   sh tools/check.sh web        only the browser version: rooms, website, a real Chrome
