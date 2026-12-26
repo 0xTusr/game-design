@@ -24,6 +24,10 @@ shoot 1-menu
 . "$(dirname "$0")/try_android_taps.sh"
 adb logcat -d > "$INTO/everything.log"
 grep -E " godot *:|AndroidRuntime|libc *:|DEBUG *:" "$INTO/everything.log" > "$INTO/game.log"
-! grep -qE "SCRIPT ERROR|SHADER ERROR|FATAL EXCEPTION|Fatal signal" "$INTO/game.log"; check $? "no errors"
-grep -E "SCRIPT ERROR|SHADER ERROR|FATAL|Fatal signal|  at: |ERROR" "$INTO/game.log" | head -30
+! grep -qE "SCRIPT ERROR|SHADER ERROR|linking failed|failed to compile|FATAL EXCEPTION|Fatal signal" "$INTO/game.log"; check $? "no errors"
+grep -E "OpenGL API" "$INTO/game.log"
+grep -E "SCRIPT ERROR|SHADER ERROR|FATAL|Fatal signal|ERROR|exceed" "$INTO/game.log" | head -30
+# Every step shows something else; a white screen (it happened on the first day) is a tiny file.
+[ "$(ls "$INTO"/*.png | wc -l)" = "$(md5sum "$INTO"/*.png | cut -c1-32 | sort -u | wc -l)" ]; check $? "every picture is different"
+[ -z "$(find "$INTO" -name '*.png' -size -100k)" ]; check $? "no picture is empty"
 exit $BAD

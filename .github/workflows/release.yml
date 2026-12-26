@@ -152,7 +152,7 @@ jobs:
           yes 2>/dev/null | "$TOOLS/sdkmanager" --install emulator platform-tools "$IMAGE" > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
           echo no | "$TOOLS/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_6 --force
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu lavapipe -memory 4096 -cores 4 > emulator.log 2>&1 &
           ADB="$ANDROID_HOME/platform-tools/adb"
           sleep 10; pgrep -f "avd phone" > /dev/null || { cat emulator.log; exit 1; }
           timeout 600 sh -c "until [ \"\$('$ADB' shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 3; done" || { tail -30 emulator.log; exit 1; }
