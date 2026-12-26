@@ -24,8 +24,10 @@ var _far: Dictionary[int, PackedInt32Array] = {}
 @export_range(0, 20) var loss: int = 3
 @export_range(0, 30) var duel_stake: int = 8
 @export_range(0, 20) var hazard_bite: int = 8
-@export_range(0, 5) var good_guess: int = 1
-@export_range(0, 30) var award: int = 8
+## What a minigame brings: first, second, and so on; everybody after that gets the last number.
+@export var place_pay: PackedInt32Array = PackedInt32Array([5, 2, 1])
+## So many parts a trophy at the end is worth.
+@export_range(0, 5) var trophy_parts: int = 1
 ## Whoever walks past somebody takes this much from them.
 @export_range(0, 5) var pass_by: int = 1
 
@@ -51,7 +53,7 @@ var _far: Dictionary[int, PackedInt32Array] = {}
 ## How many different things a shop shows you at a time.
 @export_range(1, 6) var shelf: int = 4
 ## All prices in the shops times this, to make everything dearer or cheaper at once.
-@export_range(0.25, 3.0, 0.05) var price_factor: float = 1.0
+@export_range(0.25, 3.0, 0.05) var price_factor: float = 0.75
 
 @export_group("Events")
 ## Seconds the cards of a "?" tile turn before they stop by themselves.

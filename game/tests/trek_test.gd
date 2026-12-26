@@ -85,6 +85,7 @@ func _run() -> void:
 	await _test_tiles_and_events()
 	await _test_waiting()
 	await _test_memory()
+	await _test_teams()
 	await _test_end()
 	await _test_friend()
 	print("RESULT: ", "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
@@ -115,16 +116,12 @@ func _test_turn() -> void:
 	game.alien_of(1).queue_action("jump")
 	await _frames(3)
 	_check(game.turns.state == T.READY, "turn: nobody else can roll for you")
-	game.guesses = {1: 1, 2: -1}
 	game.alien_of(0).queue_action("jump")
 	await _frames(4)
 	_check(game.turns.state == T.SPIN and game.steps == 0, "turn: jump rolls")
-	var before: Array[int] = [game.coins[1], game.coins[2]]
 	while game.die_shown.is_empty():
 		await _frames(1)
-	var high: bool = game.steps > 5
 	_check(game.steps >= 1 and game.steps <= 10, "turn: 1 to 10 steps (%d)" % game.steps)
-	_check(game.coins[1] - before[0] == int(high) and game.coins[2] - before[1] == int(not high), "turn: who called it right gets one")
 	await _turn_of_first(game, 10)
 	game.turns.left = 0.01
 	await _frames(3)
@@ -214,7 +211,10 @@ func _test_items() -> void:
 					fine = fine and game.coins[1] == 15 - it.power and game.coins[0] == 15 + it.power
 				ITEM.HAZARD:
 					fine = fine and game.coins[1] == 15 - it.power
-			_check(fine and game.turns.state == T.READY and game._used_item, "item: %s does what it says" % it.title)
+			fine = fine and game.turns.state == T.USED and game.act == TrekBoard.Act.ITEM and game.act_seats == PackedInt32Array([0, 1]) and game.act_number == item
+			while game.turns.state == T.USED:
+				await _frames(1)
+			_check(fine and game.turns.state == T.READY and game._used_item, "item: %s does what it says, and everybody sees it" % it.title)
 			continue
 		match it.effect:
 			ITEM.MORE_DICE:
@@ -271,7 +271,7 @@ func _test_tiles_and_events() -> void:
 	game.parts[2] = 3
 	game.tile_of[0] = _tile(game, TileNodeData.Kind.DUEL)
 	game._land(0)
-	_check(BoardMatch.duels.has(Vector2i(0, 2)), "tile: blue is a duel with whoever is winning")
+	_check(BoardMatch.duels.has(Vector2i(0, 2)) and game.turns.state == T.DUEL and game.act == TrekBoard.Act.DUEL and game.act_seats == PackedInt32Array([0, 2]), "tile: blue is a duel with whoever is winning, announced")
 	game.with_minigames = false
 	for event: EventDefinition in game.data.events:
 		for seat: int in 4:
@@ -305,6 +305,9 @@ func _test_tiles_and_events() -> void:
 			fine = fine and game.coins[0] == 10 + (-event.power if (event as EventMoney).lose else event.power)
 		elif event is EventGift:
 			fine = fine and game.items[0].size() == 1
+		elif event is EventTeams:
+			fine = fine and BoardMatch.team_games == event.power and not event.able(game, 0)
+			BoardMatch.team_games = 0
 		elif event is EventTileSwap:
 			fine = fine and _floor_is_whole(game, event.power)
 		else:
@@ -397,33 +400,67 @@ func _test_memory() -> void:
 	game.shuffle_tiles(8)
 	var tiles: PackedInt32Array = game.tile_is.duplicate()
 	BoardMatch.duels.append(Vector2i(0, 1))
+	game.count["earned"] = {0: 5}
 	game.save_match()
 	await _close(game)
 	BoardMatch.settle([[0, 9.0, 1, 3], [2, 5.0, 2, 2], [1, 1.0, 3, 1]])
 	game = await _open(3, false)
 	_check(game.round_number == 2 and game.tile_of[0] == 20 and game.parts == {0: 1, 1: 2, 2: 0} and game.traps == {3: 1} and game.goals == goals
 			and game.turns.order == ([2, 0, 1] as Array[int]), "match: everything is where it was, one round later")
-	_check(game.coins[0] == 11 + 10 + 8 and game.coins[1] == 30 + 6 - 8 and game.count["wins"] == {0: 1}, "match: pay, duel and the win are counted (%s)" % game.coins)
+	_check(game.coins == {0: 11 + 5 + 8, 1: 30 + 1 - 8, 2: 2}, "match: 5 marbles for the first, 2 for the second, 1 for the rest, and the duel (%s)" % game.coins)
+	_check(game.count["wins"] == {0: 1} and game.count["earned"] == {0: 5 + 5 + 8, 1: 1, 2: 2} and game.count["lost"] == {1: 8}, "match: all of it counts for the trophies (%s)" % game.count)
 	_check(game.tile_is == tiles, "match: tiles that changed places stay there")
 	_check(game.items[2].size() == 2, "match: and the pockets are as full as before")
 	await _close(game)
 
 
+## The event that puts the next minigames in teams.
+func _test_teams() -> void:
+	var game: TrekBoard = await _open(5)
+	game.with_minigames = true
+	BoardMatch.team_games = 1
+	game._leaving = true  # stay here
+	game._end_round()
+	_check(game.act == TrekBoard.Act.TEAMS and Teams.are_on() and absi(Teams.members(0).size() - Teams.members(1).size()) == 1 and BoardMatch.team_games == 0,
+			"teams: three against two, shown to everybody (%s)" % Teams.sides)
+	_check(Teams.suits(game._next_path), "teams: in a game that is made for it")
+	Teams.sides.assign({0: 0, 1: 1, 2: 0, 3: 1})
+	var rows: Array = Teams.share(Minigame.rank({0: 9.0, 1: 5.0, 2: 7.0, 3: 1.0}))
+	_check(rows.map(func(row: Array) -> int: return row[2]) == [1, 1, 2, 2] and rows[0][3] == 6 and rows[1][3] == 6 and rows[2][3] == 3, "teams: the whole team wins (%s)" % [rows])
+	await _close(game)
+	game = await _open(3)
+	_check(not game.data.events.filter(func(event: EventDefinition) -> bool: return event is EventTeams)[0].able(game, 0), "teams: not with three")
+	Teams.clear()
+	await _close(game)
+
+
 func _test_end() -> void:
 	var game: TrekBoard = await _open(4)
+	_check(game.rounds == 25, "end: a match is 25 rounds")
 	game.round_number = game.rounds
+	for key: String in TrekBoard.AWARD_KEYS:
+		game.count[key] = {}
 	game.count["earned"] = {0: 40, 1: 12, 2: 12, 3: 5}
+	game.count["walked"] = {0: 40, 1: 12, 2: 12, 3: 40}
 	game.coins = {0: 13, 1: 61, 2: 5, 3: 0}
 	game.parts = {0: 1, 1: 0, 2: 3, 3: 0}
 	Engine.time_scale = 4.0
 	game._begin_awards()
+	_check(game.parts == {0: 1, 1: 2, 2: 3, 3: 0} and game.coins[1] == 21, "end: the last sale sells two at most (%s)" % game.parts)
+	var spoiled: bool = false
+	var seen: Array[int] = []
 	while not game.is_over() and game.phase == Minigame.Phase.PLAYING:
-		await _frames(5)
+		if game.turns.state == T.AWARDS and game.act_number >= 0:
+			spoiled = spoiled or not game._award_given and not game.act_seats.is_empty()
+			if game._award_given and not seen.has(game.act_number):
+				seen.append(game.act_number)
+		await _frames(2)
 	Engine.time_scale = 1.0
-	_check(game.parts == {0: 2, 1: 2, 2: 3, 3: 0} and game.coins[1] == 21, "end: an award, and the last sale sells two at most (%s)" % game.parts)
-	_check(game.launched == 2, "end: most parts fly")
+	_check(seen == ([1, 2] as Array[int]) and not spoiled, "end: a trophy for everything that happened, first the question, then the name (%s)" % [seen])
+	_check(game.parts == {0: 3, 1: 2, 2: 3, 3: 1}, "end: with a tie everybody gets the trophy (%s)" % game.parts)
+	_check(game.launched == 0 and game.act == TrekBoard.Act.WINNER, "end: most parts fly, then most marbles")
 	await _frames(20)
-	_check(game.phase == Minigame.Phase.FINISHED and (game.results[0] as Array)[0] == 2, "end: and win")
+	_check(game.phase == Minigame.Phase.FINISHED and (game.results[0] as Array)[0] == 0, "end: and win")
 	await _close(game)
 
 

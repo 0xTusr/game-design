@@ -475,6 +475,41 @@ def die():
     return t
 
 
+def trophy():
+    """The cup at the end of a board game."""
+    t = Toy("trophy", (-1.0, -.05, -.6), (1.0, 2.2, .6), .02)
+    t.put(can((0, .14, 0), .52, .15, .07), "5b4478").put(can((0, .36, 0), .36, .10, .05), "7a5be0")
+    t.put(can((0, .62, 0), .13, .26, .06, top=.10), YELLOW, .06)
+    cup = lambda p: np.linalg.norm((p - V(0, 1.72, 0)) * V(1, .78, 1), axis=-1) - .66
+    t.put(lambda p: np.maximum(cup(p) * .85, p[..., 1] - 1.98), YELLOW, .05)
+    t.cut(lambda p: np.maximum((cup(p) + .13) * .85, 1.35 - p[..., 1]), .03)
+    t.put(ring((0, 1.96, 0), .60, .075), "ffe08a", .02)
+    for side in (-1, 1):
+        t.put(curve([(side * .56, 1.80, 0), (side * .98, 1.72, 0), (side * .86, 1.28, 0), (side * .42, 1.16, 0)], [.085, .095, .09, .07]), YELLOW, .05)
+    t.put(star((0, 1.52, .60), .27, .07, .04), CREAM, .02)
+    return t
+
+
+def flags():
+    """Two teams: crossed flags in the colours of Teams.COLORS."""
+    t = Toy("flags", (-1.25, -.05, -.4), (1.25, 2.3, .4), .021)
+    for side, color, z in ((-1, "ff914f", .10), (1, "56b9f7", -.10)):
+        foot, tip = V(-side * .55, .08, z), V(side * .62, 2.12, z)
+        t.put(curve([tuple(foot), tuple((foot + tip) / 2), tuple(tip)], [.07, .07, .07]), CREAM, .02)
+        t.put(ellipsoid(tuple(tip), (.12, .12, .12)), YELLOW, .02)
+        turn = rot(roll=-side * 29) if False else None
+        mid = foot + (tip - foot) * .76 + V(side * .44, -.17, 0)
+
+        def cloth(p, mid=mid, side=side):
+            q = p - mid
+            wave = .05 * np.sin(q[..., 0] * 5.0)
+            lean = q[..., 1] + side * q[..., 0] * .32
+            d = np.stack([np.abs(q[..., 0] + side * lean * .3) - .44, np.abs(lean) - .36, np.abs(q[..., 2] - wave) - .05], -1)
+            return (np.minimum(d.max(-1), 0) + np.linalg.norm(np.maximum(d, 0), axis=-1) - .03) * .8
+        t.put(cloth, color, .02)
+    return t
+
+
 def button():
     t = Toy("button", (-.55, -.03, -.55), (.55, .25, .55), .012)
     t.put(can((0, .09, 0), .5, .09, .05), PINK).cut(can((0, .2, 0), .36, .06, .03), .02)
@@ -687,7 +722,7 @@ def house_setup():
 
 ALL = ["bed", "bunny", "robot", "rocket", "toy_box", "mushroom_lamp", "train", "books", "rings", "ball", "slipper", "duck", "snow_globe",
        "pillow", "flashlight", "star_light", "block_star", "block_moon", "block_dot", "block_plus", "crayon", "pencil", "screwdriver",
-       "tape", "gear", "die", "button", "cat_sleep", "cat_awake", "cat_paw", "vacuum", "banana",
+       "tape", "gear", "die", "trophy", "flags", "button", "cat_sleep", "cat_awake", "cat_paw", "vacuum", "banana",
        "chair", "guitar", "speaker", "crate", "mug", "plant", "sneaker", "basketball", "skateboard", "gamepad", "lava_lamp", "backpack", "soda",
        "cap", "headphones", "monitor", "pawn", "house_board", "house_games", "house_looks", "house_setup"]
 

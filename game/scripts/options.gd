@@ -42,14 +42,17 @@ static var hat: int = 0
 ## Your glasses (AlienGlasses.FILES), 0 = none.
 static var glasses: int = 0
 ## How long a board game is.
-const ROUNDS: Array[int] = [4, 6, 8]
-static var rounds: int = 6
+const ROUNDS: Array[int] = [6, 10, 15, 25]
+static var rounds: int = 25
 ## How fast the turns of the big board go.
 const BOARD_SPEEDS: Array[float] = [1.0, 1.5, 2.0]
 const BOARD_SPEED_NAMES: PackedStringArray = ["Normal", "Fast", "Fastest"]
 static var board_speed: int = 0
 ## The minigames switched OFF for the party mix, by file name. So a new game is on by itself.
 static var skipped: PackedStringArray = []
+
+## The minigames that are played in two teams, by file name.
+static var team_games: PackedStringArray = []
 
 ## Only in the browser: how fine the picture is. AUTO finds out by itself (WebPace) and remembers it in web_level.
 enum Picture { AUTO, SHARP, FAST }
@@ -88,11 +91,12 @@ static func load_once() -> void:
 		hat = clampi(file.get_value("play", "hat", hat) as int, 0, AlienHat.FILES.size() - 1)
 		glasses = clampi(file.get_value("play", "glasses", glasses) as int, 0, AlienGlasses.FILES.size() - 1)
 		nick = Session.clean_name(str(file.get_value("play", "nick", nick)))
-		rounds = file.get_value("play", "rounds", rounds) as int
+		rounds = file.get_value("play", "board_rounds", rounds) as int
 		if not ROUNDS.has(rounds):
-			rounds = 6
+			rounds = 25
 		board_speed = clampi(file.get_value("play", "board_speed", board_speed) as int, 0, BOARD_SPEEDS.size() - 1)
 		skipped = file.get_value("play", "skipped", skipped)
+		team_games = file.get_value("play", "team_games", team_games)
 		picture = clampi(file.get_value("web", "picture", picture) as int, 0, 2) as Picture
 		web_level = clampi(file.get_value("web", "level", web_level) as int, -1, Look.WEB_LEVELS.size() - 1)
 		host_password = file.get_value("online", "host_password", host_password)
@@ -143,9 +147,10 @@ static func save() -> void:
 	file.set_value("play", "hat", hat)
 	file.set_value("play", "glasses", glasses)
 	file.set_value("play", "nick", nick)
-	file.set_value("play", "rounds", rounds)
+	file.set_value("play", "board_rounds", rounds)
 	file.set_value("play", "board_speed", board_speed)
 	file.set_value("play", "skipped", skipped)
+	file.set_value("play", "team_games", team_games)
 	if OS.has_feature("web"):
 		file.set_value("web", "picture", picture)
 		file.set_value("web", "level", web_level)

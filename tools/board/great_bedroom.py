@@ -63,6 +63,7 @@ EVENTS = [  # script in scripts/trek/events, title, line, power, weight, colour,
     ("event_money", "A HOLE IN YOUR POCKET!", "There go {power} {coins}", 6, 1.1, "ff8a7a", "sneaker", {"lose": "true"}),
     ("event_gift", "LOST AND FOUND!", "Something for your pockets", 6, 1., "c9a5ff", "backpack", {}),
     ("event_battle", "PILLOW FIGHT!", "Stop your die: the higher number takes {power} {coins}", 7, 1.6, "ffb0c8", "pillow", {}),
+    ("event_teams", "TEAM UP!", "The next {power} minigames are played in two teams", 2, 1.2, "7ec8ff", "flags", {}),
 ]
 
 

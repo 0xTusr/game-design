@@ -347,9 +347,6 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 		TrekBoard.Kind.BAD:
 			color = Brand.BAD
 			Sfx.play("steal", -5.0 + loud)
-		TrekBoard.Kind.GUESS:
-			color = Brand.GOOD
-			Sfx.play("pick", -7.0 + loud)
 		TrekBoard.Kind.INFO:
 			color = GOLD
 			Sfx.play("select", -5.0 + loud)

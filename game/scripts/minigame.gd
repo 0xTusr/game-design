@@ -42,6 +42,9 @@ var auto_leave: bool = true
 ## False while the scene is still being built, piece by piece (Net.build_in_pieces).
 var built: bool = false
 
+## The first one gets this much more than the step from place to place.
+const FIRST_EXTRA: int = 2
+
 var _awake: Array[bool] = []
 var _skip_asked: bool = false
 var _prepared: bool = false
@@ -320,8 +323,13 @@ static func rank(score_by_seat: Dictionary) -> Array:
 			var previous: float = score_by_seat[seat_list[index - 1]]
 			if not is_equal_approx(score, previous):
 				rank_number = index + 1
-		rows.append([seat, score, rank_number, seat_list.size() - rank_number + 1])
+		rows.append([seat, score, rank_number, points_for(rank_number, seat_list.size())])
 	return rows
+
+
+## The last one gets 1 point, everybody before them one more, and the first three more than the second.
+static func points_for(place: int, players: int) -> int:
+	return players - place + 1 + (FIRST_EXTRA if place == 1 else 0)
 
 
 func seat_color(seat: int) -> Color:
@@ -339,6 +347,7 @@ func _ready() -> void:
 	PlayerInput.register_all()
 	Net.joinable = false
 	_find_players()
+	_draw_teams()
 	Look.add_lighting(self, mood())
 	_camera = Look.add_camera(self, camera_from(), camera_target())
 	_camera_home = _camera.position
@@ -353,6 +362,14 @@ func _ready() -> void:
 	else:
 		for piece: Callable in pieces:
 			piece.call()
+
+
+## Host: two teams, when this game is set to that. On a board, the board has drawn them already.
+func _draw_teams() -> void:
+	if is_authority() and not BoardMatch.running:
+		Teams.clear()
+		if Options.team_games.has(scene_file_path.get_file().get_basename()) and Teams.suits(scene_file_path):
+			Teams.draw(seats())
 
 
 func _add_aliens() -> void:
@@ -544,7 +561,7 @@ func _finish() -> void:
 	for seat: int in final.keys():
 		if alien_of(seat) == null:  # left before the end
 			final.erase(seat)
-	var rows: Array = rank(final)
+	var rows: Array = Teams.share(rank(final)) if Teams.are_on() and not is_board() else rank(final)
 	if BoardMatch.running and not is_board():
 		BoardMatch.settle(rows)
 	_apply_results(rows)
@@ -600,6 +617,8 @@ func _send_state() -> void:
 	var state: Dictionary = collect_state()
 	if phase == Phase.GUIDE:
 		state["ready"] = _ready_seats
+	if not is_board():
+		state["teams"] = Teams.sides
 	var whole: bool = _state_count % STATE_WHOLE_EVERY == 0
 	_state_count += 1
 	var part: Dictionary = {}
@@ -631,6 +650,8 @@ func _on_state(new_phase: int, new_time_left: float, whole: bool, part: Dictiona
 	for key: Variant in _state_bytes:
 		state[key] = bytes_to_var(_state_bytes[key] as PackedByteArray)
 	_ready_seats = state.get("ready", _ready_seats) as Dictionary
+	if not is_board():
+		Teams.sides.assign(state.get("teams", {}) as Dictionary)
 	apply_state(state)
 
 
