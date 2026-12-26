@@ -49,6 +49,8 @@ Being found (`ideas-update-6.md`): built and handed in at Google and Bing on 202
 **Asked by the founder on 2026-12-25, right after 0.12.1:** a page for the game on itch.io, made the first time with Claude in Chrome (the founder is signed in there), and from then on updating itch.io is a fixed step of every release (`RELEASING.md`).
 **After that:** a friend's list (`ideas-update-4.md`): calmer aliens in the menu, hats that fit every head, and glasses.
 
+**After 0.14.1 (a friend's list, passed on by the founder on 2026-12-25):** phones, menu, a new way to choose, levels, better models (`ideas-update-7.md`), in that order.
+
 First a playtest with friends (the browser link is the easiest way), then in this order (each needs the founder's word):
 
 1. **What the playtest says**: which of the 23 games are fun, which rules are unclear, how hard the CPUs feel.
