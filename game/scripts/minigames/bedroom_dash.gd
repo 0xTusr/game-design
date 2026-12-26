@@ -59,7 +59,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Race to the finish! Jump, dodge and shove your way over.\nFall off and you go back to your last flag."
+	return "First one to the finish wins!\nJump, dodge and shove your way over. Fall off and you go back to your last flag."
 
 
 func duration() -> float:

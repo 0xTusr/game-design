@@ -10,6 +10,8 @@ const GREEN := Brand.GOOD
 
 var _game: Minigame
 var _chips: Dictionary = {}  # seat -> its Label
+var _crowd: VBoxContainer
+var _sides: Dictionary = {}
 var _clock: Label
 var _seen: int = 0
 var _question: HBoxContainer
@@ -44,17 +46,26 @@ func setup(game: Minigame, moves: Array) -> void:
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	side.add_theme_constant_override("separation", 18)
 	middle.add_child(side)
-	var goal: Label = _text(game.rules().replace("\n", " "), 23, Color.WHITE)
-	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	side.add_child(goal)
+	# What it is about in large letters, then one line for every other thing to know.
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 7)
+	side.add_child(words)
+	var said: PackedStringArray = Minigame.sentences(game.rules())
+	for index: int in said.size():
+		var line: Label = _text(said[index], 27 if index == 0 else 20, Color.WHITE if index == 0 else Brand.SOFT)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(line)
 	_moves = moves
 	_keys = GridContainer.new()
 	_keys.columns = 3
 	_keys.add_theme_constant_override("h_separation", 16)
 	_keys.add_theme_constant_override("v_separation", 9)
 	side.add_child(_keys)
-	column.add_child(_players())
+	_crowd = VBoxContainer.new()
+	_crowd.add_theme_constant_override("separation", 6)
+	column.add_child(_crowd)
+	_seat_them()
 	_question = HBoxContainer.new()
 	_question.alignment = BoxContainer.ALIGNMENT_CENTER
 	_question.add_theme_constant_override("separation", 10)
@@ -66,6 +77,8 @@ func setup(game: Minigame, moves: Array) -> void:
 
 
 func update(ready_seats: Dictionary, time_left: float) -> void:
+	if _sides != Teams.sides:
+		_seat_them()
 	for seat: int in _chips:
 		var on: bool = Session.is_bot(seat) or ready_seats.has(seat)
 		var chip: Label = _chips[seat]
@@ -159,12 +172,35 @@ func _fill_buttons(grid: GridContainer) -> void:
 		grid.add_child(what)
 
 
-func _players() -> HFlowContainer:
+## Everybody in one row, or a row for each team.
+func _seat_them() -> void:
+	_sides = Teams.sides.duplicate()
+	_chips.clear()
+	for child: Node in _crowd.get_children():
+		_crowd.remove_child(child)
+		child.queue_free()
+	if not Teams.are_on() or _game.is_board():
+		_crowd.add_child(_players(_game.seats()))
+		return
+	_crowd.add_child(_text("TEAMS: the team that does better wins together. Your own team cannot be shoved.", 18, Brand.SOFT))
+	for side: int in 2:
+		var row: HFlowContainer = _players(Array(Teams.members(side)))
+		var name_tag: Label = _text("%s team" % Teams.NAMES[side], 21, Brand.INK)
+		var face: StyleBoxFlat = UiKit._face(Teams.COLORS[side])
+		face.content_margin_top = 4.0
+		face.content_margin_bottom = 4.0
+		name_tag.add_theme_stylebox_override("normal", face)
+		row.add_child(name_tag)
+		row.move_child(name_tag, 0)
+		_crowd.add_child(row)
+
+
+func _players(who: Array) -> HFlowContainer:
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("h_separation", 10)
 	row.add_theme_constant_override("v_separation", 8)
-	for seat: int in _game.seats():
+	for seat: int in who:
 		var chip: Label = _text("", 18, Color.WHITE)
 		var face: StyleBoxFlat = UiKit._face(_game.seat_color(seat).darkened(0.45))
 		face.set_border_width_all(2)

@@ -71,7 +71,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Hide in the crowd and find the other players! Shove a player: +%d.\nShove a clone: stunned, -%d. The bell rings? Hop, like the clones." % [catch_points, wrong_costs]
+	return "Find the other players in the crowd of clones!\nShove a player and you get %d. Shove a clone and you lose %d, and stand there stunned. The bell rings? Hop, like the clones do." % [catch_points, wrong_costs]
 
 
 func controls() -> Array:

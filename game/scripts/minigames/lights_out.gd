@@ -85,7 +85,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Sneak to the cookies and bring them home to YOUR jar.\nThe giant turns round? Stand still, or hide behind a big toy!"
+	return "Bring the most cookies home to your jar!\nThe giant turns round? Stand still, or hide behind a big toy."
 
 
 func controls() -> Array:

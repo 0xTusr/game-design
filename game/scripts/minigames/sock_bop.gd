@@ -53,7 +53,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Punch the others! BLOCK and the puncher staggers. Dodge just in time\nand your next punch is GOLDEN: double damage. Win 2 of 3 rounds!"
+	return "Punch the others out! Win two of three rounds.\nBlock, and the puncher staggers. Dodge just in time and your next punch is golden: double damage."
 
 
 func controls() -> Array:
@@ -220,7 +220,7 @@ func _nearest_rival(alien: Alien) -> Alien:
 	var best: Alien = null
 	var best_score: float = INF
 	for other: Alien in net_world.alien_list():
-		if other == alien or other.is_ghost():
+		if other == alien or other.is_ghost() or Teams.together(alien.player_index, other.player_index):
 			continue
 		var score: float = other.global_position.distance_to(alien.global_position) + (3.0 if other.is_stunned() else 0.0)
 		if score < best_score:

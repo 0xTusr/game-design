@@ -25,7 +25,7 @@
 <img src="web/site/img/great_bedroom.webp" width="480" align="right" alt="A red alien on a board of coloured tiles in front of a toy shop called Toy Box">
 
 **The Great Bedroom.** One after the other over a map full of forks. Green tiles give marbles, red ones take them. Spend them in four little shops on items that ruin the plans of
-the others, or on rocket parts at a light that moves. Yellow tiles turn cards: tiles that change places, a pillow fight, the cat. While somebody rolls, everybody else guesses: high or low?
+the others, or on rocket parts at a light that moves. Yellow tiles turn cards: tiles that change places, a pillow fight, the cat. Sometimes the next minigames are played in two teams.
 
 <br clear="right">
 

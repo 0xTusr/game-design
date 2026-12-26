@@ -1,8 +1,8 @@
 class_name CardFlip
 extends Minigame
 ## Card Flip: a memory game you run on. All cards show their toy for a moment, then turn over.
-## Stand on a card and flip it (the shove button does it too); find its twin to keep the pair. Nobody can take a pair from
-## you: whoever flips the twin of a rival's open card turns both of them back.
+## Stand on a card and flip it (the shove button does it too); find its twin to keep the pair. And be quick:
+## whoever flips the twin of a rival's open card steals the pair.
 
 const GAME_SECONDS: float = 75.0
 ## For 2 to 8 players: about five cards each. 7 x 5 has an empty place in the middle, or one card would have no twin.
@@ -42,7 +42,7 @@ var pairs: Dictionary = {}
 var _cards: Array[Card] = []
 var _elapsed: float = 0.0
 var _wait: Dictionary = {}  # seat -> seconds until it may flip again
-var _news: String = ""  # "seat:time" of the last time a rival's twin was flipped, so every screen can show it
+var _news: String = ""  # "seat:time" of the last pair that was stolen, so every screen can show it
 var _seen_news: String = ""
 var _bot_knows: Dictionary = {}
 var _bot_goal: Dictionary = {}
@@ -54,7 +54,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Remember the cards! Flip two of the same to keep them.\nFlip the twin of a rival's open card and both turn back."
+	return "Find the most pairs!\nRemember where the toys lie, then flip two of the same. A rival has a card open? Flip its twin first and steal the pair!"
 
 
 func controls() -> Array:
@@ -168,17 +168,16 @@ func _on_flip(alien: Alien) -> void:
 	for twin: Card in _cards:
 		if twin == card or twin.symbol != card.symbol or twin.owner >= 0 or twin.opened_by < 0:
 			continue
-		if twin == mine:
-			for taken: Card in [card, twin] as Array[Card]:
-				taken.owner = seat
-				taken.opened_by = seat
-				taken.close_in = -1.0
-			pairs[seat] = (pairs[seat] as int) + 1
-			return
-		# The twin is a rival's: nobody gets the pair, both turn back.
-		twin.close_in = show_miss
-		_news = "%d:%d" % [seat, _elapsed * 10.0]
-		_miss(card, mine, seat)
+		# Our own open card, or a rival's: either way the pair is ours now.
+		if twin.opened_by != seat:
+			_news = "%d:%d" % [seat, _elapsed * 10.0]
+		if mine != null and mine != twin:
+			mine.close_in = minf(mine.close_in, show_miss)
+		for taken: Card in [card, twin] as Array[Card]:
+			taken.owner = seat
+			taken.opened_by = seat
+			taken.close_in = -1.0
+		pairs[seat] = (pairs[seat] as int) + 1
 		return
 	card.opened_by = seat
 	card.close_in = open_for
@@ -287,15 +286,14 @@ func _bot_pick(alien: Alien) -> Card:
 			free.append(index)
 	if free.is_empty():
 		return null
-	# The twin of our open card, then a pair we know, then a guess (never the twin of a rival's card, that only turns both back).
+	# The twin of an open card (ours first, then a rival's), then a pair we know, then a guess.
+	var open: Array[Card] = _cards.filter(func(card: Card) -> bool: return card.opened_by >= 0 and card.owner < 0 and card != mine and not Teams.together(alien.player_index, card.opened_by))
 	if mine != null:
+		open.push_front(mine)
+	for card: Card in open:
 		for index: int in free:
-			if known.get(index, -1) == mine.symbol:
+			if known.get(index, -1) == card.symbol:
 				return _cards[index]
-	var theirs: Array = _cards.filter(func(card: Card) -> bool: return card.opened_by >= 0 and card != mine).map(func(card: Card) -> int: return card.symbol)
-	var fair: Array[int] = free.filter(func(index: int) -> bool: return not theirs.has(known.get(index, -1)))
-	if not fair.is_empty():
-		free = fair
 	if mine == null:
 		for index: int in free:
 			for other: int in free:
@@ -344,8 +342,8 @@ func _process(delta: float) -> void:
 		_seen_news = _news
 		var thief: Alien = alien_of(_news.get_slice(":", 0).to_int())
 		if thief != null:
-			Fx.popup(self, thief.picture_position() + Vector3(0.0, 1.7, 0.0), "BOTH BACK!", Color("ffd07a"), 90)
-			Sfx.play("whoosh", -2.0, 0.8)
+			Fx.popup(self, thief.picture_position() + Vector3(0.0, 1.7, 0.0), "STOLEN!", Color("ffd07a"), 110)
+			Sfx.play("steal", -2.0)
 	for alien: Alien in net_world.alien_list():
 		alien.set_tag(str(pairs.get(alien.player_index, 0)), seat_color(alien.player_index).lightened(0.35))
 

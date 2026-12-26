@@ -2,7 +2,7 @@
 
 Status: **Claude's design, 2026-12-25**, from the friend's brief (`../ideas-friend-board-rework.md`) on the founder's word ("do it all and release it").
 Built for 0.11.0, reworked for 0.12.0 on the founder's list of 2026-12-25 (`../ideas-update-3.md`). It is now THE board. The first one (Big Little House, `02` and `03`) stays
-as it is, as the **Experimental Board**: a button of its own out in the lobby, outside the room of the board games.
+as it is, as the **Experimental Board**: a small button in the corner of the room of the board games (0.15.0).
 
 In one line: **one after the other through a giant bedroom full of forks; spend your marbles on items, buy rocket parts, and ruin the plans of the others.**
 What a new player has to know: *Roll. Pick a way. 20 marbles at the light buy a rocket part. Most parts fly home.*
@@ -12,16 +12,16 @@ What a new player has to know: *Roll. Pick a way. 20 marbles at the light buy a 
 | Question | Answer |
 | --- | --- |
 | How is the project set up? | A board is a `Minigame` on the host; friends get its state 30 times a second and draw it. Between two rounds everybody is in another scene, `BoardMatch` keeps the match. The new board uses all of that, so nothing online had to change |
-| How long is a match? | 4, 6 or 8 rounds in the settings. Goal: 25 minutes or less, with 8 players too |
+| How long is a match? | **25 rounds** (the friend, 0.15.0): a whole evening. 6, 10 and 15 are in the settings for a shorter one |
 | Knock-outs with health? | No. Measured in 2026-12-23: a number to watch that hardly ever did anything. An attack costs marbles, steps or your place, never a turn |
 
 ## Nobody waits for nothing
 
 The founder hates long waits, and the friend wants turns. Both, by design:
 
-- **A turn takes about 11 seconds** (it was 8 before the founder asked for walking at a quarter of the speed): one die, short words. A clock of 10 s for every choice, then it goes on by itself.
-- **While somebody rolls, everybody else calls it: high or low.** Right = 1 coin. So you look at every roll of the evening.
-- **CPUs take their turns faster**, and the setting "Board speed" makes everything 1.5 or 2 times as fast.
+- **A breath between two turns** (0.15.0, the friend: slower, so everybody can follow). CPUs take as long as people do. A clock of 10 s for every choice, then it goes on by itself.
+- Calling the roll high or low is gone (0.15.0, the friend).
+- The setting "Board speed" makes everything 1.5 or 2 times as fast.
 - **Faster!** Everybody who waits can press the dive button. When all of them did, the rest of that turn goes twice as fast (never the time somebody has to think).
 - **Hold the block button: the whole map**, at any time, only on your own screen. So you plan your next turn while others play.
 - **Walk past somebody and you take a marble from them.** So other turns are about you too.
@@ -52,7 +52,7 @@ A gold rim means twice as much.
 | Green | Adds | +3 (last three rounds: +6) |
 | Red | Subtracts | -3 (last three rounds: -6) |
 | Yellow, ? | Event | Cards turn, you stop them: one of thirteen events |
-| Blue, swords | Duel | You against whoever is winning, settled in the next minigame: 8 marbles |
+| Blue, swords | Duel | You against whoever is winning, settled in the next minigame: 8 marbles. Both faces slam together on the screen |
 | Purple, present | Item | A random item, for nothing |
 | Orange, bag | Shop | You also get this when you pass |
 | White | Plain | Nothing |
@@ -84,7 +84,7 @@ From the weakest to the strongest. **The prices are placeholders**, to be tuned.
 
 One item a turn, before the dice. Everybody sees everybody's items as small pictures in the list.
 
-## Thirteen events
+## Fourteen events
 
 You land on "?", cards turn above your head, and you stop them. Which one comes is chance, not skill: some come more often (`weight`).
 
@@ -104,11 +104,25 @@ You land on "?", cards turn above your head, and you stop them. Which one comes 
 | Sale | all, one round | Parts for half |
 | The vacuum | all | 3 marbles from everybody, for whoever has the least |
 
+| Team up | all (4 or more) | The next two minigames are played in two teams, drawn by chance; everybody in the winning team is paid like the first |
+
+## What a minigame brings (0.15.0)
+
+First 5 marbles, second 2, everybody else 1; twice that in the last three rounds. Before: 10 for the first, 6 for the last. With four players that is 9 instead of 32 for the
+whole table, about 75% less, as the friend asked. Shops: all prices times 0.75.
+
+## The big moments (0.15.0)
+
+`TrekStage` draws them over the board: a round begins, who uses which item on whom, a duel, two teams, an event, a trophy, the winner. They only read what the
+board says (`act`, `banner`, `act_seats`, `act_number`), so they cost nothing online. Everything comes in within half a second and then stands still to be read.
+
 ## The end
 
 - **The last three rounds:** green and red twice as much, a second light, and the cat wakes up at the start of each round.
-- **Awards**, 8 marbles each: most minigames won, most items used, most ? tiles, most marbles made, and the one the cat got most.
-- Then the last sale: up to two more parts for 20 marbles each, wherever you are. Most parts wins, then most marbles. The rocket takes off.
+- **The last sale**: up to two more parts for 20 marbles each, wherever you are.
+- **Four trophies**, each worth one rocket part: most minigames won, most marbles earned, most tiles walked, most marbles lost. With a tie, all of them get it.
+  First the question, then the names, so nobody knows who has won before the last one.
+- Most parts wins, then most marbles. The rocket takes off.
 
 ## Help for those behind, without a gift
 
@@ -126,12 +140,15 @@ Open `game/boards/great_bedroom.tres`: prices, items, events and shops are lists
 | `step_seconds`, `step_length` | 0.21, 2.3 | Seconds a tile at speed 1, and how far apart tiles usually lie |
 | `hop` | 0.05 | How high you hop from tile to tile |
 | `shelf` | 4 | Items a shop shows at a time |
-| `price_factor` | 1.0 | All shop prices times this |
+| `price_factor` | 0.75 | All shop prices times this |
+| `place_pay` | 5, 2, 1 | What first, second, third ... bring; the last number counts for everybody after that |
+| `trophy_parts` | 1 | What a trophy is worth |
 | `draw_seconds`, `draw_speed` | 4, 9 | How long and how fast the event cards turn |
 | `battle_seconds` | 5 | Time to stop your die in a battle |
 | `goal_price`, `gain`, `loss`, `start_coins`, `duel_stake` ... | | As before |
 
-In the scene: `draw_shows`, `battle_shows` (how long you see the result) on the board, `at_shop` (distance) on the `CameraDirector`.
+In the scene, on the board: `round_seconds`, `spin_seconds`, `number_seconds`, `land_seconds`, `event_seconds`, `draw_shows`, `battle_shows`, `use_seconds`, `duel_seconds`,
+`done_seconds` (the breath between turns), `next_seconds`, `teams_seconds`, `award_seconds`, `award_suspense`, `sale_seconds`, `launch_seconds`, `cpu_pace`, `cpu_thinks`; `at_shop` (distance) on the `CameraDirector`.
 Measured with CPUs, 6 rounds, without the minigames: about 4.5 minutes with four players, 8.5 with eight.
 
 ## How it is built

@@ -60,7 +60,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "The arrow picks which wall is DOWN, and the green side is safe. Run there,\nor get behind a pillar. Every five seconds the pillars stand somewhere else."
+	return "Last one in wins!\nThe arrow picks which wall is down, and the green side is safe. Run there, or get behind a pillar. The pillars move every five seconds."
 
 
 func hurt_word() -> String:

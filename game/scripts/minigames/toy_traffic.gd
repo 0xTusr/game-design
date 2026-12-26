@@ -65,7 +65,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Grab the parcels, don't get run over! The big one is worth more\nthe longer it lies there. Shove a rival into the traffic to steal one."
+	return "Grab the most parcels, and don't get run over!\nThe big one is worth more the longer it lies there. Shove a rival into the traffic to steal one."
 
 
 func controls() -> Array:

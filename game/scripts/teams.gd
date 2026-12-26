@@ -38,6 +38,11 @@ static func together(one: int, other: int) -> bool:
 	return one != other and sides.has(one) and sides.get(one) == sides.get(other)
 
 
+## Only one team is still in: then it is over.
+static func settled(still_in: Array) -> bool:
+	return are_on() and not still_in.is_empty() and still_in.all(func(seat: int) -> bool: return seat == still_in[0] or together(seat, still_in[0]))
+
+
 static func members(side: int) -> PackedInt32Array:
 	var found := PackedInt32Array()
 	for seat: int in sides:

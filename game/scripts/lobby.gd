@@ -2,7 +2,7 @@ class_name Lobby
 extends Node3D
 ## The lobby: a big bedroom floor with four buildings you walk into. Behind each door is a room of its own:
 ## BOARD GAMES, MINIGAMES (SHUFFLE ALL, or choose your own), WARDROBE (alien, colour, hat, glasses, name) and SETTINGS (CPUs, players).
-## The experimental board has a button of its own, out in the hall.
+## The experimental board has a small button of its own among the board games.
 ## The rooms themselves are built in LobbyRooms, the round buttons on the floor are LobbyPads, the menus at the side LobbyPanels.
 ## When EVERYBODY stands on the same gold or purple button for a few seconds, it starts. Nobody waits for a computer player.
 ## Online the host decides where everybody is and when the countdown ends; every screen shows the room its own player is in.
@@ -58,7 +58,7 @@ const TOGETHER: Array[Pad] = [Pad.BOARD, Pad.TREK, Pad.MIX]
 const BOARD_OF: Dictionary[Pad, int] = {Pad.BOARD: 0, Pad.TREK: 1}
 ## Room, place in the room, half its width, colour.
 const PADS: Dictionary[Pad, Array] = {
-	Pad.BOARD: [LobbyRooms.Room.HALL, Vector3(-12.0, 0.0, 0.9), 2.05, Brand.PICKED],  # the experiment
+	Pad.BOARD: [LobbyRooms.Room.BOARD, Vector3(-6.5, 0.0, 3.2), 1.45, Brand.PICKED],  # the experiment: a small one in the corner
 	Pad.TREK: [LobbyRooms.Room.BOARD, Vector3(0.0, 0.0, -1.7), 3.4, Brand.GO],
 	Pad.MIX: [LobbyRooms.Room.GAMES, Vector3(-3.0, 0.0, -1.7), 3.3, Brand.GO],
 	Pad.CHOOSE: [LobbyRooms.Room.GAMES, Vector3(4.6, 0.0, -1.9), 2.4, Brand.PICKED],
@@ -630,7 +630,7 @@ func _begin_match(pad: Pad) -> void:
 
 func _start(path: String, fresh_points: bool) -> void:
 	_starting = true
-	come_back_to = LobbyRooms.Room.HALL if path == BOARD_PATHS[BOARD_OF[Pad.BOARD]] else LobbyRooms.Room.BOARD if BOARD_PATHS.has(path) else LobbyRooms.Room.GAMES
+	come_back_to = LobbyRooms.Room.BOARD if BOARD_PATHS.has(path) else LobbyRooms.Room.GAMES
 	if not fresh_points or BOARD_PATHS.has(path):
 		Session.stop_mix()
 	if fresh_points:

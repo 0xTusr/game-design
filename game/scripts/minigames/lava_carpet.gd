@@ -88,7 +88,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Race to the finish! The carpet falls apart: a tile that glows is about to go.\nTouch the lava and it throws you back."
+	return "First one to the finish wins!\nThe carpet falls apart: a tile that glows is about to go. Touch the lava and it throws you back."
 
 
 func duration() -> float:

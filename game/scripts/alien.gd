@@ -288,6 +288,7 @@ var _puppet_grounded: bool = true
 
 @onready var _visual: Node3D = $Visual
 var _ring: Node3D
+var _team_ring: Node3D
 
 
 func _ready() -> void:
@@ -490,11 +491,21 @@ func set_tag(text: String, color: Color = Color.WHITE, height: float = 1.75) -> 
 ## A soft ring under the feet of whoever plays at this screen, so you find yourself in a crowd of eight.
 ## Only drawn here: nobody else sees it on theirs.
 func show_ring() -> void:
-	if _ring != null:
-		return
-	_ring = Node3D.new()
-	_visual.add_child(_ring)
-	for part: Array in [[0.50, 0.64, Color(0.12, 0.08, 0.22, 0.45)], [0.53, 0.61, Color(body_color.lightened(0.55), 0.85)]]:
+	if _ring == null:
+		_ring = _flat_ring([[0.50, 0.64, Color(0.12, 0.08, 0.22, 0.45)], [0.53, 0.61, Color(body_color.lightened(0.55), 0.85)]])
+
+
+## A wide ring in the colour of the team, for everybody to see. Under a ride it has to be bigger.
+func show_team(color: Color, wide: float = 1.0) -> void:
+	if _team_ring != null:
+		_team_ring.queue_free()
+	_team_ring = _flat_ring([[0.68 * wide, 0.94 * wide, Color(Brand.INK, 0.55)], [0.71 * wide, 0.91 * wide, Color(color, 0.95)]])
+
+
+func _flat_ring(parts: Array) -> Node3D:
+	var ring := Node3D.new()
+	_visual.add_child(ring)
+	for part: Array in parts:
 		var mesh := TorusMesh.new()
 		mesh.inner_radius = part[0] as float
 		mesh.outer_radius = part[1] as float
@@ -509,8 +520,9 @@ func show_ring() -> void:
 		node.material_override = paint
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.scale.y = 0.12
-		node.position.y = 0.05 if _ring.get_child_count() == 0 else 0.065
-		_ring.add_child(node)
+		node.position.y = 0.05 if ring.get_child_count() == 0 else 0.065
+		ring.add_child(node)
+	return ring
 
 
 func is_ghost() -> bool:
@@ -1185,7 +1197,7 @@ func _nearby_aliens(range_limit: float, need_in_front: bool) -> Array[Alien]:
 	var found: Array[Alien] = []
 	for node: Node in get_tree().get_nodes_in_group("aliens"):
 		var other := node as Alien
-		if other == null or other == self or other.is_ghost():
+		if other == null or other == self or other.is_ghost() or Teams.together(player_index, other.player_index):
 			continue
 		if absf(other.global_position.y - global_position.y) > SHOVE_HEIGHT:
 			continue  # on another floor
@@ -1271,7 +1283,7 @@ func _draw_name() -> void:
 	_name.visible = on
 	_name.pixel_size = name_size * minf(1.0, 11.0 / maxf(float(_name.text.length()), 1.0))  # a long name is a little smaller
 	_name.position.y = _tag_height if _tag != null and not _tag.text.is_empty() else name_height
-	_name.modulate = body_color.lightened(0.55)
+	_name.modulate = Teams.color_of(player_index).lightened(0.25) if Teams.are_on() else body_color.lightened(0.55)
 	var text: String = Session.seat_name(player_index)
 	if _name.text != text:
 		_name.text = text

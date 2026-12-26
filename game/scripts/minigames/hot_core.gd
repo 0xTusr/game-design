@@ -47,7 +47,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Don't be holding it when it blows! Shove someone to pass it on, or throw it.\nDive just as it reaches you to send it back."
+	return "Don't be holding it when it blows!\nShove somebody to pass it on, or throw it. Dive just as it reaches you to send it back."
 
 
 func moves() -> Array:
@@ -169,7 +169,7 @@ func _aimed_at(from: Vector3, way: Vector3, thrower: Alien) -> Alien:
 	var straightest: float = 0.6  # about fifty degrees to either side
 	for alien: Alien in alive():
 		var offset: Vector3 = (alien.global_position - from) * Vector3(1.0, 0.0, 1.0)
-		if alien != thrower and offset.normalized().dot(way) > straightest:
+		if alien != thrower and not Teams.together(alien.player_index, thrower.player_index) and offset.normalized().dot(way) > straightest:
 			straightest = offset.normalized().dot(way)
 			best = alien
 	return best
@@ -214,7 +214,7 @@ func _fly(delta: float) -> void:
 	var nearest_away: float = INF
 	for alien: Alien in alive():
 		var away: float = ((alien.global_position - _core_at) * Vector3(1.0, 0.0, 1.0)).length()
-		if alien.player_index == _thrower and _loose_for < 0.45:
+		if alien.player_index == _thrower and _loose_for < 0.45 or Teams.together(alien.player_index, _thrower):
 			continue
 		if away < nearest_away:
 			nearest_away = away
@@ -308,7 +308,7 @@ func _bot_pass(bot: Bot, alien: Alien) -> void:
 	var best: float = INF
 	for other: Alien in alive():
 		var away: float = other.global_position.distance_to(alien.global_position)
-		if other != alien and away < best:
+		if other != alien and away < best and not Teams.together(alien.player_index, other.player_index):
 			best = away
 			goal = other
 	if goal == null:

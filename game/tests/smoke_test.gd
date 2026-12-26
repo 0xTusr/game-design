@@ -76,6 +76,7 @@ func _run() -> void:
 		await _test_biscuit_tower()
 		await _test_snack_stack()
 		await _test_card_flip()
+		await _test_teams()
 		await _test_hot_core()
 		await _test_toy_traffic()
 		await _test_brick_breach()
@@ -97,9 +98,42 @@ func _run() -> void:
 	get_tree().quit(_failures)
 
 
+func _test_teams() -> void:
+	Session.reset_points()
+	var bots_before: int = Session.bot_count
+	Session.bot_count = 0
+	Options.team_games = ["sock_bop", "clone_audit"]
+	var game := await _open_with("sock_bop", 4) as SockBop
+	game.skip_intro()
+	await _frames(3)
+	_check(Teams.are_on() and Teams.members(0).size() == 2 and Teams.members(1).size() == 2, "teams: two against two (%s)" % Teams.sides)
+	Teams.sides.assign({0: 0, 1: 0, 2: 1, 3: 1})
+	await _frames(3)
+	var first: Alien = game.alien_of(0)
+	var second: Alien = game.alien_of(1)
+	_check(first._team_ring != null and game.sentences(game.rules()).size() == 4, "teams: a ring in the colour of the team, and rules that read a line at a time")
+	_put(first, Vector3(0.0, 0.05, 2.0), Vector3.RIGHT)
+	_put(second, Vector3(1.1, 0.05, 2.0), Vector3.BACK)
+	_check(first._nearby_aliens(2.0, true).is_empty(), "teams: you cannot punch your own team")
+	game.knock_out(game.alien_of(2))
+	await _frames(2)
+	_check(game.rest == Rounds.Rest.NONE, "teams: one of the others is still in")
+	game.knock_out(game.alien_of(3))
+	await _frames(2)
+	_check(game.rest == Rounds.Rest.WINNER and game.wins[0] == 1 and game.wins[1] == 1 and game.wins[2] == 0, "teams: only one team left, the round is theirs, all of them")
+	await _close(game)
+	game = null
+	var audit: Minigame = await _open_with("clone_audit", 4)
+	_check(not Teams.are_on(), "teams: not in a game where nobody knows who is who")
+	await _close(audit)
+	Options.team_games = []
+	Session.bot_count = bots_before
+	Session.player_count = 2
+
+
 func _test_ranking() -> void:
 	var rows: Array = Minigame.rank({0: 5.0, 1: 9.0, 2: 5.0, 3: 1.0})
-	_check(rows[0][0] == 1 and rows[0][2] == 1 and rows[0][3] == 4, "ranking: best score is 1st with 4 points")
+	_check(rows[0][0] == 1 and rows[0][2] == 1 and rows[0][3] == 6 and rows[1][3] == 3, "ranking: best score is 1st with 6 points, 3 more than 2nd")
 	_check(rows[1][2] == 2 and rows[2][2] == 2, "ranking: equal scores share a rank")
 	_check(rows[3][0] == 3 and rows[3][2] == 4 and rows[3][3] == 1, "ranking: last place gets 1 point")
 
@@ -306,7 +340,7 @@ func _test_lobby() -> void:
 	await _frames(20)
 	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same button")
 	await _frames(int(lobby.countdown_seconds) * 60 + 40)
-	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.HALL, "lobby: the experimental board starts, and afterwards you are back in the hall")
+	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the experimental board starts, and afterwards you are back among the board games")
 	lobby._starting = false
 	on.call(0, Lobby.Pad.TREK)
 	on.call(1, Lobby.Pad.TREK, 1.0)
@@ -376,7 +410,7 @@ func _test_slick_rink() -> void:
 	second.global_position = Vector3(30.0, 0.1, 0.0)
 	await _frames(60)
 	_check(second.is_ghost(), "slick rink: an alien that falls off becomes a ghost")
-	_check(game.rest == Rounds.Rest.WINNER and game.standing[0] == 2 and game.standing[1] == 1 and first.frozen, "slick rink: a round ends when one player is left")
+	_check(game.rest == Rounds.Rest.WINNER and game.standing[0] == 4 and game.standing[1] == 1 and first.frozen, "slick rink: a round ends when one player is left")
 	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 10)
 	_check(game.round_now == 2 and game.rest == Rounds.Rest.NONE and not second.is_ghost() and second.is_on_floor() and not first.frozen, "slick rink: everybody plays the second round")
 	_check(game.radius > game.start_radius * 0.95 and game._boulders.is_empty(), "slick rink: on the whole island again")
@@ -388,7 +422,7 @@ func _test_slick_rink() -> void:
 	await _frames(70)
 	_check(game.phase == Minigame.Phase.FINISHED, "slick rink: the game ends with the final")
 	_check(game.results.size() == 2 and game.results[0][0] == 0, "slick rink: whoever wins the final is ranked first")
-	_check(Session.points[0] == 2 and Session.points[1] == 1, "slick rink: points are awarded by placing")
+	_check(Session.points[0] == 4 and Session.points[1] == 1, "slick rink: points are awarded by placing")
 	game.queue_free()
 	await _frames(2)
 
@@ -742,7 +776,7 @@ func _test_bots() -> void:
 		get_tree().root.add_child(lobby)
 		await _frames(10)
 		var me: Alien = lobby.get_aliens()[0]
-		var spot: Vector3 = Lobby.spot(Lobby.Pad.BOARD if board else Lobby.Pad.MIX) + Vector3(0.9, 0.0, 0.9)  # in everybody's way
+		var spot: Vector3 = Lobby.spot(Lobby.Pad.TREK if board else Lobby.Pad.MIX) + Vector3(0.9, 0.0, 0.9)  # in everybody's way
 		me.global_position = spot + Vector3(0.0, 0.1, 0.0)
 		var hit: bool = false
 		for frame: int in 480:
@@ -1120,7 +1154,7 @@ func _test_sock_bop() -> void:
 	await _frames(3)
 	second.queue_action("shove")
 	await _frames(26)
-	_check(first.is_ghost() and game.rest == Rounds.Rest.WINNER and game.standing[1] == 2, "sock bop: no hearts left is out, and the round is over")
+	_check(first.is_ghost() and game.rest == Rounds.Rest.WINNER and game.standing[1] == 4, "sock bop: no hearts left is out, and the round is over")
 	await _frames(int((game.winner_seconds + game.ready_seconds) * 60.0) + 10)
 	_check(game.round_now == 2 and not first.is_ghost() and game.hearts[0] == game.hearts_each, "sock bop: the next round starts with all hearts")
 	# A block stops it: the heart stays, and the puncher staggers.
@@ -1424,7 +1458,7 @@ func _test_slipper_derby() -> void:
 	_check(racer.facing().angle_to(racer.ride_way) < racer.ride_limit + 0.25 and absf(game._racers[0].side) < game.half_width, "derby: nobody ends up driving back, or off the road")
 	racer.set_remote_move(Vector2.ZERO)
 	# Up the ramp, and off it.
-	var before_ramp: float = game.ramp_at * game.length - 7.0
+	var before_ramp: float = game.ramps[0] * game.length - 7.0
 	_put(racer, game.spot_at(before_ramp, 0.0, 0.05), Vector3(game.way_at(before_ramp).x, 0.0, game.way_at(before_ramp).y))
 	racer.velocity = racer.facing() * game.top_speed
 	game._racers[0].index = roundi(before_ramp / SlipperDerby.SPACING)
@@ -1434,7 +1468,7 @@ func _test_slipper_derby() -> void:
 	for tick: int in 110:
 		await _frames(1)
 		top = maxf(top, racer.global_position.y)
-		in_air += int(not racer.is_on_floor() and game._racers[0].along > game.ramp_at * game.length)
+		in_air += int(not racer.is_on_floor() and game._racers[0].along > game.ramps[0] * game.length)
 	_check(top > game.ramp_high + 0.5 and in_air > 18, "derby: the ramp is a real jump (%.1f m high, %.1f s in the air)" % [top, float(in_air) / 60.0])
 	_check(racer.is_on_floor() and racer.global_position.y < 1.4, "derby: and you land on the road again")
 	var tightest: float = INF
@@ -1442,6 +1476,7 @@ func _test_slipper_derby() -> void:
 		var turn: float = absf(game._way_of(index).angle_to(game._way_of((index + 6) % game._line.size())))
 		tightest = minf(tightest, 3.0 / maxf(turn, 0.001))
 	_check(tightest > 5.5, "derby: no bend is tighter than your speed allows (%.1f m)" % tightest)
+	_check(game.length > 205.0, "derby: the track is twice as long as it was (%.0f m)" % game.length)
 	var before: float = game._racers[0].progress
 	var far: Vector2 = game.point_at(before + game.length * 0.5)
 	_put(racer, Vector3(far.x, 0.1, far.y), Vector3.BACK)
@@ -1747,9 +1782,7 @@ func _test_card_flip() -> void:
 	await _frames(3)
 	second.queue_action("grab")
 	await _frames(3)
-	_check(game.pairs[1] == 0 and game.pairs[0] == 1, "cards: the twin of a rival's open card is a pair for nobody")
-	await _frames(70)
-	_check(game._cards[6].opened_by < 0 and game._cards[7].opened_by < 0 and game._cards[6].owner < 0, "cards: and both turn back")
+	_check(game.pairs[1] == 1 and game.pairs[0] == 1 and game._cards[6].owner == 1 and game._cards[7].owner == 1, "cards: the twin of a rival's open card steals the pair")
 	flip.call(first, 8)
 	await _frames(3)
 	first.queue_action("shove")

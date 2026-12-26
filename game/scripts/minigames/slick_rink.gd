@@ -82,7 +82,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Shove everyone off the ice! It tips toward whoever stands on it.\nTwo rounds, then the best meet on a smaller island."
+	return "Shove everybody off the ice!\nIt tips toward whoever stands on it. After two rounds the best meet on a smaller island."
 
 
 func spawn_points() -> Array[Vector3]:
@@ -273,7 +273,7 @@ func _nearest_rival(alien: Alien, me: Vector3) -> Alien:
 	var best: Alien = null
 	var best_distance: float = INF
 	for other: Alien in net_world.alien_list():
-		if other == alien or other.is_ghost():
+		if other == alien or other.is_ghost() or Teams.together(alien.player_index, other.player_index):
 			continue
 		var offset: Vector3 = other.global_position - me
 		offset.y = 0.0

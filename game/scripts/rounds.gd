@@ -113,7 +113,7 @@ func tick_host(delta: float) -> void:
 		Rest.NONE:
 			round_time += delta
 			tick_round(delta)
-			if (_alive.size() <= 1 and seats().size() > 1) or round_time >= round_length():
+			if (_alive.size() <= 1 and seats().size() > 1) or Teams.settled(_alive) or round_time >= round_length():
 				_end_round()
 		Rest.WINNER:
 			rest_left -= delta
@@ -148,6 +148,8 @@ func _end_round() -> void:
 		_held[seat] = (_held.get(seat, 0.0) as float) + minf(row[1] as float, round_length())
 		if (row[2] as int) == 1:
 			_winners.append(seat)
+	for seat: int in seats():  # a team wins a round together
+		if _winners.has(seat) or not _winners.is_empty() and Teams.together(seat, _winners[0]):
 			wins[seat] = (wins.get(seat, 0) as int) + 1
 	rest = Rest.WINNER
 	rest_left = winner_seconds
@@ -159,7 +161,9 @@ func _next_round() -> void:
 	round_time = 0.0
 	_out_at.clear()
 	var playing: Array[int] = seats()
-	if is_final():
+	if is_final() and Teams.are_on():
+		finalists = playing.duplicate()  # both teams, all of them
+	elif is_final():
 		playing.sort_custom(func(a: int, b: int) -> bool: return _rating(a) > _rating(b))
 		playing = playing.slice(0, clampi(ceili(float(playing.size()) * finalists_share), 2, maxi(playing.size(), 2)))
 		playing.sort()
@@ -239,6 +243,8 @@ func clock_text() -> String:
 func shout() -> String:
 	match rest:
 		Rest.WINNER:
+			if Teams.are_on() and not _winners.is_empty():
+				return "%s wins %s!" % [Teams.NAMES[Teams.sides.get(_winners[0], 0) as int], round_name().to_lower()]
 			if _winners.size() != 1:
 				return "Nobody wins %s!" % round_name().to_lower() if _winners.is_empty() else "It's a tie!"
 			var who: String = Session.seat_name(_winners[0])
