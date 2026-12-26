@@ -18,7 +18,7 @@ Small aliens have invaded a giant bedroom, and they shove. Party Invaders is a f
 **Play right here.** One of you clicks Multiplayer and sends the invite. The others click the link and are in. No account, nothing to install.
 
 **What is in it**
-- 26 minigames: shove each other off a tilting ice island, race on slippers, fly paper planes through the room, play mini golf with one putt a hole, sneak past a sleeping giant
+- 26 minigames: shove each other off a tilting ice island, race toy boats through a flooded bedroom, shoot foam darts from a roller coaster, fly paper planes through the room, play mini golf with one putt a hole, sneak past a sleeping giant
 - A big board game in the spirit of Mario Party, with its own twist: roll, collect marbles, buy items that ruin your friends' plans, and be the first to launch a rocket
 - Eight aliens, ten colours, twelve silly hats and nine pairs of glasses
 - Keyboard, PlayStation and Xbox controllers
