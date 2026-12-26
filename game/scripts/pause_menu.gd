@@ -7,6 +7,7 @@ extends CanvasLayer
 signal settings_changed
 
 const MENU_PATH: String = "res://scenes/menu.tscn"
+const GROUP: StringName = &"pause_menus"
 
 ## Extra buttons on the first tab: [[text, what to do], ...].
 var choices: Array = []
@@ -20,6 +21,7 @@ var _first: Button
 
 func _ready() -> void:
 	layer = 50
+	add_to_group(GROUP)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -46,6 +48,8 @@ func _input(event: InputEvent) -> void:
 
 
 func open() -> void:
+	if _root != null:
+		return
 	get_tree().paused = Net.mode == Net.Mode.LOCAL
 	Net.stats.menu_open = true
 	PlayerInput.menu_opened(self)  # online the game goes on: your alien waits, it does not walk along with the menu

@@ -1,7 +1,7 @@
 # Phones, a new way to choose, levels, better models (from a friend, 2026-12-25)
 
-Passed on by the founder while 0.14.1 was being tested: "maybe we can even do this what my friend said". **After 0.14.1, not in it.**
-**The text stops in the middle of a sentence at "Models do": ask for the rest.**
+Passed on by the founder while 0.14.1 was being tested: "maybe we can even do this what my friend said". The rest came an hour later, with: "do it properly one by one and also release that version in parallel as it finishes".
+So: **every version below goes out by itself when its checks pass** (GitHub, website, itch.io). The three new minigames were asked for here, so they may be built.
 
 ## The friend's words
 
@@ -28,7 +28,36 @@ Passed on by the founder while 0.14.1 was being tested: "maybe we can even do th
 >
 > **5. Visuals, Art Direction, Models & Textures (Blender + Godot)**
 > - Multiversal goal: keep the currently maintained color palette, designed to flex across future board themes (medieval, fantasy, sci-fi, etc.).
-> - Models & silhouettes (Blender): Upgrade model quality across characters, props, and buildings. Models do
+> - Models & silhouettes (Blender): Upgrade model quality across characters, props, and buildings. Models do not need to be completely rounded; prioritize crisp, cohesive, readable stylized quality over pure roundness. Reference strong stylized game art directions.
+> - Textures & shaders (Godot + Blender): Upgrade water, lava, building, and model textures/materials so they look richer and higher quality.
+> - Evaluate whether applying an HD-2D-style effect (lighting, depth-of-field, crisp rim/normal accents, stylized surface shading) noticeably improves overall visual quality, and apply it if it looks better without hurting web/mobile performance.
+>
+> **6. Minigames & Mode Updates**
+> - Team Mode: Add a Team Mode setting to selected suitable minigames that randomly assigns players into even teams.
+> - Minigames Room scoring: Track the winner of each minigame and award staggered points to everyone (1st place receives 3 more points than 2nd place, with remaining placements staggered down).
+> - Preview text layout: Clean up the wording layout inside minigame mode previews so descriptions read more fluidly.
+> - Slipper Derby: Make the map twice as long. Give the player in last place a +10% movement speed boost as a catch-up mechanic.
+> - Card Flip: Re-enable the ability to steal other players' flipped cards/matches again.
+>
+> **7. New Minigames (Blender Assets + Godot Scenes)**
+> - Ball Obstacle Course: Players ride inside a ball (similar to One Putt) and guide themselves down a long obstacle course without falling off to reach the finish. Include multiple ramps and one big spiral section. Allow players to pass through each other (no player-to-player ball collisions). Give every player their own camera (split-screen/SubViewport or local camera setup).
+> - Boat / Jet Ski Race: Players ride boats, jet skis, or Sea-Doos following the same core concept as Paper Pilots on a longer water course. Include ramps paired with a dash mechanic, rings on the water for speed boosts, and per-player cameras.
+> - Coaster Shooter: Players ride on a roller coaster through the room shooting enemies along the track. Include per-player cameras, a fitting scoring system, and theme-matched icons, targets, and obstacles.
+>
+> **8. Board Game Updates**
+> - Round count: Set board game length to 25 rounds.
+> - Pacing: Slow down overall board game pacing, especially for CPU turns, adding breathing room and smoother transitions so players can comfortably follow what's happening.
+> - Animations & presentation: Add crisp animations for board game effect announcements, duel announcements, end-of-game award winners, and the final overall winner.
+> - Feature removal: Remove the High or Low feature from board games.
+> - Experimental Board placement: Remove the Experimental Board icon from the main lobby area and place it inside the Board Games lobby area as a small icon instead.
+> - Minigame marble payouts: Track minigame winners using the same staggered placement flow as Minigames Room mode, rewarding staggered marbles instead of points.
+> - Economy balancing: Reduce the amount of marbles earned from winning a match by 75%. Make items in board game shops 25% cheaper.
+> - Team minigame event: Add a random board event that turns some upcoming minigames into a team event where everyone on the winning team receives the rewards.
+> - End-of-match bonus trophies: Award trophies for: most minigame wins, most marbles earned, most distance traveled on the board, most marbles lost. In the event of a tie, award the trophy to all tied players.
+>
+> **Implementation instructions**
+> - Before making large changes, outline the plan separating Blender asset specs/changes (meshes, UVs, rigs, export checklist) from Godot 4 implementation (scenes, scripts, shaders, UI, mobile/web export settings).
+> - Flag any assumptions where the current project differs from this spec, and list all new @export tuning variables added for easy editor balancing.
 
 ## What we have today
 
@@ -37,13 +66,34 @@ Passed on by the founder while 0.14.1 was being tested: "maybe we can even do th
 - Lobby: a hall with four buildings; the rooms list has space for a fifth.
 - Nothing about a player is kept except name, look and settings.
 
-## Proposed order (each its own version; not started)
+## The order, one version each
 
-- [ ] **A. Phones** (the friend's main priority): joystick left, action buttons right, only shown after a touch, and only the buttons this game uses. "Turn your phone" when it is upright. Lighter picture, words big enough to read.
-      Unknown until tried on real phones: speed, memory on an iPhone (Safari has never been tried), and full screen, which iPhones do not give to web games. The founder and friends have to hold the phones.
-- [ ] **B. The menu:** four aliens, others each time, walking about.
-- [ ] **C. Choosing.** Recommendation: **big toy cards in a grid with one clear moving frame**, for games, boards and settings; **a turntable** for your alien, hat and glasses. The pads in the lobby stay as the doors to it. The same for controller, mouse and thumb.
-      Not a radial wheel (23 games do not fit), not a carousel for the games (too long a way to the last card).
-- [ ] **D. Levels, stats and achievements**, with a fifth building. Our own rule from day one holds: **never a grind, never unfair to new players**. So a level shows what you did and never makes anybody stronger.
-      Kept on the player's own device (a phone and a PC each count for themselves); an account system is not planned.
-- [ ] **E. Models**, in Blender, a group at a time. Wait for the rest of the text first.
+The friend's main priority first; then what everybody meets in every game; then the big building work.
+
+| Version | What | Blender | Godot |
+| --- | --- | --- | --- |
+| **0.15.0** | **Phones** (1), four aliens in the menu (2) | nothing | thumb controls (`touch.gd`), page and export settings, menu, pictures light enough for a phone |
+| **0.16.0** | **The board** (8) and points by place (6) | trophies, the small sign of the Experimental Board | rounds, pace, announcements, prices, team event, four trophies |
+| **0.17.0** | **Minigames** (6): teams, Slipper Derby twice as long, Card Flip stealing, preview texts | more track pieces | teams as one shared part, not once per game |
+| **0.18.0** | **Choosing** (3), **levels and achievements** (4) | fifth building, turntable, badges | card grid, save file, stats |
+| **0.19.0** | **Looks** (5) | aliens, buildings, props, a group at a time | water, lava, HD-2D try-out measured on web and phone |
+| **0.20.0 to 0.22.0** | **Three new minigames** (7), one at a time | balls and course, boats and buoys, coaster and targets | a camera of their own for everybody |
+
+**Choosing (3), the recommendation:** big toy cards in a grid with one clear moving frame, for games, boards and settings; a turntable for your alien, hat and glasses. The pads in the lobby stay as the doors to it.
+The same for controller, mouse and thumb. Not a radial wheel (23 games do not fit), not a carousel for the games (too long a way to the last card).
+
+## Where our game differs from the text
+
+- **25 rounds** with eight people is a whole evening. 25 becomes the normal length, and the lobby keeps shorter ones to choose from.
+- **Levels:** our own rule from day one is never a grind, never unfair to new players. So a level shows what you did and never makes anybody stronger. Kept on the player's own device; no accounts.
+- **Own camera for everybody:** online every player has a screen of their own already, and people do not play together on one PC any more (founder, 2026-12-23). So it is a local camera per screen, no split screen.
+- **Rings and dash** exist in Paper Pilots, a ball with an alien in One Putt: the new games share those parts, and must still play differently (table in `design/05`).
+- **Phones:** speed and memory on real phones, Safari above all, can only be tried by people who hold one. iPhones do not give full screen to web games.
+
+## Export checklist for every model
+
+Clean quads, normals weighted by face, no loose parts, scale and rotation applied, origin on the floor in the middle, one material per colour, under 3000 triangles for a prop and 9000 for a character, `.glb`, then a look at it in the game, in the browser and on a phone.
+
+## New numbers to tune (`@export`)
+
+- `touch.gd`: `stick_radius`, `stick_dead`, `stick_zone`, `main_radius`, `side_radius`, `reach`, `edge`, `glass`

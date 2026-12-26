@@ -12,6 +12,9 @@ var _game: Minigame
 var _chips: Dictionary = {}  # seat -> its Label
 var _clock: Label
 var _seen: int = 0
+var _question: HBoxContainer
+var _keys: GridContainer
+var _moves: Array = []
 
 
 func setup(game: Minigame, moves: Array) -> void:
@@ -45,9 +48,19 @@ func setup(game: Minigame, moves: Array) -> void:
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(goal)
-	side.add_child(_buttons(moves))
+	_moves = moves
+	_keys = GridContainer.new()
+	_keys.columns = 3
+	_keys.add_theme_constant_override("h_separation", 16)
+	_keys.add_theme_constant_override("v_separation", 9)
+	side.add_child(_keys)
 	column.add_child(_players())
-	column.add_child(_ask())
+	_question = HBoxContainer.new()
+	_question.alignment = BoxContainer.ALIGNMENT_CENTER
+	_question.add_theme_constant_override("separation", 10)
+	column.add_child(_question)
+	_dress()
+	Touch.changed.connect(_dress)
 	_clock = _text("", 17, Brand.SOFT)
 	column.add_child(_clock)
 
@@ -126,12 +139,14 @@ func _fetch_film(picture: TextureRect, game_name: String) -> void:
 
 
 ## One line per button: the key, the controller button, what it does.
-func _buttons(moves: Array) -> GridContainer:
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 9)
-	for move: Array in moves:
+func _fill_buttons(grid: GridContainer) -> void:
+	grid.columns = 1 if Touch.on else 3
+	for move: Array in _moves:
+		if Touch.on:
+			var line: Label = _text(("Left thumb: %s" if move[0] == ControlsBar.MOVE else "Button: %s") % move[1], 22, Color.WHITE)
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			grid.add_child(line)
+			continue
 		var keys := HBoxContainer.new()
 		keys.alignment = BoxContainer.ALIGNMENT_END
 		keys.add_child(ControlsBar.key_cap(move[0] as String, PlayerInput.KEYS_P0))
@@ -142,7 +157,6 @@ func _buttons(moves: Array) -> GridContainer:
 		var what: Label = _text(move[1] as String, 20, Color.WHITE)
 		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		grid.add_child(what)
-	return grid
 
 
 func _players() -> HFlowContainer:
@@ -163,17 +177,29 @@ func _players() -> HFlowContainer:
 	return row
 
 
-func _ask() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 10)
+## Again when somebody takes up a controller, or touches the screen.
+func _dress() -> void:
+	for box: Control in [_keys, _question] as Array[Control]:
+		for child: Node in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+	_fill_buttons(_keys)
+	_ask(_question)
+
+
+func _ask(row: HBoxContainer) -> void:
+	if Touch.on:
+		var ready_button: Button = UiKit.button("I am ready!", func() -> void: Touch.tap("jump"), Brand.GO)
+		ready_button.custom_minimum_size = Vector2(320.0, 74.0)
+		ready_button.add_theme_font_size_override("font_size", 30)
+		row.add_child(ready_button)
+		return
 	row.add_child(_text("Ready? Press", 25, GOLD))
 	row.add_child(ControlsBar.key_cap("jump", PlayerInput.KEYS_P0))
 	if _two_on_keyboard():
 		row.add_child(ControlsBar.key_cap("jump", PlayerInput.KEYS_P1))
 	row.add_child(_text("or", 25, GOLD))
 	row.add_child(PadGlyph.new("jump"))
-	return row
 
 
 func _two_on_keyboard() -> bool:
