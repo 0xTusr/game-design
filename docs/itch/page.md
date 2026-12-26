@@ -18,14 +18,14 @@ Small aliens have invaded a giant bedroom, and they shove. Party Invaders is a f
 **Play right here.** One of you clicks Multiplayer and sends the invite. The others click the link and are in. No account, nothing to install.
 
 **What is in it**
-- 26 minigames: shove each other off a tilting ice island, race toy boats through a flooded bedroom, shoot foam darts from a roller coaster, fly paper planes through the room, play mini golf with one putt a hole, sneak past a sleeping giant
+- 26 minigames: shove each other off a tilting ice island, race toy boats through a flooded bedroom, shoot foam darts from a roller coaster, fly paper planes through the room, play mini golf with one putt a hole, sneak past a sleeping giant. Link: "The rules of all 26", to the page with the minigames on the website
 - A big board game in the spirit of Mario Party, with its own twist: roll, collect marbles, buy items that ruin your friends' plans, and be the first to launch a rocket
 - Eight aliens, ten colours, twelve silly hats and nine pairs of glasses
 - Keyboard, PlayStation and Xbox controllers
 
 **Good to know**
-- Best on a computer with a keyboard or a controller. On a phone or tablet it plays in the browser with two thumbs, held sideways; that is new, so tell us how it runs on yours
+- Best on a computer with a keyboard or a controller. On a phone or tablet it plays in the browser with two thumbs, held sideways. That is new, so tell us how it runs on yours
 - It is still being made. Tell us below what was fun and what was not
 - The host should have the best internet of the group
-- Friends in your room can see your internet address, because the game connects you straight to each other. Options, "Straight to friends" switches that off
+- Friends in your room can see your internet address, because the game connects you straight to each other. Options, "Straight to friends" switches that off in the browser
 - The downloads: nicer light on your own PC or Mac. Everybody plays in the browser, or everybody with the download, not mixed. Windows and Mac warn the first time, because this home-made game is not registered with them

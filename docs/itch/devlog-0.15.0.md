@@ -1,6 +1,7 @@
 # News post for 0.15.0 on itch.io
 
-Not posted yet: needs the founder's OK. Goes up after the release is live. Kind: "Major Update".
+Posted on 2026-12-26 at the founder's request, as "Major Update", with the 0.15.0 files and English as language, without a picture of its own.
+Address: `https://tushardev.itch.io/party-invaders/devlog/1913958/party-invaders-0150-three-new-minigames-phones-levels`
 
 **Title:** Party Invaders 0.15.0: three new minigames, phones, levels
 
