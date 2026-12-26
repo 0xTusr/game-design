@@ -2,6 +2,7 @@ class_name WebReport
 extends Node
 ## For the automatic browser test (web/browser_test.mjs): tells the page what is going on, as `window.party`.
 ## Only with `--report`, and the page only passes options on when it runs on this PC (web/shell.html).
+## Outside the browser `--report=FILE` writes the same into FILE and takes taps and letters from FILE.do (web/app_test.mjs).
 
 const EVERY: float = 0.1
 
@@ -10,14 +11,22 @@ var _frames: int = 0
 var _spent: float = 0.0
 var _shown_in: Node
 var _next_show: float = 0.0
+static var _file: String = ""
 
 
 static func wanted() -> bool:
-	return OS.has_feature("web") and OS.get_cmdline_user_args().has("--report")
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--report="):
+			_file = arg.substr(9)
+			Options.use_file = false  # nobody's own settings or badges
+	return OS.has_feature("web") and OS.get_cmdline_user_args().has("--report") or not _file.is_empty()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name() == "headless":  # it has no window: pretend it is a wide phone
+		get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+		get_tree().root.set_deferred("size", Vector2i(1560, 720))
 	if OS.get_cmdline_user_args().has("--fast"):  # a whole evening in a quarter of the time
 		Engine.time_scale = 4.0
 
@@ -36,7 +45,45 @@ func _process(delta: float) -> void:
 			and (game == null or game.phase == Minigame.Phase.PLAYING) and _spent > _next_show):
 		_next_show = _spent + 1.0
 		_show_everything(get_tree().current_scene)
-	JavaScriptBridge.eval("window.party = %s" % JSON.stringify(_state()), true)
+	if _file.is_empty():
+		JavaScriptBridge.eval("window.party = %s" % JSON.stringify(_state()), true)
+		return
+	_do_as_told()
+	var out := FileAccess.open(_file + ".new", FileAccess.WRITE)
+	if out != null:
+		out.store_string(JSON.stringify(_state()))
+		out.close()
+		DirAccess.rename_absolute(_file + ".new", _file)
+
+
+func _do_as_told() -> void:
+	if not FileAccess.file_exists(_file + ".do"):
+		return
+	var order: Variant = JSON.parse_string(FileAccess.get_file_as_string(_file + ".do"))
+	if not order is Dictionary:
+		return
+	DirAccess.remove_absolute(_file + ".do")
+	var told: Dictionary = order
+	var at := Vector2(told.get("x", 0.0) as float, told.get("y", 0.0) as float)
+	match told.get("kind", ""):
+		"down", "up":
+			var touch := InputEventScreenTouch.new()
+			touch.pressed = told["kind"] == "down"
+			touch.position = get_tree().root.get_final_transform() * at
+			Input.parse_input_event(touch)
+		"move":
+			var drag := InputEventScreenDrag.new()
+			drag.position = get_tree().root.get_final_transform() * at
+			Input.parse_input_event(drag)
+		"back":
+			Touch.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+		"letters":
+			for letter: String in str(told.get("text", "")):
+				var key := InputEventKey.new()
+				key.device = InputEvent.DEVICE_ID_EMULATION
+				key.unicode = letter.unicode_at(0)
+				key.pressed = true
+				Input.parse_input_event(key)
 
 
 ## What you only see when somebody falls or blocks, so that web/shaders.mjs has it on its list for every game.

@@ -52,6 +52,21 @@ func _play() -> void:
 	await _wait(3)
 	_check(PlayerInput.in_menu() and not Touch.visible, "the pause button opens the menu, the buttons make way")
 	get_tree().paused = false
+	Touch.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(3)
+	_check(not PlayerInput.in_menu() and Touch.on, "Android's way back closes the menu, the thumbs stay")
+	Touch.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(3)
+	_check(PlayerInput.in_menu() and Touch.on, "and opens it")
+	get_tree().paused = false
+	var louder := InputEventKey.new()
+	louder.keycode = KEY_VOLUMEUP
+	louder.pressed = true
+	Input.parse_input_event(louder)
+	await _wait(3)
+	_check(Touch.on, "the volume button of a phone is no keyboard")
+	_check(is_equal_approx(Phone.lift(600.0, 350.0, 720.0), 244.0) and Phone.lift(300.0, 350.0, 720.0) == 0.0 and Phone.lift(700.0, 0.0, 720.0) == 0.0,
+			"a box under the letters goes up, others stay")
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_ESCAPE
 	key.pressed = true
