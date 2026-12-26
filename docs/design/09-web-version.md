@@ -64,5 +64,6 @@ Done on 2026-12-23, with an own address.
 
 ## Later, if wanted
 
+- Real apps for iPhone and Android: the plan is in `13-phone-apps.md`.
 - Room codes in the Windows game as well, also together with browser friends: put the address in the project setting
   `party/website`. The code is there; Windows and browser together in one lobby is **not tested yet**.
