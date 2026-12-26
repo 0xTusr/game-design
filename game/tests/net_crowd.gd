@@ -146,11 +146,11 @@ func _rpc_compare(places: PackedVector3Array) -> void:
 		var own: Alien = _game.alien_of(Net.local_seat())
 		var fast: float = Vector2(own.velocity.x, own.velocity.z).length()
 		print("[%s] rides %.2f m off, own ride %.2f m at %.1f m a second, trip %d ms" % [_role, worst, own.global_position.distance_to(places[Net.local_seat()]), fast, Net.stats.trip_ms()])
-	if _game is PaperPilots:
-		print("[%s] planes %.2f m off, drawn %.2f m ahead, trip %d ms" % [_role, worst, (_game as PaperPilots).drawn_ahead(), Net.stats.trip_ms()])
+	if _game.has_method("drawn_ahead"):
+		print("[%s] planes %.2f m off, drawn %.2f m ahead, trip %d ms" % [_role, worst, _game.call("drawn_ahead") as float, Net.stats.trip_ms()])
 	_played += 1
 	# Planes are drawn one trip further than the host said, on purpose: that far they may differ.
-	var allowed: float = 1.5 + (_game as PaperPilots).drawn_ahead() if _game is PaperPilots else 1.5
+	var allowed: float = 1.5 + (_game.call("drawn_ahead") as float) if _game.has_method("drawn_ahead") else 1.5
 	if worst > allowed or _game.crowd != PLAYERS or _game.phase != Minigame.Phase.PLAYING:
 		_off += 1
 		_worst_text += ", %s %.2f m" % [_game.title(), worst] + (" (%.2f m allowed)" % allowed)
