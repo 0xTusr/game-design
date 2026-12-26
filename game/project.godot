@@ -20,6 +20,7 @@ Sfx="*res://scripts/sfx.gd"
 Guard="*res://scripts/guard.gd"
 Pointer="*res://scripts/pointer.gd"
 Touch="*res://scripts/touch.gd"
+Highlight="*res://scripts/highlight.gd"
 
 [debug]
 

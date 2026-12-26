@@ -8,7 +8,7 @@ export GODOT PROJECT LOGS
 for SCENE in smoke_test trek_test; do
   "$GODOT" --headless --path "$PROJECT" --quit-after 2 res://tests/$SCENE.tscn -- --part=0 2>&1 | grep -A1 "Parse Error" && { echo "FAIL: $SCENE does not load"; rmdir "$LOGS"; exit 1; }
 done
-printf '%s\n' 6 5 4 1 2 3 7 | xargs -P 4 -I % sh -c 'SCENE=smoke_test; [ % = 7 ] && SCENE=trek_test; timeout 150 "$GODOT" --headless --path "$PROJECT" --fixed-fps 60 res://tests/$SCENE.tscn -- --part=% > "$LOGS/%.log" 2>&1'
+printf '%s\n' 6 5 4 1 2 3 7 | xargs -P "${AT_ONCE:-4}" -I % sh -c 'SCENE=smoke_test; [ % = 7 ] && SCENE=trek_test; timeout 150 "$GODOT" --headless --path "$PROJECT" --fixed-fps 60 res://tests/$SCENE.tscn -- --part=% > "$LOGS/%.log" 2>&1'
 grep -hE "FAIL|SCRIPT ERROR|  at: .*gd:" "$LOGS"/*.log
 grep -c "PASS:\|PASS " "$LOGS"/*.log | sed 's|.*/|part |'
 grep -h "RESULT" "$LOGS"/*.log

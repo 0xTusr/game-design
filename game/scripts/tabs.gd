@@ -26,14 +26,7 @@ static func make() -> Tabs:
 		box.expand_margin_left = -3.0
 		box.expand_margin_right = -3.0
 		made.add_theme_stylebox_override(face[0] as String, box)
-	var focus := StyleBoxFlat.new()
-	focus.draw_center = false
-	focus.set_corner_radius_all(12)
-	focus.set_border_width_all(3)
-	focus.border_color = Brand.CREAM
-	focus.expand_margin_left = -3.0
-	focus.expand_margin_right = -3.0
-	made.add_theme_stylebox_override("tab_focus", focus)
+	made.add_theme_stylebox_override("tab_focus", StyleBoxEmpty.new())  # the Highlight shows where you are
 	made.add_theme_color_override("font_selected_color", Color.WHITE)
 	made.add_theme_color_override("font_unselected_color", Brand.SOFT)
 	made.add_theme_color_override("font_hovered_color", Color.WHITE)

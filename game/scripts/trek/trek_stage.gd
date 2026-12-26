@@ -46,6 +46,8 @@ func _process(delta: float) -> void:
 		_about = game.act_seats
 		_line = game.banner[1]
 		_known = _t
+		if not Session.demo and _about.has(0 if Net.mode == Net.Mode.LOCAL else Net.local_seat()):
+			Progress.add("trophies")
 		Sfx.play("win", -5.0)
 	var pace: float = maxf(game.turns.pace, 1.0)
 	_t += delta * pace

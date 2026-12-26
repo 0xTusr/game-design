@@ -12,6 +12,7 @@ A vertex follows the bones whose shapes it is closest to, which gives soft bends
 import base64, json, math, struct
 import numpy as np
 from skimage import measure
+from lean import lean
 
 V = lambda *a: np.array(a, dtype=np.float32)
 
@@ -161,14 +162,38 @@ class Clay:
             vol[i] = self.field(g)
         v, f, _, _ = measure.marching_cubes(vol, 0.0, spacing=(step,) * 3)
         v = (v + np.array(lo)).astype(np.float32)
-        e = step * 0.8
-        grad = np.stack([self.field(v + e * a) - self.field(v - e * a) for a in np.eye(3, dtype=np.float32)], -1)
-        n = grad / np.maximum(np.linalg.norm(grad, axis=-1, keepdims=True), 1e-9)
-        v -= n * self.field(v)[:, None]  # snap to the true surface
+        v, n = self.settle(v, step)
         # glTF wants counter-clockwise faces seen from outside.
         fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
         flip = (fn * n[f[:, 0]]).sum(-1) < 0
         f[flip] = f[flip][:, ::-1]
+        if self.near > 0:  # the grid of cubes gives far too many triangles: keep the ones that show
+            v, _, f = lean(v, self.traits(v, n), f, self.near, self.tint)
+            v, n = self.settle(v, step)
+        return v, n.astype(np.float32), self.shade(v, n), f.astype(np.uint32)
+
+    near = 0.0016  # how far the surface may move when triangles go, in metres
+    tint = 0.03    # how far a full change of colour counts as, in metres
+
+    def settle(self, v, step):
+        """Puts points exactly on the surface, and says which way it faces there."""
+        e = step * 0.8
+        for _ in range(2):
+            grad = np.stack([self.field(v + e * a) - self.field(v - e * a) for a in np.eye(3, dtype=np.float32)], -1)
+            n = grad / np.maximum(np.linalg.norm(grad, axis=-1, keepdims=True), 1e-9)
+            v = v - n * self.field(v)[:, None]
+        return v.astype(np.float32), n
+
+    def traits(self, v, n):
+        """What must not change when triangles go: the paint, and how it bends."""
+        joints, weights = self.weights(v)
+        bend = np.zeros((len(v), len(self.bones)), np.float32)
+        for k in range(joints.shape[1]):
+            np.add.at(bend, (np.arange(len(v)), joints[:, k]), weights[:, k])
+        paint = self.shade(v, n); paint[:, 3] *= 0.5
+        return np.concatenate([paint, bend * 0.6], 1)
+
+    def shade(self, v, n):
         col = np.zeros((len(v), 4), np.float32)
         for ch, shape, soft in self.paints:
             m = np.clip(0.5 - shape(v) / soft, 0, 1)
@@ -180,7 +205,7 @@ class Clay:
         for dist, w in ((0.05, 0.4), (0.12, 0.35), (0.25, 0.25)):
             occ = occ + w * np.clip(self.field(v + n * dist) / dist, 0, 1)
         col[:, 3] = occ
-        return v, n.astype(np.float32), col, f.astype(np.uint32)
+        return col
 
     def save(self, path, lo=(-1.1, -0.05, -0.9), hi=(1.1, 2.1, 0.9), step=0.0175):
         v, n, c, f = self.mesh(lo, hi, step)

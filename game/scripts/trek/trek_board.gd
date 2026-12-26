@@ -301,6 +301,10 @@ func _restore() -> void:
 		count["wins"][seat] = BoardMatch.wins[seat]
 
 
+func rounds_played() -> int:
+	return rounds
+
+
 func scores() -> Dictionary:
 	var result: Dictionary = {}
 	for seat: int in seats():

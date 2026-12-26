@@ -298,17 +298,24 @@ func _test_lobby() -> void:
 	on.call(0, Lobby.Pad.LOOK)
 	await _frames(70)
 	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the button in the wardrobe opens your own panel")
-	_check(lobby._panel.find_children("*", "TextureRect", true, false).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
+	_check(lobby._panel.find_children("*", "Button", true, false).filter(func(one: Node) -> bool: return one is ToyCard and (one as ToyCard).is_visible_in_tree()).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
 	for what: Array in [[1, 2], [0, 8], [2, 5], [3, 4]]:
 		lobby._change_look(what[0] as int, what[1] as int)
 	_check(aliens[0].glasses == 4 and aliens[0].rig.glasses == 4 and Options.glasses == 4, "lobby: glasses go on at once, and are remembered")
 	_check(aliens[0].character == 2 and aliens[0].hat == 5 and aliens[0].body_color == Session.PALETTE[8] and aliens[1].hat == 0, "lobby: alien, colour and hat change at once, only yours")
 	await _frames(3)
 	await _frames(60)
-	_check(absf(angle_difference(aliens[0].picture().rotation.y, atan2(-Lobby.LOOK_VIEW[0].x, -Lobby.LOOK_VIEW[0].z))) < 0.1, "lobby: your alien turned round to the camera")
+	_check(absf(angle_difference(aliens[0].picture().rotation.y, atan2(-Lobby.LOOK_VIEW[0].x, -Lobby.LOOK_VIEW[0].z))) < 0.6, "lobby: your alien turned round to the camera, and swings a little on its plate")
+	_check(not aliens[1].visible and aliens[0].visible, "lobby: nobody stands in front of you while you dress")
 	lobby._panel.close()
 	await _frames(70)
 	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
+	_check(aliens[1].visible, "lobby: and there are the others again")
+	on.call(0, Lobby.Pad.STATS)
+	await _frames(70)
+	_check(lobby._panel is ProgressPanel, "lobby: the button in the trophy room shows your level and badges")
+	lobby._panel.close()
+	await _frames(3)
 	Session.color_indices = [0, 1, 2, 3, 4, 5, 6, 7]
 	Session.character_indices = AlienRig.BY_SEAT.duplicate()
 	Session.hats[0] = 0
@@ -1554,6 +1561,7 @@ func _test_menu_with_pad() -> void:
 		await _tap_pad(device, JOY_BUTTON_B)
 		_check(menu.find_children("*", "LineEdit", true, false).size() <= 1, "menu: Circle on controller %d goes back" % (device + 1))
 	await _test_picker(menu)
+	_test_progress()
 	await _test_menu_pages(menu as Menu)
 	menu.queue_free()
 	await _frames(2)
@@ -1567,7 +1575,7 @@ func _test_menu_with_pad() -> void:
 	_check(opened and pause._root == null, "pause: Options opens it, X on Keep playing closes it")
 	await _tap_pad(2, JOY_BUTTON_START)
 	var tabs := pause.find_children("*", "TabContainer", true, false)[0] as Tabs
-	var words := func() -> String: return " ".join(tabs.get_current_tab_control().find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text))
+	var words := func() -> String: return " ".join((tabs.get_current_tab_control().find_children("*", "Button", true, false) + tabs.get_current_tab_control().find_children("*", "Label", true, false)).map(func(what: Node) -> String: return str(what.get("text"))))
 	_check(tabs.get_tab_title(0) == "Menu" and not (words.call() as String).contains("Sound"), "pause: the settings are out of sight")
 	await _tap_pad(2, JOY_BUTTON_RIGHT_SHOULDER)
 	var page: Control = tabs.get_current_tab_control()
@@ -1623,6 +1631,32 @@ func _test_picker(menu: Control) -> void:
 	await _tap_pad(0, JOY_BUTTON_B)
 	await _frames(3)
 	_check(not is_instance_valid(picker), "picker: Circle closes it")
+
+
+## Levels and badges: they count right, never go down, and a broken file does no harm.
+func _test_progress() -> void:
+	Progress.forget()
+	_check(Progress.level() == 1 and Progress.points == 0, "levels: everybody begins at 1")
+	var news: Progress.News = Progress.game_over(Lobby.GAME_PATHS[0], 1, 4, 4, false, 0, false)
+	_check(news.points > 0 and Progress.points == news.points, "levels: a game brings points")
+	_check(news.badges.has("first") and news.badges.has("win") and not news.badges.has("friends"), "badges: first game and first win (%s)" % [news.badges])
+	var last: Progress.News = Progress.game_over(Lobby.GAME_PATHS[1], 4, 4, 4, false, 0, true)
+	_check(last.points > 0 and last.badges.has("friends") and not last.badges.has("win"), "levels: the last one gets points too, and no badge twice (%s)" % [last.badges])
+	Progress.game_over(Lobby.GAME_PATHS[1], 1, 8, 8, true, 3, false)
+	_check(Progress.badges.has("team") and Progress.badges.has("full") and Progress.badges.has("hard"), "badges: as a team, with eight, against hard CPUs (%s)" % [Progress.badges])
+	var before: int = Progress.level()
+	for index: int in 60:
+		Progress.game_over(Lobby.GAME_PATHS[index % Lobby.GAME_PATHS.size()], 8, 8, 8, false, 0, false)
+	_check(Progress.level() > before and Progress.badges.has("all_kinds") and Progress.badges.has("last"), "levels: they go up, also without winning")
+	_check(Progress.board_over(1, 25, true).badges.has("board_win"), "badges: a board won")
+	for at_level: int in range(1, 60):
+		if Progress.title_of(at_level).is_empty() or Progress.step_of(at_level) <= 0:
+			_check(false, "levels: level %d has a title and an end" % at_level)
+	for badge: String in Progress.BADGES:
+		_check(Progress.picture_of(badge) != null, "badges: %s has a picture" % badge)
+	Progress.read_from({"points": "many", "numbers": [1], "games": {"x": 3, "trace_race": [2, 1]}, "badges": ["win", "win", "rubbish"]})
+	_check(Progress.points == 0 and Progress.badges == ["win"] and Progress.games.size() == 1, "levels: a broken file does no harm")
+	Progress.forget()
 
 
 func _close(game: Minigame) -> void:
@@ -2047,7 +2081,7 @@ func _test_guide() -> void:
 	Options.guide = true
 	var missing: PackedStringArray = []
 	for path: String in Lobby.GAME_PATHS:
-		if not ResourceLoader.exists(HowTo.FILMS % path.get_file().get_basename()) or GamePicker.picture_of(path) == null:
+		if not ResourceLoader.exists(GameFilm.FILMS % path.get_file().get_basename()) or GamePicker.picture_of(path) == null:
 			missing.append(path.get_file())
 	_check(missing.is_empty(), "guide: every game has a film and a picture %s" % missing)
 

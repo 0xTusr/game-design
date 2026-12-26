@@ -1,18 +1,19 @@
 class_name LobbyRooms
 extends RefCounted
-## The lobby and the four rooms behind its doors: where they are, what stands in them, where you come out.
-## All rooms are in the same world, SPACE metres apart. A screen shows only the room its own player is in, so four of
-## the five cost nothing, and walking through a door is nothing more than being put somewhere else.
+## The lobby and the five rooms behind its doors: where they are, what stands in them, where you come out.
+## All rooms are in the same world, SPACE metres apart. A screen shows only the room its own player is in, so all
+## but one cost nothing, and walking through a door is nothing more than being put somewhere else.
 
-enum Room { HALL, BOARD, GAMES, LOOKS, SETUP }
+enum Room { HALL, BOARD, GAMES, LOOKS, SETUP, STATS }
 
-const NAMES: PackedStringArray = ["Lobby", "Board games", "Minigames", "Wardrobe", "Settings"]
+const NAMES: PackedStringArray = ["Lobby", "Board games", "Minigames", "Wardrobe", "Settings", "Trophies"]
 ## Positions travel over the network up to 163 m from the middle.
 const SPACE: float = 60.0
 const PLACES: Array[Vector3] = [
-	Vector3.ZERO, Vector3(-SPACE, 0.0, 0.0), Vector3(SPACE, 0.0, 0.0), Vector3(-2.0 * SPACE, 0.0, 0.0), Vector3(2.0 * SPACE, 0.0, 0.0)]
-const MOODS: PackedStringArray = ["day", "bench", "night", "day", "race"]
-const COLORS: Array[Color] = [Brand.TITLE, Brand.PURPLE, Brand.ORANGE, Brand.GREEN, Brand.BLUE]
+	Vector3.ZERO, Vector3(-SPACE, 0.0, 0.0), Vector3(SPACE, 0.0, 0.0), Vector3(-2.0 * SPACE, 0.0, 0.0), Vector3(2.0 * SPACE, 0.0, 0.0),
+	Vector3(0.0, 0.0, -1.5 * SPACE)]  # behind the hall: a third one to the side would be too far
+const MOODS: PackedStringArray = ["day", "bench", "night", "day", "race", "bench"]
+const COLORS: Array[Color] = [Brand.TITLE, Brand.PURPLE, Brand.ORANGE, Brand.GREEN, Brand.BLUE, Brand.PINK]
 
 ## Half the width and depth of the floors.
 const HALL_HALF: float = 17.0
@@ -25,6 +26,7 @@ const HOUSES: Dictionary[Room, Array] = {
 	Room.GAMES: [Vector3(-8.7, 0.0, -5.2), 12.0, 0.94, "house_games"],
 	Room.LOOKS: [Vector3(8.7, 0.0, -5.4), -10.0, 0.86, "house_looks"],
 	Room.SETUP: [Vector3(14.6, 0.0, -3.4), -26.0, 0.84, "house_setup"],
+	Room.STATS: [Vector3(-14.9, 0.0, -3.0), 27.0, 0.74, "house_stats"],
 }
 ## Half the width of a door, before the building's size.
 const DOOR_HALF: float = 1.2
@@ -36,7 +38,7 @@ const CURTAIN_Z: float = -5.6
 
 static func room_of(at: Vector3) -> Room:
 	for room: int in PLACES.size():
-		if absf(at.x - PLACES[room].x) < SPACE / 2.0:
+		if absf(at.x - PLACES[room].x) < SPACE / 2.0 and absf(at.z - PLACES[room].z) < SPACE / 2.0:
 			return room as Room
 	return Room.HALL
 
@@ -86,6 +88,7 @@ static func build(room: Room, parent: Node3D) -> void:
 		Room.GAMES: _games_room(parent)
 		Room.LOOKS: _looks_room(parent)
 		Room.SETUP: _setup_room(parent)
+		Room.STATS: _stats_room(parent)
 
 
 # ---- the lobby -------------------------------------------------------------------------
@@ -109,7 +112,7 @@ static func _house(parent: Node3D, room: Room) -> void:
 	parent.add_child(holder)
 	RoomKit.prop(holder, house[3] as String, Vector3.ZERO)
 	# Walls to the left and right of the door, one behind it and one above it. half width, back, front, height
-	var size: Array = {Room.BOARD: [4.4, -1.5, 1.35, 6.4], Room.GAMES: [2.8, -1.75, 1.4, 6.9], Room.LOOKS: [2.6, -1.5, 1.2, 6.2], Room.SETUP: [2.1, -1.8, 1.6, 6.0]}[room]
+	var size: Array = {Room.BOARD: [4.4, -1.5, 1.35, 6.4], Room.GAMES: [2.8, -1.75, 1.4, 6.9], Room.LOOKS: [2.6, -1.5, 1.2, 6.2], Room.SETUP: [2.1, -1.8, 1.6, 6.0], Room.STATS: [2.7, -1.7, 1.6, 8.0]}[room]
 	var half: float = size[0]
 	var back: float = size[1]
 	var front: float = size[2]
@@ -123,7 +126,7 @@ static func _house(parent: Node3D, room: Room) -> void:
 	plane.size = Vector2(2.4, 2.7)
 	glow.mesh = plane
 	glow.material_override = Look.glow_material(COLORS[room].lightened(0.25), 0.9)
-	glow.position = Vector3(0.0, 1.3, {Room.BOARD: 0.06, Room.GAMES: 0.16, Room.LOOKS: -0.62, Room.SETUP: 0.66}[room] as float)
+	glow.position = Vector3(0.0, 1.3, {Room.BOARD: 0.06, Room.GAMES: 0.16, Room.LOOKS: -0.62, Room.SETUP: 0.66, Room.STATS: 0.16}[room] as float)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(glow)
 	if room == Room.LOOKS:
@@ -136,7 +139,7 @@ static func _house(parent: Node3D, room: Room) -> void:
 	lamp.position = Vector3(0.0, 1.5, 2.2)
 	holder.add_child(lamp)
 	var plate: Array = {Room.BOARD: ["BOARD GAMES", Vector3(0.0, 4.02, 1.76), 0.0062], Room.GAMES: ["MINIGAMES", Vector3(0.0, 6.35, 1.38), 0.0058],
-		Room.LOOKS: ["WARDROBE", Vector3(0.0, 6.12, 1.42), 0.0058], Room.SETUP: ["SETTINGS", Vector3(0.0, 3.32, 1.82), 0.0046]}[room]
+		Room.LOOKS: ["WARDROBE", Vector3(0.0, 6.12, 1.42), 0.0058], Room.SETUP: ["SETTINGS", Vector3(0.0, 3.32, 1.82), 0.0046], Room.STATS: ["TROPHIES", Vector3(0.0, 3.32, 1.80), 0.0056]}[room]
 	var text: Label3D = sign_text(plate[0] as String, plate[2] as float)
 	text.position = plate[1] as Vector3
 	holder.add_child(text)
@@ -238,10 +241,91 @@ static func _curtain(room: Node3D) -> void:
 		room.add_child(bulb)
 
 
+## The plate that turns under whoever dresses up: stripes like a circus tent, so you see it turn.
+static func turntable() -> Node3D:
+	var plate := Node3D.new()
+	const WIDE: float = 1.15
+	const PIECES: int = 12
+	for color: int in 2:
+		var paint := SurfaceTool.new()
+		paint.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for index: int in range(color, PIECES, 2):
+			for step: int in 4:
+				var from: float = TAU * (float(index) + float(step) / 4.0) / float(PIECES)
+				var to: float = TAU * (float(index) + float(step + 1) / 4.0) / float(PIECES)
+				for corner: Vector3 in [Vector3.ZERO, Vector3(sin(from), 0.0, cos(from)) * WIDE, Vector3(sin(to), 0.0, cos(to)) * WIDE] as Array[Vector3]:
+					paint.set_normal(Vector3.UP)
+					paint.add_vertex(corner)
+		var disc := MeshInstance3D.new()
+		disc.mesh = paint.commit()
+		var stuff: StandardMaterial3D = Look.toy_material(Brand.CREAM if color == 0 else Brand.PINK, 0.6)
+		stuff = stuff.duplicate() as StandardMaterial3D
+		stuff.cull_mode = BaseMaterial3D.CULL_DISABLED
+		disc.material_override = stuff
+		disc.position.y = 0.025
+		plate.add_child(disc)
+	var rim := TorusMesh.new()
+	rim.inner_radius = WIDE - 0.05
+	rim.outer_radius = WIDE + 0.07
+	var edge := MeshInstance3D.new()
+	edge.mesh = rim
+	edge.scale.y = 0.6
+	edge.material_override = Look.toy_material(Brand.GOLD, 0.35)
+	plate.add_child(edge)
+	return plate
+
+
 static func _setup_room(room: Node3D) -> void:
 	_floor(room, Color("8fa6bf"), Color("8098b3"), Room.SETUP)
 	RoomKit.setup_corner(room)
 	_slides(room, Transform3D(Basis.from_scale(Vector3.ONE * 1.7), Vector3(-1.2, 0.0, -10.2)), Vector3(0.0, 2.2, 0.155), Vector2(4.5, 2.3), 7)
+
+
+## Your own cabinet: the level on a big board, and a place for every badge. What you do not have yet is a dark shape.
+static func _stats_room(room: Node3D) -> void:
+	_floor(room, Color("5a4a86"), Color("4e4078"), Room.STATS)
+	RoomKit.stats_corner(room)
+	Progress.load_once()
+	var level: Vector2i = Progress.level_at(Progress.points)
+	const BACK: float = -7.9
+	Look.add_box(room, Vector3(6.0, 2.9, 0.3), Vector3(0.0, 3.5, BACK - 0.1), Brand.INK, false)
+	Look.add_box(room, Vector3(6.4, 3.3, 0.2), Vector3(0.0, 3.5, BACK - 0.25), Brand.GOLD, false)
+	for line: Array in [["LEVEL %d" % level.x, 4.1, 0.0095, Brand.TITLE], [Progress.title_of(level.x), 3.15, 0.0052, Color.WHITE]]:
+		var text: Label3D = sign_text(line[0] as String, line[2] as float)
+		text.modulate = line[3] as Color
+		text.position = Vector3(0.0, line[1] as float, BACK + 0.12)
+		room.add_child(text)
+	var part: float = float(level.y) / float(Progress.step_of(level.x))
+	Look.add_box(room, Vector3(5.0, 0.42, 0.1), Vector3(0.0, 2.45, BACK + 0.08), Brand.WELL, false)
+	if part > 0.01:
+		var bar := MeshInstance3D.new()
+		bar.mesh = Look.rounded_box(Vector3(5.0 * part, 0.36, 0.12), 0.05)
+		bar.material_override = Look.glow_material(Brand.GOLD, 0.7)
+		bar.position = Vector3(-2.5 + 2.5 * part, 2.45, BACK + 0.12)
+		room.add_child(bar)
+	# Two cabinets with four shelves, four badges on each side of a shelf.
+	var names: Array = Progress.BADGES.keys()
+	for side: int in 2:
+		var middle: float = -5.9 if side == 0 else 5.9
+		for shelf: int in 4:
+			Look.add_box(room, Vector3(4.4, 0.16, 1.1), Vector3(middle, 1.0 + 1.3 * float(shelf), BACK + 0.3), Color("a8744a"), false)
+		for end: float in [-2.25, 2.25]:
+			Look.add_box(room, Vector3(0.2, 6.3, 1.2), Vector3(middle + end, 3.15, BACK + 0.3), Color("8d5f3c"), false)
+	for index: int in names.size():
+		var badge: String = names[index]
+		var has: bool = Progress.badges.has(badge)
+		var side: int = index / 8
+		var spot := Vector3((-5.9 if side == 0 else 5.9) - 1.05 + 2.1 * float(index % 2), 5.0 - 1.3 * float((index % 8) / 2), BACK + 0.45)
+		var sign := Sprite3D.new()
+		sign.texture = Progress.picture_of(badge)
+		sign.pixel_size = 1.05 / float(sign.texture.get_width())
+		sign.position = spot + Vector3(0.0, 0.60, 0.0)
+		sign.shaded = false
+		sign.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		sign.modulate = Color.WHITE if has else Color(0.17, 0.13, 0.28)
+		sign.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		room.add_child(sign)
+		Look.add_box(room, Vector3(1.0, 0.14, 0.6), spot, Brand.GOLD if has else Color("6b5a92"), false)
 
 
 static func _floor(room: Node3D, light: Color, dark: Color, which: Room) -> void:

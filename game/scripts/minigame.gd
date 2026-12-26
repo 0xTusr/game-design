@@ -617,6 +617,7 @@ func _apply_results(final_results: Array) -> void:
 		if alien != null:
 			alien.set_facing(Vector3.BACK)  # celebrate (or sulk) toward the camera
 			alien.rig.mood = AlienRig.Mood.WIN if (row[2] as int) == 1 else AlienRig.Mood.LOSE
+	_count_progress()
 	Sfx.play("win", -4.0)
 	_confetti.restart()
 	_confetti.emitting = true
@@ -806,6 +807,35 @@ func _say_countdown() -> void:
 		Sfx.play("go", -5.0)
 	elif not now.is_empty():
 		Sfx.play("count", -7.0, 1.3 if now.begins_with("last") else 1.0)
+
+
+## Level and badges of whoever plays at this screen (never of a computer player, and not in a demo).
+func _count_progress() -> void:
+	var seat: int = 0 if Net.mode == Net.Mode.LOCAL else Net.local_seat()
+	if Session.demo or Session.is_bot(seat):
+		return
+	var place: int = 0
+	var worst: int = 1
+	for row: Array in results:
+		worst = maxi(worst, row[2] as int)
+		if (row[0] as int) == seat:
+			place = row[2]
+	if place == 0:
+		return
+	var others: Array[int] = seats().filter(func(one: int) -> bool: return one != seat)
+	var friends: bool = Net.mode != Net.Mode.LOCAL and others.any(func(one: int) -> bool: return not Session.is_bot(one))
+	var news: Progress.News
+	if is_board():
+		news = Progress.board_over(place, rounds_played(), friends)
+	else:
+		var hard: int = others.filter(func(one: int) -> bool: return Session.is_bot(one)).size() if Net.mode != Net.Mode.CLIENT and Options.cpu_level == 2 else 0
+		news = Progress.game_over(scene_file_path, place, results.size(), worst, Teams.are_on(), hard, friends)
+	ProgressToast.say(news, self)
+
+
+## Only a board has rounds that count for the level.
+func rounds_played() -> int:
+	return 0
 
 
 func _results_text() -> String:

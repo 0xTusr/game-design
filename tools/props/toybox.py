@@ -101,8 +101,20 @@ class Toy(Clay):
         """Paint only: colour the surface wherever `shape` covers it."""
         self.coats.append((shape, lin(color), soft)); return self
 
+    # A painter's trick that costs nothing in the game: every outer edge a little lighter, as if the light catches it.
+    EDGE_LIGHT = 0.34
+
+    def traits(self, v, n):
+        color = self.shade(v, n)
+        color[:, :3] = np.sqrt(np.maximum(color[:, :3], 0))  # as the eye sees it: a change in the dark counts as much
+        color[:, 3] *= 0.4
+        return color
+
     def bake(self):
         v, n, c, f = self.mesh(self.lo, self.hi, self.step)
+        write_glb(os.path.join(OUT, self.name + ".glb"), self.name, v, n, c, f)
+
+    def shade(self, v, n):
         dist = np.stack([shape(v) for shape, _ in self.dyes], -1)
         w = np.exp(-(dist - dist.min(-1, keepdims=True)) / (self.step * 0.45))
         rgb = (w @ np.stack([color for _, color in self.dyes])) / w.sum(-1, keepdims=True)
@@ -115,8 +127,10 @@ class Toy(Clay):
             occ = occ + weight * np.clip(self.field(v + n * d) / d, 0, 1)
         # The floor also blocks light.
         occ *= 0.72 + 0.28 * np.clip((v[:, 1] - self.lo[1]) / (reach * 0.22), 0, 1)
-        color = np.concatenate([rgb, occ[:, None]], -1).astype(np.float32)
-        write_glb(os.path.join(OUT, self.name + ".glb"), self.name, v, n, color, f)
+        deep = max(reach * 0.016, self.step * 1.5)
+        edge = np.clip((1.0 + self.field(v - n * deep) / deep) * 2.6 - 0.12, 0, 1)[:, None]  # inside a corner you are closer to the outside
+        rgb = rgb + (np.minimum(rgb * 1.5 + 0.05, 1.0) - rgb) * edge * self.EDGE_LIGHT * np.clip(occ, 0.3, 1)[:, None] ** 2
+        return np.concatenate([rgb, occ[:, None]], -1).astype(np.float32)
 
 
 def write_glb(path, name, v, n, c, f):
@@ -630,7 +644,7 @@ def pawn():
     return t
 
 
-# ---- the four buildings in the lobby. A door is 2.4 wide and 2.6 high, in the middle of the front (+Z). ----
+# ---- the five buildings in the lobby. A door is 2.4 wide and 2.6 high, in the middle of the front (+Z). ----
 
 def _door(t, z, deep=1.2, wide=1.2, high=2.6):
     t.cut(lambda p: smax(np.minimum(box((0, high / 2 - .6, z), (wide, high / 2, deep), .05)(p), can((0, high - wide, z), wide, deep, .05, axis=2)(p)), -p[..., 1] - .2, .02), .04)
@@ -720,11 +734,38 @@ def house_setup():
     return t
 
 
+def house_stats():
+    """A cup as big as a house, on a plinth with a door: 6 m wide, 8.4 m high."""
+    t = Toy("house_stats", (-3.4, -.05, -2.2), (3.4, 8.7, 2.5), .054)
+    t.put(box((0, .22, 0), (3.0, .22, 1.95), .10), CREAM)
+    t.put(box((0, 2.0, -.05), (2.62, 1.75, 1.62), .10), "5b4478")
+    for s in (1, -1):  # corner posts
+        t.put(box((s * 2.45, 2.0, 1.45), (.24, 1.75, .24), .07), PLUM, .02)
+        t.put(can((s * 2.45, 3.95, 1.45), .20, .16, .05), YELLOW)
+        t.put(ellipsoid((s * 2.45, 4.25, 1.45), (.24, .24, .24)), YELLOW, .03)
+    t.put(box((0, 3.75, -.05), (2.9, .16, 1.9), .07), CREAM, .01)
+    t.put(box((0, 3.32, 1.62), (2.0, .34, .14), .10), INK, .02)
+    t.coat(lambda p: np.maximum(np.abs(box((0, 3.32, 1.62), (1.89, .23, .14), .06)(p)) - .035, 1.68 - p[..., 2]), YELLOW, .02)
+    # the cup
+    t.put(can((0, 4.05, -.1), 1.25, .20, .10), PLUM).put(can((0, 4.62, -.1), .34, .55, .12, top=.24), YELLOW, .16)
+    at, r = V(0, 6.75, -.1), 1.62
+    cup = lambda p: np.linalg.norm((p - at) * V(1, .80, 1), axis=-1) - r
+    t.put(lambda p: np.maximum(cup(p) * .85, p[..., 1] - 7.45), YELLOW, .12)
+    t.cut(lambda p: np.maximum((cup(p) + .24) * .85, 6.35 - p[..., 1]), .05)
+    t.put(ring((0, 7.42, -.1), 1.50, .16), "ffe08a", .04)
+    for s in (-1, 1):
+        t.put(curve([(s * 1.42, 7.05, -.1), (s * 2.42, 6.85, -.1), (s * 2.14, 5.78, -.1), (s * 1.04, 5.42, -.1)], [.20, .22, .21, .17]), YELLOW, .10)
+    t.put(star((0, 6.25, 1.50), .62, .16, .08), CREAM, .03)
+    _door(t, 1.3)
+    t.coat(lambda p: np.maximum(np.maximum(np.abs(np.minimum(box((0, .7, 1.55), (1.2, 1.3, .4), .05)(p), can((0, 1.4, 1.55), 1.2, .4, .05, axis=2)(p)) - .12) - .10, 1.45 - p[..., 2]), .3 - p[..., 1]), YELLOW, .02)
+    return t
+
+
 ALL = ["bed", "bunny", "robot", "rocket", "toy_box", "mushroom_lamp", "train", "books", "rings", "ball", "slipper", "duck", "snow_globe",
        "pillow", "flashlight", "star_light", "block_star", "block_moon", "block_dot", "block_plus", "crayon", "pencil", "screwdriver",
        "tape", "gear", "die", "trophy", "flags", "button", "cat_sleep", "cat_awake", "cat_paw", "vacuum", "banana",
        "chair", "guitar", "speaker", "crate", "mug", "plant", "sneaker", "basketball", "skateboard", "gamepad", "lava_lamp", "backpack", "soda",
-       "cap", "headphones", "monitor", "pawn", "house_board", "house_games", "house_looks", "house_setup"]
+       "cap", "headphones", "monitor", "pawn", "house_board", "house_games", "house_looks", "house_setup", "house_stats"]
 
 
 def build(name, coarse=1.0):

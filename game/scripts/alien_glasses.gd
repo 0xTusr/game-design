@@ -6,7 +6,7 @@ extends RefCounted
 
 ## 0 is none. The order is what the network and the settings remember: new ones go at the end.
 const FILES: PackedStringArray = ["", "round", "shades", "stars", "hearts", "cinema", "goggles", "cat", "monocle", "sticks"]
-const TITLES: PackedStringArray = ["No glasses", "Round glasses", "Sunglasses", "Star glasses", "Heart glasses", "Cinema glasses", "Swim goggles", "Cat glasses", "Monocle", "Stick shades"]
+const TITLES: PackedStringArray = ["No glasses", "Round glasses", "Sunglasses", "Star glasses", "Heart glasses", "3D glasses", "Swim goggles", "Cat glasses", "Monocle", "Stick shades"]
 ## How far the frame reaches towards the nose, and how high the bridge sits (sizes of an eye).
 const INNER: Dictionary[String, Vector2] = {
 	"round": Vector2(1.10, 0.15), "shades": Vector2(1.12, 0.45), "stars": Vector2(1.10, 0.42), "hearts": Vector2(1.10, 0.45), "cinema": Vector2(1.26, 0.0),
