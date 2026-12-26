@@ -12,6 +12,8 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--into="):
 			_into = arg.substr(7)
+		elif arg == "--touch":
+			Touch.switch(true)
 	Options.nick = ""
 	_run.call_deferred()
 

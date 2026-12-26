@@ -21,7 +21,7 @@ const COLORS: Dictionary[String, Color] = {
 }
 ## Where the small buttons sit round the big one: degrees (0 = left of it, 90 = above it).
 const PLACES: Array[float] = [0.0, 46.0, 92.0]
-const FAR_PLACES: Array[float] = [16.0, 43.0]
+const FAR_PLACES: Array[float] = [92.0, 70.0]
 
 ## Somebody plays by touch at this moment.
 var on: bool = false

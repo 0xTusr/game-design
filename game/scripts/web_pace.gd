@@ -15,6 +15,8 @@ const BAD_WINDOWS: int = 2
 const FINEST: int = 5
 const GOOD_WINDOWS: int = 8
 const WEAK_CARDS: String = "(?i)intel|uhd|iris|mali|adreno|powervr|radeon\\(tm\\) graphics|vega|geforce (gt|mx)"
+## Where phones and tablets begin; it goes up by itself when there is room.
+const PHONE: int = 1
 const NO_CARD: String = "(?i)swiftshader|llvmpipe|basic render|software"
 
 ## Pictures a second the page aims for on this screen.
@@ -43,6 +45,8 @@ static func begin() -> void:
 
 
 static func guess(card: String) -> int:
+	if Touch.on:
+		return PHONE  # its own screen is fine enough to hide it, and it stays cool
 	if RegEx.create_from_string(NO_CARD).search(card) != null:
 		return 0
 	return 2 if RegEx.create_from_string(WEAK_CARDS).search(card) != null and not card.contains("Arc") else FINEST - 1

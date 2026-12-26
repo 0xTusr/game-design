@@ -18,7 +18,7 @@
 - Alone against 1 to 7 computer players. Online the host can fill empty places with them.
 - Eight aliens (four of them medieval: archer, knight, mage and thief), ten colours, twelve silly hats and nine pairs of glasses.
 - A big board game with a minigame after every round, or just the minigames.
-- Keyboard, PlayStation and Xbox controllers.
+- Keyboard, PlayStation and Xbox controllers, and thumbs on a phone (new, in the browser).
 
 ## The board
 

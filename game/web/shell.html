@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Play Party Invaders</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="Click and you are in: 23 silly minigames for 2 to 8 friends, free in your browser.">
@@ -20,7 +20,7 @@
 <link rel="preload" href="../fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face { font-family: Fredoka; src: url(../fonts/fredoka.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #7786c7; overscroll-behavior: none; }
+html, body { margin: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; height: 100%; overflow: hidden; background: #7786c7; overscroll-behavior: none; }
 body { font: 500 1.05rem/1.5 Fredoka, system-ui, sans-serif; color: #2a1b4a; touch-action: none; }
 #canvas { display: block; outline: none; }
 #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.1rem; padding: 1.5rem; text-align: center;
@@ -36,18 +36,22 @@ body { font: 500 1.05rem/1.5 Fredoka, system-ui, sans-serif; color: #2a1b4a; tou
 #wait.away { opacity: 0; transition: opacity .3s; pointer-events: none; }
 #soon { position: fixed; left: 50%; bottom: 9vh; translate: -50%; margin: 0; padding: .5em 1.2em; border-radius: 1em; background: #2a1b4ae6; color: #ffe08a; font-size: clamp(1.1rem, 2.6vh, 1.9rem); font-weight: 600; pointer-events: none; }
 #soon::after { content: "..."; }
+#turn { position: fixed; inset: 0; z-index: 5; display: none; place-content: center; justify-items: center; gap: 1.2rem; text-align: center; background: #2a1b4a; color: #ffe08a; font-size: 1.5rem; font-weight: 600; }
+#turn i { width: 74px; height: 128px; border: 7px solid #ffe08a; border-radius: 18px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: -90deg; } }
+@media (orientation: portrait) { .phone #turn { display: grid; } }
 [hidden] { display: none !important; }
 </style>
 $GODOT_HEAD_INCLUDE
 </head>
 <body>
 <canvas id="canvas" tabindex="0">Your browser cannot show this game.</canvas>
+<div id="turn"><i></i><p>Turn your phone on its side</p></div>
 <div id="wait">
 	<h1><img src="../img/logo-small.webp" width="760" height="378" alt="Party Invaders"></h1>
 	<div id="bar" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100"></div>
 	<p id="note" role="status">Loading the toys</p>
 	<p id="full" hidden>Click anywhere to play full screen</p>
-	<p id="small" hidden>This game needs a keyboard or a controller, so a computer works best.</p>
 	<p><a href="../">Back to the start page</a></p>
 </div>
 <p id="soon" role="status" hidden>Setting up the toys</p>

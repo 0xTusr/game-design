@@ -31,7 +31,7 @@ async function page() {
 			check(facts.play === `${SITE}/play/`, "the big button leads to the game");
 			check(facts.zip.startsWith("https://github.com/0xTusr/game-design/releases/"), "the other button leads to the Windows game");
 			check(facts.mac.startsWith("https://github.com/0xTusr/game-design/releases/") && (facts.mac.includes("-Mac-") || facts.mac.endsWith("/latest")), "the third button leads to the Mac game");
-		} else check(facts.hint, "a phone is told to use a computer");
+		} else check(facts.hint, "a phone is told how to hold it");
 		await tab.picture(`page-${name}`);
 		// GitHub limits how often its list of versions may be asked; the button then leads to its page.
 		tab.troubles = tab.troubles.filter((t) => !t.includes("api.github.com"));

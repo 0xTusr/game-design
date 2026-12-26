@@ -722,7 +722,7 @@ func _update_hud() -> void:
 		Phase.INTRO:
 			_timer_label.text = ""
 			_banner_label.text = "" if waiting else intro_text()
-			_rules_label.visible = true
+			_rules_label.visible = not Touch.on  # the thumbs are there, and it was on the screen before this
 			_results_label.visible = false
 		Phase.PLAYING:
 			_timer_label.text = clock_text()
