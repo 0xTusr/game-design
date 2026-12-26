@@ -614,8 +614,9 @@ func _on_answer(alien: Alien, value: float) -> void:
 func _cheer(alien: Alien, timed: float) -> void:
 	if timed <= 0.0 or not (is_me(alien) or alien == _watched() and Session.demo):
 		return
-	_word = "PERFECT!" if timed >= 1.0 else "GOOD!"
-	_word_left = 0.8
+	# Above the boat, never over it: this is the moment you steer.
+	var boat: Boat = boats[alien.player_index]
+	Fx.popup(boat.pivot, Vector3(0.0, 3.2, 0.0), "PERFECT!" if timed >= 1.0 else "GOOD!", Brand.GO if timed >= 1.0 else Color.WHITE)
 	Sfx.play("score", -3.0, 1.35 if timed >= 1.0 else 1.1)
 	alien.rumble(0.6, 0.4, 0.2)
 
