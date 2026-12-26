@@ -34,7 +34,7 @@ void fragment() {
 	float m = vnoise(world.xz * 3.9 + 5.0);
 	// Two arms that open, and churned water between them that breaks up.
 	float arms = smoothstep(0.52, 0.80, off + (n - 0.5) * 0.25) * (1.0 - smoothstep(0.88, 1.0, off));
-	float churn = (1.0 - smoothstep(0.25, 0.75, off)) * smoothstep(age * 1.1 + 0.18, age * 1.1 + 0.42, n * 0.5 + m * 0.5 + 0.10);
+	float churn = (1.0 - smoothstep(0.25, 0.75, off)) * smoothstep(age * 1.1 + 0.27, age * 1.1 + 0.47, n * 0.5 + m * 0.5 + 0.10);
 	ALBEDO = vec3(0.90, 0.99, 1.0);
 	EMISSION = vec3(0.06);
 	ROUGHNESS = 0.8;

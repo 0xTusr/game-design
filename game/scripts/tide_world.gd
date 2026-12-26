@@ -6,6 +6,7 @@ extends Node3D
 const WALL: float = 36.0
 const TUB_LEVEL: float = 4.2
 const TUB_RIM: float = 5.5
+const CURRENT_LOOK: float = 5.5  # how fast the picture of the canal runs
 const GOLDEN := Color("ffd23f")
 const BLOCKS: Array[Color] = [Color("f2685c"), Color("5aa7ee"), Color("ffc447"), Color("63c884"), Color("a57be8"), Color("ff9a4d")]
 
@@ -176,7 +177,7 @@ func _tub() -> void:
 		var along: float = 154.0 + float(step) * 2.0
 		if along <= 199.0:
 			rows.append(Vector4(along, course.main.level_at(along) + (-0.25 if step == 0 else 0.03), course.main.half_at(along) + 0.5, along - 154.0))
-	_wet(TideKit.strip(course.main, rows), TideKit.water(1.0, null, Vector2.ONE, current_look))
+	_wet(TideKit.strip(course.main, rows), TideKit.water(1.0, null, Vector2.ONE, CURRENT_LOOK))
 	var lip: float = 238.0
 	var drop: Array[Vector4] = [Vector4(lip - 0.3, TUB_LEVEL + 0.02, 5.4, 0.0), Vector4(lip + 0.5, TUB_LEVEL + 0.0, 5.4, 0.8), Vector4(lip + 1.0, TUB_LEVEL - 0.08, 5.4, 1.3)]
 	for step: int in 8:
@@ -185,10 +186,6 @@ func _tub() -> void:
 	var falling: ArrayMesh = TideKit.strip(course.main, drop)
 	_wet(falling, TideKit.water(1.0, null, Vector2.ONE, 7.0, 0.65))
 	_foam_at(course.main.point_at(lip + 3.2), 5.4, course.main.way_at(lip + 3.0), 0.0)
-
-
-## How fast the picture of the canal runs.
-var current_look: float = 5.5
 
 
 ## White clouds where water falls into water.

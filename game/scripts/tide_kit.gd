@@ -14,7 +14,6 @@ const GOLD := Color("ffc531")
 const DARK := Color("3a3350")
 const STEEL := Color("c3ccd8")
 const GLASS := Color("9fe4f5")
-const WOOD := Color("c98f5e")
 
 ## The four boats. All as fast as each other.
 enum Craft { JET_SKI, TUB, PADDLE_DUCK, SPEED_BOAT }

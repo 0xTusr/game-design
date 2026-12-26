@@ -242,10 +242,6 @@ func _lap_of(boat: Boat) -> int:
 
 # ---- Water and ground ------------------------------------------------------------------------
 
-func _calm_at(line: int, along: float) -> float:
-	return course.line_of(line).calm_at(along)
-
-
 ## How high the water stands there, waves and all.
 func water_at(line: int, along: float, at: Vector2) -> float:
 	var way: TideCourse.Line = course.line_of(line)
