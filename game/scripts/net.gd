@@ -735,6 +735,7 @@ func _broadcast_players() -> void:
 
 
 func _on_peer_connected(id: int) -> void:
+	_never_hold_back(id)
 	if mode != Mode.HOST:
 		_forget_after_silence(id)
 		return
@@ -750,6 +751,16 @@ func _on_peer_connected(id: int) -> void:
 		room.open_line(id)
 	players[id] = [seat, _free_color(), AlienRig.BY_SEAT[seat], 0, "", 0]
 	_broadcast_players()
+
+
+## ENet throws away more and more of what may get lost (movement, the state of a game) as soon as an answer is late once,
+## and needs about 8 s to trust the line again. Loading a game is such a pause, so every game began with holes and a late GO.
+## Our messages are small: send them all. This also tells the other side, so it counts both ways.
+func _never_hold_back(id: int) -> void:
+	var direct := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var peer: ENetPacketPeer = direct.get_peer(id) if direct != null else null
+	if peer != null:
+		peer.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
 
 
 ## Somebody whose game or internet died says no goodbye. Not too short: a slow PC is silent while it loads a map.

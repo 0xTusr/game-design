@@ -43,7 +43,8 @@ back at once. The Windows zip of every older version stays on GitHub.
 | `web-firefox` | Two visits in the installed Firefox (skipped when there is none) |
 
 **Never build the website (`build`, `shaders`, `deploy`) while room tests run**: it swaps the files, the local server starts again and every room drops
-(2026-12-24, looked like four broken lobbies). `check.sh game` beside `shaders` makes the PC so busy that `friends-trouble` can fail with "left and came back in 4 of 6 games" (2026-12-25): then run `sh game/tests/run_net_chaos.sh` alone. The rest one after another.
+(2026-12-24, looked like four broken lobbies). Everything one after another.
+A test that fails now and then has a reason. "Left and came back in 4 of 6 games" was called "the PC is busy" twice; the third look found a real fault that every friend felt (0.14.1, `knowledge/netcode.md`).
 
 Only the Windows game changed? `sh tools/check.sh game`. Only the website? `sh tools/check.sh web`. For a release: everything.
 

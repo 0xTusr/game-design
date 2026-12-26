@@ -18,6 +18,8 @@ var _fuzz: bool = true
 var _first_ids: Array = []
 var _clock: float = 0.0
 var _dice := RandomNumberGenerator.new()
+var _looked: int = 0
+var _held_back: int = 0
 
 
 func _ready() -> void:
@@ -113,6 +115,19 @@ func _send_rubbish(world: NetWorld) -> void:
 
 # ---- Host -----------------------------------------------------------------------------------
 
+## Does the network layer throw away what may get lost? See Net._never_hold_back.
+func _process(_delta: float) -> void:
+	var direct := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if _role != "host" or Net.mode != Net.Mode.HOST or direct == null:
+		return
+	for id: int in multiplayer.get_peers():
+		var peer: ENetPacketPeer = direct.get_peer(id)
+		if peer != null:
+			_looked += 1
+			if peer.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE) < ENetPacketPeer.PACKET_THROTTLE_SCALE / 2.0:
+				_held_back += 1
+
+
 func _host() -> void:
 	_check(RoomLink.host() == OK, "hosting")
 	get_tree().change_scene_to_file(Minigame.LOBBY_PATH)
@@ -156,6 +171,7 @@ func _host() -> void:
 					"whoever crashed is gone, and is let in again")
 			await get_tree().create_timer(1.0).timeout
 		_check(await _wait_until(_all_here), "%s: everybody is back in the lobby (%d of %d)" % [file, Net.people(), _friends + 1])
+	_check(_held_back <= _looked / 50, "nothing is held back on purpose (%d of %d looks)" % [_held_back, _looked])
 	# Everybody else sees the lobby a little later than we do. Whoever just came back must still hear that they are in.
 	await get_tree().create_timer(2.0).timeout
 

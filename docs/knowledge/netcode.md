@@ -4,7 +4,7 @@ title: Netcode for 2 to 8 friends, host authoritative
 use: Touching online play: snapshots, prediction, latency
 tags: [netcode, enet, rpc, interpolation, prediction]
 related: [godot-engineering, game-feel, godot-rendering]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 ## Use this when
 Touching `net.gd`, `net_world.gd`, puppet movement, minigame state sync, or latency feel.
@@ -47,6 +47,9 @@ Decision T2 (host authority, client predicts itself) is locked. See [[godot-engi
   So a reliable message can now arrive **after** an unreliable one that was said later: the results came after the state "finished" and were thrown away (`Minigame._on_state` waits for them now).
 - **A trip to another scene goes in pieces** (`Net._change_now`): load, aliens, map, the rest, with one step for messages in between. The last picture stays until all is there (`render_loop_enabled`, never longer
   than 3 s). A new scene script builds in `build_world` and `on_aliens_ready` as before; only `built` tells whether it is done. `Net.prepare_everywhere(path)` loads what comes next in a quiet moment.
+- **ENet holds packets back on purpose** unless told not to (`Net._never_hold_back`, 0.14.1). One late answer, and loading a game always gives one, and it throws away nearly everything
+  "unreliable", then trusts the line again in steps of 1/16 per half second. Measured in the trouble test: GO more than 1 s late 24 of 120 times (worst 4.65 s), after the fix 4 of 123 (1.32 s).
+  The browser version has no ENet and never had this. `net_chaos.gd` fails when it comes back.
 - Somebody left: throw away what they still had in the queue, or the engine complains about a stranger (`_forget`).
 - Say the reason first, close afterwards: a close code alone does not always arrive.
 
