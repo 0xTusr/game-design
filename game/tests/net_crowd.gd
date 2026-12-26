@@ -95,7 +95,7 @@ func _run_host() -> void:
 			most_in = _game.title()
 		var places := PackedVector3Array()
 		for seat: int in PLAYERS:
-			places.append(_game.alien_of(seat).global_position)
+			places.append(_place_of(seat))
 		_rpc_compare.rpc(places)
 		await get_tree().create_timer(0.2).timeout
 	print("[host] most data out: %.2f Mbit/s in %s, for %d friends" % [most, most_in, PLAYERS - 1])
@@ -132,12 +132,17 @@ func _rpc_open(path: String) -> void:
 	_game.net_world.set_test_move(Vector2.from_angle(TAU * float(Net.local_seat()) / float(PLAYERS)) * 0.25)
 
 
+## A game that draws things elsewhere on every screen, on purpose, says itself where they really are.
+func _place_of(seat: int) -> Vector3:
+	return _game.call("true_place", seat) if _game.has_method("true_place") else _game.alien_of(seat).global_position
+
+
 @rpc("authority", "call_remote", "reliable")
 func _rpc_compare(places: PackedVector3Array) -> void:
 	var worst: float = 0.0
 	for seat: int in PLAYERS:
 		var alien: Alien = _game.alien_of(seat)
-		var off: float = 99.0 if alien == null else alien.global_position.distance_to(places[seat])
+		var off: float = 99.0 if alien == null else _place_of(seat).distance_to(places[seat])
 		# Our own ride never stops and is drawn one trip ahead of the host, on purpose. All others must be where they are.
 		if _game is SlipperDerby and alien != null and alien.is_mine():
 			off -= Vector2(alien.velocity.x, alien.velocity.z).length() * minf(float(Net.stats.trip_ms()) / 1000.0, 0.2)

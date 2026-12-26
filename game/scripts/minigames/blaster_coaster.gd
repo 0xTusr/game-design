@@ -690,6 +690,12 @@ func _place_aliens() -> void:
 		alien.set_facing(-place.basis.z)
 
 
+## Where a car really is in the train, the same on every screen (tests compare this).
+func true_place(seat: int) -> Vector3:
+	var rider: Rider = riders[seat]
+	return ride.seat(ride.along_at(_final_time()) - rider.row, rider.side).origin
+
+
 ## Seconds of the ride, also before the start and when the game is over.
 func _final_time() -> float:
 	return ride.seconds if phase == Phase.FINISHED else elapsed
