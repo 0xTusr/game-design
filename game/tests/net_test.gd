@@ -212,7 +212,7 @@ func _rpc_compare(places: PackedVector3Array, time_left: float) -> void:
 	var worst: float = 0.0
 	for seat: int in 2:
 		worst = maxf(worst, _game.alien_of(seat).global_position.distance_to(places[seat]))
-	var most: float = 1.2 + (_game as PaperPilots).drawn_ahead() if _game is PaperPilots else 1.2
+	var most: float = 1.2 + (_game.call("drawn_ahead") as float) if _game.has_method("drawn_ahead") else 1.2
 	_looks.append([worst - most, worst, absf(_game.time_left - time_left), most])
 	if _looks.size() < LOOKS:
 		return
@@ -221,7 +221,7 @@ func _rpc_compare(places: PackedVector3Array, time_left: float) -> void:
 	var look: Array = _looks[LOOKS / 2]
 	_looks.clear()
 	worst = look[1]
-	var extra: String = ": %s, at most %.2f" % [seen, look[3]] if _game is PaperPilots else ""
+	var extra: String = ": %s, at most %.2f" % [seen, look[3]] if _game.has_method("drawn_ahead") else ""
 	if _game is ShelfScramble:
 		extra = ", %d boards" % (_game as ShelfScramble)._boards.size()
 		_check((_game as ShelfScramble)._boards.size() > 60, "client built the same shelf from the host's number")

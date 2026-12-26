@@ -94,6 +94,8 @@ func _run() -> void:
 	for third: int in 3:  # the most work, so three parts
 		if part in [0, 4 + third]:
 			await _test_every_crowd([[2, 3, 4], [5, 6], [7, 8]][third] as Array)
+	if part in [0, 6]:
+		await _test_high_tide()
 	print("RESULT: ", "ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
 
@@ -2671,3 +2673,123 @@ func _push(game: BoardGame, seat: int, way: Vector3) -> void:
 func _stop_pushing() -> void:
 	for side: String in ["right", "left", "down", "up"]:
 		Input.action_release("p0_" + side)
+
+
+func _test_high_tide() -> void:
+	Session.reset_points()
+	var game := await _open("high_tide") as HighTide
+	var one: HighTide.Boat = game.boats[0]
+	var two: HighTide.Boat = game.boats[1]
+	for seat: int in 2:
+		game.alien_of(seat).controller = Alien.Controller.REMOTE
+	_check(game.length > 309.75 * 1.4, "high tide: a longer lap than Paper Pilots (%.0f m)" % game.length)
+	var lost: float = 0.0
+	for step: int in 100:
+		var along: float = game.length * float(step) / 100.0
+		lost = maxf(lost, absf(game.course.main.find(game.course.main.point_at(along, 2.0), along).y - 2.0))
+	_check(lost < 0.1, "high tide: every place on the course finds itself again")
+	# Water: a boat lies on the waves you see.
+	game.put_on(one, 70.0, 0.0, 10.0)
+	game.put_on(two, 400.0, -4.0, 0.0)
+	await _frames(20)
+	_check(absf(one.high - game.water_at(0, one.along, one.at)) < 0.35 and one.wet, "high tide: a boat floats on the waves")
+	# It slides on for a moment when it turns: momentum.
+	game.alien_of(0).set_remote_move(Vector2(1.0, 0.0))
+	await _frames(14)
+	_check(absf(Vector2.from_angle(one.yaw).angle_to(one.go)) > 0.05, "high tide: in a bend it slides sideways")
+	game.alien_of(0).set_remote_move(Vector2.ZERO)
+	# A ring, and next to a ring.
+	var ring: Vector4 = (game.course.plan["rings"] as Array)[2]
+	game.put_on(one, ring.x - 1.0, ring.y, 14.0)
+	game.put_on(two, ring.x - 1.0, ring.y + 5.0, 14.0)
+	one.rings = 0
+	two.rings = 0
+	await _frames(10)
+	_check(one.rings == 1 and two.rings == 0 and one.push > 0.0, "high tide: a ring gives a push")
+	_check(is_equal_approx(game._bonus(one), 1.0 + game.ring_bonus), "high tide: and 1% for the whole race")
+	one.rings = 200
+	_check(is_equal_approx(game._bonus(one), 1.0 + game.ring_bonus_most), "high tide: but never more than the most")
+	one.rings = 0
+	# The same ramp without a dash, and with one in its last metres.
+	var flights: Array[float] = []
+	for dashes: bool in [false, true]:
+		var ramp: Dictionary = game.course.ramps[0]
+		game.put_on(two, 200.0, 0.0, 0.0)
+		game.put_on(one, (ramp["lip"] as float) - 11.0, ramp["side"] as float, 14.0)
+		var landed: float = 0.0
+		var flew: bool = false
+		for frame: int in 240:
+			if dashes and one.dash_wait <= 0.0 and one.progress > (ramp["lip"] as float) - game.perfect_metres + 0.3:
+				game.alien_of(0).queue_action("lunge")
+			await _frames(1)
+			if one.progress > (ramp["lip"] as float) + 2.0 and not one.wet:
+				flew = true
+			if flew and one.wet:
+				landed = one.progress - (ramp["lip"] as float)
+				break
+		flights.append(landed)
+		if dashes:
+			_check(one.push > 0.5 and one.lost <= 0.0, "high tide: a perfect landing is fast, and on the course")
+	_check(flights[0] > 5.0 and flights[1] > flights[0] * 1.7, "high tide: a dash on the ramp flies much further (%.0f m, without it %.0f m)" % [flights[1], flights[0]])
+	# The short cut opens only for whoever dashes.
+	for dashes: bool in [false, true]:
+		var ramp: Dictionary = game.course.ramps[2]
+		game.put_on(one, (ramp["lip"] as float) - 11.0, ramp["side"] as float, 17.0)
+		var cut: bool = false
+		for frame: int in 200:
+			if dashes and one.dash_wait <= 0.0 and one.progress > (ramp["lip"] as float) - game.perfect_metres + 0.3:
+				game.alien_of(0).queue_action("lunge")
+			await _frames(1)
+			cut = cut or one.line == 1 and one.along > (game.course.cuts[0].shelf.x + 1.0) and one.wet
+		_check(cut == dashes, "high tide: the drawer %s" % ("is a short cut for a good dash" if dashes else "is out of reach without one"))
+	# A dash anywhere else, and the wait after it.
+	game.put_on(one, 75.0, 0.0, 14.0)
+	game.alien_of(0).queue_action("lunge")
+	await _frames(12)
+	_check(one.dash > 0.0 and one.dash_wait > game.dash_every - 0.4 and one.go.length() > 15.0, "high tide: a dash on the water is a short burst")
+	# The canal carries you.
+	game.put_on(one, 165.0, 0.0, 0.0)
+	await _frames(30)
+	_check(one.progress > 166.5 and one.water > 1.0, "high tide: the canal carries you up")
+	# The waterfall.
+	game.put_on(one, 233.0, 0.0, 12.0)
+	await _frames(110)
+	_check(one.progress > 245.0 and one.water < 1.0 and one.lost <= 0.0, "high tide: over the edge of the tub and on")
+	# Shove, but not your own team.
+	for teams: bool in [false, true]:
+		game.put_on(one, 75.0, -1.0, 10.0)
+		game.put_on(two, 75.0, 1.0, 10.0)
+		Teams.sides.assign({0: 0, 1: 0} if teams else {})
+		game.alien_of(0).queue_action("shove")
+		await _frames(4)
+		var aside: float = absf(two.go.dot(Vector2.from_angle(two.yaw).orthogonal()))
+		_check(aside < 2.0 if teams else aside > 3.0, "high tide: a shove %s (%.1f)" % ["leaves your team alone" if teams else "pushes the boat next to you aside", aside])
+	Teams.sides.clear()
+	# Beyond the ropes: a second later you are back.
+	game.put_on(one, 75.0, 0.0, 5.0)
+	one.at = game.course.main.point_at(75.0, 11.5)
+	one.side = 11.5
+	await _frames(4)
+	_check(one.lost > 0.0, "high tide: off the course")
+	await _frames(70)
+	_check(one.lost <= 0.0 and absf(one.side) < 4.0 and one.safe > 0.0, "high tide: and back on it a second later")
+	# What the host sends, a friend's screen understands.
+	game.put_on(one, 323.4, -2.5, 11.0)
+	one.rings = 7
+	one.bumps = 3
+	var state: Dictionary = game.collect_state()
+	var place: Vector2 = one.at
+	_check((state["b"] as PackedByteArray).size() == 2 * HighTide.STRIDE, "high tide: %d bytes a boat" % HighTide.STRIDE)
+	game.put_on(one, 20.0, 0.0, 0.0)
+	one.rings = 0
+	one.past.clear()
+	game.apply_state(state)
+	_check(one.at.distance_to(place) < 0.1 and absf(one.progress - 323.4) < 0.3 and one.rings == 7, "high tide: friends get the same places")
+	# Over the line.
+	game.put_on(one, game.length * HighTide.LAPS - 1.0, 0.0, 14.0)
+	game.put_on(two, game.length * HighTide.LAPS - 20.0, 0.0, 14.0)
+	await _frames(20)
+	_check(one.finish > 0.0 and two.finish < 0.0 and game._last_call > game.last_call_seconds - 1.0, "high tide: first over the line, and the clock starts for the others")
+	await _frames(100)
+	_check(two.finish > one.finish and (game.scores()[0] as float) > (game.scores()[1] as float), "high tide: the first one wins")
+	await _close(game)
