@@ -56,6 +56,17 @@ func _ready() -> void:
 	if OS.has_feature("macos"):  # a MacBook never tells how warm it is, and some have no fan: always 60
 		ceiling = SAFE_FPS
 		_bring_symbols()
+	if Phone.app:  # no fan at all: never above 60, and the picture follows what this phone can hold
+		ceiling = SAFE_FPS
+		_bring_symbols()
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		set_target(SAFE_FPS)
+		WebPace.begin()
+		get_tree().root.size_changed.connect(func() -> void: Look.apply_quality(get_tree().root))
+		_open_log()
+		_write("start", "%s | %s | cap %d" % [RenderingServer.get_video_adapter_name(), OS.get_model_name(), target_fps], 0.0)
+		_build_label()
+		return
 	_follow_screen()
 	if OS.has_feature("web"):  # the page keeps the beat (game/web/boot.js), WebPace the level of the picture
 		_bring_symbols()
@@ -197,19 +208,19 @@ func _process(_delta: float) -> void:
 		_scene_time = 0.0
 		_reset_window()
 	_scene_time += ms / 1000.0
-	var budget: float = 1000.0 / (WebPace.rate if OS.has_feature("web") else float(target_fps))
+	var budget: float = 1000.0 / (WebPace.rate if OS.has_feature("web") or Phone.app else float(target_fps))
 	var late: bool = ms > budget * LATE_FACTOR
 	if late and _in_front and ms > 1000.0 / 30.0 and _hitch_rows < MAX_HITCH_ROWS:
 		_hitch_rows += 1
 		_write("loading" if _scene_time < SETTLE_SECONDS else "hitch", "one frame took %.0f ms" % ms, ms)
-	if _scene_time < SETTLE_SECONDS or not DisplayServer.window_is_focused():
+	if _scene_time < SETTLE_SECONDS or not (_in_front if Phone.app else DisplayServer.window_is_focused()):
 		_reset_window()
 		return
 	_frames += 1
 	_late += int(late)
 	_worst = maxf(_worst, ms)
 	_elapsed += ms / 1000.0
-	if _elapsed >= (WebPace.WINDOW_SECONDS if OS.has_feature("web") else WINDOW_SECONDS):
+	if _elapsed >= (WebPace.WINDOW_SECONDS if OS.has_feature("web") or Phone.app else WINDOW_SECONDS):
 		_close_window()
 
 
@@ -220,9 +231,10 @@ func _close_window() -> void:
 		_label.text = "%.0f FPS  (cap %d)   worst frame %.1f ms   late %.1f%%" % [fps, target_fps, _worst, share * 100.0]
 		if Guard.temperature >= 0:
 			_label.text += "   graphics card %d C" % Guard.temperature
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or Phone.app:
 		if WebPace.judge(fps, share):
 			Look.apply_quality(get_viewport())
+			note("picture", "%.0f fps, now %s" % [fps, WebPace.describe(get_viewport())])
 		if _label != null:
 			_label.text += "   " + WebPace.describe(get_viewport())
 		_reset_window()

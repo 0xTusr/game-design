@@ -1362,6 +1362,8 @@ func rumble(weak: float, strong: float, seconds: float) -> void:
 	if is_mine() and Options.rumble > 0.0:
 		for device: int in PlayerInput.devices_of(input_player):
 			Input.start_joy_vibration(device, weak * Options.rumble, strong * Options.rumble, seconds)
+		if Phone.app and Touch.on:
+			Input.vibrate_handheld(roundi(seconds * 1000.0), clampf(maxf(weak * 0.6, strong) * Options.rumble, 0.05, 1.0))
 
 
 ## Everything the picture needs, packed into one small number for the network:

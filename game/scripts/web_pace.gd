@@ -1,6 +1,6 @@
 class_name WebPace
 extends RefCounted
-## Only in the browser: picks how fine the picture is, so that every PC gets the best one it can hold.
+## In the browser and in the app for phones: picks how fine the picture is, so that every PC gets the best one it can hold.
 ##
 ## It starts at a guess from the name of the graphics card, or where it ended last time. When pictures come late it
 ## goes one level down (Look.WEB_LEVELS); after a quiet while it tries one up again, and if that does not hold, it
@@ -33,7 +33,7 @@ static var _before: float = 0.0
 
 
 static func begin() -> void:
-	Look.web_level = guess(str(JavaScriptBridge.eval("window.partyCard ? partyCard() : ''", true)))
+	Look.web_level = guess(RenderingServer.get_video_adapter_name() if Phone.app else str(JavaScriptBridge.eval("window.partyCard ? partyCard() : ''", true)))
 	_best = FINEST if Look.web_level == FINEST - 1 else FINEST - 1
 	if Options.picture == Options.Picture.AUTO and Options.web_level >= 0:
 		Look.web_level = mini(Options.web_level, _best)
@@ -45,7 +45,7 @@ static func begin() -> void:
 
 
 static func guess(card: String) -> int:
-	if Touch.on:
+	if Phone.here:
 		return PHONE  # its own screen is fine enough to hide it, and it stays cool
 	if RegEx.create_from_string(NO_CARD).search(card) != null:
 		return 0
@@ -63,7 +63,7 @@ static func follow_setting() -> void:
 
 ## After every stretch of play. True when the level changed.
 static func judge(fps: float, late: float) -> bool:
-	var told: Variant = JavaScriptBridge.eval("window.partyRhythm ? [partyRhythm.rate / partyRhythm.every, partyRhythm.work].join() : ''", true)
+	var told: Variant = "" if Phone.app else JavaScriptBridge.eval("window.partyRhythm ? [partyRhythm.rate / partyRhythm.every, partyRhythm.work].join() : ''", true)
 	var parts: PackedStringArray = str(told).split(",")
 	if parts.size() == 2:
 		rate = clampf(parts[0].to_float(), _slowest, 120.0)

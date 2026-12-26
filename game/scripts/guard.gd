@@ -41,7 +41,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if DisplayServer.get_name() == "headless" or OS.has_feature("movie"):
 		set_process(false)
-	if OS.has_feature("web") or OS.has_feature("macos"):
+	if OS.has_feature("web") or OS.has_feature("macos") or Phone.app:
 		_can_ask = false  # neither tells the temperature; the cap of 60 and the lighter picture do the work
 
 

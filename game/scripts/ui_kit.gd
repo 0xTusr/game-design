@@ -128,12 +128,15 @@ static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 		[func() -> String: return "Board game: %d rounds" % Options.rounds,
 			func() -> void: Options.rounds = Options.ROUNDS[(Options.ROUNDS.find(Options.rounds) + 1) % Options.ROUNDS.size()]],
 	]
-	if OS.has_feature("web"):
+	if Phone.app:  # an app always fills the screen
+		choices = choices.filter(func(choice: Array) -> bool: return not str((choice[0] as Callable).call()).begins_with("Screen: "))
+	if OS.has_feature("web") or Phone.app:
 		choices.append([func() -> String: return "Picture: " + Options.PICTURE_NAMES[Options.picture],
 			func() -> void:
 				Options.picture = ((Options.picture + 1) % 3) as Options.Picture
 				WebPace.follow_setting()
 				Look.apply_quality(grid.get_viewport())])
+	if OS.has_feature("web"):
 		choices.append([func() -> String: return "Straight to friends: " + ("On" if Options.straight else "Off"),
 			func() -> void: Options.straight = not Options.straight])
 	if Net.stats.has_report():  # also in the main menu, after an evening that went wrong

@@ -54,7 +54,7 @@ static var skipped: PackedStringArray = []
 ## The minigames that are played in two teams, by file name.
 static var team_games: PackedStringArray = []
 
-## Only in the browser: how fine the picture is. AUTO finds out by itself (WebPace) and remembers it in web_level.
+## Only in the browser and on phones: how fine the picture is. AUTO finds out by itself (WebPace) and remembers it in web_level.
 enum Picture { AUTO, SHARP, FAST }
 const PICTURE_NAMES: PackedStringArray = ["Automatic", "Sharpest", "Fastest"]
 static var picture: Picture = Picture.AUTO
@@ -113,7 +113,7 @@ static func _is_quiet() -> bool:
 
 static func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
-	if DisplayServer.get_name() == "headless" or OS.has_feature("movie") or _is_quiet():
+	if DisplayServer.get_name() == "headless" or OS.has_feature("movie") or _is_quiet() or Phone.app:
 		return
 	# Borderless: switching to another program and back is instant.
 	var is_full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -151,7 +151,7 @@ static func save() -> void:
 	file.set_value("play", "board_speed", board_speed)
 	file.set_value("play", "skipped", skipped)
 	file.set_value("play", "team_games", team_games)
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or Phone.app:
 		file.set_value("web", "picture", picture)
 		file.set_value("web", "level", web_level)
 	file.set_value("online", "host_password", host_password)

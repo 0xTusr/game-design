@@ -71,6 +71,13 @@ func _ready() -> void:
 	gate.peer_authentication_failed.connect(_on_auth_failed)
 
 
+## A phone that lay aside stood still, so everybody else seems to have been silent: give them a new chance.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		for id: int in _heard:
+			_heard[id] = Time.get_ticks_msec()
+
+
 func _process(delta: float) -> void:
 	if _left_at > 0:
 		if mode == Mode.HOST and is_online_ready():

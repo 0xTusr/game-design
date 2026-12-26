@@ -1,0 +1,29 @@
+#!/bin/sh
+# Plays with the app on a pretend phone (Android emulator on GitHub) with nothing but taps. Pictures go to android-try/, look at them.
+#   sh tools/build/try_android.sh try.apk
+APP=io.github.x0tusr.partyinvaders
+INTO=android-try; mkdir -p "$INTO"
+BAD=0
+check() { if [ "$1" = 0 ]; then echo "PASS: $2"; else echo "FAIL: $2"; BAD=1; fi; }
+shoot() { adb exec-out screencap -p > "$INTO/$1.png"; }
+alive() { [ -n "$(adb shell pidof $APP | tr -d '\r')" ]; }
+# Where to tap, in the 720 lines the game draws in (x counts from the left, a minus from the right).
+SIZE="$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')"
+A="${SIZE%x*}"; B="${SIZE#*x}"; if [ "$A" -gt "$B" ]; then W=$A; H=$B; else W=$B; H=$A; fi
+at() { awk -v v="$1" -v h="$H" -v w="$W" 'BEGIN { p = v * h / 720; if (v < 0) p += w; printf "%d", p }'; }
+tap() { adb shell input tap "$(at "$1")" "$(at "$2")"; }
+hold() { adb shell input swipe "$(at "$1")" "$(at "$2")" "$(at "$3")" "$(at "$4")" "$5"; }
+
+adb install -r "$1" > /dev/null; check $? "it can be installed"
+adb logcat -c
+adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+for i in $(seq 1 90); do adb logcat -d -s godot | grep -qi "OpenGL API" && break; sleep 2; done
+sleep "${WARM:-45}"  # without a graphics card everything takes long
+alive; check $? "it starts and keeps running"
+shoot 1-menu
+. "$(dirname "$0")/try_android_taps.sh"
+adb logcat -d > "$INTO/everything.log"
+grep -E " godot *:|AndroidRuntime|libc *:|DEBUG *:" "$INTO/everything.log" > "$INTO/game.log"
+! grep -qE "SCRIPT ERROR|SHADER ERROR|FATAL EXCEPTION|Fatal signal" "$INTO/game.log"; check $? "no errors"
+grep -E "SCRIPT ERROR|SHADER ERROR|FATAL|Fatal signal|  at: |ERROR" "$INTO/game.log" | head -30
+exit $BAD

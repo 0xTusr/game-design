@@ -1,11 +1,13 @@
 # A version tag (v0.3.0) arrives -> run the smoke test, build the Windows and the Mac game, open the Mac game on a real Mac,
 # put both zips on a release. A push to the branch "try" does the same without making a release.
+# Beside it the Android app is built and played with on a pretend phone; a push to "try-android" does only that. The app is kept with
+# the run (Artifacts), it is not on the release yet.
 # Start it with `sh tools/publish.sh`, never by hand-made tags: the tag must match config/version.
 name: Release
 on:
   push:
     tags: ["v*"]
-    branches: [try]
+    branches: [try, try-android]
 permissions:
   contents: write
 concurrency:
@@ -14,6 +16,7 @@ env:
   GODOT_VERSION: 4.7.2
 jobs:
   build:
+    if: github.ref_name != 'try-android'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -93,6 +96,73 @@ jobs:
         with:
           name: pictures-${{ matrix.on }}
           path: mac-try/*.*
+          retention-days: 14
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-android
+      - name: Get Godot and its Android template (official release, checksums checked)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot "$RUNNER_TEMP/dl" && cd "$RUNNER_TEMP/dl"
+          FROM="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION-stable"
+          EDITOR_ZIP="Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
+          TEMPLATES="Godot_v$GODOT_VERSION-stable_export_templates.tpz"
+          curl -fsSL --retry 3 -O "$FROM/$EDITOR_ZIP" -O "$FROM/$TEMPLATES"
+          cat > sums <<EOF
+          9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  $EDITOR_ZIP
+          ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  $TEMPLATES
+          EOF
+          sha512sum -c sums
+          unzip -q "$EDITOR_ZIP" && mv "Godot_v$GODOT_VERSION-stable_linux.x86_64" ~/godot/godot && chmod +x ~/godot/godot
+          unzip -qj "$TEMPLATES" templates/android_release.apk -d ~/godot
+      - name: Import the project
+        run: ~/godot/godot --headless --path game --import > import.log 2>&1 || { tail -40 import.log; exit 1; }
+      - name: Build the app, once for phones and once for the pretend phone
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64" GODOT="$HOME/godot/godot" BUILDS="$RUNNER_TEMP/builds"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sed -i "s#D:/tools/godot-4.7.2/templates/android_release#$HOME/godot/android_release#" game/export_presets.cfg
+          sh tools/build_android.sh
+          sh tools/build_android.sh try
+          mkdir -p android-app && cp "$BUILDS"/android/PartyInvaders-Android-*.apk android-app/ && cp "$BUILDS/android/try.apk" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-app
+          path: android-app/*.apk
+          compression-level: 0
+          retention-days: 14
+      - name: Start the pretend phone
+        timeout-minutes: 12
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE="system-images;android-34;google_apis;x86_64"
+          yes 2>/dev/null | "$TOOLS/sdkmanager" --install emulator platform-tools "$IMAGE" > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+          echo no | "$TOOLS/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_6 --force
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          timeout 600 sh -c "until [ \"\$('$ADB' shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 3; done" || { tail -30 emulator.log; exit 1; }
+          "$ADB" shell wm size 720x1600; "$ADB" shell wm density 320
+          "$ADB" shell settings put secure immersive_mode_confirmations confirmed
+      - name: Play with it, with nothing but taps
+        run: sh tools/build/try_android.sh try.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-android
+          path: android-try/*.*
           retention-days: 14
 
   release:

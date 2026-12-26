@@ -77,7 +77,7 @@ func _build_ui() -> void:
 	_build_backdrop()
 	var side := MarginContainer.new()
 	side.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	side.add_theme_constant_override("margin_left", 52)
+	side.add_theme_constant_override("margin_left", 52 + roundi(Phone.gaps(get_viewport()).x))
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(side)
 	var column := VBoxContainer.new()
@@ -135,6 +135,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and _parent_page.is_valid():
 		get_viewport().set_input_as_handled()
 		_show_page(_parent_page)
+	elif Phone.app and event.is_action_pressed("ui_cancel"):
+		get_tree().quit()
 
 
 func _back_button() -> Button:
@@ -153,7 +155,7 @@ func _home_page(page: VBoxContainer) -> Control:
 	join.custom_minimum_size.x = 150.0
 	page.add_child(_row([_code, join]))
 	var small: Array[Control] = [UiKit.button("Options", func() -> void: _show_page(_options_page), QUIET)]
-	if not OS.has_feature("web"):  # there you close the tab
+	if not OS.has_feature("web") and not Phone.app:  # there you close the tab, or swipe the app away
 		small.append(UiKit.button("By address", func() -> void: _show_page(_address_page), QUIET))
 		small.append(UiKit.button("Quit", func() -> void: get_tree().quit(), QUIET))
 	for made: Control in small:

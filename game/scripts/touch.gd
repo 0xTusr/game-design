@@ -15,6 +15,7 @@ signal changed
 @export var edge := Vector2(34.0, 30.0)  ## from the corner of the screen
 @export_range(0.2, 1.0, 0.05) var glass: float = 0.72
 
+const SIDE_KEYS: Array[Key] = [KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]  # on the side of the phone, not a keyboard
 const PAUSE: String = "pause"
 const COLORS: Dictionary[String, Color] = {
 	"jump": Brand.GREEN, "shove": Brand.ORANGE, "lunge": Brand.BLUE, "grab": Brand.GOLD, "block": Brand.PINK, "throw": Brand.GOLD,
@@ -33,6 +34,8 @@ var _words: Dictionary[String, String] = {}
 var _fingers: Dictionary[int, String] = {}  # finger -> the action it holds, "move" for the stick
 var _stick_from: Vector2 = Vector2.ZERO
 var _stick: Vector2 = Vector2.ZERO
+var _gaps: Vector2 = Vector2.ZERO  # what the camera hole takes on the left and on the right
+var _gaps_age: float = 1.0
 
 
 func _ready() -> void:
@@ -45,8 +48,11 @@ func _ready() -> void:
 	add_child(_pad)
 	visible = false
 	# A phone shows them from the start, before the first touch in a game: people look for them.
-	if OS.has_feature("web") and str(JavaScriptBridge.eval("window.partyPhone ? 'yes' : ''", true)) == "yes":
+	if Phone.here:
 		switch(true)
+	if Phone.app:
+		add_child(LetterRoom.new())
+		get_tree().quit_on_go_back = false
 
 
 func switch(value: bool) -> void:
@@ -67,7 +73,24 @@ func forget(bar: ControlsBar) -> void:
 	_bars.erase(bar)
 
 
-func _process(_delta: float) -> void:
+## Android's own way back (a swipe from the edge) does what Esc does on a PC.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	for down: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.device = InputEvent.DEVICE_ID_EMULATION  # not somebody who plugged in a keyboard
+		key.keycode = KEY_ESCAPE
+		key.physical_keycode = KEY_ESCAPE
+		key.pressed = down
+		Input.parse_input_event(key)
+
+
+func _process(delta: float) -> void:
+	_gaps_age += delta
+	if _gaps_age >= 1.0:  # turning the phone round moves the hole to the other side
+		_gaps_age = 0.0
+		_gaps = Phone.gaps(get_viewport())
 	var moves: Array = _moves() if on and not PlayerInput.is_typing() else []
 	visible = not moves.is_empty()
 	if not visible:
@@ -104,7 +127,7 @@ func _lay_out(moves: Array) -> void:
 		actions.erase("jump")
 		actions.push_front("jump")
 	var screen: Vector2 = _pad.size
-	var middle := Vector2(screen.x - edge.x - main_radius, screen.y - edge.y - main_radius)
+	var middle := Vector2(screen.x - edge.x - _gaps.y - main_radius, screen.y - edge.y - main_radius)
 	for index: int in actions.size():
 		if index == 0:
 			_spots[actions[0]] = Vector3(middle.x, middle.y, main_radius)
@@ -136,7 +159,7 @@ func _input(event: InputEvent) -> void:
 		if _fingers.get(drag.index, "") == ControlsBar.MOVE:
 			_steer(drag.position)
 			get_viewport().set_input_as_handled()
-	elif on and event.is_pressed() and (event is InputEventKey and not PlayerInput.is_typing() or event is InputEventJoypadButton
+	elif on and event.is_pressed() and (event is InputEventKey and event.device != InputEvent.DEVICE_ID_EMULATION and not SIDE_KEYS.has((event as InputEventKey).keycode) and not PlayerInput.is_typing() or event is InputEventJoypadButton
 			or click != null and click.device != InputEvent.DEVICE_ID_EMULATION):
 		switch(false)
 
@@ -239,7 +262,7 @@ func _let_go() -> void:
 
 func _draw_pad() -> void:
 	var steering: bool = _fingers.values().has(ControlsBar.MOVE)
-	var home := Vector2(edge.x + stick_radius + 30.0, _pad.size.y - edge.y - stick_radius - 14.0)
+	var home := Vector2(edge.x + _gaps.x + stick_radius + 30.0, _pad.size.y - edge.y - stick_radius - 14.0)
 	var base: Vector2 = _stick_from if steering else home
 	_disc(base, stick_radius, Brand.PLATE, 0.55 * glass)
 	_pad.draw_arc(base, stick_radius, 0.0, TAU, 64, Color(Brand.CREAM, 0.5 * glass), 3.0, true)

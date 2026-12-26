@@ -19,3 +19,6 @@ web/pictures/
 web/deploy.log
 web/domain.txt
 game/override.cfg
+
+# What Python keeps for itself
+__pycache__/

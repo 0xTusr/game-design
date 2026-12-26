@@ -1,6 +1,6 @@
 @tool
 extends EditorExportPlugin
-## The browser build gets each model at one of the coarser levels Godot already made when importing it.
+## The browser build and the app for phones get each model at one of the coarser levels Godot already made when importing it.
 ## The Windows build and the files in the project stay as they are.
 
 const MOST_TRIANGLES: int = 9000
@@ -12,7 +12,7 @@ func _get_name() -> String:
 
 
 func _begin_customize_scenes(_platform: EditorExportPlatform, features: PackedStringArray) -> bool:
-	return features.has("web")
+	return features.has("web") or features.has("mobile")
 
 
 func _get_customization_configuration_hash() -> int:
