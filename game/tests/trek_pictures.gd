@@ -1,11 +1,12 @@
 extends Node
 ## Plays the big board with computer players in a window and saves pictures of the moments that matter:
 ##   godot --path game res://tests/trek_pictures.tscn -- --local --quiet --crowd=4 --into=D:/ProjectParty/pictures [--me]
-## One window at a time. With --me seat 1 is a person who does nothing (to see the texts for a person).
+## One window at a time. --stage: only the big announcements. With --me seat 1 is a person who does nothing (to see the texts for a person).
 
 var _into: String = "user://"
 var _crowd: int = 4
 var _me: bool = false
+var _stage: bool = false
 
 
 func _ready() -> void:
@@ -17,6 +18,7 @@ func _ready() -> void:
 		elif arg.begins_with("--crowd="):
 			_crowd = arg.substr(8).to_int()
 	_me = OS.get_cmdline_user_args().has("--me")
+	_stage = OS.get_cmdline_user_args().has("--stage")
 	_run.call_deferred()
 
 
@@ -33,6 +35,9 @@ func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _save("all")
 	board.skip_intro()
+	if _stage:
+		await _announcements(board)
+		return
 	if _me:  # my turn first
 		board.turns.order = board.here()
 	for seat: int in board.here():
@@ -66,6 +71,21 @@ func _run() -> void:
 	while board.turns.state != T.LAUNCH or board.turns.left > 1.6:
 		await get_tree().process_frame
 	await _save("launch")
+	get_tree().quit()
+
+
+func _announcements(board: TrekBoard) -> void:
+	var A := TrekBoard.Act
+	var theme: BoardThemeConfig = board.data.theme
+	for scene: Array in [["round", A.ROUND, "ROUND 7", "18 to go", [], 0], ["item", A.ITEM, "BANANA PEEL", "Mia is in for it", [0, 1], 5], ["duel", A.DUEL, "DUEL!", "8 marbles, settled in the next minigame", [0, 2], 0],
+			["event", A.EVENT, "TEAM UP!", "The next two minigames are played in teams", [0], 3], ["teams", A.TEAMS, "TEAMS!", "The whole winning team is paid", [0, 2, -1, 1, 3], 0],
+			["trophy_asks", A.TROPHY, theme.awards[0], "goes to...", [], 0], ["trophy", A.TROPHY, theme.awards[1], "41 marbles earned", [1, 3], 1], ["winner", A.WINNER, "CPU 1 WINS!", "3 rocket parts and 41 marbles", [0], 0]]:
+		board.turns.go(TurnManager.State.USED, 30.0)
+		board.show_act(scene[1] as TrekBoard.Act, scene[2] as String, scene[3] as String, scene[4] as Array[int], scene[5] as int)
+		await get_tree().create_timer(0.22).timeout
+		await _save("%s_a" % scene[0])
+		await get_tree().create_timer(1.3).timeout
+		await _save("%s_b" % scene[0])
 	get_tree().quit()
 
 

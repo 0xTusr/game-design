@@ -63,7 +63,16 @@ func _process(delta: float) -> void:
 				far = at_fork
 				if game.menu == TurnManager.Menu.TARGET and game.cursor < game.choices.size():
 					alien = _named(game.choices[game.cursor][0] as String, alien)
-			T.EVENT, T.ROUND, T.NEXT, T.AWARDS, T.SALE:
+			T.USED:  # whoever it is used on
+				far = normal
+				if game.act_seats.size() > 1:
+					alien = game.alien_of(game.act_seats[1])
+			T.DUEL:
+				far = normal
+			T.AWARDS:  # to whoever gets the trophy
+				alien = game.alien_of(game.act_seats[0]) if not game.act_seats.is_empty() else null
+				far = normal if alien != null else everything
+			T.EVENT, T.ROUND, T.NEXT, T.SALE:
 				alien = null
 			T.LAUNCH:
 				alien = game.alien_of(game.launched)
