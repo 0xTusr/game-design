@@ -8,7 +8,7 @@
     const answer = await fetch("https://api.github.com/repos/0xTusr/game-design/releases/latest");
     if (!answer.ok) return;
     const release = await answer.json();
-    for (const [name, links, label] of [[/^ProjectParty-\d.*\.zip$/, ".download", "version"], [/^PartyInvaders-Mac-.*\.zip$/, ".download-mac", "version-mac"]]) {
+    for (const [name, links, label] of [[/^(PartyInvaders-Windows|ProjectParty)-\d.*\.zip$/, ".download", "version"], [/^PartyInvaders-Mac-.*\.zip$/, ".download-mac", "version-mac"]]) {
       const zip = release.assets.find((file) => name.test(file.name));
       if (!zip || !zip.browser_download_url.startsWith("https://github.com/0xTusr/game-design/")) continue;
       for (const link of document.querySelectorAll(links)) link.href = zip.browser_download_url;

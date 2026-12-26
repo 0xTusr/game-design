@@ -52,16 +52,17 @@ jobs:
         run: |
           # The presets point at the founder's drive D; here the templates are somewhere else.
           sed -i "s#D:/tools/godot-4.7.2/mac/#$HOME/godot/#; s#D:/tools/godot-4.7.2/templates/windows_release#$HOME/godot/windows_release#; s#D:/tools/godot-4.7.2/templates/windows_debug_x86_64.exe##" game/export_presets.cfg
-          OUT="$RUNNER_TEMP/out/ProjectParty"
+          OUT="$RUNNER_TEMP/out/PartyInvaders"
           mkdir -p "$OUT"
           cp tools/build/READ-ME-FIRST.txt "$OUT/"
           ~/godot/godot --headless --path game --script "$PWD/tools/build/licences.gd" -- "$OUT/LICENCES.txt"
-          ~/godot/godot --headless --path game --export-release Windows "$OUT/ProjectParty.exe" > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          ~/godot/godot --headless --path game --export-release Windows "$OUT/PartyInvaders.exe" > build.log 2>&1 || { tail -40 build.log; exit 1; }
           if grep -E "SCRIPT ERROR|Parse Error|export.*failed" build.log; then exit 1; fi
-          [ "$(stat -c %s "$OUT/ProjectParty.exe")" -gt 120000000 ] || { echo "The game file is too small"; exit 1; }
+          [ "$(stat -c %s "$OUT/PartyInvaders.exe")" -gt 120000000 ] || { echo "The game file is too small"; exit 1; }
           [ -s "$OUT/LICENCES.txt" ]
-          cd "$RUNNER_TEMP/out" && zip -qr "$GITHUB_WORKSPACE/ProjectParty-$VERSION.zip" ProjectParty
-          ls -la "$OUT" "$GITHUB_WORKSPACE/ProjectParty-$VERSION.zip"
+          python3 tools/build/check_name.py "$OUT/PartyInvaders.exe"
+          cd "$RUNNER_TEMP/out" && zip -qr "$GITHUB_WORKSPACE/PartyInvaders-Windows-$VERSION.zip" PartyInvaders
+          ls -la "$OUT" "$GITHUB_WORKSPACE/PartyInvaders-Windows-$VERSION.zip"
       - name: Build, check and zip the Mac game
         run: |
           GODOT="$HOME/godot/godot" BUILDS="$RUNNER_TEMP/builds" sh tools/build_mac.sh || { tail -40 "$RUNNER_TEMP/builds/mac/build.log"; exit 1; }
@@ -110,4 +111,4 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           NOTES="docs/releases/$VERSION.md"
           [ -f "$NOTES" ] || { echo "Version $VERSION" > notes.md; NOTES=notes.md; }
-          gh release create "$GITHUB_REF_NAME" "ProjectParty-$VERSION.zip" "PartyInvaders-Mac-$VERSION.zip" --verify-tag --title "Party Invaders $VERSION" --notes-file "$NOTES"
+          gh release create "$GITHUB_REF_NAME" "PartyInvaders-Windows-$VERSION.zip" "PartyInvaders-Mac-$VERSION.zip" --verify-tag --title "Party Invaders $VERSION" --notes-file "$NOTES"

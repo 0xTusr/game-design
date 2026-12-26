@@ -1,7 +1,7 @@
 # Agent instructions (game-design)
 
 This repo is the design base and early prototype of a 2 to 8 player online party board game
-with physics minigames (working title: Party Invaders; files, folders and the GitHub repository still say ProjectParty). Design docs are in `docs/`, the Godot project is in `game/`.
+with physics minigames (working title: Party Invaders; the old name Project Party lives on only in the folder for builds on drive D and in the folder where players' settings are kept: never rename that one, or everybody loses their settings). Design docs are in `docs/`, the Godot project is in `game/`.
 
 ## How we work here
 

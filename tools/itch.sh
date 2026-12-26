@@ -9,7 +9,7 @@ BUTLER="${BUTLER:-D:/tools/butler/butler.exe}"
 PAGE="${ITCH_PAGE:-tushardev/party-invaders}"
 BUILDS="${BUILDS:-D:/ProjectParty/builds}"
 VERSION="$(sed -n 's/^config\/version="\([^"]*\)".*/\1/p' "$ROOT/game/project.godot")"
-WINDOWS="$BUILDS/ProjectParty-$VERSION.zip"
+WINDOWS="$BUILDS/PartyInvaders-Windows-$VERSION.zip"
 MAC="$BUILDS/mac/PartyInvaders-Mac-$VERSION.zip"
 [ -s "$ROOT/web/domain.txt" ] || { echo "web/domain.txt is missing: the rooms are on our website."; exit 1; }
 HOME_PAGE="https://$(tr -d ' \r\n' < "$ROOT/web/domain.txt")"

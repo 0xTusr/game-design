@@ -2,20 +2,22 @@ PARTY INVADERS (test build)
 
 START
 1. Unzip the whole folder somewhere, for example your desktop.
-2. Double-click ProjectParty.exe.
+2. Double-click PartyInvaders.exe.
    Windows may say "Windows protected your PC", because this home-made game is not signed.
-   Only go on if you got it straight from your friend: More info, then Run anyway.
+   Only go on if you got it straight from your friend or from our own page: More info, then Run anyway.
 
 PLAY ONLINE
-Play online with friends, paste the invite your friend sent you into the address box, Join. That is all.
-Everybody needs the same version (bottom right of the menu).
-Hosting yourself: press Host, allow it if Windows asks, wait until the card says
+A friend sent you an invite? Paste all of it into the box on the home screen, Join. That is all.
+Everybody needs the same version (bottom right of the home screen).
+Hosting yourself: Multiplayer, allow it if Windows asks, wait until the card says
 "Works from anywhere", press C and send the invite.
 
-PLAY ALONE OR ON ONE PC
-Main menu: set how many people and CPUs play (up to 8 together), then Play, Choose games or Lobby.
+PLAY ALONE
+Single Player. You choose the games and the computer players in the lobby (up to 8 together).
 
 KEYS   WASD move, F shove, Shift dive, Space jump, E grab or pick up, R block, Esc menu, F11 fullscreen.
        Controllers work too.
+
+You had an older version, called ProjectParty? Delete its folder if you like. Your name, look and settings stay.
 
 Needs Windows 10 or 11 (64-bit) and a graphics card with Vulkan support.

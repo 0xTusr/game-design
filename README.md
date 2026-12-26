@@ -94,7 +94,7 @@ The bar at the bottom of the screen always shows what works in a minigame.
 ## Where we are
 
 All 23 minigames, both boards, online rooms and the browser version work.
-Party Invaders is a working title; many files still say ProjectParty.
+Party Invaders is a working title.
 
 ## For developers
 

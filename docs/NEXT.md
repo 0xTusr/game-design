@@ -54,4 +54,4 @@ First a playtest with friends (the browser link is the easiest way), then in thi
 1. **What the playtest says**: which of the 23 games are fun, which rules are unclear, how hard the CPUs feel.
 2. **The board, played by people.** Built on 2026-12-23 with everything (`design/02`, `03`, `06`), tested only by CPUs and online tests. Watch the length of a match, whether the cat is fair, whether a new player understands gadgets. Then the real look of the house, then a second board.
 3. Music. Whole costumes only if people ask for them after the hats.
-4. **Rename to Party Invaders**, the rest: exe, zip, build scripts, GitHub workflow (the founder pastes that one in) and the download button, in one go with the next version. Game, window, invites and website have the new name since 2026-12-23.
+4. ~~Rename to Party Invaders, the rest~~: done in 0.14.1. The GitHub repository stays `game-design` (links lead there), the builds folder on drive D and the settings folder keep the old name on purpose.
