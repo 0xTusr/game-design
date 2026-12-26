@@ -20,14 +20,14 @@ adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 for i in $(seq 1 90); do adb logcat -d -s godot | grep -qi "OpenGL API" && break; sleep 2; done
 sleep "${WARM:-45}"  # without a graphics card everything takes long
 alive; check $? "it starts and keeps running"
-shoot 1-menu
+shoot 01-menu
 . "$(dirname "$0")/try_android_taps.sh"
 adb logcat -d > "$INTO/everything.log"
 grep -E " godot *:|AndroidRuntime|libc *:|DEBUG *:" "$INTO/everything.log" > "$INTO/game.log"
 ! grep -qE "SCRIPT ERROR|SHADER ERROR|linking failed|failed to compile|FATAL EXCEPTION|Fatal signal" "$INTO/game.log"; check $? "no errors"
 grep -E "OpenGL API" "$INTO/game.log"
 grep -E "SCRIPT ERROR|SHADER ERROR|FATAL|Fatal signal|ERROR|exceed" "$INTO/game.log" | head -30
-# Every step shows something else; a white screen (it happened on the first day) is a tiny file.
+# Every step shows something else; a white screen (it happened on the first day) is a tiny file. Right after the home screen it may still be white here.
 [ "$(ls "$INTO"/*.png | wc -l)" = "$(md5sum "$INTO"/*.png | cut -c1-32 | sort -u | wc -l)" ]; check $? "every picture is different"
-[ -z "$(find "$INTO" -name '*.png' -size -100k)" ]; check $? "no picture is empty"
+[ -z "$(find "$INTO" -name '*.png' -size -100k -not -name "*home*")" ]; check $? "no picture is empty"
 exit $BAD

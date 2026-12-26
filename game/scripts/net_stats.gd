@@ -22,6 +22,7 @@ const FAIR_MS: int = 190
 
 ## seat -> to the host and back, to the room server and back, longest silence, pictures a second, slowest picture, slowest answer
 ## of the room server, 1 = nobody sees that game right now (another tab or window lies over it), 1 = straight line to the host.
+static var THIS: String = "this phone" if Phone.here else "this computer"
 var table: Dictionary[int, PackedInt32Array] = {}
 var rows: PackedStringArray = []
 var events: PackedStringArray = []
@@ -261,7 +262,7 @@ static func trouble_of(numbers: PackedInt32Array, host: PackedInt32Array) -> Str
 	if host_known and host[AWAY] == 1:
 		return "the host is looking at another tab or window"
 	if numbers[3] < 28 or numbers[4] > 400:
-		return "this computer is slow (%d pictures a second)" % numbers[3]
+		return THIS + " is slow (%d pictures a second)" % numbers[3]
 	if host_known and (host[3] < 28 or host[4] > 400):
 		return "the host's computer is slow (%d pictures a second)" % host[3]
 	if numbers[0] <= FAIR_MS and numbers[2] < STALL_MS:
@@ -277,7 +278,7 @@ func trouble() -> String:
 	if Net.mode == Net.Mode.HOST:
 		var own: PackedInt32Array = table.get(_own_seat, PackedInt32Array())
 		if own.size() == NUMBERS and (own[3] < 28 or own[4] > 400):
-			return "this computer is slow, so it is slow for your friends too"
+			return THIS + " is slow, so it is slow for your friends too"
 		return "your internet, so it is slow for your friends too" if own.size() == NUMBERS and own[1] > 150 else ""
 	return trouble_of(_own_numbers(), table.get(0, PackedInt32Array()) as PackedInt32Array)
 
@@ -328,7 +329,7 @@ func summary() -> String:
 		elif why.begins_with("the host's computer") or why.begins_with("the host is looking"):  # said once, at the host
 			why = ""
 		if not why.is_empty():
-			lines.append("    " + why.replace("this computer is slow", "a slow computer").replace("the internet here", "their internet"))
+			lines.append("    " + why.replace(THIS + " is slow", "a slow computer").replace("the internet here", "their internet"))
 	return "\n".join(lines) if seats.size() > 1 else "Connection\nNobody else is here yet"
 
 
