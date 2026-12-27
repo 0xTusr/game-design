@@ -15,7 +15,8 @@ tap() { adb shell input tap "$(at "$1")" "$(at "$2")"; }
 hold() { adb shell input swipe "$(at "$1")" "$(at "$2")" "$(at "$3")" "$(at "$4")" "$5"; }
 
 adb install -r "$1" > /dev/null; check $? "it can be installed"
-# A phone that was just switched on still finds its SIM card, and Android starts every open app again when it does.
+# Opened in the very second Android finishes its own start (BOOT_COMPLETED, unlocking), the app was closed and started again in the
+# middle of loading, which Godot does not survive (once in five runs, 2026-12-26). So wait until the phone has settled.
 for i in $(seq 1 40); do [ -n "$(adb shell getprop gsm.sim.operator.numeric | tr -d '\r,')" ] && break; sleep 2; done; sleep 20
 # The emulator always has a keyboard plugged in, and then no letters come up on the screen: take it out.
 adb root > /dev/null; sleep 4; adb wait-for-device
