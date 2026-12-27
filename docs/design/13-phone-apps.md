@@ -55,13 +55,15 @@ Godot makes an Android app and an iPhone app from the game we have. The hardest 
 
 ## How the Android app is made
 
-- **Built on GitHub**, not on this PC: `git push origin <branch>:try-android` builds only the app (about four minutes) and plays with it on a pretend phone (Android 14 emulator, taps only). A release and the branch `try` do it as well. The app is under Artifacts of the run for 14 days; it is **not** on the release page or the website until the founder says so.
+- **Built on GitHub**, not on this PC: `git push origin <branch>:try-android` builds only the app and plays with it on a pretend phone (Android 14 emulator, taps only; nine minutes together). A release and the branch `try` do it as well. The app is under Artifacts of the run for 14 days; it is **not** on the release page or the website until the founder says so.
 - `tools/build_android.sh`: 64 and 32 bit phones in one file of about 123 MB, Android 7 or newer, made for Android 16. It puts the address of our rooms into the game (taken from README.md) and counts the version number up.
 - **The key** it is signed with: `D:/ProjectParty/keys/` on the founder's PC, and hidden in GitHub's secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. Lost key = friends must remove the app before they can install a newer one. It must never be in the repository.
 - **What is different on a phone:** `phone.gd` (`Phone.app` = our app, `Phone.here` = any phone, also in the browser). Never above 60 pictures a second, the picture gets lighter or finer by itself (`web_pace.gd`), thumbs from the start, buttons and stick stay clear of the camera hole, Android's way back is Esc, the page moves up when the letters come (`letter_room.gd`), vibration with the Rumble setting, no Window, By address or Quit.
 - **Try it on this PC:** Godot with `--rendering-method gl_compatibility --resolution 1560x720 --path game -- --phone --touch --notch=60`.
 - **App and browser together:** `node web/app_test.mjs` (with `sh tools/web.sh serve`, 20 seconds): both ways round in one room, a game together, 21 checks. The app must have the same version as the website.
 - The emulator's old renderer (`-gpu swiftshader_indirect`) shows a white screen with every Godot game that uses 3D ("exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)", [godot#109550](https://github.com/godotengine/godot/issues/109550)); `-gpu lavapipe` works.
+- **Leaving the app and coming back** (a call, the home screen) works on the pretend phone at 8 pictures a second, with the room still open. At 1 picture a second, in a minigame there, the screen stayed white (`EGL_BAD_SURFACE`: Android takes the screen away in the middle of a picture). Not expected on a real phone, but **not proven**: try it there first. Away for more than 15 seconds = out of the room, and if it was the host, the room closes.
+- The pretend phone always has a keyboard plugged in, so no letters come up: the test removes it. Then `monkey` cannot open apps any more; `am start` can.
 
 ## Open questions for the founder
 
