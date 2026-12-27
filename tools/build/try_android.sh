@@ -6,6 +6,8 @@ INTO=android-try; mkdir -p "$INTO"
 BAD=0
 check() { if [ "$1" = 0 ]; then echo "PASS: $2"; else echo "FAIL: $2"; BAD=1; fi; }
 shoot() { adb exec-out screencap -p > "$INTO/$1.png"; }
+# As a tap on its icon does. (Not with "monkey": that gives up on a phone without keys.)
+start() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $APP/com.godot.game.GodotAppLauncher > /dev/null; }
 alive() { [ -n "$(adb shell pidof $APP | tr -d '\r')" ]; }
 # Where to tap, in the 720 lines the game draws in (x counts from the left, a minus from the right).
 SIZE="$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')"
@@ -22,11 +24,12 @@ for i in $(seq 1 40); do [ -n "$(adb shell getprop gsm.sim.operator.numeric | tr
 adb root > /dev/null; sleep 4; adb wait-for-device
 for D in $(adb shell ls /dev/input | tr -d '\r'); do adb shell getevent -lp "/dev/input/$D" 2>/dev/null | grep -q KEY_Q && adb shell rm "/dev/input/$D"; done; sleep 2
 adb logcat -c
-adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+start
 for i in $(seq 1 90); do adb logcat -d -s godot | grep -qi "OpenGL API" && break; sleep 2; done
 sleep "${WARM:-45}"  # without a graphics card everything takes long
 alive; check $? "it starts and keeps running"
 shoot 01-menu
+[ $BAD = 0 ] || { adb logcat -d > "$INTO/everything.log"; exit 1; }  # no use tapping on the home screen
 . "$(dirname "$0")/try_android_taps.sh"
 adb logcat -d > "$INTO/everything.log"
 grep -E " godot *:|AndroidRuntime|libc *:|DEBUG *:" "$INTO/everything.log" > "$INTO/game.log"
