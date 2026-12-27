@@ -15,6 +15,11 @@ tap() { adb shell input tap "$(at "$1")" "$(at "$2")"; }
 hold() { adb shell input swipe "$(at "$1")" "$(at "$2")" "$(at "$3")" "$(at "$4")" "$5"; }
 
 adb install -r "$1" > /dev/null; check $? "it can be installed"
+# A phone that was just switched on still finds its SIM card, and Android starts every open app again when it does.
+for i in $(seq 1 40); do [ -n "$(adb shell getprop gsm.sim.operator.numeric | tr -d '\r,')" ] && break; sleep 2; done; sleep 20
+# The emulator always has a keyboard plugged in, and then no letters come up on the screen: take it out.
+adb root > /dev/null; sleep 4; adb wait-for-device
+for D in $(adb shell ls /dev/input | tr -d '\r'); do adb shell getevent -lp "/dev/input/$D" 2>/dev/null | grep -q KEY_Q && adb shell rm "/dev/input/$D"; done; sleep 2
 adb logcat -c
 adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 for i in $(seq 1 90); do adb logcat -d -s godot | grep -qi "OpenGL API" && break; sleep 2; done
