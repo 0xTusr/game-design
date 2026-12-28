@@ -1314,15 +1314,16 @@ func _keep_name_readable() -> void:
 	high *= grow
 	var middle: Vector2 = camera.unproject_position(_name.global_position)
 	var wide: float = high * 0.56 * float(_name.text.length())
-	var box := Rect2(middle - Vector2(wide, high) * 0.5, Vector2(wide, high))
+	var all_high: float = high * (1.0 if _tag == null or _tag.text.is_empty() else 2.9)  # with what stands above the name
+	var box := Rect2(middle + Vector2(-wide * 0.5, high * 0.5 - all_high), Vector2(wide, all_high))
 	var top: float = box.position.y
 	for _again: int in 3:  # above one of them there may be the next one
 		for other: Alien in _named:  # the ones before me in the list already have their place
 			if other == self:
 				break
 			if is_instance_valid(other) and other._name_box.has_area() and other._name_box.intersects(box):
-				box.position.y = minf(box.position.y, other._name_box.position.y - high)
-	var wish: float = minf((top - box.position.y) / (a_metre * maxf(camera.global_basis.y.y, 0.4)), 1.6)
+				box.position.y = minf(box.position.y, other._name_box.position.y - all_high)
+	var wish: float = minf((top - box.position.y) / (a_metre * maxf(camera.global_basis.y.y, 0.4)), 2.6)
 	_name_lift = lerpf(_name_lift, wish, 1.0 - exp(-12.0 * get_process_delta_time()))
 	_name_box = box
 	_name.position.y += _name_lift
