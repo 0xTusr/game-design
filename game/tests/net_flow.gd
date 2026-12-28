@@ -319,9 +319,11 @@ func _friend() -> void:
 		_check(await _wait_until(room), "called to the board games, and my camera is there")
 	if _cpus > 0:
 		_check(await _wait_until(_complete), "the computer players are here too")
-		await get_tree().create_timer(0.3).timeout
-		var cpu: Alien = (get_tree().current_scene as Lobby).net_world.alien_for_seat(PlayerInput.MAX_PLAYERS - 1)
-		_check(cpu != null and not cpu.has_node("Bot") and Session.seat_name(7) == "CPU %d" % _cpus, "but only the host thinks for them")
+		# The host adds one too many and takes it out again (_add_cpus), so the right number is there twice: wait until it stays.
+		var settled := func() -> bool:
+			var cpu: Alien = (get_tree().current_scene as Lobby).net_world.alien_for_seat(PlayerInput.MAX_PLAYERS - 1) if _in_lobby() else null
+			return _complete() and cpu != null and not cpu.has_node("Bot") and Session.seat_name(7) == "CPU %d" % _cpus
+		_check(await _wait_until(settled), "but only the host thinks for them")
 	if _by == "board":
 		await _friend_board()
 		_games = []
