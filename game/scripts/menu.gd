@@ -77,9 +77,10 @@ func _build_ui() -> void:
 	_build_backdrop()
 	var side := MarginContainer.new()
 	side.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	side.add_theme_constant_override("margin_left", 52 + roundi(Phone.gaps(get_viewport()).x))
+	side.add_theme_constant_override("margin_left", 52)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(side)
+	Phone.keep_clear(side)
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.custom_minimum_size = Vector2(500.0, 0.0)
@@ -107,6 +108,7 @@ func _build_ui() -> void:
 	stamp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(stamp)
+	Phone.keep_clear(stamp)
 	_show_page(_home_page)
 
 
@@ -298,7 +300,7 @@ func _build_backdrop() -> void:
 	Look.add_lighting(room)
 	Look.add_camera(room, Vector3(-2.6, 3.0, 11.0), Vector3(-2.2, 1.5, 0.0))
 	Look.add_mat(room, 7.0, Color("d8c39c"), Color("c9b089"))
-	RoomKit.lobby(room, 7.0)
+	RoomKit.menu(room)
 	var kinds: Array = range(AlienRig.KINDS.size())
 	var colors: Array = range(Session.PALETTE.size())
 	kinds.shuffle()

@@ -48,6 +48,18 @@ func show_moves(moves: Array) -> void:
 	_rebuild()
 
 
+## Was the last thing touched a controller?
+func uses_pad() -> bool:
+	return _pad
+
+
+## One chip that says what one button does, for the place where it counts. With thumbs: the sign that is on the button.
+func hint(action: String, what: String) -> PanelContainer:
+	if Touch.on:
+		return _chip_of([Touch.sign_of(action, what), _text(what, Color.WHITE)])
+	return _chip_of([PadGlyph.new(action) if _pad else key_cap(action, PlayerInput.KEYS_P0), _text(what, Color.WHITE)])
+
+
 func refresh() -> void:
 	_rebuild()
 

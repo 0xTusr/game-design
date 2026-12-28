@@ -296,3 +296,4 @@ func _build_label() -> void:
 	_label.text = "measuring..."
 	_label.visible = false
 	layer.add_child(_label)
+	Phone.keep_clear(_label)

@@ -68,6 +68,7 @@ var _rest: Dictionary[String, Vector3] = {}
 var _color: Color = Color.WHITE
 
 var _state: Alien.State = Alien.State.NORMAL
+var _shade: MeshInstance3D
 var _state_time: float = 0.0
 var _time: float = 0.0
 var _phase: float = 0.0
@@ -265,6 +266,7 @@ func tick(delta: float, at: Vector3, yaw: float, state: Alien.State, grounded: b
 	if state != _state:
 		_enter(state)
 	_state_time += delta
+	_ground_shade(grounded)
 	_time += delta
 	_shove_time += delta
 	_grab_time += delta
@@ -285,6 +287,15 @@ func tick(delta: float, at: Vector3, yaw: float, state: Alien.State, grounded: b
 	_notice_floor(grounded)
 	_animate_body(delta, push, grounded, carrying)
 	_animate_face(delta, yaw, grounded, carrying)
+
+
+## The dark between the feet and the floor. In the air there is none; the shadow of the sun says where you come down.
+func _ground_shade(grounded: bool) -> void:
+	if _shade == null:
+		_shade = RoomKit.shade_spot(Vector2(1.15, 1.0))
+		_shade.position.y = 0.02
+		add_child(_shade)
+	_shade.visible = grounded
 
 
 func _enter(state: Alien.State) -> void:

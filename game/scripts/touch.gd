@@ -4,25 +4,39 @@ extends CanvasLayer
 ## Nothing of this shows until somebody touches the screen; a key, a controller or a real mouse makes it go away again.
 
 signal changed
+## The camera hole moved to the other side, or the window has another shape (Phone.keep_clear).
+signal edges_changed
+## A short tap on the picture itself, beside the buttons, in the half of the stick.
+signal tapped(at: Vector2)
 
 ## Everything is in units of the 1280 x 720 the game is drawn in.
-@export var stick_radius: float = 92.0  ## so far the thumb moves for full speed
+@export var stick_radius: float = 80.0  ## so far the thumb moves for full speed
 @export var stick_dead: float = 0.16  ## this part of it does nothing
 @export var stick_zone := Vector2(0.46, 0.22)  ## left of this part of the width, and below this part of the height
-@export var main_radius: float = 74.0
-@export var side_radius: float = 56.0
-@export var reach: float = 1.25  ## a button also takes thumbs that land just beside it
-@export var edge := Vector2(34.0, 30.0)  ## from the corner of the screen
-@export_range(0.2, 1.0, 0.05) var glass: float = 0.72
+@export var main_radius: float = 54.0
+@export var side_radius: float = 43.0
+@export var reach: float = 1.4  ## a button also takes thumbs that land just beside it
+@export var edge := Vector2(30.0, 26.0)  ## from the corner of the screen
+@export_range(0.1, 1.0, 0.05) var glass: float = 0.42  ## how much a button hides of the game while no thumb is on it
+@export var tap_seconds: float = 0.25  ## shorter than this and without moving: a tap, not the stick
 
 const SIDE_KEYS: Array[Key] = [KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE, KEY_BACK, KEY_MENU]  # the phone itself, not a keyboard
 const PAUSE: String = "pause"
 const COLORS: Dictionary[String, Color] = {
 	"jump": Brand.GREEN, "shove": Brand.ORANGE, "lunge": Brand.BLUE, "grab": Brand.GOLD, "block": Brand.PINK, "throw": Brand.GOLD,
 }
-## Where the small buttons sit round the big one: degrees (0 = left of it, 90 = above it).
-const PLACES: Array[float] = [0.0, 46.0, 92.0]
-const FAR_PLACES: Array[float] = [92.0, 70.0]
+## Where the small buttons sit round the big one, on the bow a thumb makes by itself: degrees (0 = left of it, 90 = above it).
+## Up to three sit close; with four the bow is wider, so they never touch.
+const PLACES: Array[float] = [0.0, 47.0, 94.0]
+const PLACES_OF_FOUR: Array[float] = [-11.0, 26.0, 63.0, 100.0]
+const FAR_PLACES: Array[float] = [45.0, 10.0, 80.0]
+## The sign on a button follows what it does right now: the first word that fits, else the sign of the move itself.
+const SIGN_WORDS: Dictionary[String, String] = {
+	"throw": "throw", "pass": "throw", "cast": "throw", "shoot": "shoot", "hit": "shoot", "map": "board", "back": "back", "duck": "down",
+	"faster": "lunge", "turbo": "lunge", "dash": "lunge", "dodge": "lunge", "dive": "lunge", "send": "lunge", "hop": "jump", "jump": "jump", "shove": "shove",
+	"yes": "use", "stop": "use", "now": "use", "flip": "use", "use": "use", "press": "use", "let go": "use", "roll the": "use", "choose": "use", "open": "use",
+	"come": "call", "one more": "plus", "one less": "minus", "next": "level",
+}
 
 ## Somebody plays by touch at this moment.
 var on: bool = false
@@ -36,6 +50,9 @@ var _stick_from: Vector2 = Vector2.ZERO
 var _stick: Vector2 = Vector2.ZERO
 var _gaps: Vector2 = Vector2.ZERO  # what the camera hole takes on the left and on the right
 var _gaps_age: float = 1.0
+var _signs: Dictionary[String, String] = {}  # action -> file of its sign
+var _landed: Dictionary[int, Array] = {}  # finger of the stick -> where and when it came down
+var _pictures: Dictionary[String, Texture2D] = {}
 
 
 func _ready() -> void:
@@ -45,6 +62,7 @@ func _ready() -> void:
 	_pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pad.draw.connect(_draw_pad)
+	_pad.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_pad)
 	visible = false
 	# A phone shows them from the start, before the first touch in a game: people look for them.
@@ -90,6 +108,8 @@ func _process(delta: float) -> void:
 	_gaps_age += delta
 	if _gaps_age >= 1.0:  # turning the phone round moves the hole to the other side
 		_gaps_age = 0.0
+		if Phone.look_at_edges(get_viewport()):
+			edges_changed.emit()
 		_gaps = Phone.gaps(get_viewport())
 	var moves: Array = _moves() if on and not PlayerInput.is_typing() else []
 	visible = not moves.is_empty()
@@ -123,6 +143,7 @@ func _lay_out(moves: Array) -> void:
 		if action != ControlsBar.MOVE and action != PAUSE:
 			actions.append(action)
 			_words[action] = _short(move[1] as String)
+			_signs[action] = sign_name(action, move[1] as String)
 	if actions.has("jump"):
 		actions.erase("jump")
 		actions.push_front("jump")
@@ -132,18 +153,59 @@ func _lay_out(moves: Array) -> void:
 		if index == 0:
 			_spots[actions[0]] = Vector3(middle.x, middle.y, main_radius)
 			continue
-		var near: bool = index <= PLACES.size()
-		var angle: float = deg_to_rad(PLACES[index - 1] if near else FAR_PLACES[mini(index - 1 - PLACES.size(), FAR_PLACES.size() - 1)])
-		var far: float = main_radius + side_radius + 28.0 + (0.0 if near else side_radius * 2.0 + 10.0)
+		var places: Array[float] = PLACES_OF_FOUR if actions.size() > PLACES.size() + 1 else PLACES
+		var near: bool = index <= places.size()
+		var angle: float = deg_to_rad(places[index - 1] if near else FAR_PLACES[mini(index - 1 - places.size(), FAR_PLACES.size() - 1)])
+		var far: float = main_radius + side_radius + (39.0 if places == PLACES_OF_FOUR else 22.0) + (0.0 if near else side_radius * 2.0 + 10.0)
 		var at: Vector2 = middle + Vector2(-cos(angle), -sin(angle)) * far
 		_spots[actions[index]] = Vector3(at.x, at.y, side_radius)
-	_spots[PAUSE] = Vector3(minf(screen.x * 0.5 + 345.0, screen.x - 290.0), 40.0, 28.0)
+	_spots[PAUSE] = Vector3(screen.x - _gaps.y - 40.0, 40.0, 25.0)  # the corner: nothing else is allowed there (Phone.keep_clear)
+
+
+static func sign_name(action: String, what: String) -> String:
+	var said: String = what.to_lower()
+	for word: String in SIGN_WORDS:
+		if said.begins_with(word) or word == "map" and said.contains(word):
+			return SIGN_WORDS[word]
+	return action if ResourceLoader.exists(Marks.SIGNS % action) else "use"
+
+
+## The sign of a button, small, for a text that tells which one to press.
+func sign_of(action: String, what: String) -> Control:
+	var made := TextureRect.new()
+	made.texture = _picture(sign_name(action, what))
+	made.custom_minimum_size = Vector2(26.0, 26.0)
+	made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	made.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	made.modulate = (COLORS.get(action, Brand.GOLD) as Color).lightened(0.3)
+	return made
+
+
+func _picture(file: String) -> Texture2D:
+	if not _pictures.has(file):
+		_pictures[file] = load(Marks.SIGNS % file)
+	return _pictures[file]
+
+
+## Is this place the stick's or a button's? Then a click that came from this finger is not meant for the picture.
+func takes(at: Vector2) -> bool:
+	return visible and on and (not _button_at(at).is_empty() or _is_stick(at))
+
+
+func is_steering() -> bool:
+	return _stick.length() >= stick_dead and _fingers.values().has(ControlsBar.MOVE)
+
+
+func _is_stick(at: Vector2) -> bool:
+	return at.x < _pad.size.x * stick_zone.x and at.y > _pad.size.y * stick_zone.y
 
 
 ## A button has room for a word or two: "Shove them into the light" becomes "Shove".
 static func _short(text: String) -> String:
 	var first: String = text.get_slice(":", 0).get_slice("(", 0).strip_edges()
-	return first if first.length() <= 11 else first.get_slice(" ", 0).trim_suffix(",").trim_suffix("!")
+	first = first.trim_suffix("!")
+	return first if first.length() <= 9 else first.get_slice(" ", 0).trim_suffix(",").trim_suffix("!")
 
 
 func _input(event: InputEvent) -> void:
@@ -172,7 +234,10 @@ func _finger(index: int, at: Vector2, down: bool) -> bool:
 		var held: String = _fingers[index]
 		_fingers.erase(index)
 		if held == ControlsBar.MOVE:
+			var landed: Array = _landed.get(index, [at, 0])
 			_steer(_stick_from)
+			if at.distance_to(landed[0] as Vector2) < 16.0 and Time.get_ticks_msec() - (landed[1] as int) < tap_seconds * 1000.0:
+				tapped.emit(at)
 		else:
 			_press(held, false)
 		return true
@@ -186,9 +251,10 @@ func _finger(index: int, at: Vector2, down: bool) -> bool:
 		_fingers[index] = action
 		_press(action, true)
 		return true
-	if at.x < _pad.size.x * stick_zone.x and at.y > _pad.size.y * stick_zone.y and not _fingers.values().has(ControlsBar.MOVE):
+	if _is_stick(at) and not _fingers.values().has(ControlsBar.MOVE):
 		_fingers[index] = ControlsBar.MOVE
 		_stick_from = at
+		_landed[index] = [at, Time.get_ticks_msec()]
 		_steer(at)
 		return true
 	return false
@@ -260,41 +326,46 @@ func _let_go() -> void:
 
 # ---- The picture -----------------------------------------------------------------------------
 
+## Quiet glass with a coloured edge, a white sign and a word under it: you see the game through it until a thumb is there.
 func _draw_pad() -> void:
 	var steering: bool = _fingers.values().has(ControlsBar.MOVE)
-	var home := Vector2(edge.x + _gaps.x + stick_radius + 30.0, _pad.size.y - edge.y - stick_radius - 14.0)
+	var home := Vector2(edge.x + _gaps.x + stick_radius + 22.0, _pad.size.y - edge.y - stick_radius - 14.0)
 	var base: Vector2 = _stick_from if steering else home
-	_disc(base, stick_radius, Brand.PLATE, 0.55 * glass)
-	_pad.draw_arc(base, stick_radius, 0.0, TAU, 64, Color(Brand.CREAM, 0.5 * glass), 3.0, true)
-	_disc(base + _stick * stick_radius * 0.72, stick_radius * 0.44, Brand.CREAM, glass if steering else glass * 0.7)
+	_disc(base, stick_radius, Brand.INK, 0.45 * glass if not steering else glass)
+	_pad.draw_arc(base, stick_radius, 0.0, TAU, 64, Color(Brand.CREAM, 0.75 if steering else 0.4), 2.5, true)
+	_disc(base + _stick * stick_radius * 0.72, stick_radius * 0.42, Brand.CREAM, 0.95 if steering else 0.5)
 	for action: String in _spots:
 		var spot: Vector3 = _spots[action]
 		var at := Vector2(spot.x, spot.y)
 		if action == PAUSE:
-			_disc(at, spot.z, Brand.PLATE, 0.8)
-			for side: float in [-6.0, 6.0]:
-				_pad.draw_line(at + Vector2(side, -9.0), at + Vector2(side, 9.0), Brand.CREAM, 5.0)
+			_disc(at, spot.z, Brand.INK, 0.6)
+			_pad.draw_arc(at, spot.z, 0.0, TAU, 48, Color(Brand.CREAM, 0.6), 2.0, true)
+			_stamp("pause", at, spot.z * 1.1, Brand.CREAM)
 			continue
 		var held: bool = _fingers.values().has(action)
 		var color: Color = COLORS.get(action, Brand.GOLD)
-		_disc(at + Vector2(0.0, 5.0), spot.z, Brand.shade(color), glass)  # the darker edge underneath, like our toys
-		var top: Vector2 = at + Vector2(0.0, 4.0 if held else 0.0)
-		_disc(top, spot.z, color.lightened(0.25) if held else color, 1.0 if held else glass)
-		_word(top, _words.get(action, "") as String, spot.z)
+		_disc(at, spot.z, color if held else Brand.INK, 0.95 if held else glass)
+		_pad.draw_arc(at, spot.z - 1.5, 0.0, TAU, 56, Color(color.lightened(0.15), 1.0 if held else 0.85), 4.0, true)
+		var white: Color = Brand.INK if held else Color.WHITE
+		_stamp(_signs.get(action, "use") as String, at + Vector2(0.0, -spot.z * 0.2), spot.z * 0.86, white)
+		_word(at + Vector2(0.0, spot.z * 0.52), _words.get(action, "") as String, spot.z, white, not held)
+
+
+func _stamp(file: String, at: Vector2, size: float, color: Color) -> void:
+	_pad.draw_texture_rect(_picture(file), Rect2(at - Vector2.ONE * size / 2.0, Vector2.ONE * size), false, color)
 
 
 func _disc(at: Vector2, radius: float, color: Color, alpha: float) -> void:
 	_pad.draw_circle(at, radius, Color(color, color.a * alpha), true, -1.0, true)
 
 
-func _word(at: Vector2, text: String, radius: float) -> void:
+## One small word, with a dark edge so that it can be read over any floor.
+func _word(at: Vector2, text: String, radius: float, color: Color, edged: bool) -> void:
 	var font: Font = _pad.get_theme_default_font()
-	var lines: PackedStringArray = text.split(" ", false, 1)
-	var size: int = 27
-	for line: String in lines:
-		while size > 15 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > radius * 1.72:
-			size -= 1
-	var high: float = float(size) * 1.0
-	for index: int in lines.size():
-		var wide: float = font.get_string_size(lines[index], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		_pad.draw_string(font, at + Vector2(-wide / 2.0, high * (float(index) - float(lines.size() - 1) / 2.0) + float(size) * 0.34), lines[index], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Brand.INK)
+	var size: int = 19 if radius > 50.0 else 16
+	while size > 12 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > radius * 1.6:
+		size -= 1
+	var place: Vector2 = at + Vector2(-font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0, float(size) * 0.34)
+	if edged:
+		_pad.draw_string_outline(font, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(Brand.INK, 0.8))
+	_pad.draw_string(font, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

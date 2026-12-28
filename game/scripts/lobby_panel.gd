@@ -18,6 +18,7 @@ static func open(title: String, line: String, rows: Array) -> LobbyPanel:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	made.add_child(panel)
+	Phone.keep_clear(panel)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size.x = 430.0
 	column.add_theme_constant_override("separation", 10)

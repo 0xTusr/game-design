@@ -16,6 +16,8 @@ const WALL_Z: float = -17.0
 ## Set by the map before it builds: an arena for eight gets a larger room.
 static var room_size: float = 1.0
 
+static var _shade_mesh: PlaneMesh
+
 
 ## The big lobby and the menu: Saturday morning. In the lobby the buildings stand in front of it.
 static func lobby(parent: Node3D, half: float) -> void:
@@ -36,6 +38,20 @@ static func lobby(parent: Node3D, half: float) -> void:
 	prop(room, "sneaker", Vector3(12.8 + wide, 0.0, 3.8), 168.0, 0.95, 0.1)
 	prop(room, "soda", Vector3(9.8 + wide, 0.0, 6.6), 24.0, 0.8, 0.2)
 	prop(room, "gamepad", Vector3(-10.6 - wide, 0.0, 8.2), 24.0, 0.9, 0.2)
+
+
+## The menu: the same room, laid out round the logo and the buttons on the left. Everything tall stands to the right of them.
+static func menu(parent: Node3D) -> void:
+	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z, 0, Color("6f8fbd"), Color("8fabd2"), Color("ffe9b0"), 0.0,
+			[[Vector2(-0.2, 7.6), 2.5, 1, Color("ff6f61"), Color("f4c152")], [Vector2(3.4, 7.9), 2.1, 3, Color("5cc3ea"), Color("6fd3b5")], [Vector2(7.2, 7.5), 2.7, 0, Color("6fd3b5"), Color("ff8fb0")]] as Array[Array])
+	prop(room, "bed", Vector3(1.9, 0.0, -13.4), 0.0, 0.92, 0.2)
+	prop(room, "speaker", Vector3(8.0, 0.0, -13.6), 0.0, 1.25, 0.2)  # his night table
+	lamp(room, "lava_lamp", Vector3(8.0, 2.05, -13.6), 0.0, 0.85, Color("ffb27a"), 3.4, 9.0)
+	prop(room, "guitar", Vector3(11.0, 0.0, -13.0), -12.0, 1.2, 0.1)
+	light_strip(room, WALL_Z + 0.3, 10.4, 30.0)
+	rug(room, Vector3(-13.5, 0.0, 0.6), 4.6, Color("3f4a78"), Color("e8e0d2"))
+	prop(room, "backpack", Vector3(12.6, 0.0, -9.4), -30.0, 0.9, 0.2)
+	prop(room, "headphones", Vector3(10.2, 0.0, -3.0), -24.0, 0.9, 0.1)
 
 
 ## A strip of light along the wall that slowly changes from one colour to the next.
@@ -316,7 +332,32 @@ static func prop(parent: Node3D, toy: String, at: Vector3, yaw: float = 0.0, siz
 	node.rotation_degrees = Vector3(lean.x, yaw, lean.z)
 	node.scale = Vector3.ONE * size
 	parent.add_child(node)
+	if quiet > 0.0 and lean == Vector3.ZERO and absf(at.y) < 0.01:  # it stands on the floor of the room
+		contact(parent, node)
 	return node
+
+
+## The soft dark under something that stands on a floor.
+static func contact(parent: Node3D, thing: MeshInstance3D, wider: float = 1.12) -> void:
+	var box: AABB = thing.mesh.get_aabb()
+	var shade: MeshInstance3D = shade_spot(Vector2(box.size.x, box.size.z) * wider * thing.scale.x)
+	shade.position = thing.position + (thing.basis * Vector3(box.get_center().x, 0.0, box.get_center().z)) + Vector3(0.0, 0.015, 0.0)
+	shade.rotation.y = thing.rotation.y
+	parent.add_child(shade)
+
+
+static func shade_spot(size: Vector2) -> MeshInstance3D:
+	if _shade_mesh == null:
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://shaders/contact.gdshader")
+		_shade_mesh = PlaneMesh.new()
+		_shade_mesh.size = Vector2.ONE
+		_shade_mesh.material = paint
+	var made := MeshInstance3D.new()
+	made.mesh = _shade_mesh
+	made.scale = Vector3(size.x, 1.0, size.y)
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return made
 
 
 ## A big toy you have to walk round, made to fit a round pillar of this size.
@@ -324,6 +365,7 @@ static func solid_prop(parent: Node3D, toy: String, at: Vector3, radius: float, 
 	var node: MeshInstance3D = deco(parent, toy, at, at.x * 13.0, 1.0)
 	var box: AABB = node.mesh.get_aabb()
 	node.scale = Vector3.ONE * minf(radius * 2.0 / maxf(box.size.x, box.size.z), height / box.size.y) * 1.08
+	contact(parent, node)
 	var body := StaticBody3D.new()
 	body.position = at + Vector3(0.0, height / 2.0, 0.0)
 	var shape := CollisionShape3D.new()
@@ -539,7 +581,7 @@ static func _post(parent: Node3D, at: Vector3, height: float, style: String, col
 
 
 ## Floor, back wall and skirting board.
-static func _shell(parent: Node3D, floor_y: float, wall_z: float, wall_style: int, wall_a: Color, wall_b: Color, mark: Color, wall_glow: float = 0.0) -> Node3D:
+static func _shell(parent: Node3D, floor_y: float, wall_z: float, wall_style: int, wall_a: Color, wall_b: Color, mark: Color, wall_glow: float = 0.0, pictures: Array[Array] = []) -> Node3D:
 	var room := Node3D.new()
 	room.position.y = floor_y
 	room.scale = Vector3.ONE * room_size
@@ -562,8 +604,9 @@ static func _shell(parent: Node3D, floor_y: float, wall_z: float, wall_style: in
 	wall.position = Vector3(0.0, 13.0, wall_z)
 	room.add_child(wall)
 	if wall_style == 0:
-		posters(room, wall_z, [[Vector2(-11.2, 6.6), 2.9, 1, Color("ff6f61"), Color("f4c152")], [Vector2(-7.7, 7.1), 2.3, 3, Color("5cc3ea"), Color("6fd3b5")],
-			[Vector2(6.9, 7.0), 2.5, 2, Color("ff8a5c"), Color("ffd35a")], [Vector2(10.6, 6.5), 3.0, 0, Color("6fd3b5"), Color("ff8fb0")]] as Array[Array])
+		var usual: Array[Array] = [[Vector2(-11.2, 6.6), 2.9, 1, Color("ff6f61"), Color("f4c152")], [Vector2(-7.7, 7.1), 2.3, 3, Color("5cc3ea"), Color("6fd3b5")],
+			[Vector2(6.9, 7.0), 2.5, 2, Color("ff8a5c"), Color("ffd35a")], [Vector2(10.6, 6.5), 3.0, 0, Color("6fd3b5"), Color("ff8fb0")]]
+		posters(room, wall_z, usual if pictures.is_empty() else pictures)
 	if wall_style != 2:
 		Look.add_box(room, Vector3(90.0, 1.2, 0.5), Vector3(0.0, 0.6, wall_z + 0.3), Color("ece2d4"), false)
 	return room

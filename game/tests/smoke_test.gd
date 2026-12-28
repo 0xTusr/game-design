@@ -293,15 +293,25 @@ func _test_lobby() -> void:
 		_check(LobbyRooms.room_of(aliens[0].global_position) == LobbyRooms.Room.HALL, "lobby: over the green mat you are back")
 	var on := func(who: int, pad: Lobby.Pad, off: float = 0.0) -> void:
 		aliens[who].global_position = Lobby.spot(pad) + Vector3(off, 0.1, 0.0)
+	# Into the ring, then the jump button: nothing opens by just walking past.
+	var press := func(who: int, pad: Lobby.Pad) -> void:
+		on.call(who, pad)
+		await _frames(20)
+		OS.delay_msec(PlayerInput.AFTER_MENU_MS)  # the wait after a menu counts real time
+		Input.action_press("p%d_jump" % who)
+		await _frames(3)
+		Input.action_release("p%d_jump" % who)
+		await _frames(8)
 	on.call(1, Lobby.Pad.CHOOSE)
 	await _frames(70)
-	_check(lobby._picker != null and PlayerInput.is_typing(), "lobby: the choose button opens the list of games")
+	_check(lobby._picker == null, "lobby: standing in a ring opens nothing by itself")
+	await press.call(1, Lobby.Pad.CHOOSE)
+	_check(lobby._picker != null and PlayerInput.is_typing(), "lobby: the choose stand opens the list of games")
 	lobby._picker.close()
 	await _frames(3)
 	_check(lobby._picker == null and not PlayerInput.is_typing(), "lobby: closing the list goes on in the lobby")
-	on.call(0, Lobby.Pad.LOOK)
-	await _frames(70)
-	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the button in the wardrobe opens your own panel")
+	await press.call(0, Lobby.Pad.LOOK)
+	_check(lobby._panel != null and PlayerInput.is_typing(), "lobby: the stand in the wardrobe opens your own panel")
 	_check(lobby._panel.find_children("*", "Button", true, false).filter(func(one: Node) -> bool: return one is ToyCard and (one as ToyCard).is_visible_in_tree()).size() == AlienRig.KINDS.size(), "lobby: all aliens are there to choose from")
 	for what: Array in [[1, 2], [0, 8], [2, 5], [3, 4]]:
 		lobby._change_look(what[0] as int, what[1] as int)
@@ -315,11 +325,8 @@ func _test_lobby() -> void:
 	await _frames(70)
 	_check(lobby._panel == null and not PlayerInput.is_typing(), "lobby: Done, and it does not open again while you stand there")
 	_check(aliens[1].visible, "lobby: and there are the others again")
-	on.call(0, Lobby.Pad.SETUP, 4.0)  # off the button first
-	await _frames(10)
-	on.call(0, Lobby.Pad.STATS)
-	await _frames(70)
-	_check(lobby._panel is ProgressPanel, "lobby: the button in the trophy room shows your level and badges")
+	await press.call(0, Lobby.Pad.STATS)
+	_check(lobby._panel is ProgressPanel, "lobby: the stand in the trophy room shows your level and badges")
 	lobby._panel.close()
 	await _frames(3)
 	Session.color_indices = [0, 1, 2, 3, 4, 5, 6, 7]
@@ -331,34 +338,32 @@ func _test_lobby() -> void:
 	Session.glasses[0] = 0
 	Options.glasses = 0
 	var level: int = Options.cpu_level
-	on.call(0, Lobby.Pad.LEVEL)
-	await _frames(60)
-	_check(Options.cpu_level == (level + 1) % 3 and lobby.offer[1] == Options.cpu_level, "lobby: the level button changes how good the CPUs are")
+	await press.call(0, Lobby.Pad.LEVEL)
+	_check(Options.cpu_level == (level + 1) % 3 and lobby.offer[1] == Options.cpu_level, "lobby: the level stand changes how good the CPUs are")
 	Options.cpu_level = level
-	on.call(0, Lobby.Pad.SETUP)
-	await _frames(70)
-	_check(lobby._panel != null, "lobby: the settings button opens the settings")
+	await press.call(0, Lobby.Pad.SETUP)
+	_check(lobby._panel != null, "lobby: the settings stand opens the settings")
 	lobby._panel.close()
 	lobby.call_everybody(LobbyRooms.Room.GAMES)
 	await _frames(3)
 	_check(LobbyRooms.room_of(aliens[0].global_position) == LobbyRooms.Room.GAMES and LobbyRooms.room_of(aliens[1].global_position) == LobbyRooms.Room.GAMES, "lobby: call everybody, and they are here")
-	_check(not lobby.is_counting_down(), "lobby: no countdown while nobody is on a button")
+	_check(not lobby.is_counting_down(), "lobby: no countdown while nobody is in a ring")
 	on.call(0, Lobby.Pad.MIX)
 	await _frames(20)
 	_check(not lobby.is_counting_down(), "lobby: no countdown with only one of two on it")
 	on.call(1, Lobby.Pad.BOARD)
 	await _frames(20)
-	_check(not lobby.is_counting_down(), "lobby: two different buttons do not start a game")
+	_check(not lobby.is_counting_down(), "lobby: two different rings do not start a game")
 	on.call(0, Lobby.Pad.BOARD, 1.0)
 	await _frames(20)
-	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is on the same button")
+	_check(lobby.is_counting_down(), "lobby: countdown starts when everyone is in the same ring")
 	await _frames(int(lobby.countdown_seconds) * 60 + 40)
 	_check(_start_path == Lobby.BOARD_PATHS[0] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the experimental board starts, and afterwards you are back among the board games")
 	lobby._starting = false
 	on.call(0, Lobby.Pad.TREK)
 	on.call(1, Lobby.Pad.TREK, 1.0)
 	await _frames(int(lobby.countdown_seconds) * 60 + 60)
-	_check(_start_path == Lobby.BOARD_PATHS[1] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the button in the room of the board games starts the big board")
+	_check(_start_path == Lobby.BOARD_PATHS[1] and Lobby.come_back_to == LobbyRooms.Room.BOARD, "lobby: the ring in the room of the board games starts the big board")
 	Lobby.come_back_to = LobbyRooms.Room.HALL
 	lobby.queue_free()
 	await _frames(2)
@@ -1639,6 +1644,43 @@ func _test_picker(menu: Control) -> void:
 	_check(not is_instance_valid(picker), "picker: Circle closes it")
 
 
+## The file with your level: an old one is brought up to date, a broken one is replaced by its copy, a newer one loses nothing.
+func _test_save_file() -> void:
+	const PATH: String = "user://test_save.json"
+	var clean := func() -> void:
+		for tail: String in ["", ".bak", ".broken", ".new"]:
+			if FileAccess.file_exists(PATH + tail):
+				DirAccess.remove_absolute(PATH + tail)
+	var put := func(text: String) -> void:
+		var file := FileAccess.open(PATH, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+	clean.call()
+	Progress.load_from(PATH)
+	_check(SaveFile.last == "new" and Progress.points == 0, "save: no file yet, you begin at level 1")
+	put.call('{"version": 1, "points": 777, "numbers": {"games": 12}, "games": {"trace_race": [2, 1]}, "badges": ["win", "first"]}')  # as 0.15.0 wrote it
+	Progress.load_from(PATH)
+	_check(Progress.points == 777 and Progress.much("games") == 12 and Progress.badges == ["win", "first"] and Progress.games["trace_race"] == [2, 1], "save: everything out of a file of 0.15.0 is still there")
+	put.call('{"points": 50}')
+	Progress.load_from(PATH)
+	_check(Progress.points == 50 and Progress.badges.is_empty(), "save: also out of one without a version or half empty")
+	put.call('{"version": 9, "points": 900, "badges": ["win", "moonwalk"], "pets": {"cat": 3}}')  # from a game that does not exist yet
+	Progress.load_from(PATH)
+	Progress.points += 1
+	_check(Progress.save_to(PATH), "save: it writes")
+	var after: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	_check(after["points"] == 901.0 and after["pets"] == {"cat": 3.0} and (after["unknown_badges"] as Array).has("moonwalk") and after["version"] == 9.0, "save: an older game keeps what a newer one wrote")
+	Progress.points = 902
+	Progress.save_to(PATH)
+	put.call('{"version": 2, "points": 9')  # the power went out
+	Progress.load_from(PATH)
+	_check(SaveFile.last == "backup" and Progress.points == 901, "save: a broken file is replaced by the copy of last time (%d)" % Progress.points)
+	Progress.save_to(PATH)
+	_check(FileAccess.file_exists(PATH + ".broken") and SaveFile.read(PATH, 2)["points"] == 901.0, "save: the broken one is put aside, not thrown away")
+	clean.call()
+	Progress.forget()
+
+
 ## Levels and badges: they count right, never go down, and a broken file does no harm.
 func _test_progress() -> void:
 	Progress.forget()
@@ -1662,6 +1704,7 @@ func _test_progress() -> void:
 		_check(Progress.picture_of(badge) != null, "badges: %s has a picture" % badge)
 	Progress.read_from({"points": "many", "numbers": [1], "games": {"x": 3, "trace_race": [2, 1]}, "badges": ["win", "win", "rubbish"]})
 	_check(Progress.points == 0 and Progress.badges == ["win"] and Progress.games.size() == 1, "levels: a broken file does no harm")
+	_test_save_file()
 	Progress.forget()
 
 

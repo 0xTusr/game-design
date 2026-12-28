@@ -31,16 +31,39 @@ float star5(vec2 p, float r) {
 	return dot(q - vec2(r, 0.0), n);
 }
 
+vec3 tilt(vec3 normal, vec3 vertex, float h) { // bump from height, no tangents needed
+	vec3 across = dFdx(vertex);
+	vec3 down = dFdy(vertex);
+	vec3 r1 = cross(down, normal);
+	vec3 r2 = cross(normal, across);
+	float det = dot(across, r1);
+	return normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+}
+
 void fragment() {
 	vec2 w = sideways ? world.zy : world.xy;
 	float px = max(fwidth(w.x), fwidth(w.y));
 	vec3 color;
+	float h = 0.0;
+	float close = clamp(1.0 - px * 9.0, 0.0, 1.0);
 	if (style == 1) {
-		vec2 q = fract(w / 0.62) - 0.5;
-		float hole = 1.0 - smoothstep(0.10 - px, 0.10 + px, length(q));
-		color = mix(color_a.rgb, color_b.rgb, vnoise(w * vec2(0.6, 5.0)));
-		color = mix(color, mark_color.rgb, hole);
-		ROUGHNESS = 0.8;
+		// Pegboard: pressed fibre with drilled holes. A hole is dark under its upper edge and catches light on its lower one.
+		vec2 q = (fract(w / 0.62) - 0.5) * 0.62;
+		float far = length(q);
+		float hole = 1.0 - smoothstep(0.058 - px, 0.058 + px, far);
+		float rim = (1.0 - smoothstep(0.058, 0.090 + px, far)) * (1.0 - hole);
+		vec2 board = vec2(7.44, 4.96); // the wall is made of sheets
+		vec2 sheet = floor((w + vec2(0.31)) / board);
+		vec2 seam = board * 0.5 - abs((fract((w + vec2(0.31)) / board) - 0.5) * board);
+		float cut = 1.0 - smoothstep(0.012, 0.03 + px, min(seam.x, seam.y));
+		float fibre = vnoise(w * vec2(3.0, 21.0)) * 0.6 + vnoise(w * vec2(17.0, 5.0)) * 0.4;
+		color = mix(color_a.rgb, color_b.rgb, vnoise(w * vec2(0.6, 5.0)) * 0.7 + 0.3 * hash(sheet));
+		color *= 0.94 + 0.10 * fibre * close + 0.05 * vnoise(w * 0.3);
+		color = mix(color, mark_color.rgb * (0.72 + 0.28 * smoothstep(0.05, -0.05, q.y)), hole);
+		color *= 1.0 + rim * (q.y < 0.0 ? 0.16 : -0.16);
+		color *= 1.0 - 0.28 * cut;
+		h = (-0.010 * hole + 0.0022 * fibre) * close;
+		ROUGHNESS = 0.80 + 0.14 * fibre;
 	} else if (style == 0) {
 		// The darker colour stands on the floor, its upper edge goes up and down like a row of hills.
 		float hills = 5.4 + 1.5 * (abs(fract(w.x / 15.0 + 0.2) - 0.5) * 2.0 - 0.5) + 0.8 * (abs(fract(w.x / 6.3) - 0.5) * 2.0 - 0.5);
@@ -48,8 +71,10 @@ void fragment() {
 		color = mix(color_a.rgb * 0.80, color_b.rgb, smoothstep(-px, px, d));
 		color = mix(color, mix(color_a.rgb, color_b.rgb, 0.35), smoothstep(-px, px, d) * (1.0 - smoothstep(1.3 - px, 1.3 + px, d)));
 		color = mix(color, mark_color.rgb, (1.0 - smoothstep(0.045 - px, 0.045 + px, abs(d - 1.75))) * 0.75);
-		color *= 0.985 + 0.03 * vnoise(w * 9.0);
-		ROUGHNESS = 0.9;
+		float roller = vnoise(w * vec2(15.0, 11.0)); // painted with a roller
+		color *= 0.965 + 0.03 * roller + 0.045 * vnoise(w * vec2(0.45, 0.8));
+		h = 0.0030 * roller * close;
+		ROUGHNESS = 0.84 + 0.12 * roller;
 	} else {
 		float stripe = smoothstep(0.25 - px, 0.25 + px, abs(fract(w.x / 2.4) - 0.5));
 		color = mix(color_a.rgb, color_b.rgb, stripe);
@@ -66,4 +91,5 @@ void fragment() {
 	}
 	SPECULAR = 0.2;
 	ALBEDO = color;
+	NORMAL = tilt(NORMAL, VERTEX, h);
 }

@@ -66,14 +66,19 @@ void fragment() {
 		if (abs(p.y - near.y) < 0.22) { id.y = (dy < 0.0) == (sy > 0.0) ? near.y - 1.0 : near.y; }
 		float d = min(abs(dx), abs(dy)) * cell;
 		color = mix(color_a.rgb, color_b.rgb, mod(id.x + id.y, 2.0));
-		float line = 1.0 - smoothstep(0.012, 0.03 + px, d);
-		h = -0.030 * (1.0 - smoothstep(0.0, 0.075, d));
+		// Foam, not plastic: no two tiles are quite the same colour, worn a little where feet go, with fine closed pores and hardly any shine.
+		float piece = hash(id + 3.7);
+		float worn = vnoise(w * 0.55 + 7.0);
 		float pores = vnoise(w * 26.0);
-		h += 0.003 * pores * clamp(1.0 - px * 20.0, 0.0, 1.0);
-		color *= 0.97 + 0.05 * pores;
-		color = mix(color, groove_color.rgb, line * 0.6);
-		ROUGHNESS = 0.82;
-		SPECULAR = 0.3;
+		float near_enough = clamp(1.0 - px * 14.0, 0.0, 1.0);
+		color *= 0.955 + 0.05 * piece + 0.045 * worn + 0.05 * (pores - 0.4) * near_enough;
+		float soft = 1.0 - smoothstep(0.0, 0.13, d); // the pressed-in edge of a tile: wide and soft, so it catches no hard line of light
+		float line = 1.0 - smoothstep(0.008, 0.026 + px, d);
+		h = (-0.013 * soft * soft + 0.0035 * pores * near_enough) * clamp(1.0 - px * 7.0, 0.0, 1.0);
+		color *= 1.0 - 0.10 * soft * soft;
+		color = mix(color, groove_color.rgb, line * 0.55);
+		ROUGHNESS = 0.90 + 0.08 * worn;
+		SPECULAR = 0.12;
 	} else if (style == 1) {
 		vec2 size = vec2(cell * 5.0, cell);
 		vec2 p = w;
@@ -88,11 +93,18 @@ void fragment() {
 		float fine = vnoise(vec2(g.x * 6.0, g.y * 11.0));
 		color = mix(color_a.rgb, color_b.rgb, tone);
 		color *= 0.86 + 0.20 * grain + 0.07 * fine * clamp(1.0 - px * 6.0, 0.0, 1.0);
+		// A knot in every third board, with the grain running round it.
+		vec2 knot = (fract(p / size) - vec2(0.2 + 0.6 * hash(id + 9.0), 0.5)) * size * vec2(0.55, 1.0);
+		float eye = length(knot) / (0.13 * cell) + 0.25 * grain;
+		float has = step(0.66, hash(id + 21.0));
+		color *= 1.0 - has * (0.34 * (1.0 - smoothstep(0.35, 0.6, eye)) + 0.13 * (1.0 - smoothstep(0.6, 1.9, eye)) * (0.5 + 0.5 * sin(eye * 17.0)));
 		float line = 1.0 - smoothstep(0.012, 0.03 + px, d);
-		h = -0.035 * (1.0 - smoothstep(0.0, 0.09, d)) + 0.002 * grain;
+		float soft = 1.0 - smoothstep(0.0, 0.10, d);
+		h = (-0.022 * soft + 0.0025 * grain) * clamp(1.0 - px * 7.0, 0.0, 1.0);
+		color *= 1.0 - 0.12 * soft;
 		color = mix(color, groove_color.rgb * 0.7, line * 0.85);
-		ROUGHNESS = 0.34 + 0.18 * grain;
-		SPECULAR = 0.45;
+		ROUGHNESS = 0.44 + 0.26 * grain + 0.10 * tone; // the wax is worn off here and there
+		SPECULAR = 0.36;
 	} else {
 		vec2 small = abs(fract(w / 0.5 + 0.5) - 0.5) * 0.5;
 		vec2 large = abs(fract(w / 2.0 + 0.5) - 0.5) * 2.0;

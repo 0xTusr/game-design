@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Play Party Invaders</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="Click and you are in: 26 silly minigames for 2 to 8 friends, free in your browser.">
@@ -23,6 +23,7 @@
 html, body { margin: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; height: 100%; overflow: hidden; background: #7786c7; overscroll-behavior: none; }
 body { font: 500 1.05rem/1.5 Fredoka, system-ui, sans-serif; color: #2a1b4a; touch-action: none; }
 #canvas { display: block; outline: none; }
+#edges { position: fixed; visibility: hidden; padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
 #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.1rem; padding: 1.5rem; text-align: center;
 	background: #7786c7 radial-gradient(#ffe59a 2px, transparent 3px) 0 0 / 118px 118px; }
 #wait h1 { margin: 0; font-size: 3rem; line-height: 1; color: #fff; }
@@ -45,6 +46,7 @@ body { font: 500 1.05rem/1.5 Fredoka, system-ui, sans-serif; color: #2a1b4a; tou
 $GODOT_HEAD_INCLUDE
 </head>
 <body>
+<i id="edges"></i>
 <canvas id="canvas" tabindex="0">Your browser cannot show this game.</canvas>
 <div id="turn"><i></i><p>Turn your phone on its side</p></div>
 <div id="wait">

@@ -365,6 +365,11 @@ if (asked) CONFIG.args = ["--", ...asked.split(",")];
 // A phone or a tablet: only thumbs. The game shows its buttons at once (scripts/touch.gd) and starts with a lighter picture (web_pace.gd).
 window.partyPhone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 document.documentElement.classList.toggle("phone", window.partyPhone);
+// The picture goes to the very edge of the screen, also beside the camera hole. The game asks how much of the left and right side that hole takes.
+window.partyEdges = () => {
+	const inside = getComputedStyle(document.getElementById("edges"));
+	return [inside.paddingLeft, inside.paddingRight].map((side) => (parseFloat(side) / innerWidth || 0).toFixed(4)).join(",");
+};
 
 // Keys belong to the game, also after a click next to it.
 addEventListener("pointerdown", () => canvas.focus());

@@ -110,6 +110,12 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 1.6
+	for arg: String in OS.get_cmdline_user_args():  # TRY
+		if arg.begins_with("--aces="):
+			var v: PackedStringArray = arg.substr(7).split(",")
+			env.tonemap_mode = Environment.TONE_MAPPER_ACES
+			env.tonemap_exposure = v[0].to_float()
+			env.tonemap_white = v[1].to_float()
 	if simple:
 		env.tonemap_exposure = SIMPLE_EXPOSURE
 		env.fog_enabled = true  # plain haze instead of air that catches the light

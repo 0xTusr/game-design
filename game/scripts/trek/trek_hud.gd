@@ -180,6 +180,7 @@ func _build_list() -> void:
 	panel.position = Vector2(14.0, 14.0)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(panel)
+	Phone.keep_clear(panel)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 14)

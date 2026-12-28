@@ -70,6 +70,7 @@ func _ready() -> void:
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.add_theme_color_override("font_outline_color", Brand.OUTLINE)
 	_label.visible = false
+	Phone.keep_clear.call_deferred(_label)
 	layer.add_child(_label)
 
 

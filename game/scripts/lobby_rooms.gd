@@ -65,8 +65,8 @@ static func on_exit(at: Vector3) -> bool:
 
 ## Where you stand when you come into a room; each seat has its own place.
 static func way_in(room: Room, seat: int) -> Vector3:
-	var x: float = (float(seat % 4) - 1.5) * 1.5
-	var row: float = float(seat / 4) * 1.3
+	var x: float = (float(seat % 4) - 1.5) * 2.1 + (0.0 if seat < 4 else 1.05)  # the second row looks through the gaps of the first
+	var row: float = float(seat / 4) * 1.5
 	return PLACES[room] + Vector3(x, 0.1, 3.9 - row)
 
 
@@ -110,7 +110,7 @@ static func _house(parent: Node3D, room: Room) -> void:
 	var holder := Node3D.new()
 	holder.transform = house_transform(room)
 	parent.add_child(holder)
-	RoomKit.prop(holder, house[3] as String, Vector3.ZERO)
+	RoomKit.contact(holder, RoomKit.prop(holder, house[3] as String, Vector3.ZERO), 1.2)
 	# Walls to the left and right of the door, one behind it and one above it. half width, back, front, height
 	var size: Array = {Room.BOARD: [4.4, -1.5, 1.35, 6.4], Room.GAMES: [2.8, -1.75, 1.4, 6.9], Room.LOOKS: [2.6, -1.5, 1.2, 6.2], Room.SETUP: [2.1, -1.8, 1.6, 6.0], Room.STATS: [2.7, -1.7, 1.6, 8.0]}[room]
 	var half: float = size[0]
@@ -288,20 +288,20 @@ static func _stats_room(room: Node3D) -> void:
 	Progress.load_once()
 	var level: Vector2i = Progress.level_at(Progress.points)
 	const BACK: float = -7.9
-	Look.add_box(room, Vector3(6.0, 2.9, 0.3), Vector3(0.0, 3.5, BACK - 0.1), Brand.INK, false)
-	Look.add_box(room, Vector3(6.4, 3.3, 0.2), Vector3(0.0, 3.5, BACK - 0.25), Brand.GOLD, false)
-	for line: Array in [["LEVEL %d" % level.x, 4.1, 0.0095, Brand.TITLE], [Progress.title_of(level.x), 3.15, 0.0052, Color.WHITE]]:
+	Look.add_box(room, Vector3(6.0, 2.9, 0.3), Vector3(0.0, 4.25, BACK - 0.1), Brand.INK, false)
+	Look.add_box(room, Vector3(6.4, 3.3, 0.2), Vector3(0.0, 4.25, BACK - 0.25), Brand.GOLD, false)
+	for line: Array in [["LEVEL %d" % level.x, 4.85, 0.0095, Brand.TITLE], [Progress.title_of(level.x), 3.9, 0.0052, Color.WHITE]]:
 		var text: Label3D = sign_text(line[0] as String, line[2] as float)
 		text.modulate = line[3] as Color
 		text.position = Vector3(0.0, line[1] as float, BACK + 0.12)
 		room.add_child(text)
 	var part: float = float(level.y) / float(Progress.step_of(level.x))
-	Look.add_box(room, Vector3(5.0, 0.42, 0.1), Vector3(0.0, 2.45, BACK + 0.08), Brand.WELL, false)
+	Look.add_box(room, Vector3(5.0, 0.42, 0.1), Vector3(0.0, 3.2, BACK + 0.08), Brand.WELL, false)
 	if part > 0.01:
 		var bar := MeshInstance3D.new()
 		bar.mesh = Look.rounded_box(Vector3(5.0 * part, 0.36, 0.12), 0.05)
 		bar.material_override = Look.glow_material(Brand.GOLD, 0.7)
-		bar.position = Vector3(-2.5 + 2.5 * part, 2.45, BACK + 0.12)
+		bar.position = Vector3(-2.5 + 2.5 * part, 3.2, BACK + 0.12)
 		room.add_child(bar)
 	# Two cabinets with four shelves, four badges on each side of a shelf.
 	var names: Array = Progress.BADGES.keys()
@@ -322,7 +322,10 @@ static func _stats_room(room: Node3D) -> void:
 		sign.position = spot + Vector3(0.0, 0.60, 0.0)
 		sign.shaded = false
 		sign.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-		sign.modulate = Color.WHITE if has else Color(0.17, 0.13, 0.28)
+		sign.modulate = Color.WHITE if has else Brand.shade(Brand.PLATE, 0.3)
+		# A light card behind every badge, so that also the dark shape of one you do not have yet can be read.
+		var card: Node3D = Look.add_box(room, Vector3(1.72, 1.06, 0.08), spot + Vector3(0.0, 0.62, -0.42), Brand.CREAM if has else Brand.SOFT.darkened(0.12), false)
+		(card.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sign.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		room.add_child(sign)
 		Look.add_box(room, Vector3(1.0, 0.14, 0.6), spot, Brand.GOLD if has else Color("6b5a92"), false)
@@ -378,15 +381,14 @@ static func _slides(parent: Node3D, where: Transform3D, at: Vector3, size: Vecto
 	screen.mesh = plane
 	screen.transform = where * Transform3D(Basis.IDENTITY, at)
 	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var light := StandardMaterial3D.new()
-	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	light.albedo_color = Color(0.92, 0.92, 0.98)
-	light.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	screen.material_override = light
+	var glass := ShaderMaterial.new()
+	glass.shader = LobbyStand.SCREEN
+	glass.set_shader_parameter("shape", size.x / size.y)
+	screen.material_override = glass
 	parent.add_child(screen)
 	var turn: Array[int] = [first]
 	var next := func() -> void:
-		light.albedo_texture = GamePicker.picture_of(Lobby.GAME_PATHS[turn[0] % Lobby.GAME_PATHS.size()])
+		glass.set_shader_parameter("picture", GamePicker.picture_of(Lobby.GAME_PATHS[turn[0] % Lobby.GAME_PATHS.size()]))
 		turn[0] += 1
 	next.call()
 	var clock := Timer.new()
@@ -422,7 +424,7 @@ static func _tile(room: Node3D, at: Vector3, color: Color, skip: bool) -> void:
 
 
 static func _solid(parent: Node3D, toy: String, at: Vector3, yaw: float, size: float, box: Vector3) -> void:
-	RoomKit.prop(parent, toy, at, yaw, size)
+	RoomKit.contact(parent, RoomKit.prop(parent, toy, at, yaw, size), 1.2)
 	_wall_box(parent, at, yaw, box)
 
 

@@ -8,6 +8,10 @@ extends RefCounted
 const SHAPES: PackedStringArray = ["●", "■", "▲", "★", "◆", "♥", "✚", "☾", "⬢", "⧗"]
 
 
+## The plain white signs for buttons and stands (tools/icons/signs.py).
+const SIGNS: String = "res://assets/icons/ui/%s.svg"
+
+
 static func of_color(index: int) -> String:
 	return SHAPES[posmod(index, SHAPES.size())]
 

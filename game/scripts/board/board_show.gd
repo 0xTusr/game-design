@@ -210,6 +210,7 @@ func _build_panel() -> void:
 	panel.position = Vector2(14.0, 14.0)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(panel)
+	Phone.keep_clear(panel)
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 14)
@@ -229,6 +230,7 @@ func _build_panel() -> void:
 	legend.add_theme_constant_override("separation", 16)
 	legend.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	legend.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	Phone.keep_clear(legend)
 	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)

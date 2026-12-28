@@ -1,9 +1,12 @@
 class_name Progress
 extends RefCounted
 ## What this player has done so far: level, numbers, badges. Kept on this device only (user://progress.json), never sent to anybody.
-## A new badge is one line in BADGES and one in _earned().
+## A new badge is one line in BADGES and one in _earned(). How the file survives updates: SaveFile.
 
 const FILE: String = "user://progress.json"
+## Raise it when the file changes its shape, and add how to get there in STEPS (never remove an old step).
+const VERSION: int = 2
+const KNOWN: PackedStringArray = ["version", "points", "numbers", "games", "badges", "unknown_badges"]
 const RULES: ProgressRules = preload("res://scripts/progress_rules.tres")
 ## Name -> title, what for, picture (assets/icons).
 const BADGES: Dictionary[String, Array] = {
@@ -34,6 +37,9 @@ static var numbers: Dictionary = {}
 static var games: Dictionary = {}
 ## The badges somebody has, in the order they came.
 static var badges: Array[String] = []
+## Out of a newer version of the game: kept, so going back and forth between versions costs nothing.
+static var _strangers: Dictionary = {}
+static var _other_badges: Array[String] = []
 static var _loaded: bool = false
 static var _tonight: int = 0
 
@@ -49,12 +55,23 @@ static func load_once() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not Options.use_file or not FileAccess.file_exists(FILE):
-		return
-	var kept: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-	if not kept is Dictionary:
-		return
-	read_from(kept as Dictionary)
+	if Options.use_file:
+		load_from(FILE)
+
+
+static func load_from(path: String) -> void:
+	read_from(SaveFile.read(path, VERSION, _steps()))
+
+
+static func _steps() -> Dictionary[int, Callable]:
+	return {1: _from_1}
+
+
+## 0.12.0 to 0.15.0 threw away badges they did not know; from 0.16.0 on they have a place of their own.
+static func _from_1(data: Dictionary) -> Dictionary:
+	if not data.has("unknown_badges"):
+		data["unknown_badges"] = []
+	return data
 
 
 ## Takes what fits and leaves out the rest: somebody may have written in the file.
@@ -69,8 +86,18 @@ static func read_from(data: Dictionary) -> void:
 			games[str(key)] = [_whole((pair as Array)[0]), _whole((pair as Array)[1])]
 	if data.get("badges") is Array:
 		for badge: Variant in data["badges"] as Array:
-			if BADGES.has(str(badge)) and not badges.has(str(badge)):
-				badges.append(str(badge))
+			_take_badge(str(badge))
+	if data.get("unknown_badges") is Array:
+		for badge: Variant in data["unknown_badges"] as Array:
+			_take_badge(str(badge))
+	_strangers = SaveFile.strangers(data, KNOWN)
+	_strangers["version"] = maxi(SaveFile.version_of(data), VERSION)
+
+
+static func _take_badge(badge: String) -> void:
+	var into: Array[String] = badges if BADGES.has(badge) else _other_badges
+	if not into.has(badge):
+		into.append(badge)
 
 
 static func _whole(what: Variant) -> int:
@@ -84,9 +111,13 @@ static func _table(what: Variant) -> Dictionary:
 static func save() -> void:
 	if not Options.use_file:
 		return
-	var file := FileAccess.open(FILE, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify({"version": 1, "points": points, "numbers": numbers, "games": games, "badges": badges}, "\t"))
+	save_to(FILE)
+
+
+static func save_to(path: String) -> bool:
+	var data: Dictionary = {"version": VERSION, "points": points, "numbers": numbers, "games": games, "badges": badges, "unknown_badges": _other_badges}
+	data.merge(_strangers, true)
+	return SaveFile.write(path, data)
 
 
 ## For tests, and for whoever wants to begin again.
@@ -95,6 +126,8 @@ static func forget() -> void:
 	numbers = {}
 	games = {}
 	badges = []
+	_other_badges = []
+	_strangers = {}
 	_tonight = 0
 	_loaded = true
 

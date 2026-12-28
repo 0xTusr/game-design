@@ -130,12 +130,20 @@ func _host() -> void:
 		await get_tree().create_timer(0.5).timeout
 
 
-## The host stands on the pad for computer players, gets one too many, and takes that one out again.
+## The host stands at the stand for computer players, gets one too many, and takes that one out again.
 func _add_cpus(lobby: Lobby) -> void:
 	var mine: Alien = lobby.net_world.alien_for_seat(Net.local_seat())
 	mine.global_position = Lobby.spot(Lobby.Pad.ADD_CPU) + Vector3(0.0, 0.2, 0.0)
 	mine.reset_physics_interpolation()
-	_check(await _wait_until(func() -> bool: return Net.cpu_seats().size() > _cpus, 8.0), "the pad adds computer players")
+	while Net.cpu_seats().size() <= _cpus:
+		var before: int = Net.cpu_seats().size()
+		await get_tree().create_timer(0.3).timeout
+		Input.action_press("p0_jump")
+		await get_tree().create_timer(0.1).timeout
+		Input.action_release("p0_jump")
+		if not await _wait_until(func() -> bool: return Net.cpu_seats().size() > before, 4.0):
+			break
+	_check(Net.cpu_seats().size() > _cpus, "the stand adds computer players")
 	mine.global_position = Lobby.SPAWNS[0]
 	mine.reset_physics_interpolation()
 	_check(Net.remove_cpu() and _complete(), "and the menu takes one out again")

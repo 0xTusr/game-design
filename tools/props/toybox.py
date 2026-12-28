@@ -335,6 +335,22 @@ def star_light():
     return t
 
 
+def puffed(center, half, turn=None):
+    """A filled pillow: thick in the middle, drawn thin along the seam, with four pointed corners."""
+    c, h = V(*center), V(*half)
+
+    def f(p):
+        q = p - c
+        if turn is not None:
+            q = q @ turn
+        x, z = np.abs(q[..., 0]) / h[0], np.abs(q[..., 2]) / h[2]
+        pull = .07 * (1 - z ** 2), .07 * (1 - x ** 2)  # the sides are pulled in between the corners
+        full = np.clip((1 - np.clip(x + pull[0], 0, 1) ** 2.6) * (1 - np.clip(z + pull[1], 0, 1) ** 2.6), 0, 1) ** .5
+        rim = np.maximum((x + pull[0] - 1) * h[0], (z + pull[1] - 1) * h[2])
+        return smax(np.abs(q[..., 1]) - (.05 + (h[1] - .05) * full), rim, .06) * .6
+    return f
+
+
 def bed():
     """End of a giant bed, 9 m wide, blanket hanging down in folds."""
     t = Toy("bed", (-5.1, -.05, -2.6), (5.1, 4.0, 2.6), .062)
@@ -353,8 +369,10 @@ def bed():
         t.coat(lambda p, i=i: np.maximum(np.abs(p[..., 0] - i * .95) - .05, 2.0 - p[..., 1]), "5f6fa3", .04)
     for z in (-1.6, -.65, .3, 1.2):
         t.coat(lambda p, z=z: np.maximum(np.abs(p[..., 2] - z) - .05, 2.4 - p[..., 1]), "5f6fa3", .04)
-    t.put(ellipsoid((-1.7, 3.1, -1.7), (1.55, .55, .8), rot(yaw=6, pitch=16)), WHITE, .04)
-    t.put(ellipsoid((1.7, 3.1, -1.7), (1.55, .55, .8), rot(yaw=-8, pitch=16)), CORAL, .04)
+    # The sheet, folded back over the blanket, and two plump pillows leaning on each other.
+    t.put(lambda p: smax(fold(p) - .07, np.maximum(-1.55 - p[..., 2], p[..., 2] + .55), .06), WHITE, .03)
+    t.put(puffed((-2.0, 3.32, -1.75), (1.75, .46, 1.0), rot(yaw=5, pitch=34)), CREAM, .03)
+    t.put(puffed((1.95, 3.32, -1.75), (1.75, .46, 1.0), rot(yaw=-7, pitch=36, roll=4)), CORAL, .03)
     return t
 
 
@@ -425,12 +443,7 @@ def snow_globe():
 def pillow():
     t = Toy("pillow", (-1.75, -.05, -1.25), (1.75, 1.1, 1.25), .03)
 
-    def f(p):
-        x, z = np.abs(p[..., 0]) / 1.62, np.abs(p[..., 2]) / 1.12
-        puff = np.clip((1 - x ** 3.2) * (1 - z ** 3.2), 0, 1) ** .42
-        edge = box((0, .5, 0), (1.62, .6, 1.12), .12)(p)
-        return smax(np.abs(p[..., 1] - .5) - (.05 + .45 * puff), edge, .06) * .55
-    t.put(f, WHITE)
+    t.put(puffed((0, .5, 0), (1.66, .5, 1.16)), WHITE)
     for i in range(-3, 4):
         t.coat(lambda p, i=i: np.abs(p[..., 0] - i * .5) - .09, "f3b9c6", .03)
     return t

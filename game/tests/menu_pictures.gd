@@ -75,7 +75,10 @@ func _run() -> void:
 	await get_tree().process_frame
 	lobby.call_everybody(LobbyRooms.Room.LOOKS)
 	lobby._mine().global_position = Lobby.spot(Lobby.Pad.LOOK) + Vector3(0.0, 0.2, 0.0)
-	await get_tree().create_timer(2.6).timeout
+	await get_tree().create_timer(0.6).timeout
+	await _shoot("lobby_near")
+	lobby.choose(Lobby.Pad.LOOK)
+	await get_tree().create_timer(1.6).timeout
 	await _shoot("lobby_look")
 	for tab: String in ["colour", "hat", "glasses"]:
 		(lobby._panel.find_children("*", "TabContainer", true, false)[0] as Tabs).turn(1)

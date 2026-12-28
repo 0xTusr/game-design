@@ -33,6 +33,7 @@ static func dress_up(now: Callable, pick: Callable, taken: Callable) -> Wardrobe
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	made.add_child(panel)
+	Phone.keep_clear(panel)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size.x = WIDE
 	column.add_theme_constant_override("separation", 10)
