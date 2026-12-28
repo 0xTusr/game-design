@@ -105,3 +105,36 @@ PHASE 4: CRAFT, ZOOM-IN & ITERATION LOOP (DO NOT SKIP)
 | Bloom, light shafts, dust, sparkles | Bulbs along the curtain, one beam on the crown, stars round it, dust in the air; the mat does not bloom |
 | Bright rims, light through leaves, ACES, grading | All in. Grading by saturation and contrast, no separate colour table (LUT) |
 | Motion blur, mirrors, water shimmer | Left out on purpose: nothing fast, no mirror and no water in this room |
+
+**The last round (phase 4)**
+
+| Asked | What we did |
+| --- | --- |
+| Overview and close-ups | 22 places in the room and 16 aliens (front, three quarters, side), before and after, on Windows and in the browser's renderer |
+| Scrap and rebuild what is weak | Thrown away and made again: the way the aliens' skin was cut open, the icing, the pedestal's rings, the heart glasses, the star on the backpack, the leaves' veins |
+| Back to back pictures | 16 in a row from one place: only walking aliens, bulbs and sparkles change, no shimmer in shadows, no two faces fighting |
+| Second full pass | Done after a critique of the first; what it found is in the line above |
+
+## Speed
+
+Measured 2026-12-28 on the founder's PC, 1600 x 900, eight aliens in the room, 60 pictures a second in both versions.
+
+| | 0.16.0 | 0.17.0 |
+| --- | --- | --- |
+| Windows: things drawn, triangles | 308, 496 000 | 233, 718 000 |
+| Windows: picture memory | 510 MB | 606 MB |
+| Windows: graphics card per picture | 5.6 ms | 5.5 ms |
+| Browser's renderer: things drawn | 345 | 295 |
+| Browser's renderer: picture memory | 105 MB | 149 MB |
+| Browser's renderer: graphics card per picture, best of three | 1.6 ms | 1.9 ms (up to 3.8: the card changes gear by itself) |
+
+The browser and phones do not get the big pictures but `assets/light/`: half the size, colours as WebP, folds in the format graphics cards read.
+Before that, the browser's game file was 24 MB instead of 12.
+
+## Still weak, or not checked
+
+- Not seen on a real phone, a weak laptop or a Mac by us: numbers come from one strong PC and from GitHub's Macs.
+- 96 pairs of hat and alien were fitted by numbers, about 20 were looked at. The duck and the egg sit on Bubble's glass helmet, not on the head.
+- A close look at the browser version shows softer stitches and a blurrier wardrobe than Windows: that is the price of the small download.
+- The short films and game pictures (picker, website) still show the aliens' old skin.
+- The other rooms and the minigames keep their old, simpler things; next to the new aliens you notice it more.

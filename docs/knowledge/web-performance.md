@@ -3,8 +3,8 @@ id: web-performance
 title: Fast and sharp in the browser
 use: Touching the browser version: loading, caching, stutter, resolution, frame rate
 tags: [web, webgl, shaders, caching, loading, performance, cloudflare]
-related: [godot-rendering, godot-engineering, map-building, netcode, being-found, sound]
-updated: 2026-12-25
+related: [studio, godot-rendering, godot-engineering, map-building, netcode, being-found, sound]
+updated: 2026-12-28
 ---
 ## Use this when
 Touching `game/web/`, `web/`, `scripts/web_pace.gd`, or anything behind `Look.simple`. How it should look: [[godot-rendering]]. Texts, logo and link previews: [[being-found]]. Sound in the browser: [[sound]].
@@ -25,6 +25,9 @@ Measured on the founder's PC (RTX 4070 Laptop) in a real Chrome, 50 Mbit/s, 2560
 The download was never the main problem. **Building shaders was: 25 of the 32 seconds.**
 
 ## Rules
+**Weight** (0.17.0)
+- New models with pictures doubled the game file at once (12 to 24 MB; Cloudflare refuses a file over 25). Pictures were most of it. The browser and phones have a light set of their own: [[studio]].
+
 **Keeping files** (`web/worker.js`, `forever`)
 - Only a file that is there may be kept for good. A rule in `_headers` also counts for missing files: in 0.5.2 a browser that came in the seconds of an
   update would have remembered "not there" for a year. `web/settled.mjs` waits after a deploy until every file is served ten times in a row.

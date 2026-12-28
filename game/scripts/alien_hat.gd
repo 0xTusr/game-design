@@ -9,7 +9,7 @@ const TITLES: PackedStringArray = ["No hat", "Party hat", "Paper crown", "Propel
 const FOLDER: String = "res://assets/hats/"
 const GRAVITY: float = 15.0
 ## How these two lie on a shelf: turned (degrees) round x and z, and lifted by y (metres). The others stand on their lowest edge.
-const LEAN: Dictionary[String, Vector3] = {"cap": Vector3(-4.0, 0.060, 0.0), "sock": Vector3(0.0, 0.088, 10.0)}
+const LEAN: Dictionary[String, Vector3] = {"cap": Vector3(-4.0, 0.060, 0.0), "sock": Vector3(0.0, 0.103, 10.0)}
 const PROPELLER_AT := Vector3(0.0, 0.335, 0.0)
 
 var _toy: Node3D

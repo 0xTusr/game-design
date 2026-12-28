@@ -17,7 +17,7 @@ What we have learned about building this game, as small linked notes. Written by
 | Adding or changing a sound, the music, a volume, or hunting a sound problem in the browser | [Sound: buses, layered effects, ducking and music](sound.md) | audio, sound, music, web, godot | 2026-12-28 |
 | Making or changing a detailed model with baked pictures (wardrobe room, hats, glasses, the aliens' skin) | [Studio models: built in layers in Blender, baked onto light meshes](studio.md) | models, blender, baking, textures, normal-map, materials, web | 2026-12-28 |
 | Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-28 |
-| Touching the browser version: loading, caching, stutter, resolution, frame rate | [Fast and sharp in the browser](web-performance.md) | web, webgl, shaders, caching, loading, performance, cloudflare | 2026-12-25 |
+| Touching the browser version: loading, caching, stutter, resolution, frame rate | [Fast and sharp in the browser](web-performance.md) | web, webgl, shaders, caching, loading, performance, cloudflare | 2026-12-28 |
 | Designing or animating a character | [Research: characters, animation and the cartoon look](../research/characters-animation-rendering.md) | characters, animation, style | 2026-12-22 |
 | Choosing fonts, sounds or free asset packs | [Research: first quality pass and free asset packs](../research/quality-and-assets.md) | assets, licences, rendering | 2026-12-22 |
 

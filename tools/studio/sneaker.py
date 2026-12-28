@@ -127,7 +127,8 @@ def build():
         base = np.array([[0, -.60, .93], [0, -.22, 1.16], [0, .10, 1.62], [0, .13, 2.02], [0, -.05, 2.30]])
         l = smooth_line(base, 12); k = np.linspace(0, 1, len(l)); y, z = np.interp(t, k, l[:, 1]), np.interp(t, k, l[:, 2]); s = 2 * p - 1
         tip = np.clip((t - .86) / .14, 0, 1); w = w * np.sqrt(1 - .55 * tip ** 2)
-        return s * w, y + .13 * s ** 2 - .02, z - .05 * s ** 2
+        free = np.stack([s * w, y + .13 * s ** 2 - .02, z - .05 * s ** 2]); k = np.clip((t - .42) / .34, 0, 1); k = k * k * (3 - 2 * k)
+        flat = np.stack(S(s * .047, .40 + .74 * np.minimum(t, .78))); return tuple(flat * (1 - k) + free * k)  # low down it lies on the canvas between the two facings
     a.part(lambda q: skin(tongue, lambda p, t: (p, t), .030, 5, 10, .12, .030, q=q, puff=.02), LINING, lambda q: [(stitches(np.concatenate([on(tongue, np.full(60, .08), np.linspace(.4, .93, 60), .032), on(tongue, np.linspace(.08, .92, 30), np.full(30, .94), .032), on(tongue, np.full(60, .92), np.linspace(.93, .4, 60), .032)]), .03, .02, .006), SEAM)])
     a.part(lambda q: skin(tongue, lambda p, t: (.28 + .44 * p, .70 + .16 * t), .050, 3, 2, .2, q=q), RED)
     # eyelets and laces: five holes a side, crossed, both ends loose
@@ -158,7 +159,7 @@ brass_ = brass()
 
 
 def inside(u, v):
-    x, y, z = S(1 - np.asarray(u), np.full_like(u, .985)); k = np.interp(v, [0, .15, .8, 1], [.0, .05, .10, 1.0]); d = np.interp(v, [0, .15, .8, 1], [0, -.10, -1.15, -1.18])
+    x, y, z = S(np.asarray(u), np.full_like(u, .985)); k = np.interp(v, [0, .15, .8, 1], [.0, .05, .10, 1.0]); d = np.interp(v, [0, .15, .8, 1], [0, -.10, -1.15, -1.18])
     return x * (1 - k), .82 + (y - .82) * (1 - k), z + d
 
 

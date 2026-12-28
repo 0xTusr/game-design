@@ -40,7 +40,7 @@ def leaf(long, wide, curl, cup, seed, q, under=False, twist=0.0):
         x = s * w
         x, up = x * np.cos(t) - up * np.sin(t), x * np.sin(t) + up * np.cos(t)
         return x, -(y - up * np.sin(a)), z + up * np.cos(a)
-    nu, nv = (6, 18) if q == 1 else (40, 72)
+    nu, nv = (6, 24) if q == 1 else (72, 200)
     near = lambda v: v - .11 * np.sin(2 * np.pi * v)      # more points at the foot and the tip, where the outline bends
     m = sheet(lambda u, v: fn(1 - u, near(v)) if not under else fn(u, near(v)), nu, nv)
     m.fn = fn
@@ -78,13 +78,13 @@ def build():
         def veins(q, long=long, wide=wide, curl=curl, cup=cup, i=i, twist=twist, place=place):
             fn = leaf(long, wide, curl, cup, i, 1, twist=twist).fn
             out_ = []
-            v = np.linspace(.0, .985, 40); x, y, z = fn(v * 0 + .5, v)
+            v = np.linspace(.0, .985, 110); x, y, z = fn(v * 0 + .5, v)
             out_.append(tube(np.stack([x, y, z + .004], -1), [.022 * size, .015 * size, .004], 8, 1, soft=False))
             for k in range(8):
                 for s in (-1, 1):
-                    t = np.linspace(0, 1, 20); vv = (k + .35 * (k == 0) + 1.6 * t * .93) / 9.0; uu = .5 + s * t * .465  # in the dents between the pillows
+                    t = np.linspace(0, 1, 48); vv = (k + .35 * (k == 0) + 1.6 * t * .93) / 9.0; uu = .5 + s * t * .465  # in the dents between the pillows
                     x, y, z = fn(uu, np.clip(vv, 0, .97))
-                    out_.append(tube(np.stack([x, y, z + .003], -1), [.0105 * size, .0040], 6, 1, soft=False))
+                    out_.append(tube(np.stack([x, y, z + .006], -1), [.0115 * size, .0050], 8, 1, soft=False))
             return [(place(join(out_)), VEIN)]
         a.part(lambda q, long=long, wide=wide, curl=curl, cup=cup, i=i, twist=twist, place=place: place(leaf(long, wide, curl, cup, i, q, twist=twist)), GREEN, veins, sharp=180)
         a.part(lambda q, long=long, wide=wide, curl=curl, cup=cup, i=i, twist=twist, place=place: place(leaf(long, wide, curl, cup, i, q, True, twist=twist)), UNDER, sharp=180)

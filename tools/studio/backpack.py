@@ -92,8 +92,6 @@ def build():
     a.part(lambda q: skin(soft, pocket, .17, 9, 8, .22, .02, q=q, puff=.14), LIGHT, sharp=80)
     pk = lambda u, v: tuple(on(soft, np.asarray(u), np.asarray(v), 0).T)
     front_ = bulge(pocket, .17, .14)
-    edge = lambda t: around(t, .045)
-    a.part(lambda q: tube(np.stack(front_(*edge(np.linspace(0, 1, n(q, 32, 5) + 1)[:-1])), -1), .024, 6 * (2 if q > 1 else 1), 1, soft=False, closed=True), PIPE)
     track(a, front_, lambda t: (.10 + .80 * t, .66 + .10 * np.sin(np.pi * t)), .010, .22, .040)
     flap = lambda p, t: (.02 + .96 * p, 1.02 - (.30 + .10 * np.sin(np.pi * p)) * (1 - t) )
     # the label

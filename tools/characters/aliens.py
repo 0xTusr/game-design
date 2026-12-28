@@ -7,7 +7,7 @@ so every animation in game/scripts/alien_rig.gd works on all of them.
 import os, pickle, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-from clay import Clay, ellipsoid, limb, curve, rot
+from clay import Clay, ellipsoid, limb, curve, rot, smax
 import skin
 from skin import bump, step, noise
 
@@ -207,7 +207,8 @@ def gloop():
     smile = lambda p: np.maximum(mouth(p), -top(p))
     c.cut(smile, .02)
     c.add(ellipsoid((.02, .745, .255), (.11, .048, .08)), .02)
-    belly = ellipsoid((0, .53, .31), (.24, .22, .26)); c.paint(0, belly, .014); plates(c, belly, .36, .70)
+    belly = ellipsoid((0, .53, .31), (.24, .22, .26)); round_ = belly; belly = lambda p: smax(round_(p), .040 - smile(p), .03)  # it stops below the lip
+    c.paint(0, belly, .014); plates(c, belly, .36, .70)
     spots = [ellipsoid((x, y, z), (r, r, r)) for x, y, z, r in ((.27, 1.00, -.14, .08), (.12, 1.10, -.22, .052), (-.27, .96, -.18, .092), (-.06, .92, -.32, .068), (.21, .74, -.30, .076), (-.24, .66, -.28, .052))]
     for spot in spots:
         c.paint(1, spot, .010)

@@ -28,6 +28,8 @@ Since 0.17.0 the wardrobe room, the hats, the glasses and the aliens carry real 
 ## The light set for the browser and phones
 
 `tools/studio/imports.py` also makes `game/assets/light/`: the same pictures in half the size, shade and roughness in a quarter. Always ask for a picture with `Studio.picture(path)`: it hands out the light one where `Look.simple` is on.
+In the light set colours, roughness and shade are WebP (a quarter of the download, but unpacked in the graphics card's memory), folds are Basis Universal: WebP smears the red and green a normal map lives on.
+All of it as Basis was 9.4 MB instead of 4.5, and a stronger `rdo_quality_loss` hardly helps (3 to 10 saved one tenth). Measure after new pictures: `sh tools/web.sh build` prints the game file's size.
 `export_presets.cfg` leaves the light set out of Windows and Mac, and the big one out of the browser and Android, so nobody downloads both. A new folder of pictures? Add it to `FOLDERS` there **and** to those two lines.
 
 ## What we learned the hard way

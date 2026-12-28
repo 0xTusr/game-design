@@ -21,28 +21,29 @@ def cloth(u, v, side, fine):
     # Folds: one at every ring on top, further down two and two melt together, and none is as wide as the next.
     at = np.clip((np.array(rings) - left) / (right - left), 0, 1)
     at[0], at[-1] = min(at[0], .02), max(at[-1], .98)
-    warp = u + .026 * noise2(u * 3.1, v * .9 + side * 5, 1) * (1 - v)
+    warp = u + .044 * noise2(u * 3.1, v * .9 + side * 5, 1) * (1 - v)
     k = np.interp(warp, at, np.arange(n))
     seed = 3 + side
     low = 1 - v
     top = np.cos(TAU * k)
     slack = .5 + .5 * noise2(np.round(k) * 1.7, v * .35, seed)          # each fold hangs deeper or flatter
-    wide_ = np.cos(TAU * k * .5 + 1.1 * noise2(u * 2.0, v * .8, 8) + side * 1.3)
-    grow = np.clip(low * 1.5, 0, 1); grow = grow * grow * (3 - 2 * grow)
-    y = (.075 + .055 * grow) * top * (.55 + .9 * slack) + .105 * grow * wide_
+    wide_ = np.cos(TAU * k * .5 + 1.9 * noise2(u * 2.0, v * .8, 8) + side * 1.3)
+    grow = np.clip(low * 1.9, 0, 1); grow = grow * grow * (3 - 2 * grow)
+    y = (.075 + .062 * grow) * top * (.30 + 1.25 * slack) + .135 * grow * wide_
     # a fold bulges to both sides and is narrow behind: that is what makes it look like cloth and not like a wave
     x = left + (right - left) * u + (.050 + .035 * grow) * np.sin(TAU * k) * (.6 + .8 * slack) * np.clip(np.minimum(u, 1 - u) * 14, 0, 1)
     sway = .10 * np.sin(2.4 * low + side * 1.4) * low * (.4 + .6 * np.clip(np.minimum(u, 1 - u) * 5, 0, 1))
     x = x + sway * (.5 if side == 0 else -.35)
     # gathered under every ring, hanging a little between two
-    pinch = np.exp(-(low * HIGH / .16) ** 2)
-    y = y * (1 - .72 * pinch)
+    pinch = np.exp(-(low * HIGH / .24) ** 2)
+    y = y * (1 - .80 * pinch)
     sag = .085 * (1 - top) * .5 * np.exp(-(low * HIGH / .5) ** 2)
     z = .035 + (HIGH + .10) * v - sag
     # the hem: heavy, resting on the floor here and there
     foot = np.exp(-(v * HIGH / .30) ** 2)
     y = y * (1 + .20 * foot) + .03 * foot * noise2(u * 9, v * 0, 5)
     z = z + foot * .030 * (1 + noise2(u * 7, v * 0, 2))
+    z = z + low ** 3 * .050 * (1 + noise2(u * 4.3, v * 0, 21))                           # no fold hangs quite as low as the next
     if fine:  # creases that pull away from the rings, and soft dents
         pull = np.exp(-(low * HIGH / .9) ** 2)
         y = y + .016 * pull * np.sin(TAU * k * 3 + 5 * low) * (1 - pinch)
