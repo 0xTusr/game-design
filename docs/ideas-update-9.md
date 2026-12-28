@@ -114,6 +114,7 @@ PHASE 4: CRAFT, ZOOM-IN & ITERATION LOOP (DO NOT SKIP)
 | Scrap and rebuild what is weak | Thrown away and made again: the way the aliens' skin was cut open, the icing, the pedestal's rings, the heart glasses, the star on the backpack, the leaves' veins |
 | Back to back pictures | 16 in a row from one place: only walking aliens, bulbs and sparkles change, no shimmer in shadows, no two faces fighting |
 | Second full pass | Done after a critique of the first; what it found is in the line above |
+| A fresh pair of eyes | A reviewer who knew nothing of the work looked at 43 pictures and named 15 faults. Checked one by one: the curtain falls less evenly, the sneakers got their tongue and lining back (you could look through the shoe), crumbs off the backpack, smooth veins, Gloop's belly stops below the lip, a clearer glass helmet for Bubble, the sock lies on its shelf |
 
 ## Speed
 
@@ -129,12 +130,12 @@ Measured 2026-12-28 on the founder's PC, 1600 x 900, eight aliens in the room, 6
 | Browser's renderer: graphics card per picture, best of three | 1.6 ms | 1.9 ms (up to 3.8: the card changes gear by itself) |
 
 The browser and phones do not get the big pictures but `assets/light/`: half the size, colours as WebP, folds in the format graphics cards read.
-Before that, the browser's game file was 24 MB instead of 12.
+The browser's game file: 12.2 MB in 0.16.0, 19.0 MB now (24 MB before the light set was packed smaller). Once per version, about a second more on a normal line.
 
 ## Still weak, or not checked
 
 - Not seen on a real phone, a weak laptop or a Mac by us: numbers come from one strong PC and from GitHub's Macs.
-- 96 pairs of hat and alien were fitted by numbers, about 20 were looked at. The duck and the egg sit on Bubble's glass helmet, not on the head.
+- 96 pairs of hat and alien were fitted by numbers, about 20 were looked at. The duck and the egg sit on Bubble's glass helmet, not on the head. Paper glasses stand a little off the knight's visor.
+- The white mage is white on white (beard, hair, robe) and the thief a very dark figure: their old colours, kept on purpose.
 - A close look at the browser version shows softer stitches and a blurrier wardrobe than Windows: that is the price of the small download.
-- The short films and game pictures (picker, website) still show the aliens' old skin.
 - The other rooms and the minigames keep their old, simpler things; next to the new aliens you notice it more.
