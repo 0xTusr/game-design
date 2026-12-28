@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bchweww2nwxvp"
+uid="uid://b52yc08kh1hcn"
 path="res://.godot/imported/backpack_color.png-3df87d488c92c24c3406f1c328aaf53f.ctex"
 metadata={
 "vram_texture": false
@@ -15,11 +15,11 @@ dest_files=["res://.godot/imported/backpack_color.png-3df87d488c92c24c3406f1c328
 
 [params]
 
-compress/mode=4
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=1
-compress/rdo_quality_loss=3.0
+compress/rdo_quality_loss=8.0
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0

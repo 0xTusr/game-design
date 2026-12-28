@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://p4aa78qfkyjb"
+uid="uid://bd75slct4yt"
 path="res://.godot/imported/sprout_paint.png-9d66f6de0ac1a0d1ae4790f3b2be7fbd.ctex"
 metadata={
 "vram_texture": false
@@ -15,11 +15,11 @@ dest_files=["res://.godot/imported/sprout_paint.png-9d66f6de0ac1a0d1ae4790f3b2be
 
 [params]
 
-compress/mode=4
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=1
-compress/rdo_quality_loss=3.0
+compress/rdo_quality_loss=8.0
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0

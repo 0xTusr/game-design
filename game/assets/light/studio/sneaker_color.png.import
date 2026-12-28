@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://u4v8fvlm10dh"
+uid="uid://btwl6e3xwm3tn"
 path="res://.godot/imported/sneaker_color.png-4a498471c723eb209d1fd61c850c3271.ctex"
 metadata={
 "vram_texture": false
@@ -15,11 +15,11 @@ dest_files=["res://.godot/imported/sneaker_color.png-4a498471c723eb209d1fd61c850
 
 [params]
 
-compress/mode=4
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=1
-compress/rdo_quality_loss=3.0
+compress/rdo_quality_loss=8.0
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0

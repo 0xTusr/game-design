@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://boea48a35sl5"
+uid="uid://c7ab0bmkf0kdf"
 path="res://.godot/imported/curtain_normal.png-d0a29745aaa879e0ce1ef2a69aa34985.ctex"
 metadata={
 "vram_texture": false
@@ -17,9 +17,9 @@ dest_files=["res://.godot/imported/curtain_normal.png-d0a29745aaa879e0ce1ef2a69a
 
 compress/mode=4
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=1
-compress/rdo_quality_loss=3.0
+compress/rdo_quality_loss=8.0
 compress/hdr_compression=1
 compress/normal_map=1
 compress/channel_pack=0
