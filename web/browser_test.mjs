@@ -119,11 +119,17 @@ async function online() {
 	const link = `${SITE}/play/?room=${lobby.code}&args=--report`;
 	let friend = await Tab.open(link);
 	check(await friend.until((s) => s.scene === "lobby" && s.players === 2, 40), "a friend with the link lands in the same lobby");
-	await sleep(500);
-	const at = (await friend.state()).aliens, before = JSON.stringify(at[(await friend.state()).seat]);
+	const mine = async () => { const s = await friend.state(); return JSON.stringify(s.aliens[s.seat]); };
+	let before = "";
+	for (let turn = 0; turn < 20; turn++) { // it drops in from above: wait until it stands still
+		const now = await mine();
+		if (now && now === before) break;
+		before = now; await sleep(500);
+	}
 	await friend.picture("online-1b-name");
 	await named(friend, "Sad Dawe");
-	check(JSON.stringify((await friend.state()).aliens[(await friend.state()).seat]) === before, "typing a name moves nobody");
+	const after = await mine();
+	check(after === before, `typing a name moves nobody (${before} and ${after})`);
 	check(await host.until((s) => ["Sad Dawe", "Wasd Qe"].every((name) => s.texts.some(([t]) => t.includes(name))), 5), "both names stand in the host's lobby");
 	await friend.walk(1.5, 4.5);
 	await sleep(700);

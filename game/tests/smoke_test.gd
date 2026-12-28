@@ -685,6 +685,9 @@ func _test_characters() -> void:
 		bones.append(names)
 		_check(names.has("mouth") and rig.find_child("eye_L", true, false) != null, "characters: %s has a mouth and eyes" % AlienRig.TITLES[kind])
 		rig.queue_free()
+	await _frames(3)
+	_check(range(AlienRig.KINDS.size()).all(func(kind: int) -> bool: return ResourceLoader.has_cached("res://assets/characters/%s_paint.png" % AlienRig.KINDS[kind])),
+		"characters: their skins stay in memory when a scene ends, or every game starts late")
 	var cpu_hats: Dictionary = {}
 	for seat: int in PlayerInput.MAX_PLAYERS:
 		cpu_hats[AlienHat.for_cpu(seat)] = true

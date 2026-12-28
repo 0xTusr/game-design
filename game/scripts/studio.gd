@@ -8,20 +8,28 @@ const FOLDER: String = "res://assets/studio/"
 const LIGHT: String = "res://assets/light/"
 
 static var _paints: Dictionary[String, ShaderMaterial] = {}
+## Kept once they are read. Otherwise they go with the last alien of a scene, and every lobby and every game reads them from
+## disk again: eight aliens took 120 to 260 ms instead of 20.
+static var _pictures: Dictionary[String, Texture2D] = {}
+static var _meshes: Dictionary[String, Mesh] = {}
 
 
 ## A picture as this device takes it: browser and phones have a set of half the size (tools/studio/imports.py makes it), and only that one in their download.
 static func picture(path: String) -> Texture2D:
-	var light: String = path.replace("res://assets/", LIGHT)
-	return load(light if Look.simple and ResourceLoader.exists(light) or not ResourceLoader.exists(path) else path) as Texture2D
+	if not _pictures.has(path):
+		var light: String = path.replace("res://assets/", LIGHT)
+		_pictures[path] = load(light if Look.simple and ResourceLoader.exists(light) or not ResourceLoader.exists(path) else path) as Texture2D
+	return _pictures[path]
 
 
 static func mesh_of(toy: String, folder: String = FOLDER) -> Mesh:
-	var scene := (load("%s%s.glb" % [folder, toy]) as PackedScene).instantiate()
-	var found: MeshInstance3D = scene if scene is MeshInstance3D else scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	var mesh: Mesh = found.mesh
-	scene.free()
-	return mesh
+	var path: String = "%s%s.glb" % [folder, toy]
+	if not _meshes.has(path):
+		var scene := (load(path) as PackedScene).instantiate()
+		var found: MeshInstance3D = scene if scene is MeshInstance3D else scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		_meshes[path] = found.mesh
+		scene.free()
+	return _meshes[path]
 
 
 ## `change`: numbers of the shader that are different for this one. The same words give the same material, so it costs one only.

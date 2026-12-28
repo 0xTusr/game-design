@@ -46,6 +46,8 @@ All of it as Basis was 9.4 MB instead of 4.5, and a stronger `rdo_quality_loss` 
 - Stopped `aliens.py`? Its four helpers go on and overwrite the next run's pictures. Stop the whole tree (`taskkill /T`).
 - White dots inside a soft shadow are too few samples, not a wrong bias: `soft_shadow_filter_quality`.
 
+- **A picture nobody holds is read from disk again.** Godot forgets a resource with its last user, and every change of scene removes all aliens: eight of them took 120 to 260 ms in every lobby and every game instead of 20, and friends' screens started late. `Studio.picture()` and `Studio.mesh_of()` keep what they have read (0.17.0; the smoke test looks after it). Found by the full lobby test, not by eye.
+
 ## Look at it
 
 - Room: `res://tests/look_pictures.tscn -- --quiet --into=FOLDER` (`--only=crown,plant`, `--count` for draw calls, `--still=20` for flicker, `--soft=N` for shadows).
