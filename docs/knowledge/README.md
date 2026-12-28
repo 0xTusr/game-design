@@ -65,4 +65,5 @@ graph LR
   map-building --- web-performance
   netcode --- web-performance
   sound --- web-performance
+  toy-sculpting --- web-performance
 ```

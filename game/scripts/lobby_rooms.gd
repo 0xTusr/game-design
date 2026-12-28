@@ -65,7 +65,7 @@ static func on_exit(at: Vector3) -> bool:
 
 ## Where you stand when you come into a room; each seat has its own place.
 static func way_in(room: Room, seat: int) -> Vector3:
-	var x: float = (float(seat % 4) - 1.5) * 2.1 + (0.0 if seat < 4 else 1.05)  # the second row looks through the gaps of the first
+	var x: float = (float(seat % 4) - 1.5) * 1.7 + (0.0 if seat < 4 else 0.85)  # the second row looks through the gaps of the first
 	var row: float = float(seat / 4) * 1.5
 	return PLACES[room] + Vector3(x, 0.1, 3.9 - row)
 

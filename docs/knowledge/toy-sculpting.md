@@ -37,3 +37,11 @@ Every model is ours: Python adds up smooth shapes (signed distance fields), then
 `tools/characters/concepts.py` and the `concepts/` models are the first shape studies, kept only as history. The script no longer runs with today's `clay.py`.
 
 Placing the result in a room: [[map-building]].
+
+## The contract with Godot (checked by `python tools/props/check_glb.py`)
+
+- Metres, +Y up, front toward +Z, feet at height 0. Scale and rotation are in the points, never on the node.
+- Triangles only, with normals. At most 60,000 a model; [[web-performance]] says why fewer is better.
+- **Our toys carry their colour and their soft shade in the corners of the mesh** (`COLOR_0`), not in pictures. So there are no UVs, no seams, no padding and nothing to bake, one material serves every toy, and the browser loads no texture. Fine grain, roughness and scratches come out of `toy_prop.gdshader`.
+- If a model ever does need pictures: UVs that do not overlap, 8 pixels of padding at 1024, about 256 pixels a metre everywhere, normal maps the OpenGL way (+Y), baked with a cage, tangents exported.
+- What you bump into is never the model itself: a box, a cylinder or a ball in code (`LobbyRooms._wall_box`, `RoomKit.solid_prop`), or for tracks a simplified strip. No `-colonly` meshes, because a simple shape is faster still and nobody can snag on it.

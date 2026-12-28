@@ -156,7 +156,7 @@ func _lay_out(moves: Array) -> void:
 		var places: Array[float] = PLACES_OF_FOUR if actions.size() > PLACES.size() + 1 else PLACES
 		var near: bool = index <= places.size()
 		var angle: float = deg_to_rad(places[index - 1] if near else FAR_PLACES[mini(index - 1 - places.size(), FAR_PLACES.size() - 1)])
-		var far: float = main_radius + side_radius + (39.0 if places == PLACES_OF_FOUR else 22.0) + (0.0 if near else side_radius * 2.0 + 10.0)
+		var far: float = main_radius + side_radius + (49.0 if places == PLACES_OF_FOUR else 22.0) + (0.0 if near else side_radius * 2.0 + 10.0)
 		var at: Vector2 = middle + Vector2(-cos(angle), -sin(angle)) * far
 		_spots[actions[index]] = Vector3(at.x, at.y, side_radius)
 	_spots[PAUSE] = Vector3(screen.x - _gaps.y - 40.0, 40.0, 25.0)  # the corner: nothing else is allowed there (Phone.keep_clear)

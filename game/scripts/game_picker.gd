@@ -24,7 +24,7 @@ var _now: int = -1
 var _still: float = 0.0
 var _title: Label
 var _film: GameFilm
-var _words: Label
+var _words: VBoxContainer
 var _mix: Button
 var _team: Button
 var _rules: Dictionary[int, String] = {}
@@ -94,11 +94,11 @@ func _side() -> Control:
 	side.add_child(_title)
 	_film = GameFilm.make(Vector2(SIDE, SIDE * 9.0 / 16.0))
 	side.add_child(_film)
-	_words = UiKit.label("", 17, Brand.SOFT)
-	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_words = VBoxContainer.new()
+	_words.add_theme_constant_override("separation", 4)
 	_words.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_words.clip_text = true
+	_words.clip_contents = true
+	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.add_child(_words)
 	_mix = _switch(func() -> void: _toggle_mix(_now))
 	_team = _switch(func() -> void: _toggle_team(_now))
@@ -165,7 +165,7 @@ func _look_at(index: int) -> void:
 	_still = 0.0
 	_title.text = Lobby.GAME_NAMES[index].capitalize()
 	_film.show_game(Lobby.GAME_PATHS[index], film_after)
-	_words.text = _rules.get(index, "") as String
+	UiKit.write_points(_words, _rules.get(index, "") as String, SIDE)
 	_refresh_side()
 
 
@@ -173,7 +173,7 @@ func _process(delta: float) -> void:
 	_still += delta
 	if _still >= settle_seconds and _now >= 0 and not _rules.has(_now):
 		_rules[_now] = rules_of(Lobby.GAME_PATHS[_now])
-		_words.text = _rules[_now]
+		UiKit.write_points(_words, _rules[_now], SIDE)
 
 
 func _input(event: InputEvent) -> void:
@@ -235,7 +235,7 @@ func _refresh_side() -> void:
 	var path: String = Lobby.GAME_PATHS[_now]
 	var suits: bool = Teams.suits(path)
 	UiKit.spread(_mix, "In the shuffle: %s" % ("On" if Options.is_chosen(path) else "Off"), 18)
-	UiKit.spread(_team, "Teams (from %d players): %s" % [Teams.FEWEST, "Never" if not suits else "On" if Options.team_games.has(path.get_file().get_basename()) else "Off"], 18)
+	UiKit.spread(_team, "Teams, 2 or 3 (from %d players): %s" % [Teams.FEWEST, "Never" if not suits else "On" if Options.team_games.has(path.get_file().get_basename()) else "Off"], 18)
 	_team.disabled = not suits
 
 

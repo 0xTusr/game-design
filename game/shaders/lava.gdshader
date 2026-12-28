@@ -81,5 +81,5 @@ void fragment() {
 	ALBEDO = color * 0.5;
 	ROUGHNESS = 0.8;
 	// Only the hottest line is bright enough to bloom.
-	EMISSION = color * (mix(0.20, 0.82, heat) + 0.42 * crack * core * (0.8 + 0.2 * sin(t * 1.7 + who * 9.0))) + warm * glow * 0.10;
+	EMISSION = color * (mix(0.20, 0.82, heat) + 0.28 * crack * core * (0.8 + 0.2 * sin(t * 1.7 + who * 9.0))) + warm * glow * 0.10;
 }

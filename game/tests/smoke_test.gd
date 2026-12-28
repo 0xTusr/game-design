@@ -1248,7 +1248,7 @@ func _test_safe_moves() -> void:
 	await _frames(12)
 	_check(not second.is_safe(), "hit: and then it is over")
 	await _frames(20)
-	_check(first._name != null and first._name.visible and first._name.text == Session.seat_name(0), "names: over the head")
+	_check(first._name != null and first._name.visible and first._name.text == "%s %s" % [Marks.of_seat(0), Session.seat_name(0)], "names: over the head, with the shape of the seat")
 	Options.show_names = false
 	await _frames(20)
 	_check(not first._name.visible, "names: the setting hides them")

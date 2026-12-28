@@ -93,13 +93,13 @@ static func ring(parent: Node, at: Vector3, color: Color, size: float = 1.6, sec
 		_torus.outer_radius = 1.0
 		_torus.rings = 40
 		_torus.ring_segments = 6
-	_idle_rings = _idle_rings.filter(func(one: MeshInstance3D) -> bool: return is_instance_valid(one))
 	var node: MeshInstance3D = null
-	for old: MeshInstance3D in _idle_rings:
-		if old.get_parent() == parent:
-			node = old
-			_idle_rings.erase(old)
-			break
+	for index: int in range(_idle_rings.size() - 1, -1, -1):
+		if not is_instance_valid(_idle_rings[index]):  # it went with its scene
+			_idle_rings.remove_at(index)
+		elif node == null and _idle_rings[index].get_parent() == parent:
+			node = _idle_rings[index]
+			_idle_rings.remove_at(index)
 	if node == null:
 		var fresh := StandardMaterial3D.new()
 		fresh.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -151,13 +151,13 @@ static func popup(parent: Node, at: Vector3, text: String, color: Color, size: i
 
 
 static func _emit(parent: Node, at: Vector3, process: ParticleProcessMaterial, mesh: Mesh, amount: int, seconds: float) -> void:
-	_idle = _idle.filter(func(one: GPUParticles3D) -> bool: return is_instance_valid(one))
 	var particles: GPUParticles3D = null
-	for old: GPUParticles3D in _idle:
-		if old.get_parent() == parent and old.amount == amount and old.draw_pass_1 == mesh:
-			particles = old
-			_idle.erase(old)
-			break
+	for index: int in range(_idle.size() - 1, -1, -1):
+		if not is_instance_valid(_idle[index]):  # it went with its scene
+			_idle.remove_at(index)
+		elif particles == null and _idle[index].get_parent() == parent and _idle[index].amount == amount and _idle[index].draw_pass_1 == mesh:
+			particles = _idle[index]
+			_idle.remove_at(index)
 	if particles == null:
 		particles = GPUParticles3D.new()
 		particles.amount = amount

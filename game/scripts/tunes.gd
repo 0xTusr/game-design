@@ -1,6 +1,6 @@
 extends Node
 ## Autoload "Tunes": the music and the sound of the room, made by tools/audio/music.py. It looks twice a second which scene
-## is up and fades to what belongs there. Silent without a window, with --bench and while a film is recorded.
+## is up and fades to what belongs there. Silent without a window, with --bench or --quiet, and while a film is recorded.
 
 const FADE: float = 0.8
 const LOOK_EVERY: float = 0.5
@@ -48,7 +48,7 @@ static func track_for(path: String) -> String:
 
 
 static func is_silent() -> bool:
-	return DisplayServer.get_name() == "headless" or OS.has_feature("movie") or OS.get_cmdline_user_args().has("--bench")
+	return DisplayServer.get_name() == "headless" or OS.has_feature("movie") or OS.get_cmdline_user_args().has("--bench") or OS.get_cmdline_user_args().has("--quiet")
 
 
 func _process(delta: float) -> void:

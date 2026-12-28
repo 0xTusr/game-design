@@ -91,6 +91,30 @@ static func label(text: String, size: int, color: Color) -> Label:
 	return made
 
 
+## Rules, one below the other: the first line says what it is about, the others are points with a dot, their second line under the first.
+static func write_points(into: VBoxContainer, text: String, wide: float) -> void:
+	for old: Node in into.get_children():
+		into.remove_child(old)
+		old.queue_free()
+	var said: PackedStringArray = text.split("\n", false)
+	for index: int in said.size():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var line: Label = label(said[index], 19 if index == 0 else 16, Color.WHITE if index == 0 else Brand.SOFT)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = wide - (0.0 if index == 0 else 18.0)
+		if index > 0:
+			var dot: Label = label("●", 9, Brand.TITLE)
+			dot.custom_minimum_size = Vector2(10.0, 22.0)
+			dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			row.add_child(dot)
+		row.add_child(line)
+		into.add_child(row)
+
+
 static func panel() -> PanelContainer:
 	var made := PanelContainer.new()
 	var face: StyleBoxFlat = _face(Brand.PANEL)

@@ -82,7 +82,7 @@ static func load_once() -> void:
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 		Input.ignore_joypad_on_unfocused_application = true
 	var file := ConfigFile.new()
-	if file.load(FILE) == OK:
+	if file.load(FILE) == OK or file.load(FILE + ".bak") == OK:
 		volume = _level_of(file, "volume", volume)
 		music = _level_of(file, "music", music)
 		effects = _level_of(file, "effects", effects)
@@ -159,6 +159,9 @@ static func save() -> void:
 	if not use_file:
 		return
 	var file := ConfigFile.new()
+	if file.load(FILE) != OK:  # settings of a newer version that we do not know stay in the file
+		file.clear()
+	file.set_value("file", "version", 1)
 	file.set_value("play", "volume", volume)
 	file.set_value("play", "music", music)
 	file.set_value("play", "effects", effects)
@@ -189,7 +192,11 @@ static func save() -> void:
 	file.set_value("online", "open_door", open_door)
 	file.set_value("online", "straight", straight)
 	file.set_value("online", "connection", connection)
-	file.save(FILE)
+	# Next to it first, then in its place: a crash half way through never leaves half a file. The one before stays as a copy.
+	if file.save(FILE + ".new") == OK:
+		if FileAccess.file_exists(FILE):
+			DirAccess.rename_absolute(FILE, FILE + ".bak")
+		DirAccess.rename_absolute(FILE + ".new", FILE)
 	apply()
 
 

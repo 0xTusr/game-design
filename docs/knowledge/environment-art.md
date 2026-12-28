@@ -57,6 +57,12 @@ Source marks: **[READ]** page fetched (mostly returned as a tool summary; TF2 pa
 - Vary roughness too: waxed floor, matte rug and wall, glossy plastic toys. [LawBreakers](https://80.lv/articles/key-factors-in-environment-design-of-lawbreakers/) [READ]
 - It Takes Two: stylized scale and shapes, tiling textures that still say what the material is. [art blast](https://magazine.artstation.com/2021/04/hazelight-studios-it-takes-two-art-blast/) [SEARCH]
 
+- **No hard line of light along every seam.** Bevels of foam and boards are wide and shallow (1 to 2 cm) and fade out with distance, or the floor looks like bathroom tiles and shimmers when the camera moves.
+- Every tile and board a slightly different tone, plus one broad stain of wear: that is what hides the repetition, not more pattern.
+- Roughness is never one number: noise in it makes foam look like foam and lacquer like lacquer.
+- A dark soft spot under everything that stands on a floor (`RoomKit.contact`): the browser has no shade in corners, and without it things float.
+- Pictures behind glass (`screen.gdshader`) shine at 0.7, below the point where bloom starts. Only fire, lamps and doors may bloom.
+
 ### Colour script
 - Give each map its own identity, pick colours that keep characters visible in all of them, and reserve one colour for threat and one for safety. [Beast Breaker](https://gamedeveloper.com/art/how-color-scripting-conveyed-the-emotional-arcs-of-beast-breaker) [READ]
 - Separate zones by hue, material and shape together (warm + wood + angles against cool + metal + right angles). Shadows go cool, not black. [TF2 talk](https://cdn.fastly.steamstatic.com/apps/valve/2008/GDC2008_StylizationWithAPurpose_TF2.pdf) [READ]
