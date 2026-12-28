@@ -117,7 +117,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	env.tonemap_exposure = EXPOSURE
 	env.tonemap_white = 4.0
 	if simple:
-		env.tonemap_exposure = SIMPLE_EXPOSURE
+		env.tonemap_exposure = SIMPLE_EXPOSURE * (0.84 if mood == "wardrobe" else 1.0)  # so much white in there: rubber, cream wood, pale mat
 		env.ambient_light_energy *= 1.35  # no light that bounces here: without this the film curve makes dark toys black
 		env.fog_enabled = true  # plain haze instead of air that catches the light
 		env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -281,6 +281,8 @@ static func apply_quality(viewport: Viewport) -> void:
 			viewport.scaling_3d_scale = (level[0] as float) * minf(1.0, most / lines)
 		return
 	var high: bool = quality > 0
+	# With fewer samples a soft shadow is full of light dots.
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if high else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 	if is_instance_valid(_sun):
 		_sun.light_angular_distance = 1.3 if high else 0.0  # sharp where a foot touches the floor, softer further away
 	if _environment != null:

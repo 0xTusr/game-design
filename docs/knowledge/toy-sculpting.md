@@ -3,18 +3,18 @@ id: toy-sculpting
 title: How our aliens and toys are sculpted in code
 use: Making a new character, prop or item model
 tags: [models, characters, props, python, sdf, animation]
-related: [map-building, environment-art, characters-research]
-updated: 2026-12-25
+related: [map-building, environment-art, characters-research, studio]
+updated: 2026-12-28
 ---
 # How our aliens and toys are sculpted
 
 Every model is ours: Python adds up smooth shapes (signed distance fields), then saves a `.glb`. No downloads, no licences, and any change is a small text edit.
 
-- **Characters:** `python tools/characters/aliens.py` (about 10 s). Eight aliens share one skeleton in `skeleton()`, so every animation in `game/scripts/alien_rig.gd` works on all of them. Style rules: [[characters-research]].
+- **Characters:** `python tools/characters/aliens.py` (four minutes, with their skin: [[studio]]). Eight aliens share one skeleton in `skeleton()`, so every animation in `game/scripts/alien_rig.gd` works on all of them. Style rules: [[characters-research]].
 - **Toys:** `python tools/props/toybox.py [name ...]` (about 40 s for all 76). Vertex colour is the paint and its alpha is a baked soft shadow; `game/shaders/toy_prop.gdshader` reads both.
-- **Hats:** `python tools/characters/hats.py [name ...]` (3 s for all). Made with the toys' clay, standing on y = 0. A new one: a function there, one name each in `FILES` and `TITLES` of `game/scripts/alien_hat.gd` **at the end** (settings and network remember the number). Then the line for it in `WEAR` of `tools/characters/fit_hats.py` and run that.
+- **Hats:** `sh tools/studio/run.sh hats` (a minute and a half, [[studio]]), standing on z = 0. A new one: a function there, one name each in `FILES` and `TITLES` of `game/scripts/alien_hat.gd` **at the end** (settings and network remember the number). Then the line for it in `WEAR` of `tools/characters/fit_hats.py` and run that.
 - **How things sit on an alien:** `game/assets/characters/fit/<alien>.tres` (`alien_fit.gd`), one per alien, to tune in Godot. `python tools/characters/fit_hats.py` works out the hat numbers (where the rim touches the head) and **overwrites them**; it leaves the glasses alone.
-- **Glasses:** `python tools/characters/glasses.py [name ...]` (2 s). One lens in sizes of an eye plus a bridge; the game hangs a lens on each eye and stretches the bridge between them, so they fit any face, also eyes on stalks. A new one: functions there, and `FILES`, `TITLES` and `INNER` of `alien_glasses.gd`, at the end.
+- **Glasses:** `sh tools/studio/run.sh glasses` ([[studio]]). One lens in sizes of an eye plus a bridge; the game hangs a lens on each eye and stretches the bridge between them, so they fit any face, also eyes on stalks. A new one: functions there, and `FILES`, `TITLES` and `INNER` of `alien_glasses.gd`, at the end.
 - **Look at all of it:** `godot --path game res://scenes/dev/rig_show.tscn -- --quiet --looks --into=FOLDER` (add `--glasses`, `--kind=N`): one picture per alien, front and side.
 - **A new character:** a function in `aliens.py` (start from `person()`), then one entry each in `KINDS`, `TITLES`, `KITS`, `LOOSE` and `MOUTH` of `alien_rig.gd`, always at the end, and a fit file (above). Paint 1 is the player's
   colour, 3, 4 and 5 are the kit's own colours, -1 goes back to the player's. Anything on the head is skinned to the tip bones, so it shrinks away under a hat. Then the portrait (below).

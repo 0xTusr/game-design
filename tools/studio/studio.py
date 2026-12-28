@@ -338,6 +338,14 @@ def lump(p, size=1.0, seed=0.0):
     return np.array([mnoise.noise(Vector((x + seed * 17.3, y - seed * 5.1, z + seed * 3.7))) for x, y, z in p.reshape(-1, 3)]).reshape(p.shape[:-1])
 
 
+def outward(m):
+    """Turns a closed shape inside out if it faces the wrong way."""
+    tri = [(f[0], f[i], f[i + 1]) for f in m.f for i in range(1, len(f) - 1)]; a, b, c = (m.v[[t[k] for t in tri]] for k in range(3)); mid = m.v.mean(0)
+    if (np.cross(b - a, c - a) * (a - mid)).sum() < 0:
+        m.f = [tuple(f[::-1]) for f in m.f]; m.uv = [tuple(u[::-1]) for u in m.uv]
+    return m
+
+
 def noise2(u, v, seed=0.0):
     shape = np.shape(u)
     return np.array([mnoise.noise(Vector((float(a) + seed * 13.7, float(b) - seed * 7.9, seed))) for a, b in zip(np.ravel(u), np.ravel(v))]).reshape(shape)
@@ -451,6 +459,10 @@ def _bump(t, kind, size):
         return noisy(size, 4.0, t["meter"], (0.07, 1.0), 0.4)
     if kind == "brushed":
         return noisy(size, 2.0, t["meter"], (0.04, 1.0))
+    if kind == "ribs":     # knitting, corduroy: fine lines side by side along v, each a row of little loops
+        sep = t["N"]("ShaderNodeSeparateXYZ"); t["L"](t["meter"], sep.inputs[0])
+        row = m("SINE", m("MULTIPLY", sep.outputs[0], TAU / size)); loop = m("SINE", m("MULTIPLY", sep.outputs[1], TAU / size * 1.3))
+        return m("ADD", m("MULTIPLY", row, .40), m("MULTIPLY", loop, .14))
     raise ValueError(kind)
 
 
@@ -460,10 +472,19 @@ class Asset:
     def __init__(self, name, folder="studio"):
         self.name, self.folder, self.parts = name, folder, []
         self.floor = False
+        self.piece, self.loose = name, []
+
+    def begin(self, piece):
+        """From here on the parts belong to a model of their own (a .glb called `piece`). They all share the same three pictures."""
+        self.piece = piece; return self
+
+    def bare(self, piece, mesh):
+        """A model without a place on the pictures: glass. UV = its own x and z."""
+        self.loose.append((piece, mesh))
 
     def part(self, make, stuff, extra=None, sharp=50.0, seen=1.0):
         """make(q) builds it at quality 1 and at FINE. `extra(q)`: list of (Mesh, Stuff) only on the fine one. `seen`: less than 1 for what hardly shows."""
-        self.parts.append(dict(make=make, stuff=stuff, extra=extra, sharp=sharp, seen=seen)); return self
+        self.parts.append(dict(make=make, stuff=stuff, extra=extra, sharp=sharp, seen=seen, piece=self.piece)); return self
 
     def _object(self, name, m, stuffs, sharp):
         me = bpy.data.meshes.new(name)
@@ -489,7 +510,8 @@ class Asset:
         sc = bpy.context.scene
         sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"
         sc.render.threads_mode = "FIXED"; sc.render.threads = CORES
-        lows, highs, stuffs, shift = [], [], [], []
+        lows, highs, stuffs, shift, owner = [], [], [], [], []
+        pieces = list(dict.fromkeys(p["piece"] for p in self.parts))
         blank = bpy.data.materials.new("light"); blank.use_nodes = True
         wide = 0.0
         for i, p in enumerate(self.parts):
@@ -497,7 +519,8 @@ class Asset:
             away = np.array([wide - low.v[:, 0].min(), 0.0, 0.0]); wide += float(np.ptp(low.v[:, 0])) + 1.0
             low_ob = self._object(f"low{i}", low.move(*away), [blank], p["sharp"])
             low_ob["seen"] = p["seen"]; low_ob["smart"] = low.smart
-            lows.append(low_ob); shift += [away] * len(low_ob.data.vertices)
+            k = pieces.index(p["piece"]); lows.append(low_ob); count = len(low_ob.data.vertices)
+            shift += [away + np.array([0, -k * 6.0, 0])] * count; owner += [k] * count  # every model by itself while the shade is made
             for k, (m, s) in enumerate([(fine, p["stuff"])] + [e for e in (p["extra"](FINE) if p["extra"] else []) if e[0] is not None]):
                 s.mat = s.mat if s in stuffs else None
                 if s not in stuffs: stuffs.append(s)
@@ -533,7 +556,7 @@ class Asset:
         shade = self._bake(low, None, "AO", size, 48, margin, 0, 0)
         fine = shots["orm"]; fine[..., 0] = np.clip(fine[..., 0] * (0.12 + 0.88 * shade[..., 0]), 0, 1)
         shots["orm"] = fine
-        self._write(low, shots, size, began)
+        self._write(low, shots, size, began, pieces, np.array(owner))
 
     def _only(self, obs):
         for o in bpy.context.scene.objects: o.select_set(False)
@@ -557,19 +580,33 @@ class Asset:
         bpy.data.images.remove(img)
         return px.reshape(size, size, 4)
 
-    def _write(self, low, shots, size, began):
+    def _write(self, low, shots, size, began, pieces, owner):
         into = os.path.join(GAME, self.folder); os.makedirs(into, exist_ok=True)
         for what, px in shots.items():
             if what == "color":
                 c = np.clip(px[..., :3], 0, 1); px[..., :3] = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
             px[..., 3] = 1.0
             save_png(os.path.join(into, f"{self.name}_{what}.png"), px)
-        self._only([low]); low.data.materials.clear(); low.data.materials.append(bpy.data.materials.new("studio"))
-        path = os.path.join(into, f"{self.name}.glb")
-        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_tangents=True, export_normals=True,
+        low.data.materials.clear(); low.data.materials.append(bpy.data.materials.new("studio"))
+        for k, piece in enumerate(pieces):
+            ob = low
+            if len(pieces) > 1:
+                ob = low.copy(); ob.data = low.data.copy(); ob.name = ob.data.name = piece; bpy.context.scene.collection.objects.link(ob)
+                bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table()
+                bmesh.ops.delete(bm, geom=[v for v in bm.verts if owner[v.index] != k], context="VERTS")
+                for v in bm.verts: v.co.y -= k * 6.0
+                bm.to_mesh(ob.data); bm.free()
+            self._export(ob, piece, into)
+            print(f"STUDIO {piece}: {len(ob.data.polygons)} triangles, box {[round(x, 2) for x in ob.dimensions]}")
+        for piece, m in self.loose:
+            ob = self._object(piece, m, [bpy.data.materials.new("glass")], 60.0); self._export(ob, piece, into)
+            print(f"STUDIO {piece}: {len(ob.data.polygons)} faces of glass")
+        print(f"STUDIO {self.name}: {len(self.parts)} parts, {time.time() - began:.0f} s")
+
+    def _export(self, ob, piece, into):
+        self._only([ob])
+        bpy.ops.export_scene.gltf(filepath=os.path.join(into, f"{piece}.glb"), export_format="GLB", use_selection=True, export_apply=True, export_tangents=True, export_normals=True,
             export_texcoords=True, export_materials="PLACEHOLDER", export_yup=True, export_animations=False, export_skins=False, export_morph=False)
-        used = np.zeros((256, 256), bool)
-        print(f"STUDIO {self.name}: {len(low.data.polygons)} triangles, {len(self.parts)} parts, {time.time() - began:.0f} s, box {[round(x, 2) for x in low.dimensions]}")
 
 
 def save_png(path, px):

@@ -111,8 +111,11 @@ func _build(sign: String, title: String, kind: String, back: float) -> void:
 	var plain: StandardMaterial3D = Look.toy_material(_color, 0.45)
 	var picture: bool = kind == "board" or kind == "games"
 	var wide: float = 0.92 * _size
-	for layer: Array in [[wide + 0.24, wide + 0.32, 0.16, 0.08, deep], [wide, wide + 0.06, 0.42, 0.37, plain], [wide + 0.07, wide + 0.02, 0.07, 0.6, _rim]]:
-		_part(holder, _disc(layer[0] as float, layer[1] as float, layer[2] as float), layer[4] as Material, Vector3(0.0, layer[3] as float, 0.0))
+	if kind == "look":  # the one in the wardrobe comes from the studio, posts and all
+		Studio.prop(holder, "pedestal", Vector3.ZERO)
+	else:
+		for layer: Array in [[wide + 0.24, wide + 0.32, 0.16, 0.08, deep], [wide, wide + 0.06, 0.42, 0.37, plain], [wide + 0.07, wide + 0.02, 0.07, 0.6, _rim]]:
+			_part(holder, _disc(layer[0] as float, layer[1] as float, layer[2] as float), layer[4] as Material, Vector3(0.0, layer[3] as float, 0.0))
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var tube := CylinderShape3D.new()
@@ -135,7 +138,7 @@ func _build(sign: String, title: String, kind: String, back: float) -> void:
 	_top.rotation_degrees.x = LEAN
 	_top.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	holder.add_child(_top)
-	if not picture:
+	if not picture and kind != "look":
 		for x: float in [-0.9, 0.9]:  # it hangs on two posts behind the toy
 			var post := CylinderMesh.new()
 			post.top_radius = 0.06
@@ -201,8 +204,10 @@ func _put_toy(kind: String) -> void:
 		"experiment":
 			RoomKit.prop(_toy, "house_board", Vector3.ZERO, 0.0, 0.22)
 		"look":
-			_part(_toy, _disc(0.09, 0.12, 0.7), Look.toy_material(Brand.CREAM, 0.5), Vector3(0.0, 0.35, 0.0))
-			_part(_toy, _disc(0.30, 0.34, 0.12), Look.toy_material(Brand.CREAM, 0.5), Vector3(0.0, 0.76, 0.0))
+			var cushion := MeshInstance3D.new()
+			cushion.mesh = Studio.mesh_of("pedestal_cushion")
+			cushion.material_override = Studio.paint_of("pedestal")
+			_toy.add_child(cushion)
 			AlienHat.on_shelf(AlienHat.FILES.find("crown"), _toy, Vector3(0.0, 0.80, 0.0))
 		"stats":
 			RoomKit.prop(_toy, "trophy", Vector3.ZERO, 0.0, 0.95)

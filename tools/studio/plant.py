@@ -31,17 +31,18 @@ def leaf(long, wide, curl, cup, seed, q, under=False, twist=0.0):
         steps = np.linspace(0, 1, 60); ang = np.radians(-curl * steps ** 1.35)
         cy = np.concatenate([[0], np.cumsum(np.cos(ang[:-1]))]) / 59 * long; cz = np.concatenate([[0], np.cumsum(np.sin(ang[:-1]))]) / 59 * long
         y, z, a = np.interp(v, steps, cy), np.interp(v, steps, cz), np.interp(v, steps, ang)
-        up = cup * w * np.abs(s) ** 1.6 + .035 * wide * np.abs(s) ** 2 * np.sin(v * 17 + seed + np.sign(s) * 1.3) * 3
+        up = cup * w * np.abs(s) ** 1.6 + .035 * wide * np.abs(s) ** 2 * np.sin(v * 13 + seed + np.sign(s) * 1.3) * 2.2
         up = up - .045 * wide * np.exp(-(s / .10) ** 2)                                   # the fold down the middle
         if q > 1:  # soft pillows between the side veins
-            up = up + .020 * wide * np.abs(np.sin((v * 9.0 + np.abs(s) * 1.6) * np.pi)) * np.clip(np.abs(s) * 4, 0, 1) * np.clip((1 - np.abs(s)) * 4, 0, 1)
+            up = up + .020 * wide * np.abs(np.sin((v * 9.0 - np.abs(s) * 1.6) * np.pi)) * np.clip(np.abs(s) * 4, 0, 1) * np.clip((1 - np.abs(s)) * 4, 0, 1)
         up = up - (.012 if under else 0) * np.clip((1 - np.abs(s)) * 6, 0, 1)
         t = np.radians(twist) * v
         x = s * w
         x, up = x * np.cos(t) - up * np.sin(t), x * np.sin(t) + up * np.cos(t)
         return x, -(y - up * np.sin(a)), z + up * np.cos(a)
-    nu, nv = (6, 9) if q == 1 else (40, 56)
-    m = sheet(lambda u, v: fn(1 - u, v) if not under else fn(u, v), nu, nv)
+    nu, nv = (6, 18) if q == 1 else (40, 72)
+    near = lambda v: v - .11 * np.sin(2 * np.pi * v)      # more points at the foot and the tip, where the outline bends
+    m = sheet(lambda u, v: fn(1 - u, near(v)) if not under else fn(u, near(v)), nu, nv)
     m.fn = fn
     return m
 
@@ -81,9 +82,9 @@ def build():
             out_.append(tube(np.stack([x, y, z + .004], -1), [.022 * size, .015 * size, .004], 8, 1, soft=False))
             for k in range(8):
                 for s in (-1, 1):
-                    t = np.linspace(0, 1, 14); vv = .07 + k * .102 + t ** 1.3 * .115; uu = .5 + s * t * .45
+                    t = np.linspace(0, 1, 20); vv = (k + .35 * (k == 0) + 1.6 * t * .93) / 9.0; uu = .5 + s * t * .465  # in the dents between the pillows
                     x, y, z = fn(uu, np.clip(vv, 0, .97))
-                    out_.append(tube(np.stack([x, y, z + .001], -1), [.0095 * size, .003], 6, 1, soft=False))
+                    out_.append(tube(np.stack([x, y, z + .003], -1), [.0105 * size, .0040], 6, 1, soft=False))
             return [(place(join(out_)), VEIN)]
         a.part(lambda q, long=long, wide=wide, curl=curl, cup=cup, i=i, twist=twist, place=place: place(leaf(long, wide, curl, cup, i, q, twist=twist)), GREEN, veins, sharp=180)
         a.part(lambda q, long=long, wide=wide, curl=curl, cup=cup, i=i, twist=twist, place=place: place(leaf(long, wide, curl, cup, i, q, True, twist=twist)), UNDER, sharp=180)

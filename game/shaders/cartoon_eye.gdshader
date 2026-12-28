@@ -34,6 +34,14 @@ void fragment() {
 	float iris = disc(d.xy, c, iris_size) * front;
 	float pupil = disc(d.xy, c, pupil_size) * front;
 	vec3 iris_paint = mix(iris_color.rgb * 1.9, iris_color.rgb * 0.7, smoothstep(-iris_size, iris_size, d.y - c.y));
+	// Threads that run out from the pupil, lighter near it, and a dark ring where the iris ends. They fade before they are finer than a point of the screen.
+	vec2 from_middle = d.xy - c;
+	float out_there = length(from_middle);
+	float angle = atan(from_middle.y, from_middle.x);
+	float threads = sin(angle * 19.0 + 1.7 * sin(angle * 5.0)) * 0.6 + sin(angle * 43.0 + 2.0) * 0.4;
+	iris_paint *= 1.0 + 0.20 * threads * (1.0 - smoothstep(0.01, 0.045, fwidth(out_there)));
+	iris_paint = mix(iris_paint, iris_color.rgb * 2.4 + 0.05, 0.35 * (1.0 - smoothstep(pupil_size, pupil_size + 0.10, out_there)));
+	iris_paint *= mix(1.0, 0.42, smoothstep(iris_size - 0.10, iris_size - 0.01, out_there));
 	color = mix(color, iris_paint, iris);
 	color = mix(color, pupil_color.rgb, pupil);
 	float shine = max(disc(d.xy, c + vec2(-0.17, 0.24), 0.155), disc(d.xy, c + vec2(0.16, -0.20), 0.07)) * front;
@@ -41,10 +49,20 @@ void fragment() {
 	// Shade under the upper lid so the eye sits in the head.
 	float top = lid_top + d.x * lid_tilt;
 	float under = smoothstep(top - 0.35, top, d.y);
-	color *= mix(1.0, 0.72, under * (1.0 - shine));
+	color *= mix(vec3(1.0), vec3(0.66, 0.60, 0.76), under * (1.0 - shine));
+	// The white turns a little warm and dark toward the edge of the ball.
+	color *= mix(vec3(1.0), vec3(0.86, 0.78, 0.84), smoothstep(0.55, 1.0, length(d.xy)) * (1.0 - iris) * front);
 	float lid = max(smoothstep(top - 0.02, top + 0.02, d.y), 1.0 - smoothstep(lid_bottom - 0.02, lid_bottom + 0.02, d.y));
 	lid = max(lid, 1.0 - smoothstep(hood - 0.02, hood + 0.02, d.z));
-	color = mix(color, lid_color.rgb, lid);
+	// The lid is thick: a dark line where it touches the eye, its lit edge above that, and two folds in the skin.
+	float height = d.y - top;
+	float touch = (1.0 - smoothstep(0.0, 0.035, abs(height + 0.012))) * front * step(-1.0, top - 1.0) * (1.0 - step(1.05, top));
+	vec3 skin = lid_color.rgb;
+	float rim = smoothstep(0.0, 0.03, height) * (1.0 - smoothstep(0.05, 0.10, height));
+	float fold = (1.0 - smoothstep(0.0, 0.028, abs(height - 0.17))) * step(0.0, d.z);
+	skin *= 1.0 + 0.16 * rim - 0.16 * fold;
+	color = mix(color, skin, lid);
+	color *= 1.0 - 0.45 * touch;
 	ALBEDO = color;
 	EMISSION = vec3(1.0) * shine * (1.0 - lid) * 0.6;
 	ROUGHNESS = mix(0.08, 0.45, lid);

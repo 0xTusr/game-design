@@ -15,7 +15,8 @@ What we have learned about building this game, as small linked notes. Written by
 | Touching online play: snapshots, prediction, latency | [Netcode for 2 to 8 friends, host authoritative](netcode.md) | netcode, enet, rpc, interpolation, prediction | 2026-12-25 |
 | Designing or balancing a minigame, or planning a playtest | [Party minigame design, lessons and checklist](party-design.md) | party, minigames, onboarding, pacing, comeback, elimination, playtesting | 2026-12-22 |
 | Adding or changing a sound, the music, a volume, or hunting a sound problem in the browser | [Sound: buses, layered effects, ducking and music](sound.md) | audio, sound, music, web, godot | 2026-12-28 |
-| Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-25 |
+| Making or changing a detailed model with baked pictures (wardrobe room, hats, glasses, the aliens' skin) | [Studio models: built in layers in Blender, baked onto light meshes](studio.md) | models, blender, baking, textures, normal-map, materials, web | 2026-12-28 |
+| Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-28 |
 | Touching the browser version: loading, caching, stutter, resolution, frame rate | [Fast and sharp in the browser](web-performance.md) | web, webgl, shaders, caching, loading, performance, cloudflare | 2026-12-25 |
 | Designing or animating a character | [Research: characters, animation and the cartoon look](../research/characters-animation-rendering.md) | characters, animation, style | 2026-12-22 |
 | Choosing fonts, sounds or free asset packs | [Research: first quality pass and free asset packs](../research/quality-and-assets.md) | assets, licences, rendering | 2026-12-22 |
@@ -31,6 +32,7 @@ graph LR
   netcode
   party-design
   sound
+  studio
   toy-sculpting
   web-performance
   characters-research
@@ -45,6 +47,7 @@ graph LR
   environment-art --- godot-rendering
   environment-art --- map-building
   environment-art --- party-design
+  environment-art --- studio
   environment-art --- toy-sculpting
   game-feel --- godot-engineering
   game-feel --- netcode
@@ -60,10 +63,14 @@ graph LR
   godot-rendering --- map-building
   godot-rendering --- netcode
   godot-rendering --- quality-research
+  godot-rendering --- studio
   godot-rendering --- web-performance
+  map-building --- studio
   map-building --- toy-sculpting
   map-building --- web-performance
   netcode --- web-performance
   sound --- web-performance
+  studio --- toy-sculpting
+  studio --- web-performance
   toy-sculpting --- web-performance
 ```

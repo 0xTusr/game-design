@@ -66,6 +66,42 @@ PHASE 4: CRAFT, ZOOM-IN & ITERATION LOOP (DO NOT SKIP)
 5. Treat the first finished pass as a first draft: run a fresh expert critique pass on the rendered frames, then complete a second full polish pass.
 6. Return sharp final overview + close-up before/after renders and honestly list anything that still looks weak or could not be verified.
 
-## The checklist
+## The checklist: every point, and what became of it (0.17.0)
 
-Filled in as we go, at the bottom of this file.
+**Rules of the brief**
+
+| Asked | What we did |
+| --- | --- |
+| Do not touch screens, network, rules or other rooms | Kept. Changed outside the room: soft shadows take more samples in every room (Windows and Mac), and the browser and phones load a lighter set of pictures |
+| Keep colours and the toy room | Same colour list, same shapes, same places. What you bump into is unchanged |
+| Rebuild, no sliders on plain shapes | Every thing of the room, 13 hats and hat parts, 9 pairs of glasses and the skin of 8 aliens are new models with pictures of their own (`tools/studio/`, `tools/characters/`) |
+| Baked colour, normal (OpenGL, +Y), roughness, soft shade | `NAME_color`, `NAME_normal`, `NAME_orm` for everything. The things are baked in Blender with a cage; the aliens straight from their formula, which needs no cage |
+| Transforms applied, triangles, no overlapping places, padding, even detail | The scripts export it so; overlap is counted for every alien (0.00%, a patch that folds over itself is cut in two) |
+| Colliders | Not needed: the room keeps the plain boxes it had, nothing in it is new to bump into |
+| Never edit ids of scenes by hand | None touched: the room is built from code |
+| The browser is the limit | See "Speed" below |
+
+**The models**
+
+| Asked | What we did |
+| --- | --- |
+| Aliens: creases, limb junctions, eyes and mouth, matte against glossy, rim | Folds at every bend, seams, lips, lids, scales, hammered steel, felt, leather; roughness per material; wet eyes; a line of light along the outline |
+| Hats: brims, stitched bands, folds, rivets, matte against metal | All 12 new. Fitted again on all 8 aliens (`fit_hats.py`), 96 pairs worked out by numbers, a part of them looked at |
+| Glasses: thickness, hinges, bridge, bevels, tinted glass with a bright edge | All 9 new, glass is a material of its own |
+| Curtain and rod | Pleats that differ, gathered at the rings, a stitched hem; rod with wall brackets, end knobs, rings through eyelets; woven cloth |
+| Wardrobes and shelves | Panelled doors, mouldings, brass knobs, clothes with sleeves and folds on bent hangers; racks on legs with brackets, clear of the doors |
+| Plant | Bent stems, cupped leaves with veins that light shines through, crumbly earth, glazed pot with a matte rim |
+| Sneakers and backpack | Canvas, toe cap, rubber strip, sole, eyelets, laces; seams with piping, flap, zipper with a tab, padded straps |
+| Mat, boards, blocks | Pieces with a real gap and a round edge, foam grain; boards with gaps, grain, knots and differing tones; blocks with bevelled panels |
+
+**Background, light, extras**
+
+| Asked | What we did |
+| --- | --- |
+| New wall and skirting | Panelling with depth, skirting board, striped wallpaper with small stars |
+| No shadow streaks from outside | Gone: this room has no window any more, every shadow belongs to something you see |
+| Warm key light against cool shade, less flat | Warmer sun, cooler and weaker fill light in this room |
+| Contact shade | Drawn into the floor along the blocks and under the pedestal, soft spots under every big thing, SSAO on top |
+| Bloom, light shafts, dust, sparkles | Bulbs along the curtain, one beam on the crown, stars round it, dust in the air; the mat does not bloom |
+| Bright rims, light through leaves, ACES, grading | All in. Grading by saturation and contrast, no separate colour table (LUT) |
+| Motion blur, mirrors, water shimmer | Left out on purpose: nothing fast, no mirror and no water in this room |

@@ -64,7 +64,7 @@ nothing to unlock, because the game must never grind.
 - Each computer player has its own, so you can tell them apart.
 - Off in Clone Audit (it would give you away) and Snack Stack (the snacks go there).
 
-Models `tools/characters/hats.py`, motion and places on the head `game/scripts/alien_hat.gd`. Look at all of them on all aliens:
+Models `tools/studio/hats.py`, motion and places on the head `game/scripts/alien_hat.gd`. Look at all of them on all aliens:
 `game/scenes/dev/rig_show.tscn` with `-- --hats --into=FOLDER`. The rules and the choice of hats are Claude's.
 
 ## The medieval four (2026-12-25)

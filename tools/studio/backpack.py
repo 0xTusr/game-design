@@ -98,7 +98,7 @@ def build():
     flap = lambda p, t: (.02 + .96 * p, 1.02 - (.30 + .10 * np.sin(np.pi * p)) * (1 - t) )
     # the label
     a.part(lambda q: skin(front_, lambda p, t: (.36 + .28 * p, .24 + .22 * t), .030, 4, 3, .12, q=q), BASE, lambda q: [(stitches(np.stack(front_(*[c for c in box_line(.375, .625, .262, .438)]), -1) + np.array([0, -.032, 0]), .03, .022, .006), PIPE),
-        (skin(front_, sun(.5, .345, .085), .045, 40, 4, .05, q=2, fine=1), PIPE)])
+        (sewn(front_, .5, .345, plate([(math.sin(k * TAU / 10) * (.098 if k % 2 == 0 else .046), math.cos(k * TAU / 10) * (.098 if k % 2 == 0 else .046)) for k in range(10)], .030, .008, 4), .036), PIPE)])
     # side pockets with elastic, one with a bottle
     for s in (-1, 1):
         mid = .25 * s
@@ -159,10 +159,11 @@ def box_line(a, b, c, d):
     t = np.linspace(0, 4, 121); x = np.interp(t, [0, 1, 2, 3, 4], [a, b, b, a, a]); y = np.interp(t, [0, 1, 2, 3, 4], [c, c, d, d, c]); return x, y
 
 
-def sun(cu, cv, r):
-    """A star with round tips, sewn on."""
-    k = lambda p: r * (.72 + .30 * np.cos(5 * TAU * p) + .05 * np.cos(10 * TAU * p))
-    return lambda p, t: (cu - k(p) * t * np.sin(TAU * p) * .62, cv + 1.35 * k(p) * t * np.cos(TAU * p))
+def sewn(fn, p, t, mesh, out):
+    """A flat thing (made upright, looking to -y) laid onto the patch at (p, t)."""
+    at = lambda a, b: np.array([float(np.asarray(c).ravel()[0]) for c in fn(np.array([a]), np.array([b]))])
+    here, x = at(p, t), at(p + .01, t) - at(p - .01, t); x /= np.linalg.norm(x); z = at(p, t + .01) - at(p, t - .01); z -= x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
+    mesh.v = here - y * out + mesh.v @ np.stack([x, y, z]); return mesh
 
 
 if __name__ == "__main__":

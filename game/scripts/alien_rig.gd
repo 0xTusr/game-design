@@ -148,6 +148,9 @@ func set_kind(new_kind: int) -> void:
 		_rest[bone_name] = _skeleton.get_bone_rest(index).origin
 	_skin = ShaderMaterial.new()
 	_skin.shader = SKIN_SHADER
+	for what: String in ["paint", "normal", "orm"]:
+		_skin.set_shader_parameter(what + "_map", Studio.picture("res://assets/characters/%s_%s.png" % [KINDS[kind], what]))
+	_skin.set_shader_parameter("pictures", 1.0)
 	_flash = 0.0
 	_ghost_skin = ShaderMaterial.new()
 	_ghost_skin.shader = GHOST_SHADER

@@ -4,10 +4,10 @@
 
 [resource]
 script = ExtResource("1")
-hat_position = Vector3(0.045, -0.088, -0.03)
+hat_position = Vector3(0.045, -0.089, -0.015)
 hat_rotation = Vector3(-8, 0, -6)
 hat_scale = 1.16
-hat_lift = Dictionary[String, float]({"party": 0.013, "crown": -0.006, "cap": -0.006, "flower": 0.018, "cone": -0.014, "cupcake": 0.036, "duck": 0.042, "egg": -0.045, "bow": 0.041})
+hat_lift = Dictionary[String, float]({"flower": 0.051, "sock": 0.031, "cone": -0.014, "cupcake": 0.039, "duck": 0.026, "plunger": 0.016, "egg": -0.042, "cup": -0.012, "bow": -0.015})
 glasses_position = Vector3(0, 0.004, 0.128)
 glasses_rotation = Vector3(0, 2, 0)
 glasses_scale = 1

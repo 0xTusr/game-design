@@ -12,6 +12,7 @@ uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D foam_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float across = 4.0;      // metres one picture of the boards covers
 uniform vec2 room = vec2(9.0, 7.2); // half of the mat: the boards are darker right beside it
+uniform vec3 stand = vec3(0.0); // where the pedestal stands (x, z) and how wide it is
 varying vec3 place;
 varying vec3 up;
 
@@ -37,7 +38,11 @@ void fragment() {
 		vec3 color = mix(color_a.rgb, color_b.rgb, COLOR.g);
 		color *= 0.955 + 0.075 * worn;
 		color *= 0.93 + 0.10 * grain.b;
-		float shade = COLOR.r;
+		// Soft shade along the blocks that stand round it, and under the pedestal.
+		vec2 in_ = max(room - abs(place.xz), 0.0);
+		float near = min(in_.x, in_.y);
+		float round_ = max(length(place.xz - stand.xy) - stand.z, 0.0);
+		float shade = COLOR.r * (1.0 - 0.34 * exp(-near * 3.2)) * (1.0 - 0.46 * exp(-round_ * 4.2) * step(0.01, stand.z));
 		ALBEDO = mix(color * shade_tint.rgb * 0.62, color, smoothstep(0.25, 1.0, shade));
 		ROUGHNESS = 0.90 - 0.10 * worn;
 		SPECULAR = 0.22;

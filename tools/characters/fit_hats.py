@@ -14,13 +14,13 @@ WEAR = {
     "gloop": (.80, (-19, 0, 0), True), "sprout": (1.16, (-5, 0, -7), True), "chomp": (.86, (-6, 0, 5), False), "bubble": (1.02, (-2, 0, -9), True),
     "archer": (1.22, (-7, 0, -6), True), "knight": (1.16, (-6, 0, 6), True), "mage": (1.18, (-7, 0, 5), True), "thief": (1.16, (-8, 0, -6), True),
 }
-# hat: radius and height of the edge that touches the head, before scaling (tools/characters/hats.py)
-RIMS = {"party": (.235, -.02), "crown": (.25, -.015), "cap": (.265, -.03), "flower": (.195, .0), "sock": (.25, -.02), "cone": (.225, .012), "cupcake": (.19, -.015),
-        "duck": (.15, .0), "plunger": (.26, -.03), "egg": (.262, .005), "cup": (.25, -.02), "bow": (.20, -.025)}
+# hat: radius and height of the edge that touches the head, before scaling (tools/studio/hats.py)
+RIMS = {"party": (.240, -.025), "crown": (.245, -.030), "cap": (.262, -.040), "flower": (.150, -.018), "sock": (.235, -.044), "cone": (.190, .016), "cupcake": (.180, -.024),
+        "duck": (.150, .004), "plunger": (.250, -.046), "egg": (.255, .000), "cup": (.248, -.020), "bow": (.095, .060)}
 # Heads with something in the way (stalks, horns) or made of glass: the plain shape under it (aliens.py), middle and half sizes.
 ROUND = {"gloop": ((0, .80, 0), (.365, .40, .33)), "chomp": ((0, .86, -.02), (.385, .40, .34)), "bubble": ((0, 1.14, 0), (.385, .385, .385))}
 # Lower than it would sit by itself, because something of the alien's own headgear would look out under it.
-LOWER = {"archer": {"duck": .045, "bow": .045, "flower": .015, "cupcake": .01}}
+LOWER = {"archer": {"duck": .045, "bow": .045, "flower": .015, "cupcake": .01, "cone": -.014}}
 SINK = .014  # metres the edge goes into the head
 
 

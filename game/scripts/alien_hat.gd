@@ -1,16 +1,16 @@
 class_name AlienHat
 extends Node3D
 ## What an alien wears on its head: things it found in the bedroom. For show only, every hat plays the same.
-## The rig (AlienRig) puts it on and calls `tick`. Models: tools/characters/hats.py.
+## The rig (AlienRig) puts it on and calls `tick`. Models: tools/studio/hats.py.
 
 ## Hat 0 is no hat. The order is what the network and the settings remember: new ones go at the end.
 const FILES: PackedStringArray = ["", "party", "crown", "cap", "flower", "sock", "cone", "cupcake", "duck", "plunger", "egg", "cup", "bow"]
 const TITLES: PackedStringArray = ["No hat", "Party hat", "Paper crown", "Propeller cap", "Flower pot", "Old sock", "Traffic cone", "Cupcake", "Rubber duck", "Plunger", "Egg shell", "Tea cup", "Gift bow"]
-const SHADER: Shader = preload("res://shaders/toy_prop.gdshader")
+const FOLDER: String = "res://assets/hats/"
 const GRAVITY: float = 15.0
+## How these two lie on a shelf: turned (degrees) round x and z, and lifted by y (metres). The others stand on their lowest edge.
+const LEAN: Dictionary[String, Vector3] = {"cap": Vector3(-4.0, 0.060, 0.0), "sock": Vector3(0.0, 0.088, 10.0)}
 const PROPELLER_AT := Vector3(0.0, 0.335, 0.0)
-
-static var _paint: ShaderMaterial
 
 var _toy: Node3D
 var _propeller: Node3D
@@ -52,27 +52,17 @@ static func for_cpu(seat: int) -> int:
 ## Just to look at, on a shelf in the wardrobe.
 static func on_shelf(index: int, parent: Node3D, at: Vector3) -> void:
 	var toy: MeshInstance3D = _part(FILES[index])
-	toy.position = at
-	toy.rotation_degrees.y = 24.0 * sin(float(index) * 2.0)
+	var lean: Vector3 = LEAN.get(FILES[index], Vector3(0.0, -toy.mesh.get_aabb().position.y, 0.0))
+	toy.position = at + Vector3(0.0, lean.y * 1.5, 0.0)
+	toy.rotation_degrees = Vector3(lean.x, 24.0 * sin(float(index) * 2.0), lean.z)
 	toy.scale = Vector3.ONE * 1.5
 	parent.add_child(toy)
 
 
 static func _part(file: String) -> MeshInstance3D:
-	return toy("res://assets/hats/hat_%s.glb" % file)
-
-
-## The one mesh of a sculpted toy, with the paint that everything shares.
-static func toy(path: String) -> MeshInstance3D:
-	if _paint == null:
-		_paint = ShaderMaterial.new()
-		_paint.shader = SHADER
-	var scene := (load(path) as PackedScene).instantiate()
-	var found: MeshInstance3D = scene if scene is MeshInstance3D else scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var node := MeshInstance3D.new()
-	node.mesh = found.mesh
-	node.material_override = _paint
-	scene.free()
+	node.mesh = Studio.mesh_of("hat_" + file, FOLDER)
+	node.material_override = Studio.paint_of("hats", {}, FOLDER)  # one set of pictures for all hats
 	return node
 
 

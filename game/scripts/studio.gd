@@ -5,8 +5,15 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://shaders/studio.gdshader")
 const FOLDER: String = "res://assets/studio/"
+const LIGHT: String = "res://assets/light/"
 
 static var _paints: Dictionary[String, ShaderMaterial] = {}
+
+
+## A picture as this device takes it: browser and phones have a set of half the size (tools/studio/imports.py makes it), and only that one in their download.
+static func picture(path: String) -> Texture2D:
+	var light: String = path.replace("res://assets/", LIGHT)
+	return load(light if Look.simple and ResourceLoader.exists(light) or not ResourceLoader.exists(path) else path) as Texture2D
 
 
 static func mesh_of(toy: String, folder: String = FOLDER) -> Mesh:
@@ -24,8 +31,8 @@ static func paint_of(pictures: String, change: Dictionary[String, Variant] = {},
 		var paint := ShaderMaterial.new()
 		paint.shader = SHADER
 		for which: String in ["color", "normal", "orm"]:
-			paint.set_shader_parameter(which + "_map", load("%s%s_%s.png" % [folder, pictures, which]))
-		paint.set_shader_parameter("grain_map", load(FOLDER + "weave.png"))
+			paint.set_shader_parameter(which + "_map", picture("%s%s_%s.png" % [folder, pictures, which]))
+		paint.set_shader_parameter("grain_map", picture(FOLDER + "weave.png"))
 		paint.set_shader_parameter("haze", Look.haze_color)
 		for what: String in change:
 			paint.set_shader_parameter(what, change[what])

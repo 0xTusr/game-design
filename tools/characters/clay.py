@@ -83,10 +83,34 @@ def smax(a, b, k):
     return -smin(-a, -b, k)
 
 
+def mend(f):
+    """Closes the small holes that thinning can leave where two folds of a surface touch."""
+    f = f.astype(np.int64); f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+    have = {}
+    for a, b, c in f:
+        for e in ((a, b), (b, c), (c, a)): have[e] = have.get(e, 0) + 1
+    ways = {}
+    for (a, b), many in have.items():
+        for _ in range(many - have.get((b, a), 0)): ways.setdefault(b, []).append(a)  # a new triangle has to go along it the other way
+    extra = []
+    while ways:
+        at = next(iter(ways)); loop = [at]
+        while at in ways:
+            to = ways[at].pop()
+            if not ways[at]: del ways[at]
+            if to in loop:  # a ring is closed
+                ring = loop[loop.index(to):]; loop = loop[:loop.index(to) + 1]
+                extra += [(ring[0], ring[i], ring[i + 1]) for i in range(1, len(ring) - 1)]
+            else: loop.append(to)
+            at = to
+    return np.concatenate([f, np.array(extra, np.int64).reshape(-1, 3)]) if extra else f
+
+
 class Clay:
     def __init__(self, name):
         self.name, self.ops, self.paints, self.markers = name, [], [], []
         self.bones, self.skins, self.split, self.mouth, self.stiff = [], [], None, None, None
+        self.reliefs, self.stuffs, self.kinds, self.thumbs = [], [], {}, []  # only for the pictures: see skin.py
 
     def add(self, shape, blend=0.06, bone=None):
         self.ops.append(("add", shape, blend))
@@ -116,6 +140,14 @@ class Clay:
 
     def mark(self, name, pos, scale=1.0, yaw=0.0, pitch=0.0, bone=None):
         self.markers.append((name, pos, scale, yaw, pitch, bone)); return self
+
+    def relief(self, how):
+        """Fine detail that only the baked picture knows: `how(p)` = how far it stands out there, in metres."""
+        self.reliefs.append(how); return self
+
+    def stuff(self, shape, rough, kind=None):
+        """What it is made of where `shape` covers it, on top of what its paint says. kind: skin, cloth, leather, metal, rubber."""
+        self.stuffs.append((shape, rough, kind)); return self
 
     def weights(self, v, soft=0.045):
         """Vertex x bone weights. The body is shared between hips and head by height (`split`),
@@ -169,6 +201,7 @@ class Clay:
         f[flip] = f[flip][:, ::-1]
         if self.near > 0:  # the grid of cubes gives far too many triangles: keep the ones that show
             v, _, f = lean(v, self.traits(v, n), f, self.near, self.tint)
+            f = mend(f)
             v, n = self.settle(v, step)
         return v, n.astype(np.float32), self.shade(v, n), f.astype(np.uint32)
 
@@ -193,10 +226,10 @@ class Clay:
         paint = self.shade(v, n); paint[:, 3] *= 0.5
         return np.concatenate([paint, bend * 0.6], 1)
 
-    def shade(self, v, n):
+    def shade(self, v, n, edge=None):
         col = np.zeros((len(v), 4), np.float32)
         for ch, shape, soft in self.paints:
-            m = np.clip(0.5 - shape(v) / soft, 0, 1)
+            d = shape(v); m = np.clip(0.5 - (d / soft if edge is None else edge(d, soft)), 0, 1)
             m = m * m * (3 - 2 * m)
             for other in range(3):
                 on = other in {-1: (), 3: (0, 1), 4: (0, 2), 5: (1, 2)}.get(ch, (ch,))
@@ -209,6 +242,9 @@ class Clay:
 
     def save(self, path, lo=(-1.1, -0.05, -0.9), hi=(1.1, 2.1, 0.9), step=0.0175):
         v, n, c, f = self.mesh(lo, hi, step)
+        self.write(path, v, n, c, f)
+
+    def write(self, path, v, n, c, f, uv=None, tangents=None):
         joints, weights = self.weights(v)
         names = [bn[0] for bn in self.bones]
         world = {bn[0]: np.array(bn[2]) for bn in self.bones}
@@ -216,10 +252,12 @@ class Clay:
         for i, bn in enumerate(names):
             bind[i, 3, :3] = -world[bn]  # column-major storage
         blobs = [f.reshape(-1).tobytes(), v.tobytes(), n.tobytes(), c.tobytes(), joints.tobytes(), weights.tobytes(), bind.tobytes()]
+        if uv is not None:
+            blobs += [uv.astype(np.float32).tobytes(), tangents.astype(np.float32).tobytes()]
         views, off = [], 0
         for i, b in enumerate(blobs):
             view = {"buffer": 0, "byteOffset": off, "byteLength": len(b)}
-            if i < 6:
+            if i != 6:
                 view["target"] = 34963 if i == 0 else 34962
             views.append(view)
             off += len(b)
@@ -251,6 +289,9 @@ class Clay:
                 acc(4, 5121, len(v), "VEC4"), acc(5, 5126, len(v), "VEC4"),
                 acc(6, 5126, len(names), "MAT4")],
             "bufferViews": views, "buffers": [{"byteLength": off}]}
+        if uv is not None:
+            gltf["accessors"] += [acc(7, 5126, len(v), "VEC2"), acc(8, 5126, len(v), "VEC4")]
+            gltf["meshes"][0]["primitives"][0]["attributes"].update(TEXCOORD_0=7, TANGENT=8)
         js = json.dumps(gltf).encode(); js += b" " * (-len(js) % 4)
         data = b"".join(blobs)
         with open(path, "wb") as fh:  # binary glTF

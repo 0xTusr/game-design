@@ -1,6 +1,7 @@
 class_name RigShow
 extends Node3D
 ## Dev only: drives alien rigs through every action without physics, for checking animation.
+## `--close --into=FOLDER` saves big pictures of every alien in a hat and glasses: from the front, half turned and from the side.
 ## `--looks --into=FOLDER` saves a picture per alien with every hat (with `--glasses`: every pair of glasses) instead, front and side (`--kind=3`: only that one).
 ## After `--`: --act=idle|run|air|shove|lunge|hit|carry|ghost|win|lose|tour, --kind=0..7 (or all), --from=4 leaves the first four out, --back shows their backs, --hat=3 puts one on.
 
@@ -23,8 +24,11 @@ func _ready() -> void:
 			first = int(arg.substr(7))
 		elif arg.begins_with("--hat="):
 			hat = int(arg.substr(6))
-	Look.add_lighting(self)
+	Look.add_lighting(self, "wardrobe")
 	Look.add_box(self, Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 0.0), Color(0.86, 0.66, 0.46))
+	if OS.get_cmdline_user_args().has("--close"):
+		_show_close()
+		return
 	if OS.get_cmdline_user_args().has("--looks"):
 		_show_looks(OS.get_cmdline_user_args().has("--glasses"))
 		return
@@ -140,4 +144,51 @@ func _show_looks(glasses: bool) -> void:
 		for holder: Node3D in rigs:
 			holder.queue_free()
 		await get_tree().process_frame
+	get_tree().quit()
+
+
+const COMBOS: PackedStringArray = [
+	"crown round flower stars", "party stars bow hearts", "cap shades plunger sticks", "duck monocle egg cat",
+	"cupcake hearts cone round", "cone cinema crown shades", "cup cat party monocle", "sock goggles cup cinema"]
+
+
+func _show_close() -> void:
+	var into: String = "user://"
+	var bare: bool = OS.get_cmdline_user_args().has("--bare")
+	var only: PackedStringArray = []
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--into="):
+			into = arg.substr(7)
+		elif arg.begins_with("--kinds="):
+			only = arg.substr(8).split(",")
+	var camera := Camera3D.new()
+	camera.fov = 17.0
+	add_child(camera)
+	camera.look_at_from_position(Vector3(0.0, 1.55, 6.6), Vector3(0.0, 0.80, 0.0))
+	for kind: int in AlienRig.KINDS.size():
+		if not only.is_empty() and not only.has(AlienRig.KINDS[kind]):
+			continue
+		for set_of: int in (1 if bare else 2):
+			var made: Array[Node3D] = []
+			for view: int in 3:
+				var holder := Node3D.new()
+				add_child(holder)
+				holder.position = Vector3((float(view) - 1.0) * 1.42, 0.0, 0.0)
+				holder.rotation.y = PI + ([0.0, 0.75, 2.6 if bare else 1.5] as Array[float])[view]
+				var rig := AlienRig.new()
+				holder.add_child(rig)
+				rig.set_kind(kind)
+				rig.set_color(Session.PALETTE[kind])
+				if not bare:
+					rig.set_hat(AlienHat.FILES.find(COMBOS[kind].get_slice(" ", set_of * 2)))
+					rig.set_glasses(AlienGlasses.FILES.find(COMBOS[kind].get_slice(" ", set_of * 2 + 1)))
+				for step: int in 40:
+					rig.tick(1.0 / 60.0, holder.position, holder.rotation.y, Alien.State.NORMAL, true, false)
+				made.append(holder)
+			for frame: int in 8:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [into, AlienRig.KINDS[kind], "_bare" if bare else ("" if set_of == 0 else "_2")])
+			for holder: Node3D in made:
+				holder.queue_free()
+			await get_tree().process_frame
 	get_tree().quit()

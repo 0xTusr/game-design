@@ -10,9 +10,13 @@ uniform float rail = 3.7; // metres where the panelling ends
 uniform sampler2D foam_map : filter_linear_mipmap_anisotropic, repeat_enable;
 
 float star(vec2 p, float r) {
-	float a = atan(p.x, p.y);
-	float k = cos(floor(0.5 + a / 1.2566) * 1.2566 - a) * length(p);
-	return smoothstep(0.018, -0.018, k - r * 0.62);
+	const float FIFTH = 1.256637;
+	float a = mod(atan(p.x, p.y) + FIFTH * 5.0, FIFTH);
+	a = min(a, FIFTH - a);
+	vec2 q = length(p) * vec2(cos(a), sin(a));
+	vec2 edge = r * 0.50 * vec2(0.809, 0.588) - vec2(r, 0.0); // from the tip to the dent beside it
+	float away = dot(q - vec2(r, 0.0), normalize(vec2(edge.y, -edge.x)));
+	return smoothstep(0.014, -0.014, away);
 }
 
 void fragment() {
@@ -22,7 +26,7 @@ void fragment() {
 	vec2 cell = at / 1.5;
 	cell.y += 0.5 * mod(floor(cell.x), 2.0);
 	vec2 inside = (fract(cell) - 0.5) * 1.5;
-	float sign_ = star(inside, 0.17);
+	float sign_ = star(inside, 0.20);
 	vec2 dots = abs(inside) - vec2(0.0, 0.52);
 	sign_ = max(sign_, smoothstep(0.018, -0.018, length(dots) - 0.045));
 	vec3 fibre = texture(foam_map, at / vec2(1.4, 2.1)).rgb;

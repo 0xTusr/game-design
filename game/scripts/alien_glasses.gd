@@ -2,7 +2,7 @@ class_name AlienGlasses
 extends RefCounted
 ## What an alien wears in front of its eyes. For show only. The rig (AlienRig) puts them on.
 ## Each lens hangs on its own eye and the bridge is stretched between the two, so one model fits every face, also eyes on
-## wobbly stalks. Models: tools/characters/glasses.py. How they sit: AlienFit, one file per alien.
+## wobbly stalks. Models: tools/studio/glasses.py. How they sit: AlienFit, one file per alien.
 
 ## 0 is none. The order is what the network and the settings remember: new ones go at the end.
 const FILES: PackedStringArray = ["", "round", "shades", "stars", "hearts", "cinema", "goggles", "cat", "monocle", "sticks"]
@@ -12,7 +12,17 @@ const INNER: Dictionary[String, Vector2] = {
 	"round": Vector2(1.10, 0.15), "shades": Vector2(1.12, 0.45), "stars": Vector2(1.10, 0.42), "hearts": Vector2(1.10, 0.45), "cinema": Vector2(1.26, 0.0),
 	"goggles": Vector2(1.28, 0.05), "cat": Vector2(1.10, 0.20), "sticks": Vector2(1.18, 0.35),
 }
+const FOLDER: String = "res://assets/glasses/"
+const GLASS: Shader = preload("res://shaders/lens_glass.gdshader")
+## The glass: its colour at the top and at the bottom (the last two letters: how much it hides). No line = no glass.
+const TINTS: Dictionary[String, PackedStringArray] = {
+	"round": ["d6f0ff20", "d6f0ff10"], "shades": ["1c1730ee", "54407ac8"], "stars": ["ff5f86b0", "ffb0626e"], "hearts": ["ff4f78a8", "ff9db868"], "cinema": ["f0382cd0", "f0382cd0"],
+	"goggles": ["37c7f078", "8fe8ff40"], "cat": ["e9d6ff30", "ffd6ec18"], "monocle": ["d6f0ff20", "d6f0ff10"],
+}
+const OTHER_SIDE: Dictionary[String, PackedStringArray] = {"cinema": ["2a72f0d0", "2a72f0d0"]}  # where the alien's right eye looks through something else
 const HIDDEN: float = 0.06  # how far each end of the bridge sticks into the frame (sizes of an eye)
+
+static var _panes: Dictionary[String, ShaderMaterial] = {}
 
 var _parts: Array[Node3D] = []
 var _skeleton: Skeleton3D
@@ -40,8 +50,7 @@ static func make(index: int, skeleton: Skeleton3D, fit: AlienFit) -> AlienGlasse
 		made._thick = (size.x + size.y) * 0.5
 		if side == 1 and file == "monocle":
 			break
-		var other: String = "res://assets/glasses/glasses_%s_r.glb" % file
-		var lens: MeshInstance3D = _part(file + "_r" if side == 1 and ResourceLoader.exists(other) else file)
+		var lens: MeshInstance3D = _lens(file, side)
 		lens.transform = place * (Transform3D.IDENTITY if side == 0 else Transform3D(Basis.from_scale(Vector3(-1.0, 1.0, 1.0)), Vector3.ZERO))
 		eye.get_parent().add_child(lens)
 		made._parts.append(lens)
@@ -81,8 +90,7 @@ static func on_shelf(index: int, parent: Node3D, at: Vector3, size: float = 0.3)
 	var one: bool = file == "monocle"
 	for side: int in 1 if one else 2:
 		var out: float = 0.0 if one else 1.0 if side == 0 else -1.0
-		var other: String = "res://assets/glasses/glasses_%s_r.glb" % file
-		var lens: MeshInstance3D = _part(file + "_r" if side == 1 and ResourceLoader.exists(other) else file)
+		var lens: MeshInstance3D = _lens(file, side)
 		lens.position.x = out * 1.4
 		if side == 1:
 			lens.scale.x = -1.0
@@ -94,8 +102,29 @@ static func on_shelf(index: int, parent: Node3D, at: Vector3, size: float = 0.3)
 		holder.add_child(middle)
 
 
+## A frame with its glass.
+static func _lens(file: String, side: int) -> MeshInstance3D:
+	var frame: MeshInstance3D = _part(file)
+	if TINTS.has(file):
+		var tints: PackedStringArray = OTHER_SIDE.get(file, TINTS[file]) if side == 1 else TINTS[file]
+		if not _panes.has(tints[0] + tints[1]):
+			var made := ShaderMaterial.new()
+			made.shader = GLASS
+			made.set_shader_parameter("tint", Color(tints[0]))
+			made.set_shader_parameter("low_tint", Color(tints[1]))
+			_panes[tints[0] + tints[1]] = made
+		var pane := MeshInstance3D.new()
+		pane.mesh = Studio.mesh_of("glasses_%s_lens" % file, FOLDER)
+		pane.material_override = _panes[tints[0] + tints[1]]
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frame.add_child(pane)
+	return frame
+
+
 static func _part(file: String) -> MeshInstance3D:
-	var node: MeshInstance3D = AlienHat.toy("res://assets/glasses/glasses_%s.glb" % file)
+	var node := MeshInstance3D.new()
+	node.mesh = Studio.mesh_of("glasses_" + file, FOLDER)
+	node.material_override = Studio.paint_of("glasses", {}, FOLDER)  # one set of pictures for all of them
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
