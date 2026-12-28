@@ -45,6 +45,7 @@ var _letters: FontFile  # kept, so the fallback is not forgotten
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_bring_symbols()
 	# Nothing to pace or measure in tests (no screen) or while recording a movie.
 	_active = DisplayServer.get_name() != "headless" and not OS.has_feature("movie")
 	if not _active:
@@ -55,10 +56,8 @@ func _ready() -> void:
 		return
 	if OS.has_feature("macos"):  # a MacBook never tells how warm it is, and some have no fan: always 60
 		ceiling = SAFE_FPS
-		_bring_symbols()
 	if Phone.app:  # no fan at all: never above 60, and the picture follows what this phone can hold
 		ceiling = SAFE_FPS
-		_bring_symbols()
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		set_target(SAFE_FPS)
 		WebPace.begin()
@@ -69,7 +68,6 @@ func _ready() -> void:
 		return
 	_follow_screen()
 	if OS.has_feature("web"):  # the page keeps the beat (game/web/boot.js), WebPace the level of the picture
-		_bring_symbols()
 		WebPace.begin()
 		get_tree().root.size_changed.connect(func() -> void:
 			Look.apply_quality(get_tree().root))
@@ -85,7 +83,7 @@ func _ready() -> void:
 	_build_label()
 
 
-## Symbols like the dots for your lives: Windows takes them from another font, elsewhere we bring our own.
+## Symbols like the dots for your lives and the shapes of the players (Marks) are our own on every machine, so they look the same.
 func _bring_symbols() -> void:
 	_letters = load("res://assets/fonts/Fredoka.ttf")
 	_letters.fallbacks = [load("res://assets/fonts/symbols.ttf") as Font]

@@ -1284,7 +1284,7 @@ func _draw_name() -> void:
 	_name.pixel_size = name_size * minf(1.0, 11.0 / maxf(float(_name.text.length()), 1.0))  # a long name is a little smaller
 	_name.position.y = _tag_height if _tag != null and not _tag.text.is_empty() else name_height
 	_name.modulate = Teams.color_of(player_index).lightened(0.25) if Teams.are_on() else body_color.lightened(0.55)
-	var text: String = Session.seat_name(player_index)
+	var text: String = "%s %s" % [Teams.sign_of(player_index) if Teams.are_on() else Marks.of_seat(player_index), Session.seat_name(player_index)]
 	if _name.text != text:
 		_name.text = text
 
