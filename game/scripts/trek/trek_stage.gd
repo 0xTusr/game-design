@@ -117,12 +117,14 @@ func _draw() -> void:
 		A.DUEL:
 			_draw_sides([_about.slice(0, 1), _about.slice(1, 2)], [_dark(_color(0)), _dark(_color(1))], "VS")
 		A.TEAMS:
-			var groups: Array = [PackedInt32Array()]  # -1 stands between one team and the next
-			for seat: int in _about:
+			var groups: Array = []
+			var team := PackedInt32Array()
+			for seat: int in Array(_about) + [-1]:  # -1 stands between one team and the next
 				if seat < 0:
-					groups.append(PackedInt32Array())
+					groups.append(team.duplicate())
+					team.clear()
 				else:
-					(groups.back() as PackedInt32Array).append(seat)
+					team.append(seat)
 			var colors: Array = [Teams.COLORS[0].darkened(0.25), Teams.COLORS[1].darkened(0.3), Teams.COLORS[2].darkened(0.3)]
 			if groups.size() == 3:
 				_draw_thirds(groups, colors)

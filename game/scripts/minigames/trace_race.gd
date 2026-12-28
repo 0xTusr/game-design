@@ -489,6 +489,8 @@ func _build_bar() -> void:
 		piece.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		piece.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		piece.clip_text = true
+		if seat != NOBODY:  # room for the shape and the number, however small the share
+			piece.custom_minimum_size.x = 46.0
 		row.add_child(piece)
 		_bar[seat] = piece
 	(_bar[NOBODY] as Label).size_flags_stretch_ratio = 1.0

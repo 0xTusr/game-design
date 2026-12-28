@@ -166,7 +166,7 @@ func on_aliens_ready() -> void:
 
 ## The owner's shape, standing over the middle of their wall.
 func _name_wall(seat: int) -> void:
-	var made: Label3D = add_shape(self, seat, 0.8, seat_color(seat).lightened(0.25))
+	var made: Label3D = add_shape(self, seat, 0.6, seat_color(seat).lightened(0.25))
 	made.rotation = Vector3.ZERO
 	made.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	made.outline_size = 34
