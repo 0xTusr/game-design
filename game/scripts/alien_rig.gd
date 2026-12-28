@@ -622,7 +622,7 @@ func _make_dome() -> MeshInstance3D:
 	ball.height = 2.0
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color = Color(0.85, 0.96, 1.0, 0.16)
+	glass.albedo_color = Color(0.85, 0.96, 1.0, 0.12)
 	glass.roughness = 0.04
 	glass.metallic_specular = 0.9
 	glass.rim_enabled = true

@@ -16,8 +16,8 @@ const FOLDER: String = "res://assets/glasses/"
 const GLASS: Shader = preload("res://shaders/lens_glass.gdshader")
 ## The glass: its colour at the top and at the bottom (the last two letters: how much it hides). No line = no glass.
 const TINTS: Dictionary[String, PackedStringArray] = {
-	"round": ["d6f0ff20", "d6f0ff10"], "shades": ["1c1730ee", "54407ac8"], "stars": ["ff5f86b0", "ffb0626e"], "hearts": ["ff4f78a8", "ff9db868"], "cinema": ["f0382cd0", "f0382cd0"],
-	"goggles": ["37c7f078", "8fe8ff40"], "cat": ["e9d6ff30", "ffd6ec18"], "monocle": ["d6f0ff20", "d6f0ff10"],
+	"round": ["d6f0ff0e", "d6f0ff06"], "shades": ["1c1730ee", "54407ac8"], "stars": ["ff5f86b0", "ffb0626e"], "hearts": ["ff4f78a8", "ff9db868"], "cinema": ["f0382cd0", "f0382cd0"],
+	"goggles": ["37c7f054", "8fe8ff1c"], "cat": ["e0c4ff1c", "ffd6ec0a"], "monocle": ["d6f0ff0e", "d6f0ff06"],
 }
 const OTHER_SIDE: Dictionary[String, PackedStringArray] = {"cinema": ["2a72f0d0", "2a72f0d0"]}  # where the alien's right eye looks through something else
 const HIDDEN: float = 0.06  # how far each end of the bridge sticks into the frame (sizes of an eye)
@@ -112,6 +112,7 @@ static func _lens(file: String, side: int) -> MeshInstance3D:
 			made.shader = GLASS
 			made.set_shader_parameter("tint", Color(tints[0]))
 			made.set_shader_parameter("low_tint", Color(tints[1]))
+			made.set_shader_parameter("mirror", lerpf(0.16, 0.55, Color(tints[0]).a))  # clear glass mirrors little: the eyes stay black and bright
 			_panes[tints[0] + tints[1]] = made
 		var pane := MeshInstance3D.new()
 		pane.mesh = Studio.mesh_of("glasses_%s_lens" % file, FOLDER)
