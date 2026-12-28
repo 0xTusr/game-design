@@ -6,7 +6,7 @@ hold 200 580 330 580 2500 & sleep 1.5; shoot 03-thumb; wait; sleep 2
 tap -108 616; sleep 0.4; shoot 04-jump
 back; shoot 05-back-opens-the-menu
 back; shoot 06-back-closes-it
-tap -455 40; sleep 6; tap 800 368; sleep 10; shoot 07-choose-games
+tap -43 40; sleep 6; tap 800 368; sleep 10; shoot 07-choose-games
 tap 1292 588; sleep 30; shoot 08-how-to-play
 tap 800 600; sleep 25; shoot 09-game
 adb shell dumpsys meminfo "$APP" | grep -E "TOTAL PSS" | head -1
