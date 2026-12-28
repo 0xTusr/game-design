@@ -282,8 +282,11 @@ func _first_progress() -> float:
 
 
 func _steer(boat: Boat, delta: float) -> void:
-	for clock: String in ["dash", "dash_wait", "push", "shove_wait", "safe"]:
-		boat.set(clock, maxf((boat.get(clock) as float) - delta, 0.0))
+	boat.dash = maxf(boat.dash - delta, 0.0)
+	boat.dash_wait = maxf(boat.dash_wait - delta, 0.0)
+	boat.push = maxf(boat.push - delta, 0.0)
+	boat.shove_wait = maxf(boat.shove_wait - delta, 0.0)
+	boat.safe = maxf(boat.safe - delta, 0.0)
 	if boat.lost > 0.0:
 		boat.lost += delta
 		boat.go *= exp(-2.5 * delta)

@@ -35,6 +35,7 @@ class Car extends RefCounted:
 var parcels: Dictionary = {}
 var way: float = 1.0
 var _cars: Array[Car] = []
+var _drawn_cars: Array[Car] = []  # those with a picture
 var _next_id: int = 0
 var _clocks: Array[float] = [0.6, 1.7, 1.1, 2.4, 0.9, 2.0, 1.4, 0.7]
 var _elapsed: float = 0.0
@@ -374,15 +375,18 @@ func _process(delta: float) -> void:
 		var goal: float = 0.0 if way * _lane_way(index / 3) > 0.0 else PI
 		arrow.rotation.y = lerp_angle(arrow.rotation.y, goal, 1.0 - exp(-8.0 * delta))
 		arrow.scale = Vector3.ONE * (1.0 + (0.25 * sin(time * 20.0) if siren else 0.0))
-	for node: Node in get_tree().get_nodes_in_group("toy_cars"):
-		if node.get_parent() == self and not _cars.has(node.get_meta("car")):
-			node.queue_free()
+	for index: int in range(_drawn_cars.size() - 1, -1, -1):
+		var gone: Car = _drawn_cars[index]
+		if _cars.has(gone):
+			continue
+		_drawn_cars.remove_at(index)
+		if is_instance_valid(gone.picture):
+			gone.picture.queue_free()
 	for car: Car in _cars:
 		if car.picture == null:
 			car.picture = Node3D.new()
 			car.picture.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			car.picture.set_meta("car", car)
-			car.picture.add_to_group("toy_cars")
+			_drawn_cars.append(car)
 			add_child(car.picture)
 			var kind: Array = TOYS[car.kind]
 			RoomKit.prop(car.picture, kind[0] as String, Vector3.ZERO, kind[4] as float, kind[1] as float)

@@ -70,6 +70,7 @@ var served: int = -1
 var _stacks: Dictionary[int, Stack] = {}
 var _pieces: Array[Piece] = []
 var _bombs: Array[Bomb] = []
+var _drawn_bombs: Array[Bomb] = []  # those with a picture, also the ones that just went off
 var _things: Array[Array] = []  # what stands in the way: [middle, radius]
 var _next_id: int = 0
 var _bomb_clock: float = 3.0
@@ -502,8 +503,7 @@ func _draw_bombs() -> void:
 	for bomb: Bomb in _bombs:
 		if bomb.node == null:
 			bomb.node = _build_bomb()
-			bomb.node.set_meta("bomb", bomb)
-			bomb.node.add_to_group("snack_bombs")
+			_drawn_bombs.append(bomb)
 			var disc := CylinderMesh.new()
 			disc.top_radius = 1.0
 			disc.bottom_radius = 1.0
@@ -523,10 +523,11 @@ func _draw_bombs() -> void:
 		bomb.shadow.position = Vector3(bomb.at.x, 0.03, bomb.at.y)
 		bomb.shadow.scale = Vector3(1.0, 1.0, 1.0) * bomb_radius * lerpf(0.35, 1.0, share)
 		(bomb.shadow.material_override as StandardMaterial3D).albedo_color = Color(0.85, 0.15, 0.2, 0.25 + 0.35 * share)
-	for node: Node in get_tree().get_nodes_in_group("snack_bombs"):
-		var bomb: Bomb = node.get_meta("bomb")
-		if node.get_parent() != self or _bombs.has(bomb) or node.is_queued_for_deletion():
+	for index: int in range(_drawn_bombs.size() - 1, -1, -1):
+		var bomb: Bomb = _drawn_bombs[index]
+		if _bombs.has(bomb):
 			continue
+		_drawn_bombs.remove_at(index)
 		if rest == Rest.NONE:
 			var at := Vector3(bomb.at.x, 0.4, bomb.at.y)
 			Fx.burst(self, at, Color("ff8a3a"), 26, 10.0)
@@ -535,7 +536,7 @@ func _draw_bombs() -> void:
 			Sfx.play("smash", -3.0, 0.7)
 			add_shake(0.3)
 		bomb.shadow.queue_free()
-		node.queue_free()
+		bomb.node.queue_free()
 
 
 func _build_bomb() -> Node3D:
