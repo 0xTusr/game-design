@@ -446,7 +446,7 @@ func _process(delta: float) -> void:
 			_seen_splashes[seat] = wet
 			Fx.burst(self, at, Color("bfe9ff"), 18, 6.0)
 			Fx.popup(self, at + Vector3(0.0, 1.2, 0.0), "SPLASH!", Color("9fe0ff"), 84)
-			Sfx.play("dive", -3.0, 0.8)
+			Sfx.play("splash", -3.0)
 		var now: int = points.get(seat, 0)
 		if now != (_seen_points[seat] as int):
 			Fx.popup(self, at + Vector3(0.0, 1.7, 0.0), "+%d" % (now - (_seen_points[seat] as int)), Brand.TITLE, 110)

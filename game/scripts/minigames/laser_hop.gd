@@ -273,7 +273,7 @@ func _process(delta: float) -> void:
 	if warning != _seen_warning:
 		_seen_warning = warning
 		if warning:
-			Sfx.play("tick", -2.0, 0.7)
+			Sfx.play("warn", -5.0)
 	if on > _seen_on and phase == Phase.PLAYING:
 		var blue: bool = _beams[on - 1].high
 		Fx.popup(self, Vector3(0.0, 3.4, 0.0), "BLUE: STAY DOWN!" if blue else "ONE MORE!", Color("7fc8ff") if blue else Color("ff7a6a"), 120)

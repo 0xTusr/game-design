@@ -100,15 +100,25 @@ static func panel() -> PanelContainer:
 	return made
 
 
-## Small buttons: sound, screen shake, rumble, controller symbols, fullscreen, CPU level. Each press steps to the next choice.
+## The five volumes, as sliders. The first one is all of it together.
+static func sound_rows(on_change: Callable = Callable()) -> VBoxContainer:
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 8)
+	rows.add_child(SliderRow.make("Sound", "Master", func() -> float: return Options.volume, func(value: float) -> void: Options.volume = value, on_change))
+	rows.add_child(SliderRow.make("Music", "Music", func() -> float: return Options.music, func(value: float) -> void: Options.music = value, on_change))
+	rows.add_child(SliderRow.make("Effects", "SFX", func() -> float: return Options.effects, func(value: float) -> void: Options.effects = value, on_change))
+	rows.add_child(SliderRow.make("Menu clicks", "UI", func() -> float: return Options.ui_sounds, func(value: float) -> void: Options.ui_sounds = value, on_change))
+	rows.add_child(SliderRow.make("Room sounds", "Ambience", func() -> float: return Options.ambience, func(value: float) -> void: Options.ambience = value, on_change))
+	return rows
+
+
+## Small buttons: screen shake, rumble, controller symbols, fullscreen, CPU level. Each press steps to the next choice.
 static func settings_row(on_change: Callable = Callable()) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 8)
 	var choices: Array = [
-		[func() -> String: return "Sound: " + Options.level_name(Options.volume),
-			func() -> void: Options.volume = Options.next_level(Options.volume)],
 		[func() -> String: return "Shake: " + Options.level_name(Options.shake),
 			func() -> void: Options.shake = Options.next_level(Options.shake)],
 		[func() -> String: return "Rumble: " + Options.level_name(Options.rumble),

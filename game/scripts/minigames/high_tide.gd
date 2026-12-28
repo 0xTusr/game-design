@@ -1224,7 +1224,7 @@ func _hear_boat(alien: Alien, boat: Boat, mine: bool, at: Vector3, loud: float) 
 			boat.bob.v -= 2.4 * hard
 			boat.nose.v += 1.2 * hard
 			Sfx.play("land", -4.0 + loud, 0.75)
-			Sfx.play("dive", -9.0 + loud, 1.4)
+			Sfx.play("splash", -5.0 + loud)
 			Fx.burst(self, at, Color("e9fbff"), int(26.0 * hard), 8.0 * hard + 2.0)
 			Fx.ring(self, Vector3(at.x, boat.water + 0.1, at.z), Color(1.0, 1.0, 1.0, 0.8), 3.4 * hard, 0.5)
 			if mine:

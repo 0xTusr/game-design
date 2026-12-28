@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 Net="*res://scripts/net.gd"
 Perf="*res://scripts/perf.gd"
 Sfx="*res://scripts/sfx.gd"
+Tunes="*res://scripts/tunes.gd"
 Guard="*res://scripts/guard.gd"
 Pointer="*res://scripts/pointer.gd"
 Touch="*res://scripts/touch.gd"
