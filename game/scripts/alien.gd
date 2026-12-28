@@ -260,6 +260,12 @@ var _ride_bob: Spring = Spring.new()
 var _tag: Label3D
 var _tag_height: float = 1.75
 var _name: Label3D
+## How high the letters of a name are on the screen at least (of 720), with a mouse or controller and on the small screen of a phone.
+const NAME_PIXELS: float = 15.0
+const NAME_PIXELS_THUMBS: float = 19.0
+static var _named: Array[Alien] = []  # everybody with a name over the head, so no two names lie on each other
+var _name_box := Rect2()
+var _name_lift: float = 0.0
 ## A hiding game (Clone Audit) never shows who is who.
 var nameless: bool = false
 var _dash_shown: float = 0.0  # seconds until our ring lights up again: the next dash is ready
@@ -1262,7 +1268,7 @@ func _process(delta: float) -> void:
 		if _name != null and _name.visible:  # a camera from high up sees little of a height, so the gap has to be bigger
 			var camera: Camera3D = get_viewport().get_camera_3d()
 			above = 0.34 / maxf(camera.global_basis.y.y, 0.4) if camera != null else 0.34
-		_tag.position.y = _tag_height + above
+		_tag.position.y = _tag_height + above + (_name_lift if above > 0.0 else 0.0)
 
 
 ## A small name over the head, under whatever the game shows there. Settings can switch it off.
@@ -1278,15 +1284,48 @@ func _draw_name() -> void:
 		_name.no_depth_test = true
 		_name.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_visual.add_child(_name)
+		_named.append(self)
+		tree_exiting.connect(func() -> void: _named.erase(self))
 	if _name == null:
 		return
 	_name.visible = on
 	_name.pixel_size = name_size * minf(1.0, 11.0 / maxf(float(_name.text.length()), 1.0))  # a long name is a little smaller
 	_name.position.y = _tag_height if _tag != null and not _tag.text.is_empty() else name_height
+	_keep_name_readable()
 	_name.modulate = Teams.color_of(player_index).lightened(0.25) if Teams.are_on() else body_color.lightened(0.55)
 	var text: String = "%s %s" % [Teams.sign_of(player_index) if Teams.are_on() else Marks.of_seat(player_index), Session.seat_name(player_index)]
 	if _name.text != text:
 		_name.text = text
+
+
+## From far away a name would be too small to read, on a phone sooner than on a monitor; and two aliens next to each other would
+## write over each other. So it grows a little, and whoever comes later in the list writes above the other one.
+func _keep_name_readable() -> void:
+	var view: Viewport = get_viewport()
+	var camera: Camera3D = view.get_camera_3d()
+	if camera == null or not _name.visible or camera.is_position_behind(_name.global_position):
+		_name_box = Rect2()
+		return
+	var tall: float = view.get_visible_rect().size.y
+	var a_metre: float = tall / (2.0 * camera.global_position.distance_to(_name.global_position) * tan(deg_to_rad(camera.fov) * 0.5))  # in pixels
+	var high: float = _name.pixel_size * float(_name.font_size) * a_metre
+	var grow: float = clampf((NAME_PIXELS_THUMBS if Touch.on else NAME_PIXELS) / maxf(high, 1.0), 1.0, 1.7)
+	_name.pixel_size *= grow
+	high *= grow
+	var middle: Vector2 = camera.unproject_position(_name.global_position)
+	var wide: float = high * 0.56 * float(_name.text.length())
+	var box := Rect2(middle - Vector2(wide, high) * 0.5, Vector2(wide, high))
+	var top: float = box.position.y
+	for _again: int in 3:  # above one of them there may be the next one
+		for other: Alien in _named:  # the ones before me in the list already have their place
+			if other == self:
+				break
+			if is_instance_valid(other) and other._name_box.has_area() and other._name_box.intersects(box):
+				box.position.y = minf(box.position.y, other._name_box.position.y - high)
+	var wish: float = minf((top - box.position.y) / (a_metre * maxf(camera.global_basis.y.y, 0.4)), 1.6)
+	_name_lift = lerpf(_name_lift, wish, 1.0 - exp(-12.0 * get_process_delta_time()))
+	_name_box = box
+	_name.position.y += _name_lift
 
 
 func _draw_bubble(delta: float) -> void:

@@ -125,10 +125,11 @@ func _draw_crosshair(rider: BlasterCoaster.Rider, time: float) -> void:
 	var on: bool = game.aimed_at(rider) >= 0
 	var ducked: bool = game.is_ducking(rider, time)
 	var color: Color = Brand.GOLD if on else Color.WHITE
-	if ducked:
+	var warned: bool = game.duck_warning(time) >= 0.0
+	if ducked or warned:
 		color = Color(1.0, 1.0, 1.0, 0.3)
 	var radius: float = (20.0 if on else 24.0) + 7.0 * rider.kick
-	draw_arc(at, radius, 0.0, TAU, 40, Brand.OUTLINE, 9.0, true)
+	draw_arc(at, radius, 0.0, TAU, 40, Color(Brand.OUTLINE, 0.35 if warned else 1.0), 9.0, true)
 	draw_arc(at, radius, 0.0, TAU, 40, color, 4.5, true)
 	draw_circle(at, 5.5, Brand.OUTLINE)
 	draw_circle(at, 3.2, color)
@@ -219,7 +220,7 @@ func _draw_duck_sign(rider: BlasterCoaster.Rider, time: float) -> void:
 	var left: float = game.duck_warning(time)
 	if left < 0.0:
 		return
-	var at := Vector2(size.x / 2.0, 248.0)
+	var at := Vector2(size.x / 2.0, 196.0)
 	var ready: bool = game.is_ducking(rider, time) and left < game.duck_seconds
 	var now: bool = left < game.duck_seconds * 0.8
 	var color: Color = Brand.GREEN if ready else (Brand.ORANGE if now else Brand.GOLD)

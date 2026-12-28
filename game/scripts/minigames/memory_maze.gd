@@ -109,7 +109,7 @@ func camera_target() -> Vector3:
 
 func spawn_points() -> Array[Vector3]:
 	var spots: Array[Vector3] = []
-	var columns: int = 1 if crowd <= 3 else 2
+	var columns: int = 1 if crowd <= 4 else 2
 	var many: int = ceili(float(crowd) / float(columns))
 	for index: int in crowd:
 		var row: float = float(index / columns) - float(many - 1) / 2.0 + (0.25 if index % columns == 1 else -0.25) * float(columns - 1)
@@ -121,7 +121,7 @@ func build_world() -> void:
 	RoomKit.corner(self, -3.6, RoomKit.WALL_Z, [Color("3f3a70"), Color("48427e"), Color("e7b8ff")], [
 			["bunny", Vector3(-7.6, 0.0, -10.4), 12.0, 1.9, 0.25], ["books", Vector3(6.8, 0.0, -10.2), -16.0, 1.8, 0.25],
 			["mushroom_lamp", Vector3(13.4, 0.0, -9.0), 0.0, 1.9, 0.0], ["snow_globe", Vector3(-14.2, 0.0, -6.4), 0.0, 1.7, 0.1],
-			["star_light", Vector3(0.0, 0.0, -10.8), 0.0, 1.7, 0.1], ["rings", Vector3(14.4, 0.0, 0.8), 0.0, 1.5, 0.25]])
+			["star_light", Vector3(10.3, 0.0, -10.6), 0.0, 1.7, 0.1], ["rings", Vector3(14.4, 0.0, 0.8), 0.0, 1.5, 0.25]])
 	for side: float in [-1.0, 1.0]:
 		Look.add_box(self, Vector3(SHELF, 0.9, half_z() * 2.0 + 0.8), Vector3(side * (half_x() + SHELF / 2.0), -0.45, 0.0), Color("ffd9a0") if side > 0.0 else Color("a9c8f4"))
 		_wall(Vector3(0.6, 8.0, half_z() * 2.0 + 4.0), Vector3(side * (half_x() + SHELF + 0.3), 3.0, 0.0))
@@ -498,7 +498,7 @@ func _process(delta: float) -> void:
 			Fx.burst(self, alien.picture_position() + Vector3(0.0, 0.7, 0.0), seat_color(seat), 18, 6.0)
 			_seen_points[seat] = now
 			Sfx.play("score", -3.0)
-		alien.set_tag(str(now), seat_color(seat).lightened(0.35))
+		alien.set_tag(str(now) if now > 0 else "", seat_color(seat).lightened(0.35))
 
 
 func _build_tile(index: int) -> void:

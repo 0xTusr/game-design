@@ -852,6 +852,8 @@ func _refresh_people() -> void:
 		var last: Node = _people_list.get_child(-1)
 		_people_list.remove_child(last)
 		last.queue_free()
+	var scored: bool = all.any(func(alien: Alien) -> bool: return Session.points[alien.player_index] != 0)
+	var apart: bool = all.any(func(alien: Alien) -> bool: return LobbyRooms.room_of(alien.global_position) != LobbyRooms.room_of(all[0].global_position))
 	for index: int in all.size():
 		var alien: Alien = all[index]
 		var seat: int = alien.player_index
@@ -862,6 +864,8 @@ func _refresh_people() -> void:
 		(row.get_child(1) as Label).text = Session.seat_name(seat)
 		(row.get_child(2) as Label).text = str(Session.points[seat])
 		(row.get_child(3) as Label).text = LobbyRooms.NAMES[room]
+		(row.get_child(2) as Label).visible = scored  # eight zeros, or eight times the same room, say nothing
+		(row.get_child(3) as Label).visible = apart
 		(row.get_child(3) as Label).add_theme_color_override("font_color", LobbyRooms.COLORS[room].lightened(0.25))
 
 

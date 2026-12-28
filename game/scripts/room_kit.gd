@@ -160,7 +160,7 @@ static func blanket_fort(parent: Node3D, half: float) -> void:
 	deco(room, "pillow", Vector3(-1.4, 0.9, -11.6), -14.0, 1.4, 0.35, Vector3(-24.0, 0.0, 0.0))
 	deco(room, "pillow", Vector3(4.6, 0.0, -10.9), -10.0, 1.5, 0.35)
 	deco(room, "bunny", Vector3(9.2, 0.0, -10.4), -24.0, 1.1, 0.3)
-	lamp(room, "star_light", Vector3(1.4, 0.2, -10.2), 0.0, 1.35, Color("ffd98a"), 3.2, 9.0, 0.9)
+	lamp(room, "star_light", Vector3(4.6, 0.2, -10.2), 0.0, 1.35, Color("ffd98a"), 3.2, 9.0, 0.9)
 	lamp(room, "mushroom_lamp", Vector3(-10.4, 0.0, -8.6), 0.0, 1.2, Color("ff9f8a"), 3.6, 10.0, 0.55)
 	rug(room, Vector3(-13.4, 0.0, 0.8), 4.4, Color("5a4a9c"), Color("8d7cc9"))
 	deco(room, "books", Vector3(-12.4, 0.2, -1.4), 30.0, 1.1, 0.3)

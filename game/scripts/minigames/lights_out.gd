@@ -560,7 +560,7 @@ func _follow(delta: float) -> void:
 
 
 func _draw_giant(delta: float, time: float, share: float) -> void:
-	_lamp.light_energy = lerpf(0.0, 1.6, smoothstep(0.35, 0.95, share)) + (9.0 if step == Step.LOOK and phase == Phase.PLAYING else 0.0)
+	_lamp.light_energy = lerpf(0.0, 1.6, smoothstep(0.35, 0.95, share)) + (5.0 if step == Step.LOOK and phase == Phase.PLAYING else 0.0)
 	_lamp.visible = _lamp.light_energy > 0.02
 	_lamp.look_at(Vector3((1.0 - share) * 26.0, 0.0, 2.0))
 	_head.rotation.y = PI * (1.0 - share)
@@ -611,7 +611,7 @@ func _draw_player(alien: Alien) -> void:
 		Sfx.play("score", -3.0 if is_me(alien) else -12.0)
 	if (_caught.get(seat, 0) as int) != (_seen_caught[seat] as int):
 		_seen_caught[seat] = _caught[seat]
-		Fx.popup(self, at, "CAUGHT!", Color("ff8a7a"), 110)
+		Fx.popup(self, at, "CAUGHT!", Color("ff8a7a"), 74)
 		Fx.burst(self, at, Color("d99a5b"), 14, 6.0)
 		Sfx.play("smash", -4.0 if is_me(alien) else -12.0, 1.2)
 		if is_me(alien):

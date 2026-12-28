@@ -119,7 +119,7 @@ func build_world() -> void:
 			["crayon", Vector3(2.0, 0.0, -9.6), 100.0, 1.4, 0.1], ["tape", Vector3(5.8, 0.0, -9.6), 0.0, 1.5, 0.1],
 			["mushroom_lamp", Vector3(10.6, 0.0, -9.0), 0.0, 1.4, 0.0], ["toy_box", Vector3(-12.2, 0.0, -6.4), 34.0, 1.2, 0.2],
 			["die", Vector3(-11.6, 0.0, 1.2), 24.0, 1.2, 0.2], ["block_star", Vector3(12.0, 0.0, 0.6), -20.0, 1.2, 0.2]])
-	Look.add_mat(self, half().x, Color("9db8ae"), Color("8fada2"), 0, Color("6f8d83"), half().y)
+	Look.add_mat(self, half().x, Color("6f9c92"), Color("639086"), 0, Color("4d746c"), half().y)
 	RoomKit.fence(self, half().x, "blocks", [Color("7f95a8"), Color("e0b45c"), Color("a9b7c4")] as Array[Color], half().y)
 	keep_inside(half().x, half().y)
 	for index: int in int(by_crowd(clone_counts.x, clone_counts.y, clone_counts.z, clone_counts.w)):

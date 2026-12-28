@@ -431,6 +431,7 @@ func _ready() -> void:
 	Look.add_lighting(self, mood())
 	_camera = Look.add_camera(self, camera_from(), camera_target())
 	_camera_home = _camera.position
+	_make_room_for_thumbs()
 	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # CameraHand moves it in every drawn frame
 	add_child(CameraHand.new(self))
 	var pieces: Array[Callable] = [_add_aliens, _add_map, _add_rest]
@@ -1001,6 +1002,16 @@ func skip_intro() -> void:
 ## Screen shake: hits add "trauma" (0 to 1) that fades away; the shake grows with its square.
 func add_shake(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
+
+
+## The stick and the buttons lie over the lower corners: with thumbs the camera of an arena stands a step back and looks a bit lower,
+## so the corners of the arena are above them. A game that moves its own camera does this itself.
+func _make_room_for_thumbs() -> void:
+	if not Touch.on:
+		return
+	var way: Vector3 = camera_from() - camera_target()
+	_camera_home = camera_target() + way * 1.07 + Vector3(0.0, 0.0, 0.55)
+	_camera.position = _camera_home
 
 
 ## A game only sets _camera_home (glide there with Spring or Glide, never lerp); this adds the shake and the lean.

@@ -30,6 +30,8 @@ const OTHER_KEYS: PackedStringArray = ["used", "events", "bitten", "shopped", "b
 @export var buy_seconds: float = 2.8
 @export var land_seconds: float = 1.8
 @export var event_seconds: float = 4.0
+## How long the big words of a pillow fight stay up.
+@export var battle_words: float = 1.8
 ## How long everybody sees what the cards of a "?" tile stopped at, and how a battle ended.
 @export var draw_shows: float = 1.6
 @export var battle_shows: float = 2.6
@@ -533,6 +535,7 @@ func tick_host(delta: float) -> void:
 				turns.go(T.DONE, done_seconds)
 		T.USED:
 			if up:
+				_clear_act()  # or it hangs over the whole turn
 				_ready_menu()
 		T.DONE:
 			if up:
@@ -1233,6 +1236,8 @@ func _tick_battle(up: bool) -> void:
 		battle = PackedInt32Array()
 		turns.go(T.DONE, done_seconds)
 		return
+	if act != Act.NONE and (turns.length - turns.left > battle_words or battle[2] > 0 or battle[3] > 0):
+		_clear_act()  # read: now it is about the two of them
 	if battle[2] > 0 and battle[3] > 0:
 		if up:
 			battle = PackedInt32Array()
