@@ -56,3 +56,81 @@ Handed over right after the Android app went on the download page, with: "queue 
 > - Use web browser (including mobile web) as the strict performance ceiling for FPS, draw calls, texture sizes, shadows, and multi-viewport per-player cameras; profile before sign-off.
 > - Run the full quality loop: fast preview captures across every room and key minigame -> zoom in on seams, silhouettes, trophy shelves, mats, and background props -> check back-to-back frames for flicker/shimmer/popping -> rebuild weak pieces rather than patching endlessly -> fresh expert critique pass -> second full polish pass.
 > - Verify with real runnable Godot checks (headless load, actual rendered screenshots at desktop 16:9 and ultrawide mobile aspect ratios, disconnect/rejoin, input switching across controller/keyboard/touch, out-of-bounds recovery, save migration safety, and fast-motion readability). Finish with sharp final renders and honestly list anything still weak or unchecked.
+
+---
+
+# The checklist: every point, and what became of it (0.16.0)
+
+**Done** = built, tested, and looked at in pictures. **Was fine** = checked, nothing to do. **Different** = done another way, with the reason.
+
+## Constraints
+| Point | |
+| --- | --- |
+| Palette, crispness, five buildings, four random aliens in the menu, 26 minigames, board, controller, Mac, PC, browser, 2 to 8 players | Kept. The smoke test plays every map with 2 to 8 |
+| Typed GDScript, scenes, tuning in resources, short project bible, separate folders for parallel work, no edits to scene ids by hand | Kept. Two helpers worked in git worktrees of their own; AGENTS.md is up to date |
+| Authority before `_ready`, host decides, synchronizers per kind of data, leaving and coming back | **Different, on purpose:** we have no `MultiplayerSynchronizer`. `net.gd` does the same by hand: positions may get lost, everything that counts arrives in order, the host decides. That survived 426 checks with people leaving, crashing and sending rubbish; a rebuild would risk that for nothing |
+
+## 1. Study and audit
+| Point | |
+| --- | --- |
+| References for toy dioramas | Done earlier in `docs/knowledge/` (light, materials, art direction); added: material rules, model contract, choosing |
+| Audit of 26 minigames and the board, everything that fell short fixed | Done. The list of fixes per game is in the commits "Minigames: the audit fixes" and "Corners stay free on a phone" |
+| Rollaway, High Tide, Blaster Coaster: cameras for the browser, simple colliders, water | Every machine draws only its own camera, so there are never several views. The tracks are formulas, not collision meshes: cheaper than `-colonly`. High Tide has light lines (caustics), a light edge (Fresnel) and spray |
+| Two or three teams, the whole winning team first | Done, in every game but Clone Audit (you do not know there who anybody is). Three teams with six or seven people |
+| First 3 points above second, Slipper Derby twice as long, last one 10% faster, stealing in Card Flip | Was fine: with four players 6, 3, 2, 1; 213.6 m instead of 99.3; the push and the stealing work |
+
+## 2. Screens, thumbs, choosing
+| Point | |
+| --- | --- |
+| Black bar on the left | Done: the picture goes under the camera hole, only words and buttons stay clear of it |
+| 16:9, wide, notch, resizing | Pictures of 16:9, 21:9 and a phone with a hole. **Not checked on a real Mac screen** |
+| Thumb buttons smaller, see-through, sign and word, in an arc, never over a door or stand | Done. In a game the camera steps back a little, so the corners of the arena stay above them |
+| Prompt, rainbow bar and pause apart | Done |
+| Another way to choose, compared, grey sketch first | Done: stands with a toy, a sign and a ring (`docs/design/14-choosing.md`). Lists keep the grid of cards |
+| Same things possible with every input, change at any moment | Done, tested in the smoke test (part 8 with thumbs) and in real Chrome |
+| Shapes with every colour | Done for players, teams, tiles and signs. The green and red tiles of the board stay as they are (founder: leave it) |
+| REMOVE CPU | Done |
+| Picture of The Great Bedroom, small Experimental Board | Done |
+| Words in the previews | Done: rules are short points now |
+
+## 3. Menu, trophies, what you have earned
+| Point | |
+| --- | --- |
+| Lava lamp and guitar away from the logo, bed and pillows | Done |
+| Light behind the shelves | Done |
+| Saved with a version, never lost | Done: new file first, copy of last time, steps from old to new, unknown things kept. Settings too. Seven tests |
+
+## 4. Look
+| Point | |
+| --- | --- |
+| Water, lava, models, buildings | Done |
+| HD-2D | Looked into. We keep the miniature blur, light beams and careful bloom; flat pixel figures would lose hats, glasses and movement |
+| Mats, planks, dotted wall: noise, roughness, normals | Done; the seams of the cream mat no longer shine |
+| Contact shadows | Done, everywhere, one drawing per room |
+| Soft sun shadows, light beams, dust, sparkles, spray, bloom, ACES, colours | Done. One shadow map instead of several steps: our rooms are 44 m, more steps only cost |
+| Calmer screens | Done |
+| Contract for models | Done: `tools/props/check_glb.py`, 125 models pass. No new high-resolution bakes were needed |
+
+## 5. Sound
+| Point | |
+| --- | --- |
+| Five buses with sliders, ducking, browser unlock | Done. Ducking moves volumes, because the browser plays no bus effects |
+| Layers, small differences each time, on the beat of the hit | Done. Music is new too |
+
+## 6. Speed and quality
+| Point | |
+| --- | --- |
+| The browser as the ceiling, measured before the end | Done: five of the heaviest games with eight players about 60 a second, like 0.15.0. A processor four times slower: about 5% behind 0.15.0 in Shelf Scramble (24 to 30 instead of 26 to 35) |
+| Pictures of every room and game, zooming in, pictures right after each other | Done for all 26 games, all rooms, the board. Four games checked for flicker over six pictures in a row: only moving edges |
+| Weak pieces rebuilt | Speakers turned round, colours of the Clone Audit mat, the glare in Lights Out, planes that filled the screen in Paper Pilots |
+| A fresh critic, then a second pass | Done: 14 points. It found a real mistake: on the board the words of an item stayed up for the rest of the turn. Not followed: the poster in Rollaway, the guitar in Paper Pilots (a thing to fly round), and two rows of buttons on the first card of the board (they are for learning) |
+| Runnable checks | Smoke test (nine parts), network (four kinds, also as a release build), real Chrome |
+
+## Still weak, or nobody has checked it
+1. **Nobody has listened to the music and the new sounds by ear.** They are measured (loudness, length, no harsh treble), not heard.
+2. **No real phone, no real Mac, no Safari.** Phone pictures come from this PC and from a pretend phone on GitHub.
+3. On a slow computer Shelf Scramble is the heaviest game in the browser.
+4. In Memory Maze the tiles your friends found are sent to every machine and only not drawn: a cheater could read them.
+5. With three teams the how-to-play screen is full.
+6. The little films before a game were recorded before this version: the same games, in the old light.
+7. Whether three teams, the stands and the sizes are *fun*: that takes an evening with friends.
