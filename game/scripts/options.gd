@@ -7,7 +7,14 @@ const LEVELS: Array[float] = [0.0, 0.35, 0.7, 1.0]
 const CPU_NAMES: PackedStringArray = ["Easy", "Normal", "Hard"]
 const LEVEL_NAMES: PackedStringArray = ["Off", "Low", "Medium", "Full"]
 
+## Everything together, then one for each kind of sound (the buses of default_bus_layout.tres). 0 to 1.
 static var volume: float = 0.7
+static var music: float = 0.55
+static var effects: float = 1.0
+static var ui_sounds: float = 0.8
+static var ambience: float = 0.6
+## Sfx.duck(): how far the music and the room are turned down right now.
+static var duck_db: float = 0.0
 static var shake: float = 1.0
 static var rumble: float = 0.7
 ## Which symbols to show for a controller: PS5 shapes or Xbox letters.
@@ -76,7 +83,11 @@ static func load_once() -> void:
 		Input.ignore_joypad_on_unfocused_application = true
 	var file := ConfigFile.new()
 	if file.load(FILE) == OK:
-		volume = file.get_value("play", "volume", volume)
+		volume = _level_of(file, "volume", volume)
+		music = _level_of(file, "music", music)
+		effects = _level_of(file, "effects", effects)
+		ui_sounds = _level_of(file, "ui_sounds", ui_sounds)
+		ambience = _level_of(file, "ambience", ambience)
 		shake = file.get_value("play", "shake", shake)
 		rumble = file.get_value("play", "rumble", rumble)
 		ps5_buttons = file.get_value("play", "ps5_buttons", ps5_buttons)
@@ -111,8 +122,23 @@ static func _is_quiet() -> bool:
 	return OS.get_cmdline_user_args().has("--quiet")
 
 
+static func _level_of(file: ConfigFile, key: String, fallback: float) -> float:
+	return clampf(float(file.get_value("play", key, fallback)), 0.0, 1.0)
+
+
+## Only volumes, never an effect on a bus: the browser plays sounds as Web Audio samples, which have none.
+static func apply_buses() -> void:
+	for row: Array in [["Master", volume, 0.0], ["Music", music, duck_db], ["SFX", effects, 0.0], ["UI", ui_sounds, 0.0], ["Ambience", ambience, duck_db]]:
+		var bus: int = AudioServer.get_bus_index(row[0] as String)
+		if bus < 0:
+			continue
+		var level: float = row[1]
+		AudioServer.set_bus_mute(bus, level <= 0.001)
+		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(level, 0.0001)) + (row[2] as float))
+
+
 static func apply() -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	apply_buses()
 	if DisplayServer.get_name() == "headless" or OS.has_feature("movie") or _is_quiet() or Phone.app:
 		return
 	# Borderless: switching to another program and back is instant.
@@ -134,6 +160,10 @@ static func save() -> void:
 		return
 	var file := ConfigFile.new()
 	file.set_value("play", "volume", volume)
+	file.set_value("play", "music", music)
+	file.set_value("play", "effects", effects)
+	file.set_value("play", "ui_sounds", ui_sounds)
+	file.set_value("play", "ambience", ambience)
 	file.set_value("play", "shake", shake)
 	file.set_value("play", "rumble", rumble)
 	file.set_value("play", "ps5_buttons", ps5_buttons)

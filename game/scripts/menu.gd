@@ -247,9 +247,12 @@ func _address_page(page: VBoxContainer) -> Control:
 
 func _options_page(page: VBoxContainer) -> Control:
 	page.add_child(_heading("Options"))
+	var tabs: Tabs = Tabs.make()
 	var grid: GridContainer = UiKit.settings_row()
 	grid.custom_minimum_size.x = 480.0
-	page.add_child(grid)
+	tabs.add_page("Game", grid)
+	tabs.add_page("Sound", UiKit.sound_rows())
+	page.add_child(tabs)
 	page.add_child(_back_button())
 	return grid.get_child(0) as Control
 

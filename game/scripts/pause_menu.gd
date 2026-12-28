@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends CanvasLayer
-## Esc or the controller's Options button. Three tabs: Menu (skip this minigame, leave ...), Options (all settings) and,
-## online, Connection.
+## Esc or the controller's Options button. The tabs: Menu (skip this minigame, leave ...), Sound (the volumes), Options (all
+## other settings) and, online, Connection.
 ## Only a game on one PC really stops; online the others keep playing.
 
 signal settings_changed
@@ -76,6 +76,7 @@ func open() -> void:
 	var tabs: Tabs = Tabs.make()
 	column.add_child(tabs)
 	tabs.add_page("Menu", _menu_page())
+	tabs.add_page("Sound", UiKit.sound_rows(func() -> void: settings_changed.emit()))
 	tabs.add_page("Options", _options_page())
 	if Net.mode != Net.Mode.LOCAL:
 		tabs.add_page("Connection", _connection_page())

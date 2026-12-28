@@ -93,7 +93,7 @@ func _run() -> void:
 	menu_of.open()
 	await get_tree().create_timer(0.3).timeout
 	await _shoot("lobby_menu")
-	for tab: String in ["options", "connection"]:
+	for tab: String in ["sound", "options", "connection"]:
 		(menu_of.find_children("*", "TabContainer", true, false)[0] as Tabs).turn(1)
 		await get_tree().create_timer(0.2).timeout
 		await _shoot("lobby_menu_" + tab)
@@ -122,6 +122,9 @@ func _menu() -> void:
 		menu._show_page(page[1] as Callable)
 		await get_tree().create_timer(0.3).timeout
 		await _shoot(page[0] as String)
+	(menu.find_children("*", "TabContainer", true, false)[0] as Tabs).turn(1)
+	await get_tree().create_timer(0.3).timeout
+	await _shoot("options_sound")
 	menu.queue_free()
 
 
