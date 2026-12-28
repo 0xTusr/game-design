@@ -21,6 +21,8 @@ var hoops: Array[Node3D] = []
 var cut_hoops: Array[Node3D] = []
 var things: Array[Dictionary] = []
 var _drifting: Array[Node3D] = []
+var _bobbing: PackedInt32Array = PackedInt32Array()  # which of them move; in the browser not every ornament does
+var _half: int = 0  # browser: half of them each frame
 var _homes: Array[Vector3] = []
 var _tub_gaps: Array[Vector3] = []  # x, z, half as wide as the gap
 
@@ -565,10 +567,12 @@ func _room() -> void:
 
 
 ## Something that swims about beside the course.
-func _drift(toy: String, at: Vector3, yaw: float, size: float, lean: Vector3 = Vector3.ZERO) -> void:
+func _drift(toy: String, at: Vector3, yaw: float, size: float, lean: Vector3 = Vector3.ZERO, ornament: bool = false) -> void:
 	var node: MeshInstance3D = RoomKit.prop(self, toy, at, yaw, size, 0.0, lean)
 	var box: AABB = node.mesh.get_aabb()
 	node.set_meta("wide", minf(box.size.x, box.size.z) / 2.0 * size)
+	if not (Look.simple and ornament and _drifting.size() % 2 == 1):
+		_bobbing.append(_drifting.size())
 	_drifting.append(node)
 	_homes.append(at)
 
@@ -586,7 +590,7 @@ func _furniture() -> void:
 			["pillow", 26.0, 54.4, 5.0, 1.7], ["duck", -2.0, 54.4, 170.0, 1.3], ["ball", -32.0, 54.6, 0.0, 1.5], ["backpack", -61.5, 52.0, 130.0, 1.6], ["slipper", -63.0, 12.0, 0.0, 1.9],
 			["pencil", 3.0, 18.4, 4.0, 1.6], ["cap", -28.0, 15.9, 0.0, 1.2], ["headphones", -63.0, 46.0, 90.0, 1.4], ["duck", 24.0, 32.8, 100.0, 1.2]]:
 		var size: float = toy[4]
-		_drift(toy[0] as String, Vector3(toy[1] as float, -0.28 * size, toy[2] as float), toy[3] as float, size)
+		_drift(toy[0] as String, Vector3(toy[1] as float, -0.28 * size, toy[2] as float), toy[3] as float, size, Vector3.ZERO, true)
 
 
 # ---- Every frame -----------------------------------------------------------------------------------------------
@@ -595,7 +599,10 @@ func move(clock: float, swell: float) -> void:
 	for paint: ShaderMaterial in waters:
 		paint.set_shader_parameter("clock", clock)
 		paint.set_shader_parameter("swell", swell)
-	for index: int in _drifting.size():
+	var step: int = 2 if Look.simple else 1
+	_half = (_half + 1) % step
+	for at: int in range(_half, _bobbing.size(), step):
+		var index: int = _bobbing[at]
 		var home: Vector3 = _homes[index]
 		var strong: float = swell * (0.4 if home.y > 2.0 else 1.0)
 		var flat := Vector2(home.x, home.z)

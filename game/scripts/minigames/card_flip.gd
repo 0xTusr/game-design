@@ -54,7 +54,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Find the most pairs!\nRemember where the toys lie, then flip two of the same. A rival has a card open? Flip its twin first and steal the pair!"
+	return "Find the most pairs!\nRemember where the toys lie, then flip two of the same.\nSee a rival's card face up? Flip its twin and take both."
 
 
 func controls() -> Array:
@@ -112,6 +112,7 @@ func build_world() -> void:
 			["die", Vector3(-10.4, 0.0, 4.2), 30.0, 1.0, 0.2], ["pillow", Vector3(12.0, 0.0, 4.4), 60.0, 1.2, 0.3]])
 	Look.add_mat(self, half().x, Color("4c8a74"), Color("468069"), 0, Color("3a6b58"), half().y)
 	RoomKit.fence(self, half().x, "blocks", [Color("f2c45b"), Color("e4775f"), Color("6fa8d6"), Color("b48ad0")] as Array[Color], half().y)
+	keep_inside(half().x, half().y)
 	var symbols: Array[int] = []
 	for index: int in card_count():
 		symbols.append(index / 2)
@@ -168,8 +169,8 @@ func _on_flip(alien: Alien) -> void:
 	for twin: Card in _cards:
 		if twin == card or twin.symbol != card.symbol or twin.owner >= 0 or twin.opened_by < 0:
 			continue
-		# Our own open card, or a rival's: either way the pair is ours now.
-		if twin.opened_by != seat:
+		# Our own open card, a team mate's or a rival's: either way the pair is ours now. Only from a rival it is stolen.
+		if twin.opened_by != seat and not Teams.together(seat, twin.opened_by):
 			_news = "%d:%d" % [seat, _elapsed * 10.0]
 		if mine != null and mine != twin:
 			mine.close_in = minf(mine.close_in, show_miss)
@@ -287,7 +288,7 @@ func _bot_pick(alien: Alien) -> Card:
 	if free.is_empty():
 		return null
 	# The twin of an open card (ours first, then a rival's), then a pair we know, then a guess.
-	var open: Array[Card] = _cards.filter(func(card: Card) -> bool: return card.opened_by >= 0 and card.owner < 0 and card != mine and not Teams.together(alien.player_index, card.opened_by))
+	var open: Array[Card] = _cards.filter(func(card: Card) -> bool: return card.opened_by >= 0 and card.owner < 0 and card != mine)
 	if mine != null:
 		open.push_front(mine)
 	for card: Card in open:
@@ -335,6 +336,7 @@ func _process(delta: float) -> void:
 		if card.owner != card.seen_owner:
 			card.seen_owner = card.owner
 			card.back.albedo_color = seat_color(card.owner)
+			_name_card(card)
 			Fx.burst(self, home + Vector3(0.0, 0.4, 0.0), seat_color(card.owner), 14, 6.0)
 			Fx.ring(self, home, seat_color(card.owner).lightened(0.3), 1.5, 0.45)
 			Sfx.play("score", -4.0, 1.1)
@@ -346,6 +348,12 @@ func _process(delta: float) -> void:
 			Sfx.play("steal", -2.0)
 	for alien: Alien in net_world.alien_list():
 		alien.set_tag(str(pairs.get(alien.player_index, 0)), seat_color(alien.player_index).lightened(0.35))
+
+
+## The owner's shape in the corner of the card, so nobody has to know the colours.
+func _name_card(card: Card) -> void:
+	var made: Label3D = add_shape(card.picture, card.owner, 0.42, ink_on(seat_color(card.owner)))
+	made.position = Vector3(CARD.x * 0.29, 0.035 + CARD.y * 0.25, CARD.z * 0.29)
 
 
 func shout() -> String:

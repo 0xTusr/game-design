@@ -62,7 +62,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Hop across the bath and back again!\nEvery crossing is a point, and two on the mat that shines. Fall in and you start that crossing again."
+	return "Hop across the bath and back again!\nEach crossing scores 1 point, or 2 if you land on the shining mat.\nFall in and you start that crossing again."
 
 
 func controls() -> Array:

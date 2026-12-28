@@ -77,6 +77,9 @@ func _run() -> void:
 		await _test_snack_stack()
 		await _test_card_flip()
 		await _test_teams()
+		_test_team_sizes()
+		await _test_leavers()
+		await _test_team_rules()
 		await _test_hot_core()
 		await _test_toy_traffic()
 		await _test_brick_breach()
@@ -140,6 +143,9 @@ func _test_ranking() -> void:
 	_check(rows[0][0] == 1 and rows[0][2] == 1 and rows[0][3] == 6 and rows[1][3] == 3, "ranking: best score is 1st with 6 points, 3 more than 2nd")
 	_check(rows[1][2] == 2 and rows[2][2] == 2, "ranking: equal scores share a rank")
 	_check(rows[3][0] == 3 and rows[3][2] == 4 and rows[3][3] == 1, "ranking: last place gets 1 point")
+	var four: Array = Minigame.rank({0: 4.0, 1: 3.0, 2: 2.0, 3: 1.0}).map(func(row: Array) -> int: return row[3])
+	_check(four == [6, 3, 2, 1], "ranking: four players get 6, 3, 2, 1 (%s)" % [four])
+	_check(range(2, 9).all(func(many: int) -> bool: return Minigame.points_for(1, many) - Minigame.points_for(2, many) == 3), "ranking: the first gets 3 more than the second, with 2 to 8")
 
 
 ## The colours of the menus: readable, and all from one file (docs/design/12-brand.md).
@@ -1527,6 +1533,138 @@ func _test_slipper_derby() -> void:
 	_check(game.phase == Minigame.Phase.FINISHED and game.results[0][0] == 0, "derby: the first one in wins")
 	game.queue_free()
 	await _frames(2)
+	await _test_derby_boost()
+
+
+## Whoever is last rolls exactly a tenth faster than the first, also when somebody behind them has left.
+func _test_derby_boost() -> void:
+	var bots_before: int = Session.bot_count
+	Session.bot_count = 0
+	var game := await _open_with("slipper_derby", 3) as SlipperDerby
+	var speeds: Callable = func(seat: int, place: int) -> float:
+		var racer: SlipperDerby.Racer = game._racers[seat]
+		racer.place = place
+		racer.pace = 1.0
+		racer.milk = 0.0
+		game._follow(game.alien_of(seat), racer, 0.0)
+		return game.alien_of(seat).speed_scale
+	for seat: int in 3:
+		game._racers[seat].place = seat + 1
+	var first: float = speeds.call(0, 1)
+	var last: float = speeds.call(2, 3)
+	_check(is_equal_approx(last, first * 1.1), "derby: the last one gets 10%% on the first (%.3f against %.3f)" % [last, first])
+	_leave(game, 2)
+	_check(is_equal_approx(speeds.call(1, 2) as float, speeds.call(0, 1) as float * 1.1), "derby: and still all of it when somebody behind has left")
+	game.queue_free()
+	await _frames(2)
+	Session.bot_count = bots_before
+	Session.player_count = 2
+
+
+## Gone from the game, as when a friend closes it.
+func _leave(game: Minigame, seat: int) -> void:
+	game.net_world.aliens[seat].queue_free()
+	game.net_world.aliens.erase(seat)
+
+
+func _test_team_sizes() -> void:
+	for many: int in [4, 6, 7, 8]:
+		var fine: bool = true
+		for go: int in 20:
+			var people: Array[int] = []
+			people.assign(range(many))
+			Teams.draw(people)
+			var sizes: Array = range(Teams.count()).map(func(side: int) -> int: return Teams.members(side).size())
+			var total: int = sizes.reduce(func(sum: int, size: int) -> int: return sum + size, 0)
+			fine = fine and Teams.sides.size() == many and total == many and Teams.count() == (3 if many in [6, 7] else 2) and sizes.max() - sizes.min() <= 1
+			var score: Dictionary = {}
+			for seat: int in people:  # one team well ahead
+				score[seat] = float(seat) + (100.0 if Teams.sides[seat] == 0 else 0.0)
+			for row: Array in Teams.share(Minigame.rank(score)):
+				if Teams.sides[row[0]] == 0:
+					fine = fine and row[2] == 1 and row[3] == Minigame.points_for(1, many)
+		_check(fine, "teams: %d players, everybody in one team, as even as it goes, the best team all get first place" % many)
+	Teams.clear()
+
+
+## Somebody who was out and then left must not end it for the two who are still in.
+func _test_leavers() -> void:
+	var bots_before: int = Session.bot_count
+	Session.bot_count = 0
+	for file: String in ["laser_hop", "biscuit_tower", "brick_breach", "shelf_scramble"]:
+		var game: Minigame = await _open_with(file, 3)
+		game.skip_intro()
+		await _frames(3)
+		var out: Dictionary = game.get("_out_at")
+		out[0] = 1.0
+		game.alien_of(0).enter_ghost()
+		_leave(game, 0)
+		await _frames(3)
+		_check(not game.is_over() and game.phase == Minigame.Phase.PLAYING, "leaver: %s goes on while two are still in" % file)
+		out[1] = 2.0
+		_check(game.is_over(), "leaver: %s is over when one is left" % file)
+		await _close(game)
+	var core := await _open_with("hot_core", 3) as HotCore
+	core.skip_intro()
+	await _frames(3)
+	core._give(core.alien_of(0))
+	core.fuse = 20.0
+	_leave(core, 0)
+	await _frames(3)
+	_check(core.holder > 0 and core.alien_of(core.holder) != null, "leaver: somebody else holds the core at once")
+	await _close(core)
+	Session.bot_count = bots_before
+	Session.player_count = 2
+
+
+func _test_team_rules() -> void:
+	var bots_before: int = Session.bot_count
+	Session.bot_count = 0
+	var two: Dictionary[int, int] = {0: 0, 1: 0, 2: 1, 3: 1}
+	var trace := await _open_with("trace_race", 4) as TraceRace
+	Teams.sides.assign(two)
+	trace.owners[0] = 1
+	trace.owners[1] = 2
+	_check(not trace._take(0, 0) and trace.owners[0] == 1 and trace._take(1, 0), "teams: painting over your own team changes nothing")
+	# A jump does not get you over the low fence.
+	var jumper: Alien = trace.alien_of(0)
+	trace.skip_intro()
+	await _frames(3)
+	_put(jumper, Vector3(trace.half().x - 0.6, 0.05, 0.0), Vector3.RIGHT)
+	jumper.velocity = Vector3(12.0, 9.0, 0.0)
+	await _frames(40)
+	_check(jumper.global_position.x < trace.half().x + 0.1, "fence: nobody jumps over it (%.1f of %.1f)" % [jumper.global_position.x, trace.half().x])
+	jumper.global_position = Vector3(trace.half().x + 3.0, 0.05, 0.0)
+	await _frames(3)
+	_check(jumper.global_position.x < trace.half().x, "fence: whoever still gets out is put back")
+	await _close(trace)
+	var maze := await _open_with("memory_maze", 4) as MemoryMaze
+	Teams.sides.assign(two)
+	maze._walked = {0: 1, 2: 4}
+	_check(maze.knows(1, 0) and not maze.knows(1, 2) and maze.knows(3, 2) and not maze.knows(3, 0), "teams: a safe tile lights up for the whole team, and only for them")
+	await _close(maze)
+	var wall := await _open_with("brick_breach", 4) as BrickBreach
+	Teams.sides.assign(two)
+	var side: int = wall.side_of[0]
+	_check(wall._harmless(1, side) and wall._harmless(0, side) and not wall._harmless(2, side), "teams: a ball from your team does not break your wall")
+	await _close(wall)
+	var cards := await _open_with("card_flip", 4) as CardFlip
+	Teams.sides.assign(two)
+	cards.skip_intro()
+	await _frames(3)
+	cards._elapsed = CardFlip.PEEK + 0.1
+	for index: int in cards._cards.size():
+		cards._cards[index].symbol = index / 2
+	cards._cards[0].opened_by = 0
+	cards._cards[0].close_in = 5.0
+	_put(cards.alien_of(1), cards.place_of(cards._cards[1].slot) + Vector3(0.0, 0.1, 0.0), Vector3.BACK)
+	await _frames(3)
+	cards._on_flip(cards.alien_of(1))
+	_check(cards._cards[0].owner == 1 and cards._cards[1].owner == 1 and cards._news.is_empty(), "teams: a pair completed together is nobody's theft, and the second one gets it")
+	await _close(cards)
+	Teams.clear()
+	Session.bot_count = bots_before
+	Session.player_count = 2
 
 
 func _test_cpu_level() -> void:

@@ -8,6 +8,7 @@ const GOLD := Brand.TITLE
 const GREEN := Brand.GOOD
 
 var _game: Minigame
+var _column: VBoxContainer
 var _chips: Dictionary = {}  # seat -> its Label
 var _crowd: VBoxContainer
 var _sides: Dictionary = {}
@@ -35,6 +36,7 @@ func setup(game: Minigame, moves: Array) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
 	panel.add_child(column)
+	_column = column
 	column.add_child(_text(game.title(), 42, GOLD))
 	var middle := HBoxContainer.new()
 	middle.add_theme_constant_override("separation", 28)
@@ -120,16 +122,21 @@ func _seat_them() -> void:
 	for child: Node in _crowd.get_children():
 		_crowd.remove_child(child)
 		child.queue_free()
+	# Three rows of teams only fit when everything else moves up a little.
+	var tight: bool = Teams.count() == 3 and not _game.is_board()
+	_column.add_theme_constant_override("separation", 8 if tight else 16)
+	_crowd.add_theme_constant_override("separation", 3 if tight else 6)
+	_keys.add_theme_constant_override("v_separation", 3 if tight else 9)
 	if not Teams.are_on() or _game.is_board():
 		_crowd.add_child(_players(_game.seats()))
 		return
-	_crowd.add_child(_text("TEAMS: the team that does better wins together. Your own team cannot be shoved.", 18, Brand.SOFT))
-	for side: int in 2:
+	_crowd.add_child(_text("TEAMS: the team that does best wins together. Your own team cannot be shoved.", 18, Brand.SOFT))
+	for side: int in Teams.count():
 		var row: HFlowContainer = _players(Array(Teams.members(side)))
-		var name_tag: Label = _text("%s team" % Teams.NAMES[side], 21, Brand.INK)
+		var name_tag: Label = _text("%s %s team" % [Teams.SIGNS[side], Teams.NAMES[side]], 18 if tight else 21, Brand.INK)
 		var face: StyleBoxFlat = UiKit._face(Teams.COLORS[side])
-		face.content_margin_top = 4.0
-		face.content_margin_bottom = 4.0
+		face.content_margin_top = 1.0 if tight else 4.0
+		face.content_margin_bottom = 1.0 if tight else 4.0
 		name_tag.add_theme_stylebox_override("normal", face)
 		row.add_child(name_tag)
 		row.move_child(name_tag, 0)
@@ -146,8 +153,9 @@ func _players(who: Array) -> HFlowContainer:
 		var face: StyleBoxFlat = UiKit._face(_game.seat_color(seat).darkened(0.45))
 		face.set_border_width_all(2)
 		face.border_color = _game.seat_color(seat)
-		face.content_margin_top = 4.0
-		face.content_margin_bottom = 4.0
+		var slim: bool = Teams.count() == 3
+		face.content_margin_top = 1.0 if slim else 4.0
+		face.content_margin_bottom = 1.0 if slim else 4.0
 		chip.add_theme_stylebox_override("normal", face)
 		row.add_child(chip)
 		_chips[seat] = chip

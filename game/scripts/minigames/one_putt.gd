@@ -85,6 +85,9 @@ var _gained: Dictionary = {}
 var _seen_places: Dictionary = {}
 var _seen_points: Dictionary = {}
 var _shells: Dictionary = {}
+var _heard_step: Step = Step.AIM
+var _heard_nudge: Dictionary = {}  # seat -> true: its nudge of this hole was heard
+var _stickers: Dictionary = {}  # seat -> its shape on the front of the ball
 var _arrows: Dictionary = {}
 var _meters: Dictionary = {}
 var _eye: Vector3 = Vector3.ZERO
@@ -107,7 +110,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Mini golf with one putt a hole!\nAim, stop the power meter, and nudge the ball once while you roll. The cup brings 5 points, and 7 for the first one in."
+	return "Mini golf with one putt a hole!\nAim, stop the power meter, and nudge once while you roll.\nSink it for 5 points. The first one in gets 7."
 
 
 func controls() -> Array:
@@ -608,6 +611,24 @@ func _process(delta: float) -> void:
 	_move_camera(delta)
 	for alien: Alien in net_world.alien_list():
 		_draw_player(alien, delta)
+	_sound_putts()
+
+
+## A clack for the putt, a bump for a nudge, and something quiet when your own ball did not make it.
+func _sound_putts() -> void:
+	for alien: Alien in net_world.alien_list():
+		var seat: int = alien.player_index
+		var nudged: bool = _balls[seat].nudged
+		if nudged and not (_heard_nudge.get(seat, false) as bool):
+			Sfx.play("bump", -6.0 if is_me(alien) else -14.0, 1.2)
+		_heard_nudge[seat] = nudged
+	if step == _heard_step:
+		return
+	_heard_step = step
+	if step == Step.ROLL:
+		Sfx.play("clack", -7.0, 0.8)
+	elif step == Step.LOOK and net_world.alien_list().any(func(alien: Alien) -> bool: return is_me(alien) and _balls[alien.player_index].place == 0):
+		Sfx.play("steal", -12.0, 0.7)
 
 
 ## The whole hole first, then your ball with some of the way ahead of it.
@@ -649,6 +670,9 @@ func _draw_player(alien: Alien, delta: float) -> void:
 	var shown: bool = phase != Phase.PLAYING or mine or seat == _watched() or step != Step.AIM
 	alien.picture().visible = shown
 	shell.visible = shown
+	var sticker: Label3D = _stickers[seat]
+	sticker.visible = shown
+	sticker.position = at + Vector3(0.0, 0.36, 0.86)
 	var aiming: bool = mine and step == Step.AIM and phase == Phase.PLAYING
 	var arrow: Node3D = _arrows[seat]
 	arrow.visible = aiming
@@ -702,6 +726,12 @@ func _build_shell(alien: Alien) -> void:
 		band.rotation_degrees = Vector3(90.0 * float(turn), 0.0, 25.0)
 		shell.add_child(band)
 	_shells[seat] = shell
+	var sticker: Label3D = add_shape(self, seat, 0.42, seat_color(seat).lightened(0.45))
+	sticker.rotation = Vector3.ZERO
+	sticker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sticker.outline_size = 30
+	sticker.outline_modulate = Brand.OUTLINE
+	_stickers[seat] = sticker
 	var arrow := Node3D.new()
 	arrow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(arrow)

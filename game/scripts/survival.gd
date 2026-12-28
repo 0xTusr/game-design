@@ -70,7 +70,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return seats().size() > 1 and _out_at.size() >= seats().size() - 1 or Teams.settled(seats().filter(func(seat: int) -> bool: return not _out_at.has(seat)))
+	return last_one_left(_out_at)
 
 
 func collect_state() -> Dictionary:

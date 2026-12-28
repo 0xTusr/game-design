@@ -105,6 +105,9 @@ var _line: PackedVector2Array = []
 var _elapsed: float = 0.0
 var _racers: Dictionary[int, Racer] = {}
 var _last_call: float = -1.0
+var _seen_finish: Dictionary = {}
+var _said_in: String = ""  # who just finished, over the last call
+var _said_left: float = 0.0
 var _rows: PackedFloat32Array = []
 var _look_from := Glide.new()
 var _look_to := Glide.new()
@@ -128,7 +131,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Three laps, and your ride never stops!\nJust steer. Orange arrows make you faster, milk makes you slide: hop over it. Whoever is last rolls a little faster."
+	return "Three laps, and your ride never stops!\nYou only steer. Orange arrows speed you up. Hop over milk or you will slide."
 
 
 func controls() -> Array:
@@ -353,8 +356,15 @@ func _follow(alien: Alien, racer: Racer, delta: float) -> void:
 		var way: Vector2 = way_at(racer.along)
 		alien.set_facing(Vector3(way.x, 0.0, way.y))
 	_drive(alien, racer, delta)
-	# Whoever is behind rolls a little faster, whoever is last the most, so the pack stays together.
-	alien.speed_scale = (1.0 + last_boost * float(racer.place - 1) / float(maxi(_racers.size() - 1, 1))) * racer.pace * (0.8 if racer.milk > 0.0 else 1.0)
+	# Whoever is behind rolls a little faster, whoever is last the most, so the pack stays together. Somebody who has
+	# left does not count, or the real last one would not get all of it.
+	var ahead: int = 0
+	var others: int = 0
+	for seat: int in _racers:
+		if seat != alien.player_index and alien_of(seat) != null:
+			others += 1
+			ahead += int(_racers[seat].place < racer.place)
+	alien.speed_scale = (1.0 + last_boost * float(ahead) / float(maxi(others, 1))) * racer.pace * (0.8 if racer.milk > 0.0 else 1.0)
 	if racer.finish >= 0.0:
 		alien.speed_scale = 0.62
 	elif racer.progress >= length * float(LAPS):
@@ -438,12 +448,13 @@ func collect_state() -> Dictionary:
 	for seat: int in _racers:
 		var racer: Racer = _racers[seat]
 		rows.append_array([float(seat), racer.progress, racer.finish, float(racer.place), float(racer.bumps)])
-	return {"r": rows, "l": layout}
+	return {"r": rows, "l": layout, "lc": _last_call}
 
 
 func apply_state(game_state: Dictionary) -> void:
 	var rows: PackedFloat32Array = game_state.get("r", PackedFloat32Array())
 	layout = clampi(game_state.get("l", layout) as int, 0, LAPS - 1)
+	_last_call = game_state.get("lc", _last_call) as float
 	for at: int in range(0, rows.size() - 4, 5):
 		var racer: Racer = _racers.get(int(rows[at]))
 		if racer != null:
@@ -451,6 +462,27 @@ func apply_state(game_state: Dictionary) -> void:
 			racer.finish = rows[at + 2]
 			racer.place = int(rows[at + 3])
 			racer.bumps = int(rows[at + 4])
+
+
+func last_call_left() -> float:
+	return _last_call
+
+
+func last_call_note() -> String:
+	return _said_in if _said_left > 0.0 else ""
+
+
+## A sound and a word when somebody is in.
+func _hail(alien: Alien, racer: Racer) -> void:
+	var seat: int = alien.player_index
+	if racer.finish < 0.0 or _seen_finish.has(seat):
+		return
+	_seen_finish[seat] = true
+	var who: String = Session.seat_name(seat)
+	_said_in = "%s %s in!" % [who, "are" if who == "You" else "is"]
+	_said_left = 2.5
+	Fx.popup(self, alien.picture_position() + Vector3(0.0, 2.6, 0.0), "IN!", Brand.TITLE, 100)
+	Sfx.play("score", -3.0 if alien.is_mine() else -10.0, 1.25)
 
 
 ## Computer player: aim a little ahead in its own lane, turbo on the straights, hop the milk.
@@ -495,11 +527,13 @@ func _process(delta: float) -> void:
 	var watched: Alien = _watched()
 	_move_camera(watched, delta)
 	_show_layout(delta)
+	_said_left -= delta
 	for alien: Alien in net_world.alien_list():
 		var seat: int = alien.player_index
 		var racer: Racer = _racers.get(seat)
 		if racer == null:
 			continue
+		_hail(alien, racer)
 		var lap: int = clampi(floori(racer.progress / length) + 1, 1, LAPS)
 		var text: String = ORDINALS[clampi(racer.place - 1, 0, ORDINALS.size() - 1)]
 		if racer.finish >= 0.0:

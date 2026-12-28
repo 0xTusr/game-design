@@ -77,7 +77,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Catch the most fish!\nStop the marker in the bright middle of the bar: the closer, the bigger the fish. Then hit the zone again to land it. One miss and it is gone."
+	return "Catch the most fish!\nStop the marker in the bright middle: the closer, the bigger the fish.\nThen hit the zone again to land it.\nOne miss and it is gone."
 
 
 func controls() -> Array:

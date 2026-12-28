@@ -70,6 +70,7 @@ var served: int = -1
 var _stacks: Dictionary[int, Stack] = {}
 var _pieces: Array[Piece] = []
 var _bombs: Array[Bomb] = []
+var _drawn_bombs: Array[Bomb] = []  # those with a picture, also the ones that just went off
 var _things: Array[Array] = []  # what stands in the way: [middle, radius]
 var _next_id: int = 0
 var _bomb_clock: float = 3.0
@@ -95,7 +96,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Build the sandwich on the card!\nFetch the food in the right order, then run to your plate. A bomb costs you the top. Best of three."
+	return "Build the sandwich on the card!\nFetch the food in the right order, then run to your plate.\nA bomb knocks off your top layer.\nBest of three."
 
 
 func controls() -> Array:
@@ -149,6 +150,7 @@ func build_world() -> void:
 			["books", Vector3(12.0, 0.0, -2.0), -24.0, 1.1, 0.2], ["ball", Vector3(11.4, 0.0, 3.6), 0.0, 1.0, 0.25]])
 	Look.add_mat(self, half().x, Color("fbf0dc"), Color("e98a7d"), 0, Color("d9776b"), half().y)
 	RoomKit.fence(self, half().x, "cushions", [Color("f2b84b"), Color("e98a7d"), Color("8fc7a2")] as Array[Color], half().y)
+	keep_inside(half().x, half().y)
 	_plates = _plate_spots()
 	var toys: Array[String] = ["block_star", "tape", "block_dot", "rings", "ball", "die"]
 	var many: int = int(by_crowd(2.0, 3.0, 4.0, 6.0))
@@ -501,8 +503,7 @@ func _draw_bombs() -> void:
 	for bomb: Bomb in _bombs:
 		if bomb.node == null:
 			bomb.node = _build_bomb()
-			bomb.node.set_meta("bomb", bomb)
-			bomb.node.add_to_group("snack_bombs")
+			_drawn_bombs.append(bomb)
 			var disc := CylinderMesh.new()
 			disc.top_radius = 1.0
 			disc.bottom_radius = 1.0
@@ -522,10 +523,11 @@ func _draw_bombs() -> void:
 		bomb.shadow.position = Vector3(bomb.at.x, 0.03, bomb.at.y)
 		bomb.shadow.scale = Vector3(1.0, 1.0, 1.0) * bomb_radius * lerpf(0.35, 1.0, share)
 		(bomb.shadow.material_override as StandardMaterial3D).albedo_color = Color(0.85, 0.15, 0.2, 0.25 + 0.35 * share)
-	for node: Node in get_tree().get_nodes_in_group("snack_bombs"):
-		var bomb: Bomb = node.get_meta("bomb")
-		if node.get_parent() != self or _bombs.has(bomb) or node.is_queued_for_deletion():
+	for index: int in range(_drawn_bombs.size() - 1, -1, -1):
+		var bomb: Bomb = _drawn_bombs[index]
+		if _bombs.has(bomb):
 			continue
+		_drawn_bombs.remove_at(index)
 		if rest == Rest.NONE:
 			var at := Vector3(bomb.at.x, 0.4, bomb.at.y)
 			Fx.burst(self, at, Color("ff8a3a"), 26, 10.0)
@@ -534,7 +536,7 @@ func _draw_bombs() -> void:
 			Sfx.play("smash", -3.0, 0.7)
 			add_shake(0.3)
 		bomb.shadow.queue_free()
-		node.queue_free()
+		bomb.node.queue_free()
 
 
 func _build_bomb() -> Node3D:
@@ -662,6 +664,8 @@ func _build_plate(seat: int) -> void:
 	_disc(holder, PLATE, 0.05, seat_color(seat))
 	_disc(holder, PLATE * 0.8, 0.07, Color("fffaf0"))
 	_disc(holder, PLATE * 0.42, 0.075, seat_color(seat).lightened(0.55))
+	# The owner's shape on the near side of the plate, where the sandwich does not hide it.
+	add_shape(holder, seat, 0.5, seat_color(seat).darkened(0.35)).position = Vector3(0.0, 0.085, PLATE * 0.61)
 
 
 ## The recipe on the left edge of the screen, from the bottom up like the sandwich itself.

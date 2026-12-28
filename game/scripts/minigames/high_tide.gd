@@ -186,7 +186,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Three laps on a toy boat through a flooded bedroom!\nDash at the very end of a ramp to fly far and land faster. Every ring gives a push and makes you 1% faster for the whole race. The waves get higher with every lap."
+	return "Three laps by toy boat through a flooded bedroom!\nDash at the very end of a ramp to fly far and land faster.\nEach ring gives a push and makes you 1% faster until the race ends.\nThe waves get higher every lap."
 
 
 func controls() -> Array:
@@ -220,8 +220,11 @@ func clock_text() -> String:
 		return ""
 	if boat.finish >= 0.0:
 		return "%s  %.1f s" % [ORDINALS[clampi(boat.place - 1, 0, 7)], boat.finish]
-	var text: String = "%s   LAP %d / %d" % [ORDINALS[clampi(boat.place - 1, 0, 7)], _lap_of(boat), LAPS]
-	return text if _last_call < 0.0 else "%s   %d s left" % [text, ceili(maxf(_last_call, 0.0))]
+	return "%s   LAP %d / %d" % [ORDINALS[clampi(boat.place - 1, 0, 7)], _lap_of(boat), LAPS]
+
+
+func last_call_left() -> float:
+	return _last_call
 
 
 func shout() -> String:
@@ -279,8 +282,11 @@ func _first_progress() -> float:
 
 
 func _steer(boat: Boat, delta: float) -> void:
-	for clock: String in ["dash", "dash_wait", "push", "shove_wait", "safe"]:
-		boat.set(clock, maxf((boat.get(clock) as float) - delta, 0.0))
+	boat.dash = maxf(boat.dash - delta, 0.0)
+	boat.dash_wait = maxf(boat.dash_wait - delta, 0.0)
+	boat.push = maxf(boat.push - delta, 0.0)
+	boat.shove_wait = maxf(boat.shove_wait - delta, 0.0)
+	boat.safe = maxf(boat.safe - delta, 0.0)
 	if boat.lost > 0.0:
 		boat.lost += delta
 		boat.go *= exp(-2.5 * delta)

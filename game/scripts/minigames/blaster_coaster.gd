@@ -163,7 +163,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Shoot the bedroom pests from a roller coaster!\nHits in a row count double, then triple, and a miss starts over. Duck when the sign says so. The last stretch pays double."
+	return "Shoot the bedroom pests from a roller coaster!\nHits in a row count double, then triple, until you miss.\nDuck when the sign says so.\nThe last stretch pays double."
 
 
 func controls() -> Array:
@@ -988,6 +988,13 @@ func _draw_targets(time: float, delta: float) -> void:
 		_shelves[index].position.y = ride.shelves[index].at.y + up
 	for index: int in _nodes.size():
 		var target: CoasterRide.Target = ride.targets[index]
+		# Only what is near in time: the rest of the ride is neither drawn nor worked out.
+		if time < target.from - 4.0 or time > target.till + 1.5:
+			if _nodes[index].visible:
+				_nodes[index].visible = false
+				_labels[index].visible = false
+			_wobble[index] = 0.0
+			continue
 		var kind: Kind = target.kind
 		_wobble[index] = maxf(_wobble[index] - 3.5 * delta, 0.0)
 		var flies: bool = kind == Kind.ZED or kind == Kind.GOLD

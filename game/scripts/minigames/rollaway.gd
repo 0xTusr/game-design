@@ -155,6 +155,7 @@ class Thing extends RefCounted:
 	var half: float = 3.0
 	var clear: float = 0.0
 	var node: Node3D
+	var parts: Array[GeometryInstance3D] = []  # what it is made of, found once
 
 
 var course: RollCourse
@@ -231,7 +232,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Roll down to the rug in your ball, first one there wins!\nThe slope pulls you, the stick steers. Red and white edges are open: fall off and you are back at the last flag. A ruler and three pencils are short cuts for the brave."
+	return "First ball down to the rug wins!\nSteer well: fall off and you are back at your last flag.\nFeeling brave? Take a shortcut over the ruler or the pencils."
 
 
 func controls() -> Array:
@@ -246,14 +247,18 @@ func mood() -> String:
 	return "race"
 
 
+func last_call_left() -> float:
+	return _last_call
+
+
 func clock_text() -> String:
 	var ball: Ball = _watched_ball()
 	if ball == null:
 		return super()
 	if ball.finish >= 0.0:
 		return "%s  %.1f s" % [ORDINALS[clampi(ball.place - 1, 0, 7)], ball.finish]
-	if _last_call >= 0.0:
-		return "%s   %d s LEFT" % [ORDINALS[clampi(ball.place - 1, 0, 7)], ceili(minf(_last_call, time_left))]
+	if _last_call >= 0.0:  # the seconds stand under it (last_call_left)
+		return ORDINALS[clampi(ball.place - 1, 0, 7)]
 	return "%s   %d m" % [ORDINALS[clampi(ball.place - 1, 0, 7)], maxi(ceili(goal - ball.way), 0)]
 
 
@@ -1232,9 +1237,14 @@ func _clear_view(thing: Thing, watched: Ball, delta: float) -> void:
 	if thing.kind == Kind.PIN:
 		return
 	var in_front: bool = watched != null and phase == Phase.PLAYING and watched.way > thing.way + 0.6 and watched.way < thing.way + 11.0
+	var was: float = thing.clear
 	thing.clear = move_toward(thing.clear, 1.0 if in_front else 0.0, 6.0 * delta)
-	for node: Node in thing.node.get_children():
-		(node as GeometryInstance3D).transparency = thing.clear * 0.85
+	if thing.clear != was:
+		if thing.parts.is_empty():
+			for node: Node in thing.node.get_children():
+				thing.parts.append(node as GeometryInstance3D)
+		for part: GeometryInstance3D in thing.parts:
+			part.transparency = thing.clear * 0.85
 	thing.node.visible = not (in_front and thing.clear >= 1.0)
 
 
