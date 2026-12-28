@@ -132,5 +132,5 @@ Handed over right after the Android app went on the download page, with: "queue 
 3. On a slow computer Shelf Scramble is the heaviest game in the browser.
 4. In Memory Maze the tiles your friends found are sent to every machine and only not drawn: a cheater could read them.
 5. With three teams the how-to-play screen is full.
-6. The little films before a game were recorded before this version: the same games, in the old light.
+6. The slow last seconds of a race and three-team games are not in the little films; those were all recorded again in the new light.
 7. Whether three teams, the stands and the sizes are *fun*: that takes an evening with friends.
