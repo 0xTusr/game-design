@@ -131,6 +131,12 @@ static func _house(parent: Node3D, room: Room) -> void:
 	holder.add_child(glow)
 	if room == Room.LOOKS:
 		glow.scale = Vector3(1.0, 1.0, 1.0)
+	var sparkle: GPUParticles3D = Look.motes(14, Vector3(1.0, 1.1, 0.25), 0.11, Color(COLORS[room].lightened(0.55), 0.9))  # come in, here is something
+	sparkle.lifetime = 3.0
+	sparkle.preprocess = 3.0
+	(sparkle.process_material as ParticleProcessMaterial).gravity = Vector3(0.0, 0.22, 0.0)
+	sparkle.position = glow.position + Vector3(0.0, 0.0, 0.5)
+	holder.add_child(sparkle)
 	var lamp := OmniLight3D.new()
 	lamp.light_color = COLORS[room].lightened(0.2)
 	lamp.light_energy = 2.2

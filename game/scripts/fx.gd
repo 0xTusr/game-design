@@ -5,6 +5,15 @@ extends RefCounted
 
 static var _chunk: Mesh
 static var _puff: Mesh
+static var _torus: TorusMesh
+static var _shrinking: CurveTexture
+## The recipe of every spray made so far, by what it looks like; a new one costs a graphics card a moment, an old one nothing.
+static var _recipes: Dictionary[String, ParticleProcessMaterial] = {}
+const MOST_RECIPES: int = 160
+## Sprays and rings that are done, waiting to be used again in the same scene.
+static var _idle: Array[GPUParticles3D] = []
+static var _idle_rings: Array[MeshInstance3D] = []
+const MOST_IDLE: int = 28
 
 
 ## Little solid pieces thrown up and out. `toward` leans the spray (for example the way of a hit).
@@ -20,34 +29,35 @@ static func burst(parent: Node, at: Vector3, color: Color, amount: int = 12, spe
 		paint.roughness = 0.5
 		ball.material = paint
 		_chunk = ball
-	var process := ParticleProcessMaterial.new()
-	process.direction = (Vector3.UP + toward).normalized()
-	process.spread = 70.0
-	process.initial_velocity_min = speed * 0.4
-	process.initial_velocity_max = speed
-	process.gravity = Vector3(0.0, -16.0, 0.0)
-	process.scale_min = 0.5
-	process.scale_max = 1.3
-	process.scale_curve = _shrink()
-	process.color = color
-	_emit(parent, at, process, _chunk, amount, 0.55)
+	var lean: Vector3 = (Vector3.UP + toward).normalized().snapped(Vector3.ONE * 0.25)
+	var key: String = "burst %s %.1f %s" % [color.to_html(), speed, lean]
+	if not _recipes.has(key):
+		var process: ParticleProcessMaterial = _recipe(key, color)
+		process.direction = lean.normalized()
+		process.spread = 70.0
+		process.initial_velocity_min = speed * 0.4
+		process.initial_velocity_max = speed
+		process.gravity = Vector3(0.0, -16.0, 0.0)
+		process.scale_min = 0.5
+		process.scale_max = 1.3
+	_emit(parent, at, _recipes[key], _chunk, amount, 0.55)
 
 
 ## A soft cloud close to the floor.
 static func dust(parent: Node, at: Vector3, color: Color = Color(1.0, 0.96, 0.9, 0.5), amount: int = 8) -> void:
-	var process := ParticleProcessMaterial.new()
-	process.direction = Vector3.UP
-	process.spread = 85.0
-	process.initial_velocity_min = 0.8
-	process.initial_velocity_max = 2.2
-	process.gravity = Vector3(0.0, 0.6, 0.0)
-	process.damping_min = 3.0
-	process.damping_max = 5.0
-	process.scale_min = 0.6
-	process.scale_max = 1.3
-	process.scale_curve = _shrink()
-	process.color = color
-	_emit(parent, at, process, _soft_puff(), amount, 0.45)
+	var key: String = "dust %s" % color.to_html()
+	if not _recipes.has(key):
+		var process: ParticleProcessMaterial = _recipe(key, color)
+		process.direction = Vector3.UP
+		process.spread = 85.0
+		process.initial_velocity_min = 0.8
+		process.initial_velocity_max = 2.2
+		process.gravity = Vector3(0.0, 0.6, 0.0)
+		process.damping_min = 3.0
+		process.damping_max = 5.0
+		process.scale_min = 0.6
+		process.scale_max = 1.3
+	_emit(parent, at, _recipes[key], _soft_puff(), amount, 0.45)
 
 
 ## Dust or ice chips left behind while running; the owner switches `emitting`.
@@ -77,27 +87,43 @@ static func trail(color: Color) -> GPUParticles3D:
 
 ## A flat ring that grows and fades: "something happened here".
 static func ring(parent: Node, at: Vector3, color: Color, size: float = 1.6, seconds: float = 0.4) -> void:
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.86
-	torus.outer_radius = 1.0
-	torus.rings = 40
-	torus.ring_segments = 6
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if _torus == null:
+		_torus = TorusMesh.new()
+		_torus.inner_radius = 0.86
+		_torus.outer_radius = 1.0
+		_torus.rings = 40
+		_torus.ring_segments = 6
+	_idle_rings = _idle_rings.filter(func(one: MeshInstance3D) -> bool: return is_instance_valid(one))
+	var node: MeshInstance3D = null
+	for old: MeshInstance3D in _idle_rings:
+		if old.get_parent() == parent:
+			node = old
+			_idle_rings.erase(old)
+			break
+	if node == null:
+		var fresh := StandardMaterial3D.new()
+		fresh.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fresh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		node = MeshInstance3D.new()
+		node.mesh = _torus
+		node.material_override = fresh
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		parent.add_child(node)
+	var paint := node.material_override as StandardMaterial3D
 	paint.albedo_color = color
-	var node := MeshInstance3D.new()
-	node.mesh = torus
-	node.material_override = paint
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	node.position = at + Vector3(0.0, 0.08, 0.0)
 	node.scale = Vector3(0.2, 0.3, 0.2)
-	parent.add_child(node)
+	node.visible = true
 	var tween: Tween = node.create_tween().set_parallel()
 	tween.tween_property(node, "scale", Vector3(size, 0.3, size), seconds).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tween.tween_property(paint, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
-	tween.chain().tween_callback(node.queue_free)
+	tween.chain().tween_callback(func() -> void:
+		node.visible = false
+		if _idle_rings.size() < MOST_IDLE:
+			_idle_rings.append(node)
+		else:
+			node.queue_free())
 
 
 ## A word that pops up and floats away.
@@ -125,18 +151,42 @@ static func popup(parent: Node, at: Vector3, text: String, color: Color, size: i
 
 
 static func _emit(parent: Node, at: Vector3, process: ParticleProcessMaterial, mesh: Mesh, amount: int, seconds: float) -> void:
-	var particles := GPUParticles3D.new()
-	particles.amount = amount
+	_idle = _idle.filter(func(one: GPUParticles3D) -> bool: return is_instance_valid(one))
+	var particles: GPUParticles3D = null
+	for old: GPUParticles3D in _idle:
+		if old.get_parent() == parent and old.amount == amount and old.draw_pass_1 == mesh:
+			particles = old
+			_idle.erase(old)
+			break
+	if particles == null:
+		particles = GPUParticles3D.new()
+		particles.amount = amount
+		particles.one_shot = true
+		particles.explosiveness = 1.0
+		particles.draw_pass_1 = mesh
+		particles.emitting = false
+		particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(particles)
+		particles.finished.connect(func() -> void:
+			if _idle.size() < MOST_IDLE:
+				_idle.append(particles)
+			else:
+				particles.queue_free())
 	particles.lifetime = seconds
-	particles.one_shot = true
-	particles.explosiveness = 1.0
 	particles.process_material = process
-	particles.draw_pass_1 = mesh
-	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	particles.position = at
-	parent.add_child(particles)
-	particles.finished.connect(particles.queue_free)
-	particles.emitting = true
+	particles.reset_physics_interpolation()
+	particles.restart()
+
+
+static func _recipe(key: String, color: Color) -> ParticleProcessMaterial:
+	if _recipes.size() >= MOST_RECIPES:
+		_recipes.clear()
+	var process := ParticleProcessMaterial.new()
+	process.scale_curve = _shrink()
+	process.color = color
+	_recipes[key] = process
+	return process
 
 
 static func _soft_puff() -> Mesh:
@@ -164,10 +214,13 @@ static func _soft_puff() -> Mesh:
 
 
 static func _shrink() -> CurveTexture:
+	if _shrinking != null:
+		return _shrinking
 	var curve := Curve.new()
 	curve.add_point(Vector2(0.0, 1.0))
 	curve.add_point(Vector2(0.5, 0.85))
 	curve.add_point(Vector2(1.0, 0.0))
 	var texture := CurveTexture.new()
 	texture.curve = curve
+	_shrinking = texture
 	return texture

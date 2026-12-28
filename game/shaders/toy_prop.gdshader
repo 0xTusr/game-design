@@ -30,7 +30,9 @@ void fragment() {
 	ALBEDO = color;
 	float line = smoothstep(0.68, 0.82, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0));
 	EMISSION = color * glow + mix(color, vec3(1.0, 0.95, 0.88), 0.4) * (fresnel + line * crisp * (1.0 - quiet)) * from_above * 0.22;
-	ROUGHNESS = roughness;
+	// Not one even shine: finer and coarser places, as if hands had been there.
+	float touched = vnoise(vec2(spot.x * 3.1 + spot.y * 1.3, spot.z * 3.1 - spot.y * 2.2)) * 0.7 + vnoise(vec2(spot.x + spot.z, spot.y) * 19.0) * 0.3;
+	ROUGHNESS = clamp(roughness + 0.26 * (touched - 0.42), 0.08, 1.0);
 	SPECULAR = 0.45;
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = 0.2;

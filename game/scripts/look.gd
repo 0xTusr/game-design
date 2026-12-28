@@ -11,7 +11,8 @@ const CAMERA_FOV: float = 36.0
 const SIMPLE_WINDOW: float = 0.09
 const SIMPLE_SUN: float = 0.8
 ## Without shade in the corners and haze everything comes out brighter, and pale floors turn plain white.
-const SIMPLE_EXPOSURE: float = 0.78
+const SIMPLE_EXPOSURE: float = 0.88
+const EXPOSURE: float = 1.13
 
 
 static var _rounded_cache: Dictionary[String, ArrayMesh] = {}
@@ -66,6 +67,7 @@ static var web_level: int = 4
 ## The colour far-away toys fade toward; set by the mood of the scene.
 static var haze_color: Color = Color("9fb0d0")
 static var _environment: Environment
+static var _sun: DirectionalLight3D
 static var _cookie: ImageTexture
 ## Browser only: the colour of the window and how strong its panes are painted on the floor (alpha).
 static var _panes: Color = Color.TRANSPARENT
@@ -108,14 +110,11 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	env.sky = Sky.new()
 	env.sky.sky_material = sky_material
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 1.6
-	for arg: String in OS.get_cmdline_user_args():  # TRY
-		if arg.begins_with("--aces="):
-			var v: PackedStringArray = arg.substr(7).split(",")
-			env.tonemap_mode = Environment.TONE_MAPPER_ACES
-			env.tonemap_exposure = v[0].to_float()
-			env.tonemap_white = v[1].to_float()
+	# The film curve most games use (ACES): bright spots roll off softly instead of going white at once. It eats a little colour,
+	# which the saturation below gives back. Compared side by side in docs/knowledge/environment-art.md.
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = EXPOSURE
+	env.tonemap_white = 4.0
 	if simple:
 		env.tonemap_exposure = SIMPLE_EXPOSURE
 		env.fog_enabled = true  # plain haze instead of air that catches the light
@@ -133,8 +132,8 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	env.ssao_radius = 0.9
 	env.ssao_intensity = 1.8
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.02
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.07
+	env.adjustment_contrast = 1.03
 	env.volumetric_fog_enabled = beams
 	env.volumetric_fog_density = 0.0  # only the box of air below catches the light
 	env.volumetric_fog_length = 48.0
@@ -150,6 +149,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	sun.shadow_opacity = 0.8
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
+	_sun = sun
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 44.0
 	sun.shadow_normal_bias = 2.5
@@ -277,6 +277,8 @@ static func apply_quality(viewport: Viewport) -> void:
 			viewport.scaling_3d_scale = (level[0] as float) * minf(1.0, most / lines)
 		return
 	var high: bool = quality > 0
+	if is_instance_valid(_sun):
+		_sun.light_angular_distance = 1.3 if high else 0.0  # sharp where a foot touches the floor, softer further away
 	if _environment != null:
 		_environment.ssao_enabled = high
 		_environment.volumetric_fog_enabled = high and beams

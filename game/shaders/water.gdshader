@@ -31,6 +31,8 @@ void fragment() {
 	vec3 color = mix(deep.rgb, light.rgb, smoothstep(0.12, 0.95, broad * 0.85 + fine * 0.15));
 	color = mix(color, light.rgb * 1.10 + 0.08, thin * 0.22);
 	color = mix(color, vec3(0.90, 0.99, 1.0), net * (0.26 + 0.30 * broad));
+	color.r += 0.05 * net * smoothstep(0.42, 0.5, bent); // light through water splits a little: warmer on one side of each line
+	color.b += 0.05 * net * smoothstep(0.58, 0.5, bent);
 	float hole = swirl * (1.0 - smoothstep(0.3, 1.5, far));
 	color = mix(color, deep.rgb * 0.25, hole);
 	float rings = swirl * (1.0 - smoothstep(1.0, 7.0, far)) * smoothstep(0.75, 1.0, sin(far * 5.0 + TIME * 9.0));

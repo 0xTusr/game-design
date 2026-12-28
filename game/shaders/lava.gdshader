@@ -80,5 +80,6 @@ void fragment() {
 	float heat = max(max(crack * (0.70 + 0.30 * core), dome * 0.85), ring);
 	ALBEDO = color * 0.5;
 	ROUGHNESS = 0.8;
-	EMISSION = color * mix(0.20, 0.82, heat) + warm * glow * 0.10;
+	// Only the hottest line is bright enough to bloom.
+	EMISSION = color * (mix(0.20, 0.82, heat) + 0.42 * crack * core * (0.8 + 0.2 * sin(t * 1.7 + who * 9.0))) + warm * glow * 0.10;
 }
