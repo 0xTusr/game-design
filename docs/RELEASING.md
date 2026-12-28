@@ -14,11 +14,11 @@ Pushing to GitHub does not update the website.
 | 3 | Test everything | `sh tools/check.sh` (about half an hour) | `CHECK (all): ALL PASSED` |
 | 4 | Look with your own eyes | `python tools/pictures.py`, then open `web/pictures/sheet-games.jpg` and `sheet-online.jpg` | Every game looks right in the browser |
 | 5 | Build the Windows and the Mac zip | `sh tools/build.sh` | Both joins passed, and it ends with `ok: both kinds of Mac` |
-| 6 | Commit on `main`, publish | `sh tools/publish.sh` | GitHub Actions is green (it also opens the Mac game on real Macs; look at the pictures it keeps) and the release has **both** zips |
+| 6 | Commit on `main`, publish | `sh tools/publish.sh` | GitHub Actions is green (it also opens the Mac game on real Macs; look at the pictures it keeps) and the release has **both** zips and the Android `.apk` |
 | 7 | Put the browser version online | `sh tools/web.sh deploy` | It ends with `Online: https://...` and the new version number, after testing the real website |
 | 8 | Put the same version on itch.io | `sh tools/itch.sh` (`look` behind it only shows what would go) | It ends with `On itch.io: https://...`, and the game starts on that page in Chrome |
 
-**The Android app** is made by step 6 as well and lies under Artifacts of that GitHub run (`android-app`), with pictures from a pretend phone (`pictures-android`): look at them.
+**The Android app** is made by step 6 as well and is put on the release beside the zips. Pictures from a pretend phone lie under Artifacts of that GitHub run (`pictures-android`): look at them.
 It must have the same version as the website, or friends with the app cannot come into a room with a browser. So whoever has the app needs the new file after every release.
 
 Step 8 needs itch.io's own tool, butler (`D:/tools/butler`), signed in once with `butler login` (the founder clicks Authorize). It sends the browser game, the Windows zip and the Mac zip,

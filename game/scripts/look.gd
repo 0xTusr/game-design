@@ -117,6 +117,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	env.tonemap_white = 4.0
 	if simple:
 		env.tonemap_exposure = SIMPLE_EXPOSURE
+		env.ambient_light_energy *= 1.35  # no light that bounces here: without this the film curve makes dark toys black
 		env.fog_enabled = true  # plain haze instead of air that catches the light
 		env.fog_mode = Environment.FOG_MODE_DEPTH
 		env.fog_light_color = haze_color.lightened(0.3)
@@ -320,8 +321,8 @@ static func add_camera(parent: Node3D, from: Vector3 = Vector3(0.0, 12.0, 18.4),
 
 
 ## What is this far from the camera is sharp. For a camera that moves closer, or away.
-static func focus_at(away: float) -> void:
-	_camera_attributes.dof_blur_far_distance = away + 7.5
+static func focus_at(away: float, behind: float = 7.5) -> void:
+	_camera_attributes.dof_blur_far_distance = away + behind
 	_camera_attributes.dof_blur_near_distance = maxf(away - 9.5, 0.1)
 
 

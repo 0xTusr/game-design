@@ -778,7 +778,7 @@ func _build_hud() -> void:
 
 	_title_label = _make_label(root, 30, Control.PRESET_CENTER_TOP, Vector2(0.0, 12.0))
 	_timer_label = _make_label(root, 54, Control.PRESET_CENTER_TOP, Vector2(0.0, 52.0))
-	_banner_label = _make_label(root, 110, Control.PRESET_CENTER, Vector2(0.0, -40.0))
+	_banner_label = _make_label(root, 110, Control.PRESET_CENTER, Vector2(0.0, -150.0))
 	_rules_label = _make_label(root, 26, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, -178.0))
 	_call_label = _make_label(root, 46, Control.PRESET_CENTER_TOP, Vector2(0.0, 122.0))
 	_call_label.add_theme_color_override("font_color", Brand.TITLE)

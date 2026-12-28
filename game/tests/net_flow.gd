@@ -52,6 +52,7 @@ func _move_out() -> void:
 
 func _run_role() -> void:
 	if _role == "host":
+		Options.nick = "Hostess"  # or the lobby asks for a name first, and every key is for that question
 		await _host()
 	else:
 		await _friend()
@@ -138,9 +139,12 @@ func _add_cpus(lobby: Lobby) -> void:
 	while Net.cpu_seats().size() <= _cpus:
 		var before: int = Net.cpu_seats().size()
 		await get_tree().create_timer(0.3).timeout
-		Input.action_press("p0_jump")
-		await get_tree().create_timer(0.1).timeout
-		Input.action_release("p0_jump")
+		for down: bool in [true, false]:  # as an event, like a real key: it arrives at the start of a frame and is not missed
+			var key := InputEventAction.new()
+			key.action = "p0_jump"
+			key.pressed = down
+			Input.parse_input_event(key)
+			await get_tree().create_timer(0.1).timeout
 		if not await _wait_until(func() -> bool: return Net.cpu_seats().size() > before, 4.0):
 			break
 	_check(Net.cpu_seats().size() > _cpus, "the stand adds computer players")

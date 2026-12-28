@@ -1,7 +1,6 @@
 # A version tag (v0.3.0) arrives -> run the smoke test, build the Windows and the Mac game, open the Mac game on a real Mac,
-# put both zips on a release. A push to the branch "try" does the same without making a release.
-# Beside it the Android app is built and played with on a pretend phone; a push to "try-android" does only that. The app is kept with
-# the run (Artifacts), it is not on the release yet.
+# put everything on a release. A push to the branch "try" does the same without making a release.
+# Beside it the Android app is built and played with on a pretend phone, and put on the release too; a push to "try-android" does only that.
 # Start it with `sh tools/publish.sh`, never by hand-made tags: the tag must match config/version.
 name: Release
 on:
@@ -169,7 +168,7 @@ jobs:
           retention-days: 14
 
   release:
-    needs: [build, try-mac]
+    needs: [build, try-mac, android]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
@@ -177,6 +176,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: zips
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-app
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -184,4 +186,4 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           NOTES="docs/releases/$VERSION.md"
           [ -f "$NOTES" ] || { echo "Version $VERSION" > notes.md; NOTES=notes.md; }
-          gh release create "$GITHUB_REF_NAME" "PartyInvaders-Windows-$VERSION.zip" "PartyInvaders-Mac-$VERSION.zip" --verify-tag --title "Party Invaders $VERSION" --notes-file "$NOTES"
+          gh release create "$GITHUB_REF_NAME" "PartyInvaders-Windows-$VERSION.zip" "PartyInvaders-Mac-$VERSION.zip" "PartyInvaders-Android-$VERSION.apk" --verify-tag --title "Party Invaders $VERSION" --notes-file "$NOTES"

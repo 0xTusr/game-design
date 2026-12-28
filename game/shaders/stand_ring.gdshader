@@ -11,8 +11,10 @@ void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
 	float px = max(fwidth(r), 0.0001);
-	float line = 0.13 / wide;
-	float ring = smoothstep(1.0, 1.0 - px * 1.5, r) * smoothstep(1.0 - line - px * 1.5, 1.0 - line, r);
+	float line = 0.15 / wide;
+	float edge = 0.05 / wide; // a dark line round the paint, so that yellow is seen on cream and blue on blue
+	float ring = smoothstep(1.0 - edge, 1.0 - edge - px * 1.5, r) * smoothstep(1.0 - edge - line - px * 1.5, 1.0 - edge - line, r);
+	float rim = smoothstep(1.0, 1.0 - px * 1.5, r) * smoothstep(1.0 - edge * 2.0 - line - px * 1.5, 1.0 - edge * 2.0 - line, r);
 	float turn = atan(p.x, -p.y) / TAU + 0.5;
 	float taken = step(turn, fill);
 	float steps = smoothstep(0.40, 0.46, abs(fract(turn * floor(wide * 9.0) + TIME * 0.25 * awake) - 0.5) * 2.0 * 0.5 + 0.25);
@@ -20,7 +22,8 @@ void fragment() {
 	float haze = inner * (0.08 + 0.12 * awake) * (0.35 + 0.65 * smoothstep(0.2, 1.0, r));
 	float full = step(0.999, fill);
 	float beat = 0.5 + 0.5 * sin(TIME * 6.0);
-	vec3 paint = mix(color * 0.55, mix(color, vec3(1.0), 0.35 + 0.25 * full * beat), max(taken, awake * 0.4));
-	ALBEDO = paint;
-	ALPHA = max(ring * mix(steps, 1.0, max(taken, awake)), haze + inner * taken * (0.10 + 0.14 * full * beat));
+	vec3 paint = mix(color * 0.95, mix(color, vec3(1.0), 0.35 + 0.25 * full * beat), max(taken, awake * 0.4));
+	float gaps = mix(steps, 1.0, max(taken, awake));
+	ALBEDO = mix(vec3(0.02, 0.008, 0.045), paint, max(ring, 1.0 - rim));
+	ALPHA = max(max(ring, rim * 0.55) * gaps, haze + inner * taken * (0.10 + 0.14 * full * beat));
 }

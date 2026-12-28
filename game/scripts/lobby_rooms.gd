@@ -173,7 +173,7 @@ static func _board_room(room: Node3D) -> void:
 
 
 static func _games_room(room: Node3D) -> void:
-	_floor(room, Color("3a3466"), Color("332d5c"), Room.GAMES)
+	_floor(room, Color("4f4788"), Color("463f7b"), Room.GAMES)
 	RoomKit.games_corner(room)
 	for index: int in 4:
 		var at := Vector3(-9.3 + 6.2 * float(index), 0.0, -10.4)

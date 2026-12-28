@@ -18,14 +18,14 @@
 - Alone against 1 to 7 computer players. Online the host can fill empty places with them.
 - Eight aliens (four of them medieval: archer, knight, mage and thief), ten colours, twelve silly hats and nine pairs of glasses.
 - A big board game with a minigame after every round, or just the minigames.
-- Keyboard, PlayStation and Xbox controllers, and thumbs on a phone (new, in the browser).
+- Keyboard, PlayStation and Xbox controllers, and thumbs on a phone.
 
 ## The board
 
 <img src="web/site/img/great_bedroom.webp" width="480" align="right" alt="A red alien on a board of coloured tiles in front of a toy shop called Toy Box">
 
 **The Great Bedroom.** One after the other over a map full of forks. Green tiles give marbles, red ones take them. Spend them in four little shops on items that ruin the plans of
-the others, or on rocket parts at a light that moves. Yellow tiles turn cards: tiles that change places, a pillow fight, the cat. Sometimes the next minigames are played in two teams.
+the others, or on rocket parts at a light that moves. Yellow tiles turn cards: tiles that change places, a pillow fight, the cat. Sometimes the next minigames are played in teams.
 
 <br clear="right">
 
@@ -103,7 +103,7 @@ Party Invaders is a working title.
 
 ## For developers
 
-Made with Godot 4.7 in typed GDScript. The aliens, toys and sound effects are made by our own scripts in `tools/`.
+Made with Godot 4.7 in typed GDScript. The aliens, toys, music and sound effects are made by our own scripts in `tools/`.
 
 - [docs/PROCESS.md](docs/PROCESS.md): the step-by-step process and where we are
 - [docs/DECISIONS.md](docs/DECISIONS.md): every locked decision, with the reason

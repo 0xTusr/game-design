@@ -1198,6 +1198,9 @@ func _draw_flyer(alien: Alien, flyer: Flyer, delta: float) -> void:
 	# Somebody right behind us, next to the camera: no giant letters across the screen.
 	var close: bool = not mine and _camera.global_position.distance_to(at) < 5.5
 	alien.nameless = close
+	# And nobody else's wing over the whole picture: whoever comes closer than this to the camera is not drawn, until they are a bit further off.
+	var gap: float = _camera.global_position.distance_to(at)
+	flyer.pivot.visible = mine or gap > (4.4 if flyer.pivot.visible else 5.2)
 	alien.set_tag("" if close else text, seat_color(alien.player_index).lightened(0.4), 1.95)
 
 

@@ -302,6 +302,7 @@ func _build_backdrop() -> void:
 	add_child(room)
 	Look.add_lighting(room)
 	Look.add_camera(room, Vector3(-2.6, 3.0, 11.0), Vector3(-2.2, 1.5, 0.0))
+	Look.focus_at(11.2, 13.0)  # the bed and the guitar are to be seen, only the wall is soft
 	Look.add_mat(room, 7.0, Color("d8c39c"), Color("c9b089"))
 	RoomKit.menu(room)
 	var kinds: Array = range(AlienRig.KINDS.size())

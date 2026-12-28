@@ -381,7 +381,7 @@ static func shade_spot(size: Vector2) -> MeshInstance3D:
 
 ## A big toy you have to walk round, made to fit a round pillar of this size.
 static func solid_prop(parent: Node3D, toy: String, at: Vector3, radius: float, height: float) -> void:
-	var node: MeshInstance3D = deco(parent, toy, at, at.x * 13.0, 1.0)
+	var node: MeshInstance3D = deco(parent, toy, at, clampf(at.x * 13.0, -24.0, 24.0), 1.0)  # its front to the camera, not its back
 	var box: AABB = node.mesh.get_aabb()
 	node.scale = Vector3.ONE * minf(radius * 2.0 / maxf(box.size.x, box.size.z), height / box.size.y) * 1.08
 	contact(parent, node)
