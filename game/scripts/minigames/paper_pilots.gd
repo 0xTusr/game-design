@@ -1064,19 +1064,20 @@ static func _ball_mesh(color: Color) -> ArrayMesh:
 	return tool.commit()
 
 
-## Bottom right: how many rings, and what they are worth.
+## Bottom right (with thumbs: top right): how many rings, and what they are worth.
 func _build_meter() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_meter = Control.new()
-	_meter.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_meter.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT if Touch.on else Control.PRESET_BOTTOM_RIGHT)  # thumbs are at the bottom
 	_meter.offset_left = -290.0
-	_meter.offset_top = -196.0
 	_meter.offset_right = -22.0
-	_meter.offset_bottom = -112.0
+	_meter.offset_top = 96.0 if Touch.on else -196.0
+	_meter.offset_bottom = 180.0 if Touch.on else -112.0
 	_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_meter.draw.connect(_draw_meter)
 	layer.add_child(_meter)
+	Phone.keep_clear(_meter)
 
 
 func _draw_meter() -> void:

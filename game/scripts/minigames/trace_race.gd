@@ -476,6 +476,7 @@ func _build_bar() -> void:
 	row.position = Vector2(20.0, 18.0)
 	row.custom_minimum_size = Vector2(430.0, 34.0)
 	layer.add_child(row)
+	Phone.keep_clear(row)
 	for seat: int in _playing + ([NOBODY] as Array[int]):
 		var color: Color = seat_color(seat) if seat != NOBODY else BARE
 		var face := StyleBoxFlat.new()

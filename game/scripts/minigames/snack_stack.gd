@@ -682,6 +682,7 @@ func _build_card() -> void:
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(panel)
+	Phone.keep_clear(panel)
 	_card = VBoxContainer.new()
 	_card.add_theme_constant_override("separation", 5)
 	_card.custom_minimum_size.x = 150.0

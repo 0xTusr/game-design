@@ -480,6 +480,7 @@ func _build_board() -> void:
 	row.add_theme_constant_override("separation", 26)
 	row.position = Vector2(28.0, 18.0)
 	layer.add_child(row)
+	Phone.keep_clear(row)
 	for seat: int in seats():
 		var label := Label.new()
 		label.text = "0"

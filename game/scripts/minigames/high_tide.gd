@@ -1082,6 +1082,7 @@ func _build_meter() -> void:
 	_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_meter.draw.connect(_draw_meter)
 	layer.add_child(_meter)
+	Phone.keep_clear(_meter)
 
 
 ## Rings and what they give, and under it the dash filling up again.

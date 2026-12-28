@@ -25,6 +25,7 @@ func setup(of: BlasterCoaster) -> void:
 	_grid.add_theme_constant_override("h_separation", 10)
 	_grid.add_theme_constant_override("v_separation", 8)
 	add_child(_grid)
+	Phone.keep_clear(_grid)
 
 
 func _process(delta: float) -> void:
@@ -156,7 +157,7 @@ func _draw_meter(rider: BlasterCoaster.Rider) -> void:
 	_seen_step = step
 	var box := Rect2(size.x - 262.0, size.y - 112.0, 240.0, 92.0)
 	if Touch.on:
-		box.position = Vector2(24.0, 82.0 if game.riders.size() <= 4 else 124.0)
+		box.position = Vector2(_grid.position.x, 82.0 if game.riders.size() <= 4 else 124.0)
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Brand.PLATE.lerp(Color(Brand.GOLD, 0.9), 0.5 * _joy)
 	plate.set_corner_radius_all(18)

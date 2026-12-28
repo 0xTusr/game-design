@@ -19,6 +19,7 @@ func _ready() -> void:
 	offset_right = -14.0
 	offset_top = 14.0
 	offset_bottom = 14.0 + WIDE.y
+	Phone.keep_clear(self)
 	var box := Rect2(_flat(game.data.tiles[0].at), Vector2.ZERO)
 	for tile: TileNodeData in game.data.tiles:
 		box = box.expand(_flat(tile.at))
