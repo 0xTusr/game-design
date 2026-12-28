@@ -28,6 +28,9 @@ and only what changed. The text and pictures of the page: `docs/itch/page.md`. C
 Step 7 needs two things on this PC that are not on GitHub: the Cloudflare sign-in (expired? `.\web login`, the founder clicks Allow)
 and the website's address in `web/domain.txt`. Without that file it only goes to the `workers.dev` address.
 
+GitHub run red with "The job was not acquired by Runner"? Then no Mac was free, nothing is wrong with the game: `gh run rerun <number> --failed` until it is green (0.16.0 needed three tries).
+"Quit unexpectedly" in the pictures of the **Intel** Mac is always there, that one has no graphics card; the pictures of `macos-latest` are the ones that count.
+
 Something wrong online? `cd web`, then `node D:/tools/wrangler/node_modules/wrangler/bin/wrangler.js rollback` puts the version before
 back at once. The Windows zip of every older version stays on GitHub.
 
