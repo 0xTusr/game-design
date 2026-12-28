@@ -149,7 +149,7 @@ func _end_round() -> void:
 		if (row[2] as int) == 1:
 			_winners.append(seat)
 	for seat: int in seats():  # a team wins a round together
-		if _winners.has(seat) or not _winners.is_empty() and Teams.together(seat, _winners[0]):
+		if _winners.has(seat) or Array(_winners).any(func(winner: int) -> bool: return Teams.together(seat, winner)):
 			wins[seat] = (wins.get(seat, 0) as int) + 1
 	rest = Rest.WINNER
 	rest_left = winner_seconds
@@ -244,7 +244,7 @@ func shout() -> String:
 	match rest:
 		Rest.WINNER:
 			if Teams.are_on() and not _winners.is_empty():
-				return "%s wins %s!" % [Teams.NAMES[Teams.sides.get(_winners[0], 0) as int], round_name().to_lower()]
+				return "%s wins %s!" % ["%s %s" % [Teams.sign_of(_winners[0]), Teams.NAMES[Teams.sides.get(_winners[0], 0) as int]], round_name().to_lower()]
 			if _winners.size() != 1:
 				return "Nobody wins %s!" % round_name().to_lower() if _winners.is_empty() else "It's a tie!"
 			var who: String = Session.seat_name(_winners[0])

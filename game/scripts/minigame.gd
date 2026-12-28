@@ -70,10 +70,13 @@ var _leaving: bool = false
 var _after_text: String = ""
 var _controls: ControlsBar
 var _shown_sides: Dictionary = {}
+var _shapes: Array[Array] = []  # [Label3D, seat]: who owns what, as a shape
+var _fenced := Vector2.ZERO  # half the floor inside the fence (keep_inside)
 var _said: String = ""
 var _title_label: Label
 var _timer_label: Label
 var _banner_label: Label
+var _call_label: Label
 var _rules_label: Label
 var _you_marks: Dictionary[int, Label3D] = {}  # by seat
 var _results_label: RichTextLabel
@@ -207,6 +210,22 @@ func is_over() -> bool:
 	return false
 
 
+## Races where the others get a little longer once the first one is in: the seconds left, below 0 while nobody is.
+## The number on screen and the beeps come from here.
+func last_call_left() -> float:
+	return -1.0
+
+
+## A short word over that number ("" = none).
+func last_call_note() -> String:
+	return ""
+
+
+## Friends hear about the teams a moment after the map is built: redraw what shows them (shape_of).
+func on_teams_changed() -> void:
+	pass
+
+
 ## Local games only: what a computer player does each tick (see Bot for the helpers).
 ## Do nothing unless `phase == Phase.PLAYING`.
 func bot_think(_bot: Bot, _alien: Alien, _delta: float) -> void:
@@ -278,6 +297,67 @@ static func far_apart(places: Array[Vector3], count: int) -> Array[Vector3]:
 				best = place
 		picked.append(best)
 	return picked
+
+
+## Of those who are still here, who is not out yet. Whoever left counts for nothing.
+func still_in(out: Dictionary) -> Array[int]:
+	return seats().filter(func(seat: int) -> bool: return not out.has(seat))
+
+
+## Where the last one in wins: one is left, or only one team.
+func last_one_left(out: Dictionary) -> bool:
+	var left: Array[int] = still_in(out)
+	return left.size() <= (1 if seats().size() > 1 else 0) or Teams.settled(left)
+
+
+## The shape that says whose something is: the team's sign in teams, otherwise the shape of the player's colour.
+func shape_of(seat: int) -> String:
+	return Teams.sign_of(seat) if Teams.sides.has(seat) else Marks.of_seat(seat)
+
+
+## That shape, lying flat (Marks.decal), on something that belongs to this player. It follows the teams.
+func add_shape(parent: Node3D, seat: int, size: float, color: Color) -> Label3D:
+	var made: Label3D = Marks.decal(shape_of(seat), size, color)
+	made.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	parent.add_child(made)
+	_shapes.append([made, seat])
+	return made
+
+
+## White or dark, whichever can be read on this colour.
+static func ink_on(color: Color) -> Color:
+	return Brand.INK if color.get_luminance() > 0.3 else Color.WHITE
+
+
+## A jump reaches higher than a low fence (RoomKit.fence): invisible boxes on top of it, 3 m high. Every machine builds
+## them, so the host and a friend's own steps stop at the same place. Whoever still gets out (thrown from somebody's
+## head, say) is put back by the host.
+func keep_inside(half_x: float, half_z: float) -> void:
+	_fenced = Vector2(half_x, half_z)
+	for side: int in 4:
+		var turn: float = PI / 2.0 * float(side)
+		var along: float = half_x if side % 2 == 0 else half_z
+		var away: float = (half_z if side % 2 == 0 else half_x) + 0.25
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(along * 2.0 + 1.0, 3.0, 0.5)
+		shape.shape = box
+		body.add_child(shape)
+		body.rotation.y = turn
+		body.position = Vector3(0.0, 2.7, -away).rotated(Vector3.UP, turn)
+		add_child(body)
+
+
+func _put_back_inside() -> void:
+	for alien: Alien in net_world.alien_list():
+		if alien.is_ghost() or alien.is_held():
+			continue
+		var at: Vector3 = alien.global_position
+		if absf(at.x) > _fenced.x + 0.45 or absf(at.z) > _fenced.y + 0.45:
+			alien.global_position = Vector3(clampf(at.x, 0.8 - _fenced.x, _fenced.x - 0.8), maxf(at.y, 0.1), clampf(at.z, 0.8 - _fenced.y, _fenced.y - 0.8))
+			alien.velocity = Vector3.ZERO
+			alien.reset_physics_interpolation()
 
 
 func is_authority() -> bool:
@@ -385,6 +465,10 @@ func _dress_teams() -> void:
 	for alien: Alien in net_world.alien_list():
 		if Teams.sides.has(alien.player_index) and team_ring() > 0.0:
 			alien.show_team(Teams.color_of(alien.player_index), team_ring())
+	for entry: Array in _shapes:
+		if is_instance_valid(entry[0]):
+			(entry[0] as Label3D).text = shape_of(entry[1] as int)
+	on_teams_changed()
 
 
 func _add_aliens() -> void:
@@ -489,6 +573,8 @@ func _tick_authority(delta: float) -> void:
 				_begin_playing()
 		Phase.PLAYING:
 			tick_host(delta)
+			if _fenced != Vector2.ZERO:
+				_put_back_inside()
 			if time_left <= 0.0 or is_over():
 				_finish()
 		Phase.FINISHED:
@@ -693,6 +779,9 @@ func _build_hud() -> void:
 	_timer_label = _make_label(root, 54, Control.PRESET_CENTER_TOP, Vector2(0.0, 52.0))
 	_banner_label = _make_label(root, 110, Control.PRESET_CENTER, Vector2(0.0, -40.0))
 	_rules_label = _make_label(root, 26, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, -178.0))
+	_call_label = _make_label(root, 46, Control.PRESET_CENTER_TOP, Vector2(0.0, 122.0))
+	_call_label.add_theme_color_override("font_color", Brand.TITLE)
+	_call_label.visible = false
 	_title_label.text = title()
 	_rules_label.text = sentences(rules())[0]  # the rest was on the screen before this
 	_rules_label.add_theme_stylebox_override("normal", ControlsBar.chip(10.0))  # readable on a light floor too
@@ -761,6 +850,11 @@ func _update_hud() -> void:
 	_controls.show_everything = phase == Phase.INTRO
 	_controls.show_moves(_all_controls())
 	_title_label.visible = phase != Phase.GUIDE
+	var called: float = minf(last_call_left(), time_left)
+	_call_label.visible = phase == Phase.PLAYING and called > 0.0
+	if _call_label.visible:
+		var note: String = last_call_note()
+		_call_label.text = "%s%d s LEFT" % ["" if note.is_empty() else note + "\n", ceili(called)]
 	if phase == Phase.GUIDE and _guide == null:
 		_guide = HowTo.new()
 		_guide.setup(self, _all_controls())
@@ -791,7 +885,8 @@ func _update_hud() -> void:
 			_results_label.text = _results_text()
 
 
-## A beep for each number, a chord for GO!, and a warning in the last five seconds.
+## A beep for each number, a chord for GO!, and a warning in the last five seconds. After the first one is in: a tick
+## every second, and the same warning for the last five.
 func _say_countdown() -> void:
 	var now: String = ""
 	if is_board():
@@ -799,12 +894,21 @@ func _say_countdown() -> void:
 	if phase == Phase.INTRO and time_left <= 3.0:
 		now = "count %d" % ceili(time_left)
 	elif phase == Phase.PLAYING:
-		now = "go" if time_left > duration() - 1.0 else ("last %d" % ceili(time_left) if time_left <= 5.0 else "")
+		var called: float = last_call_left()
+		var left: float = time_left if called < 0.0 else minf(called, time_left)
+		if time_left > duration() - 1.0:
+			now = "go"
+		elif left <= 5.0 and left > 0.0:
+			now = "last %d" % ceili(left)
+		elif called >= 0.0:
+			now = "call %d" % ceili(left)
 	if now == _said or time_left <= 0.0:
 		return
 	_said = now
 	if now == "go":
 		Sfx.play("go", -5.0)
+	elif now.begins_with("call"):
+		Sfx.play("tick", -10.0, 1.2)
 	elif not now.is_empty():
 		Sfx.play("count", -7.0, 1.3 if now.begins_with("last") else 1.0)
 
@@ -845,20 +949,41 @@ func _results_text() -> String:
 	_results_label.add_theme_font_size_override("bold_font_size", 23 if many else 28)
 	var text: String = ""
 	if Teams.are_on() and not is_board() and not results.is_empty():
-		var best: Array = results.filter(func(row: Array) -> bool: return (row[2] as int) == 1 and Teams.sides.has(row[0]))
-		var both: bool = best.size() == results.size()
-		var side: int = 0 if best.is_empty() else Teams.sides[best[0][0]]
-		text = "[center][b][color=#%s]%s[/color][/b][/center]\n" % [(Brand.TITLE if both else Teams.COLORS[side]).to_html(false), "Both teams win!" if both else "The %s team wins!" % Teams.NAMES[side].to_lower()]
+		text = "[center][b]%s[/b][/center]\n" % _winning_teams()
 	text += "[table=%d]" % (ceili(float(results.size()) / 2.0) if many else results.size())
 	for row: Array in results:
 		var seat: int = row[0]
 		var rank_number: int = row[2]
 		var gained: int = row[3]
-		text += "[cell padding=24,2,24,2][center][b]%s  [color=#%s]●[/color] %s[/b]\n%s[/center][/cell]" % [
+		var team: String = ""
+		if Teams.sides.has(seat) and not is_board():
+			team = " [color=#%s]%s[/color]" % [Teams.color_of(seat).to_html(false), Teams.sign_of(seat)]
+		text += "[cell padding=24,2,24,2][center][b]%s  [color=#%s]%s[/color] %s%s[/b]\n%s[/center][/cell]" % [
 				ORDINALS[clampi(rank_number - 1, 0, ORDINALS.size() - 1)], seat_color(seat).lightened(0.15).to_html(false),
-				Session.seat_name(seat), "+%d marbles" % gained if BoardMatch.running else "+%d   total %d" % [gained, Session.points[seat]]]
+				Marks.of_seat(seat), Session.seat_name(seat), team, "+%d marbles" % gained if BoardMatch.running else "+%d   total %d" % [gained, Session.points[seat]]]
 	text += "[/table]"
 	return text
+
+
+## The first line of the results in teams: who won, with the sign and colour of the team. Several can tie.
+func _winning_teams() -> String:
+	var playing: Array[int] = []
+	var first: Array[int] = []
+	for row: Array in results:
+		if not Teams.sides.has(row[0]):
+			continue
+		var side: int = Teams.sides[row[0]]
+		if not playing.has(side):
+			playing.append(side)
+		if (row[2] as int) == 1 and not first.has(side):
+			first.append(side)
+	if first.size() > 1 and first.size() == playing.size():
+		return "[color=#%s]%s[/color]" % [Brand.TITLE.to_html(false), "Both teams win!" if first.size() == 2 else "All three teams win!"]
+	first.sort()
+	var named := PackedStringArray()
+	for side: int in first:
+		named.append("[color=#%s]%s %s[/color]" % [Teams.COLORS[side].to_html(false), Teams.SIGNS[side], Teams.NAMES[side].to_lower()])
+	return "The %s %s!" % [" and ".join(named), "team wins" if named.size() == 1 else "teams win"]
 
 
 ## Tests use this to jump straight past the intro countdown.

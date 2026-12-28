@@ -117,8 +117,17 @@ func _draw() -> void:
 		A.DUEL:
 			_draw_sides([_about.slice(0, 1), _about.slice(1, 2)], [_dark(_color(0)), _dark(_color(1))], "VS")
 		A.TEAMS:
-			var cut: int = maxi(_about.find(-1), 0)
-			_draw_sides([_about.slice(0, cut), _about.slice(cut + 1)], [Teams.COLORS[0].darkened(0.25), Teams.COLORS[1].darkened(0.3)], "")
+			var groups: Array = [PackedInt32Array()]  # -1 stands between one team and the next
+			for seat: int in _about:
+				if seat < 0:
+					groups.append(PackedInt32Array())
+				else:
+					(groups.back() as PackedInt32Array).append(seat)
+			var colors: Array = [Teams.COLORS[0].darkened(0.25), Teams.COLORS[1].darkened(0.3), Teams.COLORS[2].darkened(0.3)]
+			if groups.size() == 3:
+				_draw_thirds(groups, colors)
+			elif groups.size() == 2:
+				_draw_sides(groups, colors, "")
 		A.TROPHY:
 			_draw_trophy(middle + Vector2(0.0, 250.0))
 		A.WINNER:
@@ -288,6 +297,8 @@ func _draw_sides(who: Array, colors: Array, between: String) -> void:
 			var step: float = wide * 1.5
 			var x: float = way * (70.0 + step * 0.5 + minf(step, (size.x * 0.5 - 110.0) / float(seats.size())) * float(index) + (70.0 if seats.size() == 1 else 0.0))
 			_face(seats[index], at + Vector2(off + x, -16.0), wide, _pop(0.22 + 0.07 * float(index)))
+		if between.is_empty():
+			_team_name(side, at + Vector2(off + way * size.x * 0.25, -high + 22.0))
 	if not between.is_empty():
 		var stamp: float = _pop(0.36, 0.3)
 		if stamp > 0.02:
@@ -301,6 +312,45 @@ func _draw_sides(who: Array, colors: Array, between: String) -> void:
 		_picture(TEAMS, at + Vector2(0.0, -4.0), 116.0, _pop(0.36, 0.3), 0.04 * sin(_t * 3.0))
 	_words(_title, at + Vector2(0.0, -high - 26.0), 62, Brand.TITLE, 0.3)
 	_under(_line, at + Vector2(0.0, high + 44.0), 0.6)
+
+
+## Three teams side by side: the outer two slam in from the sides, the middle one from below.
+func _draw_thirds(who: Array, colors: Array) -> void:
+	var at := Vector2(size.x * 0.5, 292.0)
+	var high: float = 118.0
+	var come: float = _slide(0.0, 0.32)
+	var shake: float = maxf(0.0, 1.0 - absf(_t - 0.36) / 0.16) * 9.0
+	at += Vector2(sin(_t * 90.0), cos(_t * 77.0)) * shake
+	var third: float = size.x / 3.0
+	var lean: float = 20.0
+	for side: int in [1, 0, 2] as Array[int]:
+		var off := Vector2(float(side - 1) * (1.0 - come) * (size.x * 0.5 + 120.0), (1.0 - come) * 560.0 if side == 1 else 0.0)
+		var middle: Vector2 = at + Vector2(float(side - 1) * third, 0.0) + off
+		var left: float = -third * 0.5 - (70.0 if side == 0 else 0.0)
+		var right: float = third * 0.5 + (70.0 if side == 2 else 0.0)
+		var shape := PackedVector2Array([middle + Vector2(left + lean, -high), middle + Vector2(right + lean, -high), middle + Vector2(right - lean, high), middle + Vector2(left - lean, high)])
+		draw_colored_polygon(shape, colors[side] as Color)
+		shape.append(shape[0])
+		draw_polyline(shape, Color(Brand.OUTLINE, 0.92), 8.0, true)
+		var seats: PackedInt32Array = who[side]
+		var wide: float = [112.0, 112.0, 100.0, 86.0][clampi(seats.size(), 0, 3)]
+		var step: float = minf(wide * 1.45, (third - 30.0) / float(maxi(seats.size(), 1)))
+		for index: int in seats.size():
+			_face(seats[index], middle + Vector2((float(index) - float(seats.size() - 1) * 0.5) * step, -6.0), minf(wide, step - 22.0), _pop(0.22 + 0.07 * float(index)))
+		_team_name(side, middle + Vector2(0.0, -high + 22.0))
+	_words(_title, at + Vector2(0.0, -high - 26.0), 62, Brand.TITLE, 0.3)
+	_under(_line, at + Vector2(0.0, high + 44.0), 0.6)
+
+
+## The team's sign and name, so nobody needs the colour.
+func _team_name(side: int, at: Vector2) -> void:
+	var open: float = _slide(0.25)
+	if open <= 0.02:
+		return
+	var called: String = "%s %s" % [Teams.SIGNS[side], (Teams.NAMES[side] as String).to_upper()]
+	var from: Vector2 = at + Vector2(-BOLD.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 24).x * 0.5, 8.0)
+	draw_string_outline(BOLD, from, called, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 24, 8, Color(Brand.OUTLINE, open))
+	draw_string(BOLD, from, called, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 24, Color(1.0, 1.0, 1.0, open))
 
 
 ## The cup, what it is for, and then who gets it.

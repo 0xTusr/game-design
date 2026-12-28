@@ -629,7 +629,10 @@ func _end_round() -> void:
 			BoardMatch.team_games -= 1
 			Teams.draw(here())
 			var line: Array[int] = []
-			line.assign(Array(Teams.members(0)) + [-1] + Array(Teams.members(1)))
+			for side: int in Teams.count():  # -1 between one team and the next
+				if side > 0:
+					line.append(-1)
+				line.append_array(Array(Teams.members(side)))
 			show_act(Act.TEAMS, "TEAM UP!", "%s: the whole winning team gets %s each" % [next_game, data.theme.money(BoardMatch.places[0] * (2 if is_hot() else 1))], line)
 			turns.go(T.NEXT, teams_seconds)
 			return

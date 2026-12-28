@@ -123,10 +123,10 @@ func _seat_them() -> void:
 	if not Teams.are_on() or _game.is_board():
 		_crowd.add_child(_players(_game.seats()))
 		return
-	_crowd.add_child(_text("TEAMS: the team that does better wins together. Your own team cannot be shoved.", 18, Brand.SOFT))
-	for side: int in 2:
+	_crowd.add_child(_text("TEAMS: the team that does best wins together. Your own team cannot be shoved.", 18, Brand.SOFT))
+	for side: int in Teams.count():
 		var row: HFlowContainer = _players(Array(Teams.members(side)))
-		var name_tag: Label = _text("%s team" % Teams.NAMES[side], 21, Brand.INK)
+		var name_tag: Label = _text("%s %s team" % [Teams.SIGNS[side], Teams.NAMES[side]], 21, Brand.INK)
 		var face: StyleBoxFlat = UiKit._face(Teams.COLORS[side])
 		face.content_margin_top = 4.0
 		face.content_margin_bottom = 4.0
