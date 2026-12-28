@@ -366,6 +366,18 @@ if (asked) CONFIG.args = ["--", ...asked.split(",")];
 window.partyPhone = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 document.documentElement.classList.toggle("phone", window.partyPhone);
 
+// ---- Sound -----------------------------------------------------------------------------------------------------------------
+// The browser plays each sound as one Web Audio source. Two things are ours to put right (docs/knowledge/sound.md):
+// the engine starts a loop again only after it ended, a small gap every time round, so the music and the room (the only sounds this long)
+// loop in the browser itself; and before the first click or key everything waits, and would all come out at once, so short sounds are dropped.
+const startSound = window.AudioBufferSourceNode?.prototype.start;
+if (startSound) AudioBufferSourceNode.prototype.start = function (...how) {
+	const long = this.buffer?.duration > 15;
+	if (long) this.loop = true;
+	startSound.apply(this, how);
+	if (!long && this.context.state !== "running" && navigator.userActivation?.hasBeenActive === false) this.stop();
+};
+
 // Keys belong to the game, also after a click next to it.
 addEventListener("pointerdown", () => canvas.focus());
 addEventListener("contextmenu", (event) => event.preventDefault());
