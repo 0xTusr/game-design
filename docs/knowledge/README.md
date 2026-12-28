@@ -14,6 +14,7 @@ What we have learned about building this game, as small linked notes. Written by
 | Making or changing an arena, a room, a prop or a board world | [How to build a new map, step by step](map-building.md) | maps, props, workflow, recipe, performance | 2026-12-23 |
 | Touching online play: snapshots, prediction, latency | [Netcode for 2 to 8 friends, host authoritative](netcode.md) | netcode, enet, rpc, interpolation, prediction | 2026-12-25 |
 | Designing or balancing a minigame, or planning a playtest | [Party minigame design, lessons and checklist](party-design.md) | party, minigames, onboarding, pacing, comeback, elimination, playtesting | 2026-12-22 |
+| Adding or changing a sound, the music, a volume, or hunting a sound problem in the browser | [Sound: buses, layered effects, ducking and music](sound.md) | audio, sound, music, web, godot | 2026-12-28 |
 | Making a new character, prop or item model | [How our aliens and toys are sculpted in code](toy-sculpting.md) | models, characters, props, python, sdf, animation | 2026-12-25 |
 | Touching the browser version: loading, caching, stutter, resolution, frame rate | [Fast and sharp in the browser](web-performance.md) | web, webgl, shaders, caching, loading, performance, cloudflare | 2026-12-25 |
 | Designing or animating a character | [Research: characters, animation and the cartoon look](../research/characters-animation-rendering.md) | characters, animation, style | 2026-12-22 |
@@ -29,6 +30,7 @@ graph LR
   map-building
   netcode
   party-design
+  sound
   toy-sculpting
   web-performance
   characters-research
@@ -48,10 +50,12 @@ graph LR
   game-feel --- netcode
   game-feel --- party-design
   game-feel --- quality-research
+  game-feel --- sound
   godot-engineering --- godot-rendering
   godot-engineering --- map-building
   godot-engineering --- netcode
   godot-engineering --- party-design
+  godot-engineering --- sound
   godot-engineering --- web-performance
   godot-rendering --- map-building
   godot-rendering --- netcode
@@ -60,4 +64,5 @@ graph LR
   map-building --- toy-sculpting
   map-building --- web-performance
   netcode --- web-performance
+  sound --- web-performance
 ```

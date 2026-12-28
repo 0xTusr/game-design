@@ -3,13 +3,13 @@ id: game-feel
 title: Game feel and juice for a tiny-alien party brawler
 use: Making a move, hit or win feel better: shake, squash, timing, sound
 tags: [game-feel, juice, controls, camera, audio, accessibility, godot]
-related: [party-design, godot-engineering, environment-art]
+related: [party-design, godot-engineering, environment-art, sound]
 updated: 2026-12-22
 ---
 # Game feel
 
 ## Use this when
-Tuning `alien.gd`, adding feedback to a hit, jump, grab or fall, or building a new [[party-design]] minigame.
+Tuning `alien.gd`, adding feedback to a hit, jump, grab or fall, or building a new [[party-design]] minigame. For the sounds and music themselves: [[sound]].
 
 Source tags: **[read]** page fetched (through a summarising fetch tool, so wording is not checked),
 **[search]** search summary only, **[ours]** read from our code, **[judgement]** my own proposal, test it.
