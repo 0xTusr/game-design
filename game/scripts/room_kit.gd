@@ -96,18 +96,6 @@ static func games_corner(parent: Node3D) -> void:
 	lamp(room, "star_light", Vector3(-13.4, 0.0, -8.4), 24.0, 1.6, Color("9ab0ff"), 3.4, 11.0, 0.8)
 
 
-## Behind the door "WARDROBE".
-static func looks_corner(parent: Node3D) -> void:
-	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 0, Color("5f9a86"), Color("7bb3a0"), Color("fff0c8"))
-	light_strip(room, WALL_Z + 3.3, 8.8, 26.0)
-	prop(room, "house_looks", Vector3(-9.6, 0.0, -11.0), 14.0, 0.95, 0.1)
-	prop(room, "house_looks", Vector3(9.6, 0.0, -11.0), -14.0, 0.95, 0.1)
-	prop(room, "plant", Vector3(12.8, 0.0, -5.2), 30.0, 1.4, 0.05)
-	prop(room, "sneaker", Vector3(-11.4, 0.0, -2.6), 130.0, 0.95)
-	prop(room, "sneaker", Vector3(-11.8, 0.0, 0.2), 112.0, 0.95)
-	prop(room, "backpack", Vector3(12.0, 0.0, 0.4), -60.0, 0.95, 0.05)
-
-
 ## Behind the door "TROPHIES": a quiet corner for what you won.
 static func stats_corner(parent: Node3D) -> void:
 	var room: Node3D = _shell(parent, FLOOR_Y, WALL_Z + 3.0, 1, Color("5b4a8c"), Color("6a589c"), Color("ffe6b0"))
@@ -554,7 +542,13 @@ static func _fence_side(body: Node3D, half: float, height: float, thick: float, 
 			_ropes(body, half, colors)
 			node.free()
 			return
-		if style == "cushions":
+		if style == "studio":  # wooden blocks from tools/studio/block.py, some turned round, so no two neighbours are alike
+			node.mesh = Studio.mesh_of("block")
+			node.material_override = Studio.paint_of("block", {"tint": color})
+			node.scale = Vector3((length - 0.03) / 1.735, 1.0 + 0.07 * sin(float(index) * 2.3), 1.0)
+			node.rotation.y = PI * float((index * 5 + 1) / 2 % 2)
+			at.y = -height / 2.0
+		elif style == "cushions":
 			node.mesh = Look.rounded_box(Vector3(length - 0.06, height * 0.92, thick * 1.5), 0.36)
 			node.material_override = cloth(color)
 		else:
@@ -584,6 +578,9 @@ static func _ropes(body: Node3D, half: float, colors: Array[Color]) -> void:
 
 static func _post(parent: Node3D, at: Vector3, height: float, style: String, colors: Array[Color]) -> void:
 	var color: Color = colors[0]
+	if style == "studio":
+		Studio.prop(parent, "post", at, 0.0, 1.0, {"tint": colors[1 % colors.size()]})
+		return
 	var node := MeshInstance3D.new()
 	node.mesh = Look.rounded_box(Vector3(0.78, height * 1.2, 0.78), 0.2)
 	node.material_override = cloth(color) if style == "cushions" else Look.toy_material(color, 0.4)

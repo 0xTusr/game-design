@@ -78,11 +78,12 @@ static var _camera_attributes: CameraAttributesPractical
 
 
 ## Light, sky colour, air and bloom for one scene.
-## Moods: "ring", "lava", "shelf", "race" and "day" (bedroom), "bench" (warm lamp), "fort" (dark, glowing), "ice" (moonlight), "night" (dim blue).
+## Moods: "wardrobe" (evening lamps, no window: every shadow belongs to something you can see), "ring", "lava", "shelf", "race" and "day" (bedroom), "bench" (warm lamp), "fort" (dark, glowing), "ice" (moonlight), "night" (dim blue).
 static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 	# ambient colour, ambient energy, sun colour, sun energy, sun degrees, window colour, window energy, haze
 	var recipe: Array = {
 		"day": [Color("c9cdf0"), 0.50, Color("fff0dc"), 0.52, Vector3(-55.0, 34.0, 0.0), Color("ffe2b8"), 7.5, Color("9fb0d0")],
+		"wardrobe": [Color("aab4ee"), 0.40, Color("ffe2bc"), 0.92, Vector3(-54.0, 32.0, 0.0), Color("ffe2b8"), 0.0, Color("86aaa6")],
 		"bench": [Color("d8c8dc"), 0.50, Color("fff0e0"), 0.62, Vector3(-58.0, 28.0, 0.0), Color("ffdcb0"), 6.0, Color("b59f9a")],
 		"fort": [Color("a9a6dc"), 0.50, Color("fff0e2"), 0.48, Vector3(-60.0, 30.0, 0.0), Color("d8d2ff"), 4.0, Color("4c4b8c")],
 		"ice": [Color("a9b8f0"), 0.46, Color("e8eeff"), 0.55, Vector3(-56.0, 32.0, 0.0), Color("d8e6ff"), 4.0, Color("6a7cb8")],
@@ -93,7 +94,7 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 		"race": [Color("cfd6f0"), 0.52, Color("fff2dc"), 0.60, Vector3(-58.0, 30.0, 0.0), Color("ffe6bc"), 6.0, Color("93aebf")],
 	}[mood]
 	haze_color = recipe[7] as Color
-	_panes = Color(recipe[5] as Color, clampf((recipe[6] as float) / 7.5, 0.4, 1.0)) if simple else Color.TRANSPARENT
+	_panes = Color(recipe[5] as Color, clampf((recipe[6] as float) / 7.5, 0.4, 1.0)) if simple and (recipe[6] as float) > 0.0 else Color.TRANSPARENT
 	var env := Environment.new()
 	_environment = env
 	env.background_mode = Environment.BG_COLOR
@@ -167,6 +168,8 @@ static func add_lighting(parent: Node3D, mood: String = "day") -> void:
 
 ## A window we never see: its panes of light fall across the arena, with faint shafts in the air.
 static func _add_window(parent: Node3D, color: Color, energy: float) -> void:
+	if energy <= 0.0:
+		return
 	var window := SpotLight3D.new()
 	window.light_color = color
 	window.light_energy = energy

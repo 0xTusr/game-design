@@ -12,7 +12,7 @@ const SPACE: float = 60.0
 const PLACES: Array[Vector3] = [
 	Vector3.ZERO, Vector3(-SPACE, 0.0, 0.0), Vector3(SPACE, 0.0, 0.0), Vector3(-2.0 * SPACE, 0.0, 0.0), Vector3(2.0 * SPACE, 0.0, 0.0),
 	Vector3(0.0, 0.0, -1.5 * SPACE)]  # behind the hall: a third one to the side would be too far
-const MOODS: PackedStringArray = ["day", "bench", "night", "day", "race", "bench"]
+const MOODS: PackedStringArray = ["day", "bench", "night", "wardrobe", "race", "bench"]
 const COLORS: Array[Color] = [Brand.TITLE, Brand.PURPLE, Brand.ORANGE, Brand.GREEN, Brand.BLUE, Brand.PINK]
 
 ## Half the width and depth of the floors.
@@ -188,63 +188,9 @@ static func _games_room(room: Node3D) -> void:
 
 
 static func _looks_room(room: Node3D) -> void:
-	_floor(room, Color("cfe3d2"), Color("bdd6c4"), Room.LOOKS)
-	RoomKit.looks_corner(room)
-	_curtain(room)
+	WardrobeRoom.build(room, ROOM_HALF, ROOM_DEEP, COLORS[Room.LOOKS])
+	_exit_mat(room)
 	_block(room, Vector3(0.0, 2.4, CURTAIN_Z), Vector3(7.0, 4.8, 0.5))
-	# Hats on shelves left and right.
-	for index: int in AlienHat.FILES.size() - 1:
-		var side: float = -1.0 if index < 6 else 1.0
-		var place := Vector3(side * (5.0 + 1.25 * float(index % 3)), 1.55 + 1.5 * float((index % 6) / 3), -6.4)
-		if index % 3 == 1:
-			Look.add_box(room, Vector3(3.9, 0.16, 0.9), place + Vector3(0.0, -0.12, 0.0), Color("a8744a"), false)
-		AlienHat.on_shelf(index + 1, room, place)
-	# And the glasses on the shelf above.
-	var pairs: int = AlienGlasses.FILES.size() - 1
-	for index: int in pairs:
-		var left: int = pairs / 2
-		var side: float = -1.0 if index < left else 1.0
-		var row: int = left if index < left else pairs - left
-		var step: float = float(index if index < left else index - left) - float(row - 1) * 0.5
-		if step == -float(row - 1) * 0.5:
-			Look.add_box(room, Vector3(5.0, 0.16, 0.9), Vector3(side * 6.25, 4.43, -6.4), Color("a8744a"), false)
-		AlienGlasses.on_shelf(index + 1, room, Vector3(side * 6.25 + step * (4.6 / float(row)), 4.68, -6.35), 0.145)
-
-
-## Behind whoever is dressing up: a curtain in soft folds under a row of lamps, like on a stage.
-static func _curtain(room: Node3D) -> void:
-	var fold := CapsuleMesh.new()
-	fold.radius = 0.27
-	fold.height = 4.9
-	fold.radial_segments = 20
-	fold.rings = 6
-	var light: StandardMaterial3D = Look.toy_material(Brand.PINK.lerp(Color.WHITE, 0.1), 0.9)
-	var dark: StandardMaterial3D = Look.toy_material(Brand.shade(Brand.PINK, 0.14), 0.9)
-	for index: int in 15:
-		var node := MeshInstance3D.new()
-		node.mesh = fold
-		node.material_override = light if index % 2 == 0 else dark
-		node.position = Vector3(-3.15 + 0.45 * float(index), 2.2, CURTAIN_Z - (0.0 if index % 2 == 0 else 0.13))
-		room.add_child(node)
-	var rod := CapsuleMesh.new()
-	rod.radius = 0.15
-	rod.height = 7.4
-	var bar := MeshInstance3D.new()
-	bar.mesh = rod
-	bar.rotation.z = PI / 2.0
-	bar.position = Vector3(0.0, 4.6, CURTAIN_Z + 0.1)
-	bar.material_override = Look.toy_material(Brand.GOLD, 0.3)
-	room.add_child(bar)
-	var bulbs := SphereMesh.new()
-	bulbs.radius = 0.13
-	bulbs.height = 0.26
-	for index: int in 9:
-		var bulb := MeshInstance3D.new()
-		bulb.mesh = bulbs
-		bulb.material_override = Look.glow_material(Color("ffe9b8"), 1.7)
-		bulb.position = Vector3(-3.2 + 0.8 * float(index), 4.6, CURTAIN_Z + 0.3)
-		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		room.add_child(bulb)
 
 
 ## The plate that turns under whoever dresses up: stripes like a circus tent, so you see it turn.
@@ -341,6 +287,10 @@ static func _floor(room: Node3D, light: Color, dark: Color, which: Room) -> void
 	Look.add_mat(room, ROOM_HALF, light, dark, 0, Color.TRANSPARENT, ROOM_DEEP)
 	var color: Color = COLORS[which]
 	RoomKit.fence(room, ROOM_HALF, "blocks", [color, Brand.shade(color, 0.22), color.lightened(0.3)] as Array[Color], ROOM_DEEP)
+	_exit_mat(room)
+
+
+static func _exit_mat(room: Node3D) -> void:
 	var mat := MeshInstance3D.new()
 	mat.mesh = Look.rounded_box(Vector3(EXIT_HALF.x * 2.0, 0.08, EXIT_HALF.y * 2.0), 0.04)
 	mat.material_override = Look.glow_material(Brand.CHOICE, 0.25)
