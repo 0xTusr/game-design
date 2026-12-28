@@ -619,6 +619,7 @@ func _apply_results(final_results: Array) -> void:
 			alien.rig.mood = AlienRig.Mood.WIN if (row[2] as int) == 1 else AlienRig.Mood.LOSE
 	_count_progress()
 	Sfx.play("win", -4.0)
+	Sfx.play("cheer", -9.0)
 	_confetti.restart()
 	_confetti.emitting = true
 	finished.emit(results)

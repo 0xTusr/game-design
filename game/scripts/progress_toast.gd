@@ -60,4 +60,4 @@ func _badge(column: VBoxContainer, badge: String) -> void:
 	row.add_child(words)
 	column.add_child(row)
 	column.move_child(row, 0)
-	Sfx.play("score", -2.0, 1.15)
+	Sfx.play("trophy", -3.0)

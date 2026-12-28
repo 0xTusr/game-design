@@ -397,7 +397,7 @@ func _process(delta: float) -> void:
 			Sfx.play("whoosh", 0.0, 0.5)
 			add_shake(0.35)
 		elif step == Step.AIM:
-			Sfx.play("go", -5.0, 0.9)
+			Sfx.play("warn", -4.0)
 			Fx.ring(self, Vector3(0.0, 0.1, 0.0), Color("ff6a4a"), DIAL * 1.6, 0.5)
 
 

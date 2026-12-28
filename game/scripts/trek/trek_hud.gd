@@ -256,6 +256,7 @@ func _process(delta: float) -> void:
 	var state: TurnManager.State = game.turns.state
 	var in_turn: bool = playing and seat >= 0 and state > TurnManager.State.ROUND and state < TurnManager.State.NEXT
 	_turn_box.visible = in_turn and not _stage.is_busy() and state != TurnManager.State.SHOP or state == TurnManager.State.BATTLE
+	Sfx.cue("turn", seat, in_turn and _is_mine(seat))
 	var mine: bool = _is_mine(seat)
 	if in_turn:
 		_turn.text = "YOUR TURN" if mine else "%s's turn" % Session.seat_name(seat, true)

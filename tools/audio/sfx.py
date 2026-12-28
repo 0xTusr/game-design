@@ -176,13 +176,13 @@ def dice():
     """A wooden rattle that ends in a knock."""
     parts = []
     at = 0.0
-    gap = 0.028
-    for i in range(10):
+    gap = 0.014
+    for i in range(7):
         parts.append((at, wd(rng.uniform(650, 1500), 0.06, 0.009) * rng.uniform(0.3, 0.6)))
         parts.append((at, tk(0.002, 1800, 5000) * 0.15))
-        at += gap + rng.uniform(0, 0.012)
-        gap *= 1.05
-    at += 0.04
+        at += gap + rng.uniform(0, 0.006)
+        gap *= 1.12
+    at += 0.02
     parts += [(at, tk(0.006) * 0.6), (at, wd(410, 0.14, 0.03)), (at, 0.55 * sw(190, 85, 0.02, 0.14) * decay(tt(0.14), 0.035))]
     return room(lay(*parts), 0.14, 0.18)
 

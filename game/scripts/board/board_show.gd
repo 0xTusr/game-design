@@ -415,7 +415,7 @@ func _draw_dice(delta: float) -> void:
 			number.position = spot + Vector3(0.0, 0.6 if Options.show_names else 0.25, 0.0)
 			if rolling and now[side] > 0 and was[side] == 0:
 				Fx.burst(self, spot, CREAM, 12, 5.0)
-				Sfx.play("clack", -3.0 if alien.is_mine() else -10.0)
+				Sfx.play("dice", -3.0 if alien.is_mine() else -10.0)
 		_seen_dice[seat] = now
 		var counting: bool = game.phase == Minigame.Phase.PLAYING and game.stage in [BoardGame.Stage.LOOK, BoardGame.Stage.RUN]
 		var mine: bool = alien.is_mine() and not Session.is_bot(seat)
@@ -467,16 +467,16 @@ func _play_event(seat: int, kind: BoardGame.Kind, words: String) -> void:
 	match kind:
 		BoardGame.Kind.GOOD:
 			color = Brand.GOOD
-			Sfx.play("score", -5.0 + loud)
+			Sfx.play("coin", -4.0 + loud)
 		BoardGame.Kind.BAD:
 			color = Brand.BAD
 			Sfx.play("steal", -5.0 + loud)
 		BoardGame.Kind.PICK:
 			color = Brand.GOOD
-			Sfx.play("pick", -5.0 + loud)
+			Sfx.play("coin", -6.0 + loud)
 		BoardGame.Kind.PART:
 			color = GOLD
-			Sfx.play("win", -9.0 + loud)
+			Sfx.play("trophy", -7.0 + loud)
 			Fx.burst(self, at + Vector3(0.0, 1.0, 0.0), GOLD, 30, 8.0)
 			Fx.ring(self, at, GOLD, 2.6, 0.6)
 			if mine:
@@ -486,7 +486,7 @@ func _play_event(seat: int, kind: BoardGame.Kind, words: String) -> void:
 			Sfx.play("select", -4.0 + loud)
 		BoardGame.Kind.SHIELD:
 			color = Color("a8d8ff")
-			Sfx.play("pop", -2.0 + loud)
+			Sfx.play("block", -2.0 + loud)
 			Fx.ring(self, at + Vector3.UP * 0.6, Color("a8d8ff"), 1.8, 0.5)
 		BoardGame.Kind.DROP:
 			Sfx.play("pop", -4.0 + loud)
@@ -495,7 +495,7 @@ func _play_event(seat: int, kind: BoardGame.Kind, words: String) -> void:
 			_rain_on(alien)
 		BoardGame.Kind.WAKE:
 			color = Color("ffb27a")
-			Sfx.play("whoosh", -3.0)
+			Sfx.play("warn", -3.0)
 			game.add_shake(0.3)
 		BoardGame.Kind.SLAM:
 			var spot := Vector3(game.cat_spot.x, 0.0, game.cat_spot.y)
@@ -693,7 +693,7 @@ func _say_stage() -> void:
 		return
 	_last_words = words
 	if words == "RUN!" or words == "LIFT-OFF!":
-		Sfx.play("go", -5.0)
+		Sfx.play("go" if words == "RUN!" else "cheer", -5.0)
 	elif words == "STOP!":
 		Sfx.play("whoosh", -2.0)
 	elif words.is_valid_int():

@@ -296,7 +296,7 @@ func _follow_me(delta: float) -> void:
 	if room != _shown:
 		_show_room(room)
 		if _age > 0.5:
-			Sfx.play("whoosh", -5.0)
+			Sfx.play("portal", -5.0)
 			_curtain.modulate.a = 1.0
 	_curtain.modulate.a = move_toward(_curtain.modulate.a, 0.0, delta / maxf(door_seconds, 0.05))
 	var middle: Vector3 = LobbyRooms.PLACES[_shown]

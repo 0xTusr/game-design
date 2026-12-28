@@ -343,7 +343,7 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 	match kind:
 		TrekBoard.Kind.GOOD:
 			color = Brand.GOOD
-			Sfx.play("score", -5.0 + loud)
+			Sfx.play("coin", -4.0 + loud)
 		TrekBoard.Kind.BAD:
 			color = Brand.BAD
 			Sfx.play("steal", -5.0 + loud)
@@ -352,7 +352,7 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 			Sfx.play("select", -5.0 + loud)
 		TrekBoard.Kind.DICE:
 			Fx.burst(self, at + Vector3.UP * DIE_AT, CREAM, 16, 6.0)
-			Sfx.play("clack", -2.0)
+			Sfx.play("dice", -2.0)
 			return
 		TrekBoard.Kind.HIT:
 			Fx.burst(self, at + Vector3.UP * DIE_AT, CREAM, 16, 6.0)
@@ -360,17 +360,17 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 			return
 		TrekBoard.Kind.PART:
 			color = GOLD
-			Sfx.play("win", -8.0 + loud)
+			Sfx.play("trophy", -6.0 + loud)
 			Fx.burst(self, at + Vector3.UP, GOLD, 34, 9.0)
 			Fx.ring(self, at, GOLD, 3.0, 0.6)
 			game.add_shake(0.25)
 		TrekBoard.Kind.SHIELD:
 			color = Color("a8d8ff")
-			Sfx.play("pop", -2.0 + loud)
+			Sfx.play("block", -2.0 + loud)
 			Fx.ring(self, at + Vector3.UP * 0.6, Color("a8d8ff"), 2.0, 0.5)
 		TrekBoard.Kind.THROW, TrekBoard.Kind.SWEEP:
 			color = GOLD
-			Sfx.play("whoosh", -3.0 + loud)
+			Sfx.play("warn" if kind == TrekBoard.Kind.SWEEP else "whoosh", -3.0 + loud)
 			if kind == TrekBoard.Kind.SWEEP:
 				_sweep()
 		TrekBoard.Kind.MOVE:
@@ -381,6 +381,7 @@ func _play(seat: int, kind: TrekBoard.Kind, text: String) -> void:
 			Sfx.play("pop", -4.0 + loud)
 		TrekBoard.Kind.CAT:
 			color = Color("ffb27a")
+			Sfx.play("warn", -4.0 + loud)
 			_paw(game.data.tiles[game.tile_of[seat]].at)
 	if text.is_empty():
 		return
@@ -461,4 +462,4 @@ func _say() -> void:
 		return
 	_said = now
 	if not now.is_empty():
-		Sfx.play("go" if game.turns.state != TurnManager.State.AWARDS else "score", -6.0)
+		Sfx.play("cheer" if game.turns.state == TurnManager.State.LAUNCH else ("warn" if now.ends_with("ROUND!") or now.ends_with("ROUNDS!") else ("go" if game.turns.state != TurnManager.State.AWARDS else "score")), -6.0)

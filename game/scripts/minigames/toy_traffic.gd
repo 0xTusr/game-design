@@ -368,7 +368,7 @@ func _process(delta: float) -> void:
 	if siren != _seen_siren:
 		_seen_siren = siren
 		if siren:
-			Sfx.play("go", -5.0, 0.75)
+			Sfx.play("warn", -4.0)
 	for index: int in _arrows.size():
 		var arrow: Node3D = _arrows[index]
 		var goal: float = 0.0 if way * _lane_way(index / 3) > 0.0 else PI

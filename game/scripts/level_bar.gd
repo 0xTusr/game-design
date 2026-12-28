@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 		_shown = move_toward(_shown, _goal, _speed * delta)
 		if Progress.level_at(int(_shown)).x > before:
 			_pop = 1.0
-			Sfx.play("win", -8.0, 1.2)
+			Sfx.play("trophy", -6.0)
 	elif _pop <= 0.0:
 		return
 	queue_redraw()

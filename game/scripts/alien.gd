@@ -1309,7 +1309,7 @@ func _draw_bubble(delta: float) -> void:
 	if _bubble == null:
 		return
 	if on and not _bubble.visible:
-		Sfx.play("pop", -9.0, 1.5)
+		Sfx.play("block", -9.0, 1.1)
 	_bubble_power = move_toward(_bubble_power, 1.0 if on else 0.0, delta * (14.0 if on else 6.0))
 	_bubble.visible = _bubble_power > 0.0
 	_bubble.scale = Vector3.ONE * (0.7 + 0.3 * _bubble_power if on else 1.0 + 0.25 * (1.0 - _bubble_power))
@@ -1328,6 +1328,7 @@ func _react(delta: float, grounded: bool) -> void:
 			State.STUNNED:
 				var way: Vector3 = Vector3(velocity.x, 0.0, velocity.z).normalized()
 				Sfx.play("hit", 0.0 if is_mine() else -4.0)
+				if is_mine(): Sfx.play("stun", -11.0)
 				Fx.burst(place, at + Vector3(0.0, 0.7, 0.0), body_color.lightened(0.25), 14, 6.0, way)
 				Fx.ring(place, at + Vector3(0.0, 0.5, 0.0), Color(1.0, 0.98, 0.9, 0.8), 1.2, 0.22)
 				rumble(0.5, 0.8, 0.18)
