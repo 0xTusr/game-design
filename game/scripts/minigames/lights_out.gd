@@ -85,7 +85,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Bring the most cookies home to your jar!\nThe giant turns round? Stand still, or hide behind a big toy."
+	return "Bring the most cookies home to your jar!\nWhen the giant turns around, stand still or hide behind a big toy."
 
 
 func controls() -> Array:
@@ -152,6 +152,7 @@ func build_world() -> void:
 	var deep: float = home_z() + 4.4
 	Look.add_mat(self, half_x(), Color("7f79b8"), Color("766fae"), 0, Color("544c8c"), deep)
 	RoomKit.fence(self, half_x(), "cushions", [Color("6b74c0"), Color("8a7fd0"), Color("5f9ac0")] as Array[Color], deep)
+	keep_inside(half_x(), deep)
 	for index: int in Part.size() + 1:  # the pillow lines you are put back to
 		var z: float = home_z() - PART * float(index)
 		for stitch: int in 9:
@@ -660,6 +661,7 @@ func _build_jar(seat: int) -> void:
 	_disc(node, 0.58, 1.45, Vector3(0.0, 0.73, 0.0), glass)
 	_disc(node, 0.62, 0.14, Vector3(0.0, 1.45, 0.0), Look.toy_material(seat_color(seat), 0.4))
 	_disc(node, 1.0, 0.05, Vector3(0.0, 0.02, 0.0), Look.glow_material(seat_color(seat), 0.5))
+	add_shape(node, seat, 0.75, ink_on(seat_color(seat))).position = Vector3(0.0, 1.53, 0.0)  # on the lid
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var tube := CylinderShape3D.new()

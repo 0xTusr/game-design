@@ -82,6 +82,15 @@ func shout() -> String:
 	return "HURRY!" if _call_left > LAST_CALL - 1.5 else ""
 
 
+## One number on the screen is enough.
+func clock_text() -> String:
+	return "" if _call_left >= 0.0 else super()
+
+
+func last_call_left() -> float:
+	return _call_left
+
+
 func spawn_points() -> Array[Vector3]:
 	var spots: Array[Vector3] = []
 	if crowd <= 4:
@@ -338,7 +347,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return _finish_at.size() >= seats().size() or _call_left == 0.0
+	return still_in(_finish_at).is_empty() or _call_left == 0.0
 
 
 func collect_state() -> Dictionary:

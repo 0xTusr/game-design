@@ -116,7 +116,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Bring the most batteries into your own circle!\nCarry them or throw them, and snatch them out of the other circles. A shove or a dash makes you spill yours. Look out for the bench: it joins in."
+	return "Bring the most batteries into your own circle!\nCarry or throw them, and snatch them from other circles.\nA shove or a dash makes you spill yours.\nWatch out: the workbench joins the fight."
 
 
 func controls() -> Array:
@@ -237,6 +237,7 @@ func build_world() -> void:
 	var half: Vector2 = _half()
 	Look.add_mat(self, half.x, Color("4f8580"), Color("467a77"), 2, Color("a9d6c4"), half.y)
 	RoomKit.fence(self, half.x, "blocks", [Color("7d8699"), Color("c9a77c")] as Array[Color], half.y)
+	keep_inside(half.x, half.y)
 	RoomKit.workbench(self, half.x)
 	_build_guards(half)
 	_trouble = BenchTrouble.new()
@@ -329,7 +330,8 @@ func _tick_free(battery: Battery) -> void:
 	if battery.body.collision_layer == 0 and battery.body.linear_velocity.y < 0.0 and battery.position.y < 0.75:
 		battery.body.collision_layer = LAYER_BATTERY
 		battery.body.collision_mask = LAYER_WORLD | LAYER_BATTERY | LAYER_GUARD
-	if battery.position.y < -1.0:  # squeezed out of the arena somehow
+	var over: Vector2 = _half() + Vector2(0.6, 0.6)
+	if battery.position.y < -1.0 or absf(battery.position.x) > over.x or absf(battery.position.z) > over.y:  # out of the arena somehow
 		battery.body.linear_velocity = Vector3.ZERO
 		battery.body.global_position = Vector3(0.0, 1.5, 0.0)
 	# Flying over a circle does not count; lying in it does, also on top of another battery.
@@ -347,7 +349,7 @@ func _try_bonk(battery: Battery) -> void:
 	if speed.length() < BONK_SPEED:
 		return
 	for alien: Alien in net_world.alien_list():
-		if alien.player_index == battery.thrower or alien.is_stunned():
+		if alien.player_index == battery.thrower or alien.is_stunned() or Teams.together(alien.player_index, battery.thrower):
 			continue
 		if (alien.global_position + Vector3(0.0, 0.7, 0.0)).distance_to(battery.position) < 0.95:
 			var way := Vector3(speed.x, 0.0, speed.z).normalized()
@@ -450,7 +452,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	var thief: Alien = null
 	var thief_distance: float = INF
 	for other_seat: int in seats():
-		if other_seat == seat or not is_carrying(other_seat):
+		if other_seat == seat or Teams.together(seat, other_seat) or not is_carrying(other_seat):
 			continue
 		var other: Alien = alien_of(other_seat)
 		var gap: float = _flat_distance(me, other.global_position)
@@ -466,7 +468,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	var best: Battery = null
 	var best_score: float = INF
 	for battery: Battery in _batteries:
-		if battery.holder >= 0 or battery.base == seat:
+		if battery.holder >= 0 or battery.base == seat or (battery.base >= 0 and Teams.together(seat, battery.base)):
 			continue
 		var score: float = _flat_distance(me, battery.position)
 		if battery.base < 0:
@@ -543,6 +545,8 @@ func _nearest_takeable(alien: Alien, reach: float) -> Battery:
 			continue
 		if _flat_distance(battery.position, base_of(alien.player_index)) < BASE_RADIUS:
 			continue  # already home, or just hopping in
+		if battery.base >= 0 and Teams.together(alien.player_index, battery.base):
+			continue  # a team mate's circle
 		if battery.thrower == alien.player_index:
 			continue  # do not catch our own throw
 		var distance: float = _flat_distance(battery.position, alien.global_position)
@@ -579,7 +583,7 @@ func _on_swung(alien: Alien) -> void:
 	if not is_authority() or phase != Phase.PLAYING:
 		return
 	for battery: Battery in _batteries:
-		if battery.holder >= 0 or battery.base == alien.player_index or battery.position.y > 1.8:
+		if battery.holder >= 0 or battery.base == alien.player_index or Teams.together(alien.player_index, battery.base) or battery.position.y > 1.8:
 			continue
 		var offset: Vector3 = (battery.position - alien.global_position) * Vector3(1.0, 0.0, 1.0)
 		if offset.length() > KICK_RANGE or offset.normalized().dot(alien.facing()) < Alien.SHOVE_CONE_DOT:
@@ -885,6 +889,8 @@ func _build_base(seat: int) -> void:
 	pillar.position = base_of(seat) + Vector3(toward_wall.x * 1.3, 0.8, toward_wall.z * 1.3)
 	add_child(pillar)
 	_beacons[seat] = glow
+	# Whose circle it is, as a shape too: at the near rim, where no battery is put down.
+	add_shape(self, seat, 0.85, ink_on(color)).position = base_of(seat) + Vector3(0.0, 0.08, 1.38)
 	var number := Label3D.new()
 	number.text = "0"
 	number.font = load("res://assets/fonts/fredoka_bold.tres")

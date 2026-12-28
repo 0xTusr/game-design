@@ -23,6 +23,7 @@ class Ball extends RefCounted:
 	var quiet: float = 0.0
 	var picture: MeshInstance3D
 	var paint: StandardMaterial3D
+	var shape: Label3D
 
 
 @export var own_ball_is_safe: bool = true  ## a ball you touched last bounces off your own bricks
@@ -51,7 +52,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Guard the bricks in your colour!\nBlock the ball, or shove it at somebody else's wall. A ball in your own colour cannot hurt you."
+	return "Guard your own wall of bricks!\nBlock the ball, or shove it at another wall.\nA ball that you or your team touched last cannot break it."
 
 
 func controls() -> Array:
@@ -153,6 +154,7 @@ func on_aliens_ready() -> void:
 		bricks[seat] = row
 		_shown[seat] = row.duplicate()
 		_nodes[seat] = _build_bricks(side_of[seat] as int, seat_color(seat), brick_count())
+		_name_wall(seat)
 		alien.hit_scale = 0.7
 		alien.stun_scale = 0.8
 		alien.safe_after_hit = 0.8
@@ -160,6 +162,16 @@ func on_aliens_ready() -> void:
 		alien.set_facing(-out_of(side_of[seat] as int))
 	for side: int in free:
 		_plain_wall(side)
+
+
+## The owner's shape, standing over the middle of their wall.
+func _name_wall(seat: int) -> void:
+	var made: Label3D = add_shape(self, seat, 0.8, seat_color(seat).lightened(0.25))
+	made.rotation = Vector3.ZERO
+	made.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	made.outline_size = 34
+	made.outline_modulate = Brand.OUTLINE
+	made.position = out_of(side_of[seat] as int) * (half() + 0.3) + Vector3(0.0, 1.6, 0.0)
 
 
 func _plain_wall(side: int) -> void:
@@ -233,7 +245,7 @@ func _roll(ball: Ball, delta: float) -> void:
 			# Never let it bounce for ever between the same two walls.
 			ball.speed = ball.speed.rotated(Vector3.UP, randf_range(-0.22, 0.22))
 			_hits += 1
-			if own_ball_is_safe and ball.owner >= 0 and side_of.get(ball.owner, -1) == side:
+			if _harmless(ball.owner, side):
 				_soft += 1
 				_soft_at = ball.at
 			else:
@@ -252,6 +264,15 @@ func _roll(ball: Ball, delta: float) -> void:
 			if speed > FAST + 0.8:
 				alien.receive_shove(-offset.normalized() * 6.0)  # a smash knocks you over
 			return
+
+
+## A ball last hit by this wall's owner, or by somebody of their team, only bounces off it.
+func _harmless(owner: int, side: int) -> bool:
+	if owner < 0:
+		return false
+	if own_ball_is_safe and side_of.get(owner, -1) == side:
+		return true
+	return side_of.keys().any(func(seat: int) -> bool: return side_of[seat] == side and Teams.together(owner, seat))
 
 
 func _breach(side: int, ball: Ball) -> void:
@@ -301,7 +322,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return seats().size() > 1 and _out_at.size() >= seats().size() - 1 or Teams.settled(seats().filter(func(seat: int) -> bool: return not _out_at.has(seat)))
+	return last_one_left(_out_at)
 
 
 func collect_state() -> Dictionary:
@@ -347,7 +368,7 @@ func bot_think(bot: Bot, alien: Alien, _delta: float) -> void:
 	var target: Ball = null
 	for ball: Ball in _balls:
 		var closing: float = ball.speed.dot(out)
-		if closing < 0.5 or (own_ball_is_safe and ball.owner == seat and bot.by_level(0.0, 1.0, 1.0) > 0.5):
+		if closing < 0.5 or (_harmless(ball.owner, side) and bot.by_level(0.0, 1.0, 1.0) > 0.5):
 			continue  # that one cannot hurt us
 		var seconds: float = (half() - 1.5 - ball.at.dot(out)) / closing
 		if seconds > -0.1 and seconds < soonest and seconds < bot.by_level(0.7, 1.2, 2.0):
@@ -380,7 +401,7 @@ func _bot_aim(alien: Alien) -> Vector3:
 	var most: int = 0
 	for seat: int in side_of:
 		var left: int = (bricks[seat] as PackedByteArray).count(1)
-		if seat != alien.player_index and left > most:
+		if seat != alien.player_index and not Teams.together(seat, alien.player_index) and left > most:
 			most = left
 			best = out_of(side_of[seat] as int) * half()
 	return best
@@ -412,6 +433,14 @@ func _process(delta: float) -> void:
 		var color: Color = seat_color(ball.owner) if ball.owner >= 0 else Color("fff3da")
 		ball.paint.albedo_color = color
 		ball.paint.emission = color
+		# Whose ball it is, lying on top of it (the ball rolls, the shape does not).
+		if ball.shape == null:
+			ball.shape = Marks.decal("", BALL * 1.3, Brand.INK)
+			ball.shape.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(ball.shape)
+		ball.shape.text = shape_of(ball.owner) if ball.owner >= 0 else ""
+		ball.shape.modulate = ink_on(color)
+		ball.shape.position = ball.picture.position + Vector3(0.0, BALL + 0.02, 0.0)
 	if _hits != _seen_hits:
 		_seen_hits = _hits
 		Sfx.play("bump", -7.0, 1.3)

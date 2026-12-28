@@ -55,7 +55,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Paint the most cubes!\nRun over them, also over everybody else's. Close a ring and all inside is yours, if no rival stands in it. You get faster and faster."
+	return "Paint the most cubes!\nRun over cubes to paint them, even %s cubes.\nClose a ring and all inside is yours, if no rival stands in it.\nYou get faster and faster." % ("your rivals'" if Teams.are_on() else "other players'")
 
 
 func duration() -> float:
@@ -91,6 +91,7 @@ func build_world() -> void:
 	_was_owned = owners.duplicate()
 	_bounce.resize(owners.size())
 	RoomKit.fence(self, half().x, "cushions", [Color("8a6fa8"), Color("6a74a8")] as Array[Color], half().y)
+	keep_inside(half().x, half().y)
 	RoomKit.blanket_fort(self, half().x)
 	Look.add_box(self, Vector3(half().x * 2.0 + 0.6, 1.0, half().y * 2.0 + 0.6), Vector3(0.0, -0.53, 0.0), Color("3a3560"))
 	var body := StaticBody3D.new()  # the cubes themselves are only a picture, or feet would catch on them
@@ -193,7 +194,7 @@ func _paint_under(alien: Alien) -> bool:
 
 
 func _take(index: int, seat: int) -> bool:
-	if index < 0 or owners[index] == seat:
+	if index < 0 or owners[index] == seat or Teams.together(seat, owners[index]):  # a team mate's paint stays
 		return false
 	owners[index] = seat
 	return true
@@ -216,7 +217,7 @@ func _close_rings(seat: int) -> void:
 			guarded = guarded or rival.player_index != seat and patch.has(cube_at(rival.global_position))
 		if not guarded:
 			for inner: int in patch:
-				owners[inner] = seat
+				_take(inner, seat)
 
 
 ## All cubes connected to this one that are not the seat's. Marks them in `seen`.
@@ -258,7 +259,7 @@ func _bucket_place() -> int:
 func _splash(seat: int) -> void:
 	for index: int in owners.size():
 		if Vector2(_cell(index) - _cell(bucket)).length() <= SPLASH:
-			owners[index] = seat
+			_take(index, seat)
 	bucket = -1
 	_bucket_clock = BUCKET_EVERY * by_crowd(1.0, 1.0, 1.0, 0.6)
 
@@ -298,7 +299,7 @@ func bot_think(bot: Bot, alien: Alien, delta: float) -> void:
 			bot.press("shove", 1.6)
 	_bot_patience[seat] = (_bot_patience.get(seat, 0.0) as float) - delta
 	var plan: Array = _bot_plan.get(seat, [])
-	while not plan.is_empty() and (owners[plan[0] as int] == seat):
+	while not plan.is_empty() and (owners[plan[0] as int] == seat or Teams.together(seat, owners[plan[0] as int])):
 		plan.pop_front()
 	if plan.is_empty() or (_bot_patience[seat] as float) < 0.0:
 		plan = _plan_ring(seat, cube_at(alien.global_position), int(bot.by_level(2.0, 5.0, 14.0)), int(bot.by_level(3.0, 4.0, 5.0)))
@@ -327,14 +328,14 @@ func _plan_ring(seat: int, from: int, tries: int, widest: int) -> Array:
 		for y: int in size.y:
 			for x: int in size.x:
 				var holder: int = owners[_index(corner + Vector2i(x, y))]
-				gain += 0.0 if holder == seat else (1.0 if holder == NOBODY else 1.35)
+				gain += 0.0 if holder == seat or Teams.together(seat, holder) else (1.0 if holder == NOBODY else 1.35)
 		for rival: Alien in net_world.alien_list():
 			if rival.player_index != seat and area.has_point(_cell(maxi(cube_at(rival.global_position), 0))):
 				gain -= 4.0
 		var edge: Array = _edge_of(area, here)
 		var walk: float = 1.0
 		for index: int in edge:
-			walk += float(owners[index] != seat)
+			walk += float(owners[index] != seat and not Teams.together(seat, owners[index]))
 		var worth: float = gain / (walk + Vector2(_cell(edge[0] as int) - here).length() * 0.8)
 		if worth > best_worth:
 			best_worth = worth
@@ -388,7 +389,7 @@ func _process(delta: float) -> void:
 		var piece: Label = _bar[seat]
 		var share: float = float(count_of(seat)) / float(owners.size())
 		piece.size_flags_stretch_ratio = maxf(share, 0.035)
-		piece.text = str(count_of(seat)) if seat != NOBODY else ""
+		piece.text = "%s %d" % [shape_of(seat), count_of(seat)] if seat != NOBODY else ""
 
 
 ## One cube ticks, a patch bangs.
@@ -417,7 +418,14 @@ func _draw_cube(index: int) -> void:
 	if owners[index] != NOBODY:
 		color = seat_color(owners[index])
 	_cubes.set_instance_color(index, color)
-	_cubes.set_instance_custom_data(index, Color(fresh * fresh, 0.0, 0.0))
+	# The owner's shape on top of the cube (0: none), drawn by the shader.
+	var shape: float = 0.0 if owners[index] == NOBODY else float(Marks.SHAPES.find(shape_of(owners[index])) + 1)
+	_cubes.set_instance_custom_data(index, Color(fresh * fresh, shape, 0.0))
+
+
+func on_teams_changed() -> void:
+	for index: int in owners.size():
+		_draw_cube(index)
 
 
 func _build_bucket() -> void:

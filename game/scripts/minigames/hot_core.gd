@@ -113,6 +113,8 @@ func tick_host(delta: float) -> void:
 		if _rest <= 0.0:
 			_new_core()
 		return
+	if holder >= 0 and (alien_of(holder) == null or alien_of(holder).is_ghost()):
+		_pass_on()
 	fuse -= delta
 	if loose:
 		_fly(delta)
@@ -144,6 +146,18 @@ func _give(alien: Alien) -> void:
 	holder = alien.player_index
 	loose = false
 	_thrower = -1
+
+
+## Whoever held it has left: the nearest one gets it at once. The fuse burns on.
+func _pass_on() -> void:
+	var nearest: Alien = null
+	for alien: Alien in alive():
+		if alien.player_index != holder and (nearest == null or alien.global_position.distance_to(_core_at) < nearest.global_position.distance_to(_core_at)):
+			nearest = alien
+	if nearest == null:
+		holder = -1
+	else:
+		_give(nearest)
 
 
 func _on_hit(alien: Alien, victim: Alien) -> void:

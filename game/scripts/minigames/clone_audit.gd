@@ -71,7 +71,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Find the other players in the crowd of clones!\nShove a player and you get %d. Shove a clone and you lose %d, and stand there stunned. The bell rings? Hop, like the clones do." % [catch_points, wrong_costs]
+	return "Find the other players in the crowd of clones!\nShove a player and you get %d.\nShove a clone and you lose %d, and stand there stunned.\nWhen the bell rings, hop like the clones do." % [catch_points, wrong_costs]
 
 
 func controls() -> Array:
@@ -121,6 +121,7 @@ func build_world() -> void:
 			["die", Vector3(-11.6, 0.0, 1.2), 24.0, 1.2, 0.2], ["block_star", Vector3(12.0, 0.0, 0.6), -20.0, 1.2, 0.2]])
 	Look.add_mat(self, half().x, Color("f1ead9"), Color("e2d9c4"), 0, Color("b9ac90"), half().y)
 	RoomKit.fence(self, half().x, "blocks", [Color("7f95a8"), Color("e0b45c"), Color("a9b7c4")] as Array[Color], half().y)
+	keep_inside(half().x, half().y)
 	for index: int in int(by_crowd(clone_counts.x, clone_counts.y, clone_counts.z, clone_counts.w)):
 		_build_clone(index)
 

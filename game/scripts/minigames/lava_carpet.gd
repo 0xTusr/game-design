@@ -88,7 +88,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "First one to the finish wins!\nThe carpet falls apart: a tile that glows is about to go. Touch the lava and it throws you back."
+	return "First one to the finish wins!\nThe carpet falls apart, and a glowing tile is about to go.\nTouch the lava and it throws you back."
 
 
 func duration() -> float:
@@ -109,6 +109,15 @@ func camera_target() -> Vector3:
 
 func shout() -> String:
 	return "HURRY!" if _call_left > LAST_CALL - 1.5 else ""
+
+
+## One number on the screen is enough.
+func clock_text() -> String:
+	return "" if _call_left >= 0.0 else super()
+
+
+func last_call_left() -> float:
+	return _call_left
 
 
 func columns() -> int:
@@ -448,7 +457,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return _finish_at.size() >= seats().size() or _call_left == 0.0
+	return still_in(_finish_at).is_empty() or _call_left == 0.0
 
 
 func collect_state() -> Dictionary:

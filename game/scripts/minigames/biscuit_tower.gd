@@ -72,7 +72,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Be the last one on the tower!\nA cracked biscuit breaks under your feet, so keep moving. Five floors down and you are out. A star breaks a rival's floor."
+	return "Be the last one on the tower!\nCracked biscuits break, so keep moving.\nFall through all five floors and you are out.\nA star breaks the floor under a rival."
 
 
 func controls() -> Array:
@@ -140,7 +140,9 @@ func on_aliens_ready() -> void:
 		alien.hit_scale = 0.8
 		alien.stun_scale = 0.7
 		alien.safe_after_hit = 0.8
-		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.6))
+		alien.knocked_out.connect(func(_who: Alien) -> void:
+			add_shake(0.6)
+			Sfx.play("pop", -4.0, 0.8))
 
 
 func tick_host(delta: float) -> void:
@@ -276,7 +278,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return seats().size() > 1 and _out_at.size() >= seats().size() - 1 or Teams.settled(seats().filter(func(seat: int) -> bool: return not _out_at.has(seat)))
+	return last_one_left(_out_at)
 
 
 ## One small number per biscuit: whole, cracked, glowing, gone, plus a star.

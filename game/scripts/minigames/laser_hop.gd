@@ -68,7 +68,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Last one in wins!\nJump over the red beam. Stay down under the blue one. You have three lives."
+	return "Last one in wins!\nLow red beam: jump over it.\nHigh blue beam: stay down.\nYou have three lives."
 
 
 func hurt_word() -> String:

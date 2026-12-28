@@ -95,7 +95,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Build the sandwich on the card!\nFetch the food in the right order, then run to your plate. A bomb costs you the top. Best of three."
+	return "Build the sandwich on the card!\nFetch the food in the right order, then run to your plate.\nA bomb knocks off your top layer.\nBest of three."
 
 
 func controls() -> Array:
@@ -149,6 +149,7 @@ func build_world() -> void:
 			["books", Vector3(12.0, 0.0, -2.0), -24.0, 1.1, 0.2], ["ball", Vector3(11.4, 0.0, 3.6), 0.0, 1.0, 0.25]])
 	Look.add_mat(self, half().x, Color("fbf0dc"), Color("e98a7d"), 0, Color("d9776b"), half().y)
 	RoomKit.fence(self, half().x, "cushions", [Color("f2b84b"), Color("e98a7d"), Color("8fc7a2")] as Array[Color], half().y)
+	keep_inside(half().x, half().y)
 	_plates = _plate_spots()
 	var toys: Array[String] = ["block_star", "tape", "block_dot", "rings", "ball", "die"]
 	var many: int = int(by_crowd(2.0, 3.0, 4.0, 6.0))
@@ -662,6 +663,8 @@ func _build_plate(seat: int) -> void:
 	_disc(holder, PLATE, 0.05, seat_color(seat))
 	_disc(holder, PLATE * 0.8, 0.07, Color("fffaf0"))
 	_disc(holder, PLATE * 0.42, 0.075, seat_color(seat).lightened(0.55))
+	# The owner's shape on the near side of the plate, where the sandwich does not hide it.
+	add_shape(holder, seat, 0.5, seat_color(seat).darkened(0.35)).position = Vector3(0.0, 0.085, PLATE * 0.61)
 
 
 ## The recipe on the left edge of the screen, from the bottom up like the sandwich itself.

@@ -54,7 +54,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Remember the path, then walk it in the dark!\nIt lights up for five seconds. One wrong tile and you start again. The tiles you found light up for you alone."
+	return "Remember the path, then walk it in the dark!\nIt lights up for five seconds.\nOne wrong tile and you start again.\n%s" % ("Only your team sees the tiles you have found." if Teams.are_on() else "Only you can see the tiles you have found.")
 
 
 func controls() -> Array:
@@ -229,9 +229,18 @@ func _try_paths(dice: RandomNumberGenerator) -> void:
 			_right[cell] = true
 
 
-## Did this seat find that tile already?
+## Did this seat find that tile already? In teams: did anybody of the team?
 func knows(seat: int, index: int) -> bool:
-	return index >= 0 and (_walked.get(seat, 0) as int) >> index & 1 == 1
+	return index >= 0 and found_by(seat) >> index & 1 == 1
+
+
+## One bit for every tile this seat or a team mate found: what lights up for them.
+func found_by(seat: int) -> int:
+	var found: int = _walked.get(seat, 0) as int
+	for other: int in _walked:
+		if Teams.together(seat, other):
+			found |= _walked[other] as int
+	return found
 
 
 ## Is this tile lit by the show right now?
@@ -281,7 +290,7 @@ func tick_host(delta: float) -> void:
 				_call = maxf(_call - delta, 0.0)
 			for alien: Alien in net_world.alien_list():
 				_walk(alien)
-			if _step_age > RUN_SECONDS or _call == 0.0 or _across.size() >= seats().size():
+			if _step_age > RUN_SECONDS or _call == 0.0 or seats().all(func(seat: int) -> bool: return _across.has(seat)):
 				step = Step.REST
 				_step_age = 0.0
 				_call = -1.0
@@ -462,7 +471,7 @@ func _process(delta: float) -> void:
 	var mine: int = 0  # what the people at this screen found themselves
 	for alien: Alien in net_world.alien_list():
 		if is_me(alien):
-			mine |= _walked.get(alien.player_index, 0) as int
+			mine |= found_by(alien.player_index)
 	for index: int in _tiles.size():
 		var cell := Vector2i(index / rows(), index % rows())
 		var show_now: bool = _shown(cell) or (step == Step.REST and _right.has(cell))

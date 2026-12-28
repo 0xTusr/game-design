@@ -43,6 +43,8 @@ var _quarters: Array[StandardMaterial3D] = []
 var _turn_from: float = 0.0
 var _junk: Array[Junk] = []
 var _arrow: Node3D
+var _check: Label3D  # on the safe side
+var _cross: Label3D  # on the side it all slides to
 var _arrow_paint: StandardMaterial3D
 var _pins: Array[Node3D] = []
 var _walls: Array[StandardMaterial3D] = []
@@ -60,7 +62,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Last one in wins!\nThe arrow picks which wall is down, and the green side is safe. Run there, or get behind a pillar. The pillars move every five seconds."
+	return "Last one in wins!\nThe arrow picks a wall and everything slides toward it.\nRun to the side with the check mark.\nA pillar stops you too, but they move every five seconds."
 
 
 func hurt_word() -> String:
@@ -363,6 +365,14 @@ func _process(delta: float) -> void:
 		_quarters[index].albedo_color = _quarters[index].albedo_color.lerp(color, 1.0 - exp(-18.0 * delta))
 		_quarters[index].emission = _quarters[index].albedo_color
 		_quarters[index].emission_energy_multiplier = 0.9 + 0.5 * sin(time * 14.0) if telling and index != (side + 1) % 4 and index != (side + 3) % 4 else 0.12
+	# Never colour alone: a check mark on the safe side, a cross on the other.
+	if _check == null:
+		_check = _side_sign("✓", Color("123b22"))
+		_cross = _side_sign("✕", Color("3d0b06"))
+	_check.visible = telling
+	_cross.visible = telling
+	_check.position = way_of((side + 2) % 4) * (half() * 0.72) + Vector3(0.0, 0.06, 0.0)
+	_cross.position = way_of(side) * (half() * 0.72) + Vector3(0.0, 0.06, 0.0)
 	for index: int in _marks.size():  # a pillar on its way up
 		_marks[index].position = Vector3(_pillars[index].x, 0.02, _pillars[index].z)
 		_marks[index].visible = _post_age < RISE_TIME * 2.0
@@ -403,6 +413,13 @@ func _process(delta: float) -> void:
 
 func shout() -> String:
 	return "THAT WAY!" if step == Step.AIM else ""
+
+
+func _side_sign(shape: String, color: Color) -> Label3D:
+	var made: Label3D = Marks.decal(shape, 2.2, color)
+	made.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(made)
+	return made
 
 
 ## A pillar that can sink into the floor and come up somewhere else.

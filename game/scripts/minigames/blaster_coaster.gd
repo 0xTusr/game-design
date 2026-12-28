@@ -163,7 +163,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Shoot the bedroom pests from a roller coaster!\nHits in a row count double, then triple, and a miss starts over. Duck when the sign says so. The last stretch pays double."
+	return "Shoot the bedroom pests from a roller coaster!\nHits in a row count double, then triple, until you miss.\nDuck when the sign says so.\nThe last stretch pays double."
 
 
 func controls() -> Array:

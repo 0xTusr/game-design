@@ -127,7 +127,9 @@ func on_aliens_ready() -> void:
 		alien.hit_scale = 0.8
 		alien.stun_scale = 0.7
 		alien.safe_after_hit = 0.8
-		alien.knocked_out.connect(func(_who: Alien) -> void: add_shake(0.6))
+		alien.knocked_out.connect(func(_who: Alien) -> void:
+			add_shake(0.6)
+			Sfx.play("pop", -4.0, 0.8))
 
 
 ## The same number gives the same shelf on every machine.
@@ -346,7 +348,7 @@ func scores() -> Dictionary:
 
 
 func is_over() -> bool:
-	return _out_at.size() >= maxi(seats().size() - 1, 1) or Teams.settled(seats().filter(func(seat: int) -> bool: return not _out_at.has(seat)))
+	return last_one_left(_out_at)
 
 
 func collect_state() -> Dictionary:

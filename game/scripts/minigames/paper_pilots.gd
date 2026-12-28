@@ -165,7 +165,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Three laps on a paper plane!\nDive to go fast, climbing slows you down. Every ring makes you 1% faster for the whole race."
+	return "Three laps on a paper plane!\nDive to go fast, climb and you slow down.\nEvery ring makes you 1% faster until the race ends."
 
 
 func controls() -> Array:
@@ -188,8 +188,13 @@ func marks_you() -> bool:
 	return false  # no ring under a plane; the camera flies behind yours
 
 
+## No clock: only the last call counts down (last_call_left).
 func clock_text() -> String:
-	return "%d" % ceili(maxf(_last_call, 0.0)) if _last_call >= 0.0 else ""
+	return ""
+
+
+func last_call_left() -> float:
+	return _last_call
 
 
 func camera_from() -> Vector3:
@@ -525,6 +530,7 @@ func _unfold(flyer: Flyer) -> void:
 
 func _bump_each_other() -> void:
 	var list: Array = flyers.values()
+	var whose: Array = flyers.keys()
 	for one: int in list.size():
 		for two: int in range(one + 1, list.size()):
 			var a: Flyer = list[one]
@@ -538,6 +544,8 @@ func _bump_each_other() -> void:
 				elif gap.x > 2.0 and gap.x < 9.0:
 					b.speed += 0.05
 			if absf(gap.x) > 1.8 / map_size or absf(gap.y) > 1.8 / map_size or absf(gap.z) > 1.3 / map_size:
+				continue
+			if Teams.together(whose[one] as int, whose[two] as int):  # team mates fly through each other
 				continue
 			var way: float = signf(gap.y) if absf(gap.y) > 0.05 else 1.0
 			a.side_speed = way * (3.0 if b.roll <= 0.0 else 0.0 if a.roll > 0.0 else 12.0) if a.roll <= 0.0 else a.side_speed

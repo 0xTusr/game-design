@@ -53,7 +53,7 @@ func title() -> String:
 
 
 func rules() -> String:
-	return "Punch the others out! Win two of three rounds.\nBlock, and the puncher staggers. Dodge just in time and your next punch is golden: double damage."
+	return "Punch the others out!\nWin two of three rounds.\nBlock a punch to make your attacker stagger.\nDodge just in time and your next punch does double damage."
 
 
 func controls() -> Array:
@@ -99,6 +99,7 @@ func build_world() -> void:
 	var half: float = ring_half()
 	Look.add_mat(self, half, Color("d9cbe8"), Color("cbbade"), 0)
 	RoomKit.fence(self, half, "ropes", [Color("e2574c"), Color("f4f0e6"), Color("4aa3d8"), Color("e2574c")] as Array[Color])
+	keep_inside(half, half)
 	RoomKit.sock_ring(self)
 	_gold_paint = Look.glow_material(GOLD_COLOR, 0.7)
 
