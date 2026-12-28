@@ -34,6 +34,10 @@ var _worst: float = 0.0
 var _elapsed: float = 0.0
 var _bad_windows: int = 0
 var _hitch_rows: int = 0
+const USUAL_STEPS: int = 8
+var _heavy: int = 0
+var _breath: int = 0
+var _since_breath: float = 0.0
 var _path: String = ""
 var _label: Label
 var _refresh: float = 0.0
@@ -190,6 +194,24 @@ func _input(event: InputEvent) -> void:
 		_label.visible = not _label.visible
 
 
+## A slow computer has to work out as many steps of the world as went by since the last picture. After one hitch that can be four at once,
+## which takes so long that the next picture needs four again: it stays at half the speed for ever, though it could do better.
+## So after a few such pictures in a row we do only two steps, for a moment. That costs a tenth of a second of the game and frees it.
+func _take_a_breath(ms: float) -> void:
+	_since_breath += ms / 1000.0
+	if _breath > 0:
+		_breath -= 1
+		if _breath == 0:
+			Engine.max_physics_steps_per_frame = USUAL_STEPS
+		return
+	_heavy = _heavy + 1 if ms > 45.0 else 0
+	if _heavy >= 5 and _since_breath > 1.5:
+		_heavy = 0
+		_since_breath = 0.0
+		_breath = 4
+		Engine.max_physics_steps_per_frame = 2
+
+
 func _process(_delta: float) -> void:
 	if OS.has_feature("web"):
 		Options.follow_window()  # the page goes full screen at the first click, and Esc ends it, both without asking us
@@ -199,6 +221,8 @@ func _process(_delta: float) -> void:
 	_last_tick = now
 	if first:
 		return
+	if OS.has_feature("web") or Phone.app:
+		_take_a_breath(ms)
 	var scene: Node = get_tree().current_scene
 	var scene_name: String = scene.name if scene != null else "loading"
 	if scene_name != _scene_name:

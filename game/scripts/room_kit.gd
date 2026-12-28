@@ -340,21 +340,40 @@ static func prop(parent: Node3D, toy: String, at: Vector3, yaw: float = 0.0, siz
 ## The soft dark under something that stands on a floor.
 static func contact(parent: Node3D, thing: MeshInstance3D, wider: float = 1.12) -> void:
 	var box: AABB = thing.mesh.get_aabb()
-	var shade: MeshInstance3D = shade_spot(Vector2(box.size.x, box.size.z) * wider * thing.scale.x)
-	shade.position = thing.position + (thing.basis * Vector3(box.get_center().x, 0.0, box.get_center().z)) + Vector3(0.0, 0.015, 0.0)
-	shade.rotation.y = thing.rotation.y
-	parent.add_child(shade)
+	var size: Vector2 = Vector2(box.size.x, box.size.z) * wider * thing.scale.x
+	var at: Vector3 = thing.position + (thing.basis * Vector3(box.get_center().x, 0.0, box.get_center().z)) + Vector3(0.0, 0.015, 0.0)
+	# All spots of a room are one drawing order for the graphics card, not thirty.
+	var all := parent.get_node_or_null(^"Shades") as MultiMeshInstance3D
+	if all == null:
+		all = MultiMeshInstance3D.new()
+		all.name = "Shades"
+		all.multimesh = MultiMesh.new()
+		all.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		all.multimesh.mesh = _spot_mesh()
+		all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(all)
+	var spots: Array[Transform3D] = []
+	for index: int in all.multimesh.instance_count:
+		spots.append(all.multimesh.get_instance_transform(index))
+	spots.append(Transform3D(Basis(Vector3.UP, thing.rotation.y).scaled_local(Vector3(size.x, 1.0, size.y)), at))
+	all.multimesh.instance_count = spots.size()  # this empties it
+	for index: int in spots.size():
+		all.multimesh.set_instance_transform(index, spots[index])
 
 
-static func shade_spot(size: Vector2) -> MeshInstance3D:
+static func _spot_mesh() -> PlaneMesh:
 	if _shade_mesh == null:
 		var paint := ShaderMaterial.new()
 		paint.shader = preload("res://shaders/contact.gdshader")
 		_shade_mesh = PlaneMesh.new()
 		_shade_mesh.size = Vector2.ONE
 		_shade_mesh.material = paint
+	return _shade_mesh
+
+
+static func shade_spot(size: Vector2) -> MeshInstance3D:
 	var made := MeshInstance3D.new()
-	made.mesh = _shade_mesh
+	made.mesh = _spot_mesh()
 	made.scale = Vector3(size.x, 1.0, size.y)
 	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return made
