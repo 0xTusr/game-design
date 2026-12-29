@@ -2,7 +2,7 @@
 
 **Everything that is asked for now stands in `PLAN-1.0.md`**: the founder's big update and the friend's board, in order, with boxes to tick.
 
-**Now (founder, 2026-12-28): the models themselves, version 0.17.0** (`ideas-update-9.md`): the dressing room, all aliens, hats and glasses, made in Blender with baked pictures. The other rooms only if the founder likes it.
+**Now (founder, 2026-12-28): the models themselves, version 0.17.0**, released on 2026-12-28 on GitHub, the website and itch.io (`ideas-update-9.md`): the dressing room, all aliens, hats and glasses, made in Blender with baked pictures. The other rooms only if the founder likes it.
 
 Version 0.4.0 finished the whole parked list of 2026-12-22: One Putt, Big Catch, Lights Out, Bathtime Crossing, Memory Maze,
 and the how-to-play screen before every minigame. Nothing from the founder's list is waiting.
