@@ -1,6 +1,7 @@
 # News post for 0.17.0 on itch.io
 
-Not posted yet: every news post needs the founder's own yes.
+Posted on 2026-12-29 at the founder's request, as "Major Update", with the 0.17.0 files and English as language, without a picture of its own.
+Address: `https://tushardev.itch.io/party-invaders/devlog/1930026/party-invaders-0170-every-alien-hat-and-pair-of-glasses-made-new`
 
 **Title:** Party Invaders 0.17.0: every alien, hat and pair of glasses made new
 
