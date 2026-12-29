@@ -139,3 +139,9 @@ The browser's game file: 12.2 MB in 0.16.0, 19.0 MB now (24 MB before the light 
 - The white mage is white on white (beard, hair, robe) and the thief a very dark figure: their old colours, kept on purpose.
 - A close look at the browser version shows softer stitches and a blurrier wardrobe than Windows: that is the price of the small download.
 - The other rooms and the minigames keep their old, simpler things; next to the new aliens you notice it more.
+
+## Found by the last double-check (2026-12-28)
+
+- Clear glasses hid the eyes behind a milky veil: the glass is clear now, the eyes stay black.
+- The new skins were read from disk again at every start of a game or lobby (eight aliens: 120 to 260 ms, before 0.17.0 about 20 ms). They stay in memory now: 20 ms again. The full lobby test, eight times each against 0.16.0: as far apart as before (rides 0.49 m, planes 1.43 and 1.46 m, middle values).
+- Two tests compared too early (a computer player that comes and goes, an alien still landing); they wait now. After that the whole check again from the start: ALL PASSED.
